@@ -28,6 +28,7 @@ pnpm --filter @meucardapio/web start --hostname 127.0.0.1 --port 3482
 ```
 
 - [Abrir o cardápio](http://127.0.0.1:3480/loja/ramenku)
+- [Abrir a dashboard da demonstração](http://127.0.0.1:3481/demo/dashboard)
 - [Abrir o painel de vídeos da demonstração](http://127.0.0.1:3481/demo/painel)
 
 O servidor em 3480 entrega a mídia na mesma origem em `/media/stores/local-ramenku/reels/` e atende requisições HTTP Range. As outras rotas seguem para o Next.js em 3482. A porta 3481 atende as consultas de catálogo e Reels. Todos os processos escutam apenas o endereço de loopback.
@@ -38,7 +39,15 @@ O teste usa o Chromium e grava seus resultados em `docs/frontend/evidence/reels-
 node scripts/qa/reels-demo/browser.mjs
 ```
 
-A fixture serve para testar apresentação, leitura do catálogo, controles de reprodução, navegação e carrinho. Ações de escrita no servidor recebem HTTP 405. A operação real de envio de arquivos, conversão, publicação, pedidos e pagamentos depende da API do sistema e de seu respectivo ambiente.
+Com a demonstração em execução, estes testes verificam o contraste nos temas claro e escuro. O primeiro percorre a dashboard e o cardápio em vídeo no celular e no desktop. O segundo verifica as páginas de pedidos, histórico, catálogo, caixa, mesas e gestão de vídeos. Os resultados ficam em `docs/frontend/evidence/contraste/`.
+
+```powershell
+node scripts/qa/reels-demo/contraste.mjs
+node scripts/qa/reels-demo/contraste-painel.mjs
+node scripts/qa/reels-demo/interacoes-contraste.mjs
+```
+
+O terceiro teste abre um novo pedido pela dashboard, curte e descurte o primeiro prato e abre a ficha do segundo pelo botão Pedir. A fixture serve para testar apresentação, leitura do catálogo, controles de reprodução, navegação e carrinho. Ações de escrita no servidor recebem HTTP 405. A operação real de envio de arquivos, conversão, publicação, pedidos e pagamentos depende da API do sistema e de seu respectivo ambiente.
 
 ## Créditos das filmagens
 

@@ -20,13 +20,13 @@
 .manual-heading > span, .manual-muted, .manual-empty, .manual-fee { font-size: 13px; color: var(--manual-muted); }
 .manual-page :is(button, input, select, textarea), .manual-options :is(button, input, textarea) { color: inherit; font: inherit; }
 .manual-page :is(input, select, textarea), .manual-options :is(input, textarea) {
-  width: 100%; border: 1px solid var(--manual-line); border-radius: 8px; background: var(--surface); padding: 9px 10px; min-width: 0;
+  width: 100%; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); padding: 9px 10px; min-width: 0;
 }
 .manual-page textarea, .manual-options textarea { min-height: 58px; resize: vertical; }
 .manual-page button, .manual-options button, .manual-actions a { cursor: pointer; border: 1px solid var(--manual-line); background: var(--surface); border-radius: 8px; padding: 8px 12px; font-size: 14px; text-decoration: none; color: var(--manual-ink); }
 .manual-page button:disabled, .manual-page fieldset:disabled button, .manual-options button:disabled { cursor: default; opacity: .55; }
 .manual-page :is(button, a, input, textarea, select, summary):focus-visible, .manual-options :focus-visible { outline: 3px solid var(--manual-brand); outline-offset: 2px; }
-.manual-search { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 240px; min-width: 120px; border: 1px solid var(--manual-line); border-radius: 8px; padding: 0 8px; color: var(--manual-muted); }
+.manual-search { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 240px; min-width: 120px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 0 8px; color: var(--manual-muted); }
 .manual-search input { border: 0; font-size: 14px; }
 .manual-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px; margin: 16px 0; }
 .manual-tabs button { flex: 0 0 auto; border-radius: 20px; }

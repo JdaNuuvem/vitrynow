@@ -1,0 +1,809 @@
+{
+  "data": "2026-11-29T09:17:47.428Z",
+  "navegador": "158.0.8127.38",
+  "axe": "color-contrast",
+  "metodo": "WCAG 2.2 AA, axe-core e amostragem de pixels de fundo com a tinta temporariamente removida. A mídia é substituída somente durante a medição pelos extremos branco e preto. Foco verificado com Shift+Tab/Tab; screenshots preservam a mídia real.",
+  "limites": {
+    "text": 4.5,
+    "large": 3,
+    "icon": 3
+  },
+  "ambiente": "Next local, fixture Ramenku e GETs de relatórios/pedidos sintéticos; WebSocket local sem eventos.",
+  "cenarios": [
+    {
+      "id": "light-390",
+      "surfaces": [
+        {
+          "id": "light-390 / dashboard",
+          "ratios": {
+            "normal / Novo pedido": 7.35,
+            "normal / Ícone +": 7.35,
+            "hover / Novo pedido": 5.54,
+            "hover / Ícone +": 5.54,
+            "foco / Novo pedido": 7.07,
+            "dados / título": 13.93,
+            "dados / valor": 13.93,
+            "dados / período": 9.38,
+            "dados / visibilidade": 4.11
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 3px rgb(137, 62, 76)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "light-390 / pedidos",
+          "ratios": {
+            "normal / Novo pedido": 7.35,
+            "hover / Novo pedido": 5.54,
+            "foco / Novo pedido": 7.07
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 2px rgb(137, 62, 76)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "light-390 / feed",
+          "ratios": {
+            "foco / Curtir": 6.98,
+            "foco / Comprar": 15.15,
+            "claro / prato": 15.15,
+            "claro / nota": 7.11,
+            "claro / descrição": 7.11,
+            "claro / preço": 15.15,
+            "claro / comprar": 7.31,
+            "claro / detalhes": 10.52,
+            "claro / compartilhar": 15.52,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 5.35,
+            "foco / Curtir, mídia claro": 21,
+            "escuro / prato": 15.15,
+            "escuro / nota": 7.11,
+            "escuro / descrição": 7.11,
+            "escuro / preço": 15.15,
+            "escuro / comprar": 7.31,
+            "escuro / detalhes": 10.52,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(32, 40, 32) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "light-390 / visualizador",
+          "ratios": {
+            "foco / Curtir": 17.66,
+            "foco / Comprar": 20.62,
+            "claro / cabeçalho": 10.86,
+            "claro / posição": 18.1,
+            "claro / prato": 13.2,
+            "claro / nota": 13.39,
+            "claro / descrição": 14.55,
+            "claro / preço": 15.72,
+            "claro / comprar": 7.31,
+            "claro / voltar": 19.91,
+            "claro / seguinte": 20.62,
+            "claro / compartilhar": 20.38,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 6.95,
+            "foco / Curtir, mídia claro": 13.2,
+            "escuro / cabeçalho": 21,
+            "escuro / posição": 21,
+            "escuro / prato": 21,
+            "escuro / nota": 21,
+            "escuro / descrição": 21,
+            "escuro / preço": 21,
+            "escuro / comprar": 7.31,
+            "escuro / voltar": 21,
+            "escuro / seguinte": 21,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 2px rgba(0, 0, 0, 0)",
+              "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(32, 40, 32) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": [
+              "#\\:r0\\:",
+              ".reels-viewer__count",
+              "h3",
+              ".reel-rating > span",
+              ".reels-viewer__info > p",
+              ".reels-viewer__price",
+              ".reels-viewer__order"
+            ]
+          }
+        },
+        {
+          "id": "light-390 / gestão de Reels",
+          "ratios": {
+            "guia / título": 13.93,
+            "guia / formato": 13.93,
+            "guia / dicas": 13.93,
+            "foco / Dicas": 13.93
+          },
+          "focus": {
+            "Dicas": {
+              "reached": true,
+              "outline": "solid 2px rgb(255, 244, 223)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "light-1440",
+      "surfaces": [
+        {
+          "id": "light-1440 / dashboard",
+          "ratios": {
+            "normal / Novo pedido": 7.35,
+            "normal / Ícone +": 7.35,
+            "hover / Novo pedido": 5.54,
+            "hover / Ícone +": 5.54,
+            "foco / Novo pedido": 7.07,
+            "dados / título": 13.93,
+            "dados / valor": 13.93,
+            "dados / período": 9.38,
+            "dados / visibilidade": 4.11
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 3px rgb(137, 62, 76)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "light-1440 / pedidos",
+          "ratios": {
+            "normal / Novo pedido": 7.35,
+            "hover / Novo pedido": 5.54,
+            "foco / Novo pedido": 7.07
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 2px rgb(137, 62, 76)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "light-1440 / feed",
+          "ratios": {
+            "foco / Curtir": 8.44,
+            "foco / Comprar": 15.15,
+            "claro / prato": 15.15,
+            "claro / nota": 7.11,
+            "claro / descrição": 7.11,
+            "claro / preço": 15.15,
+            "claro / comprar": 7.31,
+            "claro / detalhes": 10.52,
+            "claro / compartilhar": 15.52,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 5.35,
+            "foco / Curtir, mídia claro": 21,
+            "escuro / prato": 15.15,
+            "escuro / nota": 7.11,
+            "escuro / descrição": 7.11,
+            "escuro / preço": 15.15,
+            "escuro / comprar": 7.31,
+            "escuro / detalhes": 10.52,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(32, 40, 32) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "light-1440 / visualizador",
+          "ratios": {
+            "foco / Curtir": 17.69,
+            "foco / Comprar": 20.62,
+            "claro / cabeçalho": 10.86,
+            "claro / posição": 18.1,
+            "claro / prato": 13.39,
+            "claro / nota": 13.58,
+            "claro / descrição": 14.74,
+            "claro / preço": 16.1,
+            "claro / comprar": 7.31,
+            "claro / voltar": 19.91,
+            "claro / seguinte": 20.62,
+            "claro / compartilhar": 20.38,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 6.95,
+            "foco / Curtir, mídia claro": 13.58,
+            "escuro / cabeçalho": 21,
+            "escuro / posição": 21,
+            "escuro / prato": 21,
+            "escuro / nota": 21,
+            "escuro / descrição": 21,
+            "escuro / preço": 21,
+            "escuro / comprar": 7.31,
+            "escuro / voltar": 21,
+            "escuro / seguinte": 21,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 2px rgba(0, 0, 0, 0)",
+              "shadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(32, 40, 32) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": [
+              "#\\:r0\\:",
+              ".reels-viewer__count",
+              "h3",
+              ".reel-rating > span",
+              ".reels-viewer__info > p",
+              ".reels-viewer__price",
+              ".reels-viewer__order"
+            ]
+          }
+        },
+        {
+          "id": "light-1440 / gestão de Reels",
+          "ratios": {
+            "guia / título": 13.93,
+            "guia / formato": 13.93,
+            "guia / dicas": 13.93,
+            "foco / Dicas": 13.93
+          },
+          "focus": {
+            "Dicas": {
+              "reached": true,
+              "outline": "solid 2px rgb(255, 244, 223)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "dark-390",
+      "surfaces": [
+        {
+          "id": "dark-390 / dashboard",
+          "ratios": {
+            "normal / Novo pedido": 7.93,
+            "normal / Ícone +": 7.93,
+            "hover / Novo pedido": 6.48,
+            "hover / Ícone +": 6.48,
+            "foco / Novo pedido": 9.04,
+            "dados / título": 13.93,
+            "dados / valor": 13.93,
+            "dados / período": 9.38,
+            "dados / visibilidade": 4.11
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 163, 155)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "dark-390 / pedidos",
+          "ratios": {
+            "normal / Novo pedido": 7.93,
+            "hover / Novo pedido": 6.48,
+            "foco / Novo pedido": 9.04
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 2px rgb(255, 163, 155)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "dark-390 / feed",
+          "ratios": {
+            "foco / Curtir": 6.07,
+            "foco / Comprar": 14.42,
+            "claro / prato": 14.42,
+            "claro / nota": 8.43,
+            "claro / descrição": 8.43,
+            "claro / preço": 14.42,
+            "claro / comprar": 7.31,
+            "claro / detalhes": 12.81,
+            "claro / compartilhar": 15.52,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 5.35,
+            "foco / Curtir, mídia claro": 21,
+            "escuro / prato": 14.42,
+            "escuro / nota": 8.43,
+            "escuro / descrição": 8.43,
+            "escuro / preço": 14.42,
+            "escuro / comprar": 7.31,
+            "escuro / detalhes": 12.81,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(42, 32, 40) 0px 0px 0px 2px, rgb(255, 244, 223) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "dark-390 / visualizador",
+          "ratios": {
+            "foco / Curtir": 17.66,
+            "foco / Comprar": 18.91,
+            "claro / cabeçalho": 10.86,
+            "claro / posição": 18.1,
+            "claro / prato": 13.2,
+            "claro / nota": 13.39,
+            "claro / descrição": 14.55,
+            "claro / preço": 15.72,
+            "claro / comprar": 7.31,
+            "claro / voltar": 19.91,
+            "claro / seguinte": 20.62,
+            "claro / compartilhar": 20.38,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 6.95,
+            "foco / Curtir, mídia claro": 13.2,
+            "escuro / cabeçalho": 21,
+            "escuro / posição": 21,
+            "escuro / prato": 21,
+            "escuro / nota": 21,
+            "escuro / descrição": 21,
+            "escuro / preço": 21,
+            "escuro / comprar": 7.31,
+            "escuro / voltar": 21,
+            "escuro / seguinte": 21,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 2px rgba(0, 0, 0, 0)",
+              "shadow": "rgb(42, 32, 40) 0px 0px 0px 2px, rgb(255, 244, 223) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": [
+              "#\\:r0\\:",
+              ".reels-viewer__count",
+              "h3",
+              ".reel-rating > span",
+              ".reels-viewer__info > p",
+              ".reels-viewer__price",
+              ".reels-viewer__order"
+            ]
+          }
+        },
+        {
+          "id": "dark-390 / gestão de Reels",
+          "ratios": {
+            "guia / título": 13.93,
+            "guia / formato": 13.93,
+            "guia / dicas": 13.93,
+            "foco / Dicas": 13.93
+          },
+          "focus": {
+            "Dicas": {
+              "reached": true,
+              "outline": "solid 2px rgb(255, 244, 223)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "dark-1440",
+      "surfaces": [
+        {
+          "id": "dark-1440 / dashboard",
+          "ratios": {
+            "normal / Novo pedido": 7.93,
+            "normal / Ícone +": 7.93,
+            "hover / Novo pedido": 6.48,
+            "hover / Ícone +": 6.48,
+            "foco / Novo pedido": 9.04,
+            "dados / título": 13.93,
+            "dados / valor": 13.93,
+            "dados / período": 9.38,
+            "dados / visibilidade": 4.11
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 163, 155)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "dark-1440 / pedidos",
+          "ratios": {
+            "normal / Novo pedido": 7.93,
+            "hover / Novo pedido": 6.48,
+            "foco / Novo pedido": 9.04
+          },
+          "focus": {
+            "Novo pedido": {
+              "reached": true,
+              "outline": "solid 2px rgb(255, 163, 155)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "dark-1440 / feed",
+          "ratios": {
+            "foco / Curtir": 6.48,
+            "foco / Comprar": 14.42,
+            "claro / prato": 14.42,
+            "claro / nota": 8.43,
+            "claro / descrição": 8.43,
+            "claro / preço": 14.42,
+            "claro / comprar": 7.31,
+            "claro / detalhes": 12.81,
+            "claro / compartilhar": 15.52,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 5.35,
+            "foco / Curtir, mídia claro": 21,
+            "escuro / prato": 14.42,
+            "escuro / nota": 8.43,
+            "escuro / descrição": 8.43,
+            "escuro / preço": 14.42,
+            "escuro / comprar": 7.31,
+            "escuro / detalhes": 12.81,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(42, 32, 40) 0px 0px 0px 2px, rgb(255, 244, 223) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        },
+        {
+          "id": "dark-1440 / visualizador",
+          "ratios": {
+            "foco / Curtir": 17.69,
+            "foco / Comprar": 18.91,
+            "claro / cabeçalho": 10.86,
+            "claro / posição": 18.1,
+            "claro / prato": 13.39,
+            "claro / nota": 13.58,
+            "claro / descrição": 14.74,
+            "claro / preço": 16.1,
+            "claro / comprar": 7.31,
+            "claro / voltar": 19.91,
+            "claro / seguinte": 20.62,
+            "claro / compartilhar": 20.38,
+            "claro / som": 15.52,
+            "claro / reproduzir": 15.52,
+            "claro / curtir": 6.95,
+            "foco / Curtir, mídia claro": 13.58,
+            "escuro / cabeçalho": 21,
+            "escuro / posição": 21,
+            "escuro / prato": 21,
+            "escuro / nota": 21,
+            "escuro / descrição": 21,
+            "escuro / preço": 21,
+            "escuro / comprar": 7.31,
+            "escuro / voltar": 21,
+            "escuro / seguinte": 21,
+            "escuro / compartilhar": 21,
+            "escuro / som": 21,
+            "escuro / reproduzir": 21,
+            "escuro / curtir": 7.24,
+            "foco / Curtir, mídia escuro": 21,
+            "hover / comprar": 7.31
+          },
+          "focus": {
+            "Curtir": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Comprar": {
+              "reached": true,
+              "outline": "solid 2px rgba(0, 0, 0, 0)",
+              "shadow": "rgb(42, 32, 40) 0px 0px 0px 2px, rgb(255, 244, 223) 0px 0px 0px 4px"
+            },
+            "Curtir, mídia claro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            },
+            "Curtir, mídia escuro": {
+              "reached": true,
+              "outline": "solid 3px rgb(255, 255, 255)",
+              "shadow": "rgb(0, 0, 0) 0px 0px 0px 6px"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": [
+              "#\\:r0\\:",
+              ".reels-viewer__count",
+              "h3",
+              ".reel-rating > span",
+              ".reels-viewer__info > p",
+              ".reels-viewer__price",
+              ".reels-viewer__order"
+            ]
+          }
+        },
+        {
+          "id": "dark-1440 / gestão de Reels",
+          "ratios": {
+            "guia / título": 13.93,
+            "guia / formato": 13.93,
+            "guia / dicas": 13.93,
+            "foco / Dicas": 13.93
+          },
+          "focus": {
+            "Dicas": {
+              "reached": true,
+              "outline": "solid 2px rgb(255, 244, 223)",
+              "shadow": "none"
+            }
+          },
+          "axe": {
+            "violations": [],
+            "manual": []
+          }
+        }
+      ]
+    }
+  ],
+  "capturas": [
+    "dashboard-dark-1440.png",
+    "dashboard-dark-390.png",
+    "dashboard-light-1440.png",
+    "dashboard-light-390.png",
+    "feed-dark-1440.png",
+    "feed-dark-390.png",
+    "feed-light-1440.png",
+    "feed-light-390.png",
+    "visualizador-dark-1440.png",
+    "visualizador-dark-390.png",
+    "visualizador-light-1440.png",
+    "visualizador-light-390.png"
+  ],
+  "falhas": []
+}

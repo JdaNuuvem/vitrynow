@@ -16,4 +16,8 @@
 }
 .reel-social__copy { display: flex; align-items: center; gap: 6px; }
 .reel-social__copy label { display: grid; gap: 6px; min-width: 0; }
-.reel-social__copy input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; }
+.reel-social__copy input {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 4px;
+  color: black; background: white; border: 1px solid white; border-radius: 4px; font: inherit;
+}
+.reel-social__copy input:focus-visible { outline: 2px solid white; outline-offset: 2px; }

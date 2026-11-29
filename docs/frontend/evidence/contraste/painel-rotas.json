@@ -1,0 +1,114 @@
+[
+  {
+    "theme": "light",
+    "route": "pedidos",
+    "pageErrors": [],
+    "evaluated": 28,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "light",
+    "route": "pedidos/novo",
+    "pageErrors": [],
+    "evaluated": 40,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "light",
+    "route": "pedidos/historico",
+    "pageErrors": [],
+    "evaluated": 17,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "light",
+    "route": "catalogo",
+    "pageErrors": [],
+    "evaluated": 59,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "light",
+    "route": "caixa",
+    "pageErrors": [],
+    "evaluated": 15,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "light",
+    "route": "mesas",
+    "pageErrors": [],
+    "evaluated": 16,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "light",
+    "route": "reels",
+    "pageErrors": [],
+    "evaluated": 38,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "pedidos",
+    "pageErrors": [],
+    "evaluated": 28,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "pedidos/novo",
+    "pageErrors": [],
+    "evaluated": 40,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "pedidos/historico",
+    "pageErrors": [],
+    "evaluated": 17,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "catalogo",
+    "pageErrors": [],
+    "evaluated": 59,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "caixa",
+    "pageErrors": [],
+    "evaluated": 15,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "mesas",
+    "pageErrors": [],
+    "evaluated": 16,
+    "failures": [],
+    "manual": []
+  },
+  {
+    "theme": "dark",
+    "route": "reels",
+    "pageErrors": [],
+    "evaluated": 38,
+    "failures": [],
+    "manual": []
+  }
+]

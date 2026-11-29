@@ -8,11 +8,11 @@
 .reel-media__controls { display: flex; gap: 6px; }
 .reel-control {
   display: inline-grid; place-items: center; flex: none;
-  min-width: 44px; min-height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / .38);
-  color: white; background: rgb(0 0 0 / .66); border-radius: 50%; cursor: pointer;
+  min-width: 44px; min-height: 44px; padding: 0; border: 1px solid rgb(255 255 255 / .65);
+  color: white; background: rgb(0 0 0 / .86); border-radius: 50%; cursor: pointer;
 }
-.reel-control:focus-visible { outline: 3px solid white; outline-offset: 2px; }
-.reel-control:disabled { opacity: .45; cursor: default; }
+.loja .reel-control:focus-visible { outline: 3px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px black; }
+.reel-control:is(:disabled, [aria-disabled="true"]) { color: silver; border-style: dashed; cursor: default; }
 .reel-media__notice { background: rgb(0 0 0 / .76); color: white; padding: 5px 10px; border-radius: 6px; }
 
 @media (prefers-reduced-motion: no-preference) {

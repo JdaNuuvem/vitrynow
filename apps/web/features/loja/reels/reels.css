@@ -45,8 +45,12 @@
 .reels-viewer__page { position: relative; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
 .reels-viewer__header {
   position: absolute; z-index: 4; inset: 0 0 auto; display: flex; gap: 10px; align-items: center; pointer-events: none;
-  padding: max(12px, env(safe-area-inset-top)) 16px 26px;
-  background: linear-gradient(to bottom, rgb(0 0 0 / .84), rgb(0 0 0 / .66) 62%, transparent);
+  padding: max(12px, env(safe-area-inset-top)) 16px 6px;
+  background: rgb(0 0 0 / .76);
+}
+.reels-viewer__header::after {
+  content: ""; position: absolute; inset: 100% 0 auto; height: 20px;
+  background: linear-gradient(to bottom, rgb(0 0 0 / .76), transparent);
 }
 .reels-viewer__header button { pointer-events: auto; }
 .reels-viewer__header h2 { margin: 0; color: white; font: 700 1rem/1.2 var(--loja-title); text-shadow: 0 1px 5px black; }
@@ -84,12 +88,11 @@
 .reels-viewer__actions button { pointer-events: auto; }
 .reels-viewer__order {
   display: inline-flex; align-items: center; justify-content: center; flex: 1; min-height: 46px; padding: 8px 16px;
-  border: 0; border-radius: 12px; background: var(--loja-accent); color: var(--loja-accent-on);
+  border: 1px solid white; border-radius: 12px; background: var(--loja-accent); color: var(--loja-accent-on);
   font: inherit; font-weight: 750; cursor: pointer;
 }
 .reels-viewer__order:focus-visible { outline: 3px solid white; outline-offset: 2px; }
 .reels-viewer__order:disabled { color: white; background: rgb(65 65 65); cursor: default; }
-.reels-viewer__actions [aria-disabled="true"] { opacity: .48; cursor: default; }
 .reels-viewer__prev svg { transform: rotate(180deg); }
 .reels-viewer__progress { height: 3px; background: rgb(255 255 255 / .3); border-radius: 3px; overflow: hidden; }
 .reels-viewer__progress span { display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left; background: white; }
@@ -100,8 +103,8 @@
   .reels-viewer__order:active:not(:disabled), .reels-strip__item:active .reels-strip__cover { transform: scale(.985); }
 }
 @keyframes reel-viewer-in {
-  from { opacity: 0; transform: translateY(6px) scale(.99); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(6px) scale(.99); }
+  to { transform: none; }
 }
 
 @media (max-width: 800px) {

@@ -293,6 +293,7 @@
 
 /* Texto HTML e fotografia independente ocupam as duas colunas da campanha do kit. */
 .loja__banner {
+  --loja-banner-surface: color-mix(in srgb, var(--loja-accent-ink) 80%, black);
   position: relative;
   grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
   align-items: stretch;
@@ -302,9 +303,8 @@
   margin: 16px auto 0;
   border: 0;
   border-radius: var(--loja-card-radius);
-  background: var(--loja-accent-ink);
-  background: color-mix(in srgb, var(--loja-accent-ink) 80%, #24251e);
-  color: var(--loja-accent-on);
+  background: var(--loja-banner-surface);
+  color: white;
 }
 .loja__banner-media {
   grid-area: 1 / 2;
@@ -325,6 +325,7 @@
   object-fit: contain;
 }
 .loja__banner-copy {
+  background: var(--loja-banner-surface);
   position: relative;
   grid-area: 1 / 1;
   gap: 9px;
@@ -337,11 +338,12 @@
   min-height: 44px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--loja-accent-on);
-  color: var(--loja-accent-ink);
+  border: 1px solid white;
+  background: white;
+  color: var(--loja-banner-surface);
 }
-.loja__banner-action:hover { background: var(--loja-surface-2); }
-.loja__banner-action:focus-visible { outline: 2px solid var(--loja-accent-on); outline-offset: 3px; }
+.loja__banner-action:hover { background: var(--loja-banner-surface); color: white; }
+.loja__banner-action:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .loja__banner--text-only { grid-template-columns: 1fr; }
 
 @media (max-width: 340px) {

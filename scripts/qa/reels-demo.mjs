@@ -200,8 +200,47 @@ const adminRoutes = new Map([["/auth/me", {
 }], ["/api/notices", {
   notices: []
 }]]);
+// Dados fictícios para percorrer os botões e campos das telas do painel.
+adminRoutes.set("/api/orders", {
+  orders: [{
+    id: "pedido-contraste",
+    code: "0123",
+    type: "BALCAO",
+    status: "PENDENTE",
+    customerName: "Pedido de teste",
+    totalCents: 4290,
+    items: [{ id: "item", quantity: 1, productName: "Tonkotsu ramen" }],
+    payment: null,
+    delivererId: null,
+    allowedTransitions: [{ to: "EM_PREPARO", label: "Iniciar preparo", kind: "ADVANCE", primary: true }],
+  }],
+});
+adminRoutes.set("/api/orders/awaiting-payment", { count: 0, orders: [] });
+adminRoutes.set("/api/orders/history", { rows: [], total: 0, nextCursor: null, period: null, timezone: store.timezone });
+adminRoutes.set("/api/deliverers", { deliverers: [] });
+adminRoutes.set("/api/cashier/sessions", { sessions: [] });
+adminRoutes.set("/api/tables", {
+  tables: [{
+    id: "mesa", label: "Mesa de teste", position: 1, active: true, free: true,
+    pendingOrders: 0, accountOrders: 0, accountCents: 0, qrPath: "/loja/ramenku/m/teste",
+  }],
+  settings: { qrOrderingEnabled: true, qrOrdersNeedApproval: false },
+});
+adminRoutes.set("/api/reports/summary", (params) => {
+  const today = new Date().toISOString();
+  const from = params.get("from") || today;
+  const to = params.get("to") || today;
+  return {
+    from, to, orderCount: 2, revenueCents: 8580, averageTicketCents: 4290, customerCount: 2,
+    openCount: 1, openCents: 4290,
+    byDay: [{ date: to.slice(0, 10), orderCount: 2, revenueCents: 8580 }],
+    byType: { BALCAO: { count: 2, revenueCents: 8580 } },
+    topProducts: [{ productName: "Tonkotsu ramen", quantity: 2, revenueCents: 8580 }],
+    byDeliverer: [],
+  };
+});
 createServer((request, response) => {
-  const pathname = new URL(request.url ?? "/", webOrigin).pathname;
+  const { pathname, searchParams } = new URL(request.url ?? "/", webOrigin);
   const headers = {
     "Access-Control-Allow-Origin": webOrigin,
     "Access-Control-Allow-Credentials": "true",
@@ -220,10 +259,10 @@ createServer((request, response) => {
     }));
     return;
   }
-  if (pathname === "/demo/painel") {
+  if (pathname === "/demo/painel" || pathname === "/demo/dashboard") {
     response.writeHead(303, {
       ...headers,
-      Location: webOrigin + "/dashboard/reels",
+      Location: webOrigin + (pathname === "/demo/dashboard" ? "/dashboard" : "/dashboard/reels"),
       "Set-Cookie": ownerCookie + "; Path=/; HttpOnly; SameSite=Lax"
     }).end();
     return;
@@ -233,7 +272,8 @@ createServer((request, response) => {
   if (adminRoutes.has(pathname)) {
     const demoOwner = request.headers.cookie?.split(/;\s*/).includes(ownerCookie);
     status = demoOwner ? 200 : 401;
-    data = demoOwner ? adminRoutes.get(pathname) : {
+    const entry = adminRoutes.get(pathname);
+    data = demoOwner ? (typeof entry === "function" ? entry(searchParams) : entry) : {
       error: "Abra /demo/painel na API de demonstração."
     };
   }

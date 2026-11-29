@@ -100,7 +100,7 @@
   inset: auto 0 0;
   height: 3px;
   border-radius: 2px 2px 0 0;
-  background: var(--loja-accent);
+  background: var(--loja-accent-active-ink);
   transform: scaleX(0);
   transform-origin: left;
 }
@@ -126,8 +126,8 @@
   background: transparent;
   color: var(--loja-ink);
 }
-.reels-menu__pager button:disabled { opacity: .35; }
-.reels-menu__pager button:enabled:hover, .reels-menu__list-btn:hover, .reels-menu__more:hover { color: var(--loja-accent-active-ink); background: var(--loja-surface-2); }
+.reels-menu__pager button:disabled { color: var(--loja-muted); }
+.reels-menu__pager button:enabled:hover, .reels-menu__list-btn:hover, .reels-menu__more:hover { color: var(--loja-ink); background: var(--loja-surface-2); }
 .reels-menu__scroller {
   position: relative;
   min-height: 0;
@@ -196,13 +196,14 @@
   .reels-menu :is(.reels-menu__add, .reels-menu__more, .reels-menu__pager button, .reels-menu__list-btn):enabled:active { transform: scale(.97); }
 }
 @keyframes reel-menu-photo { from { transform: scale(1); } to { transform: scale(1.045) translateY(-.6%); } }
-@keyframes reel-menu-info { from { opacity: .6; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes reel-menu-added { from { opacity: .55; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@keyframes reel-menu-info { from { transform: translateY(8px); } to { transform: none; } }
+@keyframes reel-menu-added { from { transform: translateY(3px); } to { transform: none; } }
 .reels-menu__placeholder span {
   display: grid;
   place-items: center;
   width: min(62%, 220px);
   aspect-ratio: 1;
+  background: color-mix(in srgb, var(--loja-accent) 28%, black);
   border: 1px solid rgb(255 255 255 / .48);
   border-radius: 50%;
   box-shadow: 0 0 0 8px rgb(255 255 255 / .06), 0 0 0 10px rgb(255 255 255 / .13), inset 0 0 0 13px rgb(255 255 255 / .08);
@@ -258,7 +259,7 @@
   width: 100%;
   min-height: 46px;
   padding: 8px 16px;
-  border: 0;
+  border: 1px solid var(--loja-accent-active-ink);
   border-radius: var(--ds-radius-md);
   background: var(--loja-accent);
   color: var(--loja-accent-on);
@@ -266,7 +267,7 @@
   font-weight: 750;
 }
 .reels-menu__add svg { width: 17px; height: 17px; }
-.reels-menu__add:focus-visible { outline-color: var(--loja-accent-on); }
+.reels-menu .reels-menu__add:focus-visible { outline-color: var(--loja-accent-on); outline-offset: -5px; }
 .reels-menu__add:disabled { background: var(--loja-surface-2); color: var(--loja-muted); }
 .reels-menu__empty { align-self: center; padding: 24px; text-align: center; }
 .reels-menu-return {

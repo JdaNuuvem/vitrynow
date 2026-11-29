@@ -29,8 +29,7 @@
 .inicio__store, .inicio__heading time span { color: var(--inicio-muted); font-size: 14px; line-height: 20px; }
 .inicio__store { overflow-wrap: anywhere; margin-top: 4px !important; }
 .inicio__heading time { display: inline-flex; align-items: center; flex-shrink: 0; gap: 7px; padding: 8px 10px; border: 1px solid var(--inicio-line); border-radius: 8px; background: var(--surface); color: var(--inicio-muted); }
-.inicio .inicio-primary { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; border-radius: 8px; background: var(--brand-guava); color: var(--brand-plum); font-size: 15px; line-height: 20px; font-weight: 700; }
-.inicio .inicio-primary:hover { background: color-mix(in srgb, var(--brand-guava) 82%, var(--brand-ivory)); }
+.inicio .inicio-primary { gap: 7px; border-radius: 8px; font-size: 15px; line-height: 20px; font-weight: 700; }
 .inicio-primary span { font-size: 23px; font-weight: 400; line-height: 1; }
 .inicio__main, .inicio-operations { align-self: start; display: grid; gap: 16px; min-width: 0; }
 .inicio__stats, .inicio__queues, .inicio__secondary { display: grid; gap: 16px; }
