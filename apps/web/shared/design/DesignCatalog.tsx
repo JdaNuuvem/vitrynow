@@ -34,7 +34,7 @@ export function DesignCatalog() {
         <Link href="/"><VitryBrand /></Link>
         <ThemeControls />
       </header>
-      <PageHeading title="Design system VitryNow" description="Componentes, temas e estados usados no produto."
+      <PageHeading title="Design system Vitry" description="Componentes, temas e estados usados no produto."
         actions={<Link href="/dev/campanha" className="ds-button ds-button--secondary">Prévia de campanhas</Link>} />
       <Tabs label="Design system" items={sections} selected={selected} onSelect={setSelected}>
         {selected === "fundacao" && (

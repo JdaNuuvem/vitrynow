@@ -10,6 +10,22 @@
   font-display: swap;
 }
 @font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../features/loja/fonts/plus-jakarta-sans-latin-700-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../features/loja/fonts/plus-jakarta-sans-latin-800-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Urbanist";
   src: url("/fonts/urbanist-variable.woff") format("woff");
   font-style: normal;

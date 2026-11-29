@@ -1,0 +1,21 @@
+{
+  "results": [
+    "Desktop 1440×900: vídeo H.264 ativo único, pausa, retomada, mudo/som, esgotado, navegação por categoria, detalhe, carrinho, lista clássica, busca e visualizador secundário.",
+    "Celular 390×844: gesto tátil simulando dedo arrastado na vertical mudou para Miso ramen. O vídeo anterior parou, a compra usou o carrinho da loja e a camada do carrinho suspendeu o vídeo.",
+    "320×568: compra cabe no viewport. Movimento reduzido deixa o vídeo parado em 0 até a reprodução manual.",
+    "Menu completo do painel no celular abre Todas as páginas. A busca por video localiza Reels, o toque fecha o menu e deixa a página certa visível.",
+    "Painel com sessão fictícia OWNER: buscou um prato, conferiu o vídeo e fechou a prévia com Escape.",
+    "Carga parcial e falha controladas: foto e CTA seguem disponíveis durante a consulta e com o MP4 ausente. A busca sem resultado recupera a listagem e a API da fixture exige sessão de demonstração para o painel."
+  ],
+  "screenshots": [
+    "desktop.png",
+    "visualizador.png",
+    "celular.png",
+    "carrinho.png",
+    "compacto.png",
+    "painel.png",
+    "menu-completo-celular.png"
+  ],
+  "pageErrors": [],
+  "requestFailures": []
+}

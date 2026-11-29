@@ -71,15 +71,42 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     [menu],
   );
   const cart = useCart(productsById);
-  // REELS (cardápio estilo Reels): abre POR CIMA do cardápio; "Pedir" abre o produto aqui mesmo (o carrinho é este). ?reels=1 abre direto.
-  const reels = useReels(slug, menu?.store.hasReels === true);
+  const [entryLink, setEntryLink] = useState<{ productId: string | null } | null>(null);
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const productId = query.get("reel");
+    setEntryLink(productId || query.get("reels") === "1" ? { productId } : null);
+  }, [slug]);
+  const sharedProductId = entryLink?.productId;
+  // Um link recém-compartilhado pode chegar antes de o cardápio em cache sinalizar o primeiro vídeo.
+  const { reels: publishedReels, ready: reelsReady } = useReels(slug,
+    menu?.store.hasReels === true || Boolean(sharedProductId && productsById.has(sharedProductId)));
+  const reels = useMemo(() => publishedReels.flatMap((reel) => {
+    const product = productsById.get(reel.product.id);
+    if (!product) return [];
+    const soldOut = Boolean(product.soldOut || product.unavailableByOptions || reel.product.soldOut);
+    return [{ ...reel, fromPriceCents: product.fromPriceCents, product: { ...reel.product, soldOut } }];
+  }), [publishedReels, productsById]);
   const [reelsAt, setReelsAt] = useState<number | null>(null);
   // MODELO REELS: a loja escolheu o cardápio em feed; o cliente pode trocar para a lista nesta visita
   const [forceList, setForceList] = useState(false);
   const reelsIndex = useRef(0);
+  const openedReelsFor = useRef<string | null>(null);
   useEffect(() => {
-    if (reels.length && new URLSearchParams(window.location.search).get("reels") === "1") setReelsAt(0);
-  }, [reels.length]);
+    if (!menu || !entryLink || openedReelsFor.current === slug) return;
+    if (sharedProductId) {
+      const product = productsById.get(sharedProductId);
+      if (product && !reelsReady) return;
+      openedReelsFor.current = slug;
+      const index = reels.findIndex((reel) => reel.product.id === sharedProductId);
+      if (index >= 0) setReelsAt(index);
+      else if (product) openProduct(product);
+      else setForceList(true);
+    } else if (reels.length) {
+      openedReelsFor.current = slug;
+      setReelsAt(0);
+    }
+  }, [entryLink, menu, productsById, reels, reelsReady, sharedProductId, slug]);
   const unavailableInCart = cart.cart.some((line) => cartLineMustBeReviewed(line, productsById.get(line.productId)));
 
   useEffect(() => {
@@ -290,8 +317,12 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     return (
       <main className="loja__page">
         {tab === "itens" && store.menuLayout === "REELS" && !forceList ? (
-          <ReelsMenu storeName={store.name} logoUrl={store.logoUrl} categories={visibleCategories} reels={reels} quantityByProduct={cart.quantityByProduct}
-            closed={closed} onAdd={quickAdd} onOpen={(product) => openProduct(product)} onShowList={() => setForceList(true)}
+          <ReelsMenu storeSlug={slug} storeName={store.name} logoUrl={store.logoUrl} categories={visibleCategories} reels={reels} quantityByProduct={cart.quantityByProduct}
+            closed={closed} covered={cartOpen || checkoutOpen || reelsAt !== null} onAdd={quickAdd} onOpen={(product) => openProduct(product)}
+            onShowList={() => {
+              setForceList(true);
+              requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu-return")?.focus());
+            }}
             startIndex={reelsIndex.current} onIndexChange={(i) => { reelsIndex.current = i; }} />
         ) : tab === "pedidos" ? (
           <div className="loja__column">
@@ -299,6 +330,12 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
           </div>
         ) : (
           <>
+            {tab === "itens" && store.menuLayout === "REELS" && forceList && (
+              <button type="button" className="reels-menu-return" onClick={() => {
+                setForceList(false);
+                requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu__list-btn")?.focus());
+              }}>Ver em Reels</button>
+            )}
             <StickyBar visible={identityGone} identity={identity} onOpenSearch={openSearch} />
             <div className={tab === "itens" && banner && store.coverImageUrl ? "loja__intro--campaign" : undefined}>
               <StoreHeader
@@ -456,6 +493,16 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
           />
         )}
 
+        {reelsAt !== null && reels.length > 0 && (
+          <ReelsViewer storeSlug={slug} reels={reels} startIndex={reelsAt} closed={closed} onClose={() => setReelsAt(null)}
+            onOrder={(productId) => {
+              const product = productsById.get(productId);
+              if (closed || !product || product.soldOut || product.unavailableByOptions) return;
+              setReelsAt(null);
+              openProduct(product);
+            }} />
+        )}
+
         {checkoutOpen && (
           <CheckoutDrawer
             store={store}
@@ -481,10 +528,6 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
         Ir para o cardápio
       </a>
       {renderScreen()}
-      {reelsAt !== null && reels.length > 0 ? (
-        <ReelsViewer reels={reels} startIndex={reelsAt} closed={false} onClose={() => setReelsAt(null)}
-          onOrder={(productId) => { setReelsAt(null); const product = productsById.get(productId); if (product) openProduct(product); }} />
-      ) : null}
     </div>
   );
 }

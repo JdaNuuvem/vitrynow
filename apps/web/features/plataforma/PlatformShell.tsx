@@ -75,7 +75,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
     <div className="panel-root platform-layout">
       <header className="platform-topbar">
         <div className="platform-topbar__inner">
-          <Link className="platform-brand" href="/plataforma" aria-label="VitryNow Plataforma"><VitryBrand /><span>Plataforma</span></Link>
+          <Link className="platform-brand" href="/plataforma" aria-label="Vitry Plataforma"><VitryBrand /><span>Plataforma</span></Link>
           <div className="platform-account">
             <ThemeControls compact />
             <div className="platform-account__name"><strong>{session.role === "ADMIN" ? "Administrador" : "Suporte"}</strong><small>{session.email}</small></div>

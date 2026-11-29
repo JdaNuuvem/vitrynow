@@ -51,7 +51,7 @@ async function checked(response, status = 200) {
   return response.json();
 }
 
-async function ready(page, path, heading, control = "main :is(input, select, button, a[href]), .shell-topbar .shell-account") {
+async function ready(page, path, heading, control = "main :is(input, select, button, a[href]), [aria-controls='shell-sidebar']") {
   const res = await page.goto(`${web}${path}`, { waitUntil: "domcontentloaded", timeout: 90000 });
   assert.equal(res?.status(), 200, path);
   await page.getByRole("main").getByRole("heading", { level: 1, name: heading, exact: true }).waitFor();
@@ -174,7 +174,7 @@ async function cashier(page) {
 }
 
 async function developmentTools(page) {
-  await ready(page, "/dev/design-system", "Design system VitryNow", 'select[aria-label="Tema de cores"]');
+  await ready(page, "/dev/design-system", "Design system Vitry", 'select[aria-label="Tema de cores"]');
   const theme = page.getByRole("combobox", { name: "Tema de cores" }).first();
   await theme.selectOption("dark");
   await page.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
@@ -284,13 +284,22 @@ try {
   }
   await ready(owner, "/dashboard", "Visão geral");
   await owner.screenshot({ path: join(output, "01-crm-claro.png") });
-  await owner.getByRole("button", { name: "Abrir menu completo do painel" }).click();
+  const desktopMenu = owner.getByRole("button", { name: "Todas as páginas", exact: true });
+  await desktopMenu.click();
+  const directory = owner.getByRole("dialog", { name: "Todas as páginas" });
+  await directory.getByRole("link", { name: "Pedidos agendados" }).waitFor();
   await owner.getByRole("combobox", { name: "Tema de cores" }).first().selectOption("dark");
   await owner.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
-  await owner.getByRole("button", { name: "Fechar menu", exact: true }).click();
+  await directory.getByRole("button", { name: "Fechar menu", exact: true }).click();
+  await owner.locator(".shell-pages-trigger:focus").waitFor();
   await owner.screenshot({ path: join(output, "03-crm-escuro.png") });
   await owner.setViewportSize({ width: 390, height: 844 });
   await owner.screenshot({ path: join(output, "07-crm-mobile.png"), fullPage: true });
+  await owner.getByRole("button", { name: "Menu completo", exact: true }).click();
+  await directory.getByRole("searchbox", { name: "Buscar página" }).fill("agendados");
+  await directory.getByRole("link", { name: "Pedidos agendados" }).click();
+  await owner.getByRole("heading", { name: "Pedidos agendados", level: 1 }).waitFor();
+  assert.equal(new URL(owner.url()).pathname, "/dashboard/pedidos/agendados");
   const customer = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
   await ready(customer, "/loja/ramenku", "Ramenku");
   await customer.evaluate(() => document.fonts.ready);

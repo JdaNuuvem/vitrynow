@@ -1,3 +1,10 @@
+/* Cores do logotipo. As superfícies e os textos abaixo respondem ao tema. */
+html {
+  --brand-plum: #371d31;
+  --brand-ivory: #fff4df;
+  --brand-guava: #ef716a;
+}
+
 :root {
   /* CAMADAS (z-index): escala única do app; use sempre estes tokens (guarda: shared/design/layers.test.ts).
      Valores pequenos (1–20) só para empilhar dentro de um componente. */
@@ -10,18 +17,18 @@
   --z-fullscreen: 80;  /* visualizador de vídeos em tela cheia */
   --z-modal: 100;      /* modal genérico (ui-modal): sempre por cima de tudo */
   color-scheme: light;
-  --panel-canvas: #f5f3ed;
+  --panel-canvas: color-mix(in srgb, var(--brand-ivory) 42%, white);
   --surface: #fff;
-  --surface-soft: #efefe8;
-  --line: #dedfd5;
-  --line-strong: #858d80;
-  --ink: #222b24;
-  --ink-soft: #596359;
-  --color-primary: #a13d27;
-  --on-primary: #fff;
-  --color-primary-ten: #faeee7;
-  --color-primary-twenty-five: #ebc9bb;
-  --color-primary-fifty: #d3917b;
+  --surface-soft: #f6f0ea;
+  --line: #e4d9d6;
+  --line-strong: #99858e;
+  --ink: var(--brand-plum);
+  --ink-soft: #6c5965;
+  --color-primary: #893e4c;
+  --on-primary: white;
+  --color-primary-ten: #f9ece9;
+  --color-primary-twenty-five: #ebc7c4;
+  --color-primary-fifty: #bd777b;
   --ok: #1f704e;
   --ok-bg: #e5f3e9;
   --warn: #864607;
@@ -35,7 +42,7 @@
   --info-bg: #ebf3ff;
   --on-info: #fff;
   --ds-font-body: "Open Sans", "Segoe UI", system-ui, sans-serif;
-  --ds-font-display: "Urbanist", "Open Sans", system-ui, sans-serif;
+  --ds-font-display: "Plus Jakarta Sans", "Open Sans", system-ui, sans-serif;
   --ds-text-xs: .75rem;
   --ds-text-sm: .875rem;
   --ds-text-base: 1rem;
@@ -56,26 +63,26 @@
   --ds-control: 44px;
   --ds-page-width: 1536px;
   --ds-page-gutter: clamp(16px, 2.2vw, 32px);
-  --ds-scrim: rgb(23 29 23 / 48%);
-  --shadow-float: 0 12px 34px rgb(29 37 29 / 14%);
+  --ds-scrim: color-mix(in srgb, var(--brand-plum) 50%, transparent);
+  --shadow-float: 0 12px 34px color-mix(in srgb, var(--brand-plum) 14%, transparent);
   --transition: 160ms;
   --ease-smooth-out: cubic-bezier(.22, 1, .36, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --panel-canvas: #171c18;
-  --surface: #222922;
-  --surface-soft: #2a332b;
-  --line: #3c483d;
-  --line-strong: #788978;
-  --ink: #f3f5ee;
-  --ink-soft: #bdc9bd;
-  --color-primary: #faa68d;
-  --on-primary: #281a15;
-  --color-primary-ten: #3c2b24;
-  --color-primary-twenty-five: #624032;
-  --color-primary-fifty: #a86b58;
+  --panel-canvas: #201820;
+  --surface: #2a2028;
+  --surface-soft: #352a33;
+  --line: #50404b;
+  --line-strong: #9b8392;
+  --ink: var(--brand-ivory);
+  --ink-soft: #cbb9c2;
+  --color-primary: #ffa39b;
+  --on-primary: var(--brand-plum);
+  --color-primary-ten: #432e38;
+  --color-primary-twenty-five: #66434f;
+  --color-primary-fifty: #ab717b;
   --ok: #8ed8ab;
   --ok-bg: #243d30;
   --warn: #ffca86;

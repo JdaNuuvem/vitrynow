@@ -1,51 +1,116 @@
-/* REELS no cardápio. Sobre o vídeo o texto é sempre claro com sombra (o vídeo é escuro ou claro, não dá para usar o tema). */
-/* faixa "Veja em vídeo": na mesma coluna do cardápio (no computador, alinhada com a capa) */
-.reels-strip { box-sizing: border-box; max-width: var(--loja-col); margin-inline: auto; padding: 12px var(--loja-gutter, 16px) 4px; }
-.reels-strip__title { margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
-.reels-strip__list { list-style: none; margin: 0; padding: 0 0 6px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; }
+.reels-strip {
+  box-sizing: border-box; max-width: var(--loja-col); margin-inline: auto;
+  padding: 16px var(--loja-gutter, 16px) 8px;
+}
+.reels-strip__title {
+  margin: 0 0 10px; color: var(--loja-ink);
+  font: 800 1.125rem/1.25 var(--loja-title); letter-spacing: -.035em;
+}
+.reels-strip__list {
+  display: flex; gap: 12px; margin: 0; padding: 4px 4px 8px; list-style: none;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+}
 .reels-strip__item {
-  display: grid; gap: 4px; width: 92px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; scroll-snap-align: start; text-align: center;
+  display: grid; gap: 6px; width: 96px; padding: 0; border: 0; background: none;
+  color: var(--loja-ink); cursor: pointer; scroll-snap-align: start; text-align: left;
 }
-.reels-strip__item img {
-  width: 92px; height: 140px; object-fit: cover; border-radius: 14px; outline: 2px solid var(--loja-accent, currentColor); outline-offset: 2px; background: var(--loja-surface-2, transparent);
+.reels-strip__cover {
+  position: relative; width: 100%; aspect-ratio: 3 / 4; display: block; overflow: hidden;
+  border-radius: 12px; background: var(--loja-surface-2);
 }
-.reels-strip__item span { font-size: .75rem; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.reels-strip__play {
+  display: grid; place-items: center; position: absolute; bottom: 7px; left: 7px;
+  width: 28px; height: 28px; color: white; background: rgb(0 0 0 / .68); border-radius: 50%;
+}
+.reels-strip__name {
+  font-size: .8125rem; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.reels-strip__item:focus-visible { outline: 2px solid var(--loja-accent-active-ink); outline-offset: 2px; border-radius: 12px; }
 
-.reels-viewer { position: fixed; inset: 0; z-index: var(--z-fullscreen); background: black; }
-.reels-viewer__scroller { height: 100dvh; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.reels-dialog .ui-modal { padding: 16px; z-index: var(--z-fullscreen); }
+.reels-dialog .ui-modal__scrim { background: rgb(0 0 0 / .86); }
+.reels-dialog .ui-modal__panel {
+  max-width: min(100%, calc((100dvh - 32px) * .67)); max-height: 100%;
+  border-radius: 20px; background: black; color: white;
+}
+.reels-viewer {
+  position: relative; isolation: isolate; height: min(860px, calc(100dvh - 32px)); overflow: hidden;
+  --reel-controls-top: calc(max(12px, env(safe-area-inset-top)) + 55px);
+}
+.reels-viewer__scroller {
+  height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior-y: contain; scrollbar-width: none;
+}
 .reels-viewer__scroller::-webkit-scrollbar { display: none; }
-.reels-viewer__page { height: 100dvh; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; }
-.reels-viewer__close, .reels-slide__sound {
-  position: absolute; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .45); color: white; font-size: 1.1rem; cursor: pointer;
+.reels-viewer__page { position: relative; height: 100%; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
+.reels-viewer__header {
+  position: absolute; z-index: 4; inset: 0 0 auto; display: flex; gap: 10px; align-items: center; pointer-events: none;
+  padding: max(12px, env(safe-area-inset-top)) 16px 26px;
+  background: linear-gradient(to bottom, rgb(0 0 0 / .84), rgb(0 0 0 / .66) 62%, transparent);
 }
-.reels-viewer__close { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; z-index: 3; }
-.reels-slide { position: relative; height: 100dvh; width: min(100vw, calc(100dvh * 9 / 16)); }
-.reels-slide__video { width: 100%; height: 100%; object-fit: cover; display: block; background: black; }
-.reels-slide__sound { top: max(12px, env(safe-area-inset-top)); right: 12px; }
-.reels-slide__info {
-  position: absolute; inset-inline: 0; bottom: 0; padding: 48px 16px max(20px, env(safe-area-inset-bottom));
-  color: white; text-shadow: 0 1px 3px rgba(0, 0, 0, .6); background: linear-gradient(transparent, rgba(0, 0, 0, .75));
+.reels-viewer__header button { pointer-events: auto; }
+.reels-viewer__header h2 { margin: 0; color: white; font: 700 1rem/1.2 var(--loja-title); text-shadow: 0 1px 5px black; }
+.reels-viewer__count {
+  margin-inline-start: auto; padding: 4px 10px; border-radius: 30px; color: white;
+  background: rgb(0 0 0 / .64); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.reels-slide__info h3 { margin: 0 0 4px; font-size: 1.25rem; }
-.reels-slide__info p { margin: 0 0 10px; font-size: .875rem; opacity: .92; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.reels-slide__buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.reels-slide__price { font-size: 1.125rem; font-weight: 700; }
-.reels-slide__price s { font-weight: 400; opacity: .75; font-size: .9rem; }
-.reels-slide__order {
-  min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--loja-accent, white); color: var(--loja-accent-on, black); font: inherit; font-weight: 700; cursor: pointer;
+.reels-viewer__footer {
+  position: absolute; z-index: 3; inset: auto 0 0; display: grid; gap: 10px;
+  max-height: 47%; padding: 6px 20px max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, rgb(0 0 0 / .80), rgb(0 0 0 / .96));
+  color: white; pointer-events: none;
 }
-.reels-slide__order:disabled { opacity: .6; cursor: default; }
+.reels-viewer__footer::before {
+  content: ""; position: absolute; inset: auto 0 100%; height: 42px;
+  background: linear-gradient(to bottom, transparent, rgb(0 0 0 / .80));
+}
+.reels-viewer__summary { position: relative; min-height: 0; padding-inline-end: 56px; }
+.reels-viewer__social { position: absolute; inset-inline-end: 0; bottom: 0; }
+.reels-viewer__info { min-height: 0; max-height: 100%; overflow: hidden; }
+.reels-viewer__title { display: flex; align-items: baseline; gap: 8px; }
+.reels-viewer__title h3 { min-width: 0; }
+.reels-viewer__info h3 {
+  margin: 0; color: white; overflow-wrap: anywhere;
+  font: 800 clamp(1.4rem, 4vw, 2rem)/1.08 var(--loja-title); letter-spacing: -.045em;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.reels-viewer__info p {
+  margin: 4px 0 0; color: white; font-size: .875rem; line-height: 1.35; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.reels-viewer__price { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; font-size: 1.04rem; font-variant-numeric: tabular-nums; }
+.reels-viewer__price s { font-size: .8125rem; color: rgb(255 255 255 / .82); font-weight: 500; }
+.reels-viewer__actions { display: flex; align-items: center; gap: 8px; }
+.reels-viewer__actions button { pointer-events: auto; }
+.reels-viewer__order {
+  display: inline-flex; align-items: center; justify-content: center; flex: 1; min-height: 46px; padding: 8px 16px;
+  border: 0; border-radius: 12px; background: var(--loja-accent); color: var(--loja-accent-on);
+  font: inherit; font-weight: 750; cursor: pointer;
+}
+.reels-viewer__order:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.reels-viewer__order:disabled { color: white; background: rgb(65 65 65); cursor: default; }
+.reels-viewer__actions [aria-disabled="true"] { opacity: .48; cursor: default; }
+.reels-viewer__prev svg { transform: rotate(180deg); }
+.reels-viewer__progress { height: 3px; background: rgb(255 255 255 / .3); border-radius: 3px; overflow: hidden; }
+.reels-viewer__progress span { display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left; background: white; }
 
-/* melhorias do feed: progresso, "toque para ouvir" e dica de deslizar */
-.reels-slide__progress { position: absolute; z-index: 2; inset: 0 0 auto 0; height: 3px; background: rgba(255, 255, 255, .25); }
-.reels-slide__progress span { display: block; height: 100%; background: white; transform-origin: left; transition: transform .25s linear; }
-.reels-slide__tap {
-  position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%); min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
-  background: rgba(0, 0, 0, .5); color: white; font: inherit; font-size: .875rem; cursor: pointer;
+@media (prefers-reduced-motion: no-preference) {
+  .reels-dialog .ui-modal__panel { animation: reel-viewer-in var(--loja-dur-2) var(--loja-ease-out) both; }
+  .reels-viewer__order, .reels-strip__cover { transition: transform var(--loja-dur-1) var(--loja-ease-out); }
+  .reels-viewer__order:active:not(:disabled), .reels-strip__item:active .reels-strip__cover { transform: scale(.985); }
 }
-.reels-slide__hint {
-  position: absolute; z-index: 2; left: 50%; bottom: 170px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px;
-  background: rgba(0, 0, 0, .55); color: white; font-size: .8125rem; white-space: nowrap; animation: reels-hint-bob 1.6s ease-in-out infinite;
+@keyframes reel-viewer-in {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes reels-hint-bob { 50% { transform: translate(-50%, -6px); } }
-@media (prefers-reduced-motion: reduce) { .reels-slide__hint { animation: none; } .reels-slide__progress span { transition: none; } }
+
+@media (max-width: 800px) {
+  .reels-dialog .ui-modal { padding: 0; }
+  .reels-dialog .ui-modal__panel { width: 100% !important; max-width: 100%; max-height: none; border-radius: 0; }
+  .reels-viewer { height: 100dvh; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .reels-dialog .ui-modal__panel { max-width: 100%; }
+  .reels-viewer__footer { max-height: 60%; gap: 5px; }
+  .reels-viewer__info p { -webkit-line-clamp: 1; }
+}

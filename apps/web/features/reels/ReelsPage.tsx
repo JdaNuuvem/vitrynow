@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReelView } from "@meucardapio/shared-types";
-import type { Category } from "@/core/domain/catalog";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
-import { usePanelServices } from "@/core/services/PanelServices";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
+import { useStore, useStoreActions, useStoreCatalog } from "@/features/shell/StoreProvider";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 import { Button, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
 import { formatCents } from "@/shared/format/money";
+import { Icon } from "@/shared/icons/Icon";
+import { Modal } from "@/shared/ui/Modal";
 import "./reels-panel.css";
 
 // REELS (tela nova do painel): um vídeo vertical de até 30 s por produto. Envia → prepara (1–2 min) → o dono confere → publica.
@@ -22,9 +24,9 @@ const POLL_MS = 8000;
 
 const STATUS: Record<ReelView["status"], { tone: "neutral" | "success" | "warning" | "danger" | "info"; label: string }> = {
   PROCESSING: { tone: "info", label: "Preparando…" },
-  READY: { tone: "warning", label: "Pronto (não publicado)" },
+  READY: { tone: "warning", label: "Pronto para publicar" },
   PUBLISHED: { tone: "success", label: "No cardápio" },
-  FAILED: { tone: "danger", label: "Não deu certo" },
+  FAILED: { tone: "danger", label: "Falha no preparo" },
 };
 
 type Row = { id: string; name: string; category: string; priceCents: number; imageUrl: string | null; reel: ReelView | null };
@@ -33,32 +35,42 @@ export function ReelsPage() {
   const router = useRouter();
   const role = useCurrentRole();
   const owner = role === "OWNER";
-  const { catalog } = usePanelServices();
-  const [categories, setCategories] = useState<Category[] | null>(null);
+  const store = useStore();
+  const { categories, error: catalogError } = useStoreCatalog();
+  const { refreshCatalog } = useStoreActions();
+  const reducedMotion = useReducedMotion();
   const [reels, setReels] = useState<ReelView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [readError, setReadError] = useState<string | null>(null);
   const [locked, setLocked] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const pending = useRef(new Set<string>());
+  const [busy, setBusy] = useState<ReadonlySet<string>>(pending.current);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("all");
   const [preview, setPreview] = useState<Row | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [uploadFor, setUploadFor] = useState<string | null>(null);
+  const uploadFor = useRef<string | null>(null);
+  const lastRead = useRef(0);
 
   const loadReels = useCallback(async () => {
+    const request = ++lastRead.current;
     const r = await http.get<{ reels: ReelView[] }>("/api/reels");
+    if (request !== lastRead.current) return;
     if (!r.ok) {
       if (r.status === 401) router.push("/login");
       if (r.status === 402 || r.status === 404) setLocked(r.status === 402 ? "plan" : "off");
-      else setError(r.error);
+      else setReadError(r.error);
       return;
     }
+    setReadError(null);
+    setLocked(null);
     setReels(r.data.reels);
   }, [router]);
 
   useEffect(() => {
     void loadReels();
-    void catalog.listCategories().then((r) => (r.ok ? setCategories(r.data.categories) : setError(r.error)));
-  }, [catalog, loadReels]);
+    return () => { ++lastRead.current; };
+  }, [loadReels]);
 
   const processing = reels?.some((r) => r.status === "PROCESSING") ?? false;
   useEffect(() => {
@@ -69,21 +81,29 @@ export function ReelsPage() {
 
   const rows: Row[] = useMemo(() => {
     const byProduct = new Map((reels ?? []).filter((r) => r.productId).map((r) => [r.productId!, r]));
-    const term = search.trim().toLocaleLowerCase("pt-BR");
+    const normalize = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+    const term = normalize(search.trim());
     return (categories ?? []).flatMap((c) =>
       c.products
-        .filter((p) => !term || p.name.toLocaleLowerCase("pt-BR").includes(term))
-        .map((p) => ({ id: p.id, name: p.name, category: c.name, priceCents: p.priceCents, imageUrl: p.imageUrl, reel: byProduct.get(p.id) ?? null })),
+        .filter((p) => normalize(p.name).includes(term))
+        .map((p) => ({ id: p.id, name: p.name, category: c.name, priceCents: p.priceCents, imageUrl: p.imageUrl, reel: byProduct.get(p.id) ?? null }))
+        .filter((row) => filter === "all" || (filter === "empty" ? !row.reel : row.reel?.status === filter)),
     );
-  }, [categories, reels, search]);
+  }, [categories, reels, search, filter]);
 
   async function act(key: string, action: () => Promise<{ ok: boolean; error?: string; status?: number }>) {
-    setBusy(key);
+    if (pending.current.has(key)) return;
+    pending.current.add(key);
+    setBusy(new Set(pending.current));
     setError(null);
-    const r = await action();
-    setBusy(null);
-    if (!r.ok) setError((r as { error: string }).error);
-    await loadReels();
+    try {
+      const r = await action();
+      if (!r.ok) setError(r.error || "Não foi possível atualizar este vídeo.");
+      await loadReels();
+    } finally {
+      pending.current.delete(key);
+      setBusy(new Set(pending.current));
+    }
   }
 
   async function upload(productId: string, file: File) {
@@ -110,19 +130,22 @@ export function ReelsPage() {
 
   const used = (reels ?? []).filter((r) => r.status !== "FAILED");
   const usedMb = used.reduce((s, r) => s + r.bytes, 0) / (1024 * 1024);
+  const published = reels?.some((reel) => reel.status === "PUBLISHED");
 
   return (
     <main className="reels-panel">
       <PageHeading
         title="Reels"
-        description="Vídeos verticais de até 30 segundos, um por prato. Eles aparecem no cardápio em “Veja em vídeo”, como nas redes sociais, com o botão de pedir."
-        actions={<span className="reels-panel__muted">{used.length} de 10 vídeos · {usedMb.toFixed(0)} de 300 MB</span>}
+        description="Envie um vídeo do prato, confira a prévia e publique no cardápio."
+        actions={published && store ? <Link className="ds-button" href={`/loja/${enc(store.slug)}?reels=1`}>Ver vídeos no cardápio <Icon name="chevronRight" size={16} /></Link> : undefined}
       />
       {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}
-      <ul className="reels-panel__tips">
-        <li>Grave em pé (vertical), com boa luz, mostrando o prato de perto. Até 30 segundos, MP4 ou MOV, até 50 MB.</li>
-        <li>Evite rostos de clientes e música de terceiros.</li>
-      </ul>
+      <div className="reels-panel__guide">
+        <div><strong>Vídeos verticais</strong><p>MP4 ou MOV · até 30 segundos · até 50 MB por envio</p>
+          <details><summary>Dicas de gravação</summary><p>Filme o prato de perto, com boa luz. Evite mostrar rostos de clientes e usar músicas de terceiros.</p></details>
+        </div>
+        {reels && <div className="reels-panel__usage"><strong>{used.length} de 10 vídeos</strong><p>{usedMb.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} de 300 MB usados</p></div>}
+      </div>
 
       <input
         ref={fileInput}
@@ -132,27 +155,35 @@ export function ReelsPage() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file && uploadFor) void upload(uploadFor, file);
+          if (file && uploadFor.current) void upload(uploadFor.current, file);
         }}
       />
 
       <Panel title="Seus pratos">
-        <label className="reels-panel__search">Buscar prato
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome do prato" />
-        </label>
+        <div className="reels-panel__filters">
+          <label>Buscar prato<input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome do prato" /></label>
+          <label>Situação<select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="all">Todas</option>
+            <option value="empty">Sem vídeo</option>
+            {Object.entries(STATUS).map(([key, state]) => <option key={key} value={key}>{state.label}</option>)}
+          </select></label>
+        </div>
+        {(readError || catalogError) && <StateMessage tone="danger" title="Falha ao atualizar os pratos" action={<Button onClick={() => { void refreshCatalog(); void loadReels(); }}>Tentar novamente</Button>}>{readError || catalogError}</StateMessage>}
         {!categories || !reels ? (
-          <StateMessage busy title="Carregando…" />
+          !readError && !catalogError && <StateMessage busy title="Carregando…" />
         ) : rows.length === 0 ? (
-          <StateMessage title="Nenhum prato encontrado">Cadastre produtos em <Link href="/dashboard/catalogo">Produtos</Link>.</StateMessage>
+          search || filter !== "all"
+            ? <StateMessage title="Nenhum prato encontrado" action={<Button onClick={() => { setSearch(""); setFilter("all"); }}>Limpar filtros</Button>} />
+            : <StateMessage title="Nenhum prato cadastrado">Cadastre produtos em <Link href="/dashboard/catalogo">Produtos</Link>.</StateMessage>
         ) : (
           <ul className="reels-panel__list">
             {rows.map((row) => {
               const st = row.reel ? STATUS[row.reel.status] : null;
-              const rowBusy = busy === row.id || busy === row.reel?.id;
+              const rowBusy = busy.has(row.id);
               return (
                 <li key={row.id} className="reels-panel__item">
                   <div className="reels-panel__thumb">
-                    {row.reel?.posterUrl ? <img src={row.reel.posterUrl} alt="" /> : row.imageUrl ? <img src={row.imageUrl} alt="" /> : <span aria-hidden="true">🎬</span>}
+                    {row.reel?.posterUrl || row.imageUrl ? <img src={row.reel?.posterUrl || row.imageUrl!} alt="" loading="lazy" /> : <Icon name="products" size={24} />}
                   </div>
                   <div className="reels-panel__info">
                     <strong>{row.name}</strong>
@@ -163,20 +194,20 @@ export function ReelsPage() {
                   <div className="reels-panel__actions">
                     {row.reel?.videoUrl ? <Button onClick={() => setPreview(row)}>Ver vídeo</Button> : null}
                     {owner && row.reel?.status === "READY" ? (
-                      <Button variant="primary" busy={rowBusy} onClick={() => void act(row.reel!.id, () => http.post(`/api/reels/${enc(row.reel!.id)}/publish`, {}))}>Publicar no cardápio</Button>
+                      <Button variant="primary" busy={rowBusy} onClick={() => void act(row.id, () => http.post(`/api/reels/${enc(row.reel!.id)}/publish`, {}))}>Publicar no cardápio</Button>
                     ) : null}
                     {owner && row.reel?.status === "PUBLISHED" ? (
-                      <Button busy={rowBusy} onClick={() => void act(row.reel!.id, () => http.post(`/api/reels/${enc(row.reel!.id)}/unpublish`, {}))}>Tirar do cardápio</Button>
+                      <Button busy={rowBusy} onClick={() => void act(row.id, () => http.post(`/api/reels/${enc(row.reel!.id)}/unpublish`, {}))}>Tirar do cardápio</Button>
                     ) : null}
                     {!row.reel ? (
-                      <Button variant="primary" busy={rowBusy} onClick={() => { setUploadFor(row.id); fileInput.current?.click(); }}>Enviar vídeo</Button>
+                      <Button variant="primary" busy={rowBusy} onClick={() => { uploadFor.current = row.id; fileInput.current?.click(); }}>Enviar vídeo</Button>
                     ) : null}
                     {owner && row.reel && row.reel.status !== "PROCESSING" ? (
                       <Button
                         variant="quiet"
                         busy={rowBusy}
                         onClick={() => {
-                          if (window.confirm(`Remover o vídeo de "${row.name}"? Ele sai do cardápio e o arquivo é apagado.`)) void act(row.reel!.id, () => http.post(`/api/reels/${enc(row.reel!.id)}/remove`, {}));
+                          if (window.confirm(`Remover o vídeo de "${row.name}"? Ele sai do cardápio e o arquivo é apagado.`)) void act(row.id, () => http.post(`/api/reels/${enc(row.reel!.id)}/remove`, {}));
                         }}
                       >
                         {row.reel.status === "FAILED" ? "Remover e enviar outro" : "Remover"}
@@ -191,16 +222,16 @@ export function ReelsPage() {
       </Panel>
 
       {preview?.reel?.videoUrl ? (
-        <div className="reels-panel__overlay" role="dialog" aria-modal="true" aria-label={`Vídeo de ${preview.name}`} onClick={() => setPreview(null)}>
-          <div className="reels-panel__dialog" onClick={(e) => e.stopPropagation()}>
+        <Modal open onClose={() => setPreview(null)} width={420} labelledBy="reels-preview-title" sheetOnMobile fitContent>
+          <div className="reels-panel__dialog">
             <div className="reels-panel__dialog-head">
-              <h2>{preview.name}</h2>
+              <h2 id="reels-preview-title">{preview.name}</h2>
               <Button variant="quiet" onClick={() => setPreview(null)}>Fechar</Button>
             </div>
-            <video className="reels-panel__video" src={preview.reel.videoUrl} poster={preview.reel.posterUrl ?? undefined} controls autoPlay playsInline loop />
+            <video className="reels-panel__video" src={preview.reel.videoUrl} poster={preview.reel.posterUrl ?? undefined} controls autoPlay={!reducedMotion} playsInline />
             <p className="reels-panel__muted">{preview.reel.status === "PUBLISHED" ? "Este vídeo está no cardápio." : "Confira antes de publicar."}</p>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </main>
   );

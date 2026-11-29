@@ -1,6 +1,14 @@
 # VitryNow | entrega de desenvolvimento
 
-Esta entrega reúne o código do CRM, do cardápio público e do back-office, a API, as migrações e o cliente Windows de impressão. Use a pasta `VitryNow` como raiz do monorepo e preserve o `pnpm-lock.yaml` ao integrar as mudanças.
+Esta entrega reúne o código do CRM, do cardápio público e do back-office, a API, as migrações e o cliente Windows de impressão. Use a pasta que contém `pnpm-workspace.yaml` como raiz do monorepo e preserve o `pnpm-lock.yaml` ao integrar as mudanças.
+
+## Conferir o cardápio em Reels
+
+Na demonstração local, dois pratos têm vídeo. No celular, deslize sobre o prato para avançar, toque em uma categoria para saltar até ela ou use **Ver em lista** para abrir o cardápio clássico. O botão **Ver em Reels** volta ao prato anterior. Em **Menu completo → Reels** no painel móvel, o lojista pode localizar um prato e conferir seu vídeo.
+
+A demonstração reproduz os vídeos e permite testar o carrinho com dados fictícios. O roteiro inclui os comandos para iniciar a prévia e repetir os testes de navegador. [Abrir o roteiro local](scripts/qa/reels-demo/README.md)
+
+O componente `ReelRating`, em `apps/web/features/loja/reels/ReelEngagement.tsx`, mostra a nota ilustrativa 4.9 até a integração da avaliação pelo catálogo. O coração usa o goiaba da Vitry e guarda a escolha por loja e prato no navegador. O botão de compartilhar gera `/loja/<slug>?reel=<id-do-produto>` e prioriza o compartilhamento do aparelho, com opção de cópia.
 
 ## Abrir e testar no Windows
 

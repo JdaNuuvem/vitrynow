@@ -8,9 +8,13 @@
   padding: 0;
 }
 
-.panel-root a:not(.ds-button) {
+:where(.panel-root) a:where(:not(.ds-button)) {
   color: inherit;
   text-decoration: none;
+}
+
+.panel-root :where(h1, h2) {
+  font-family: var(--ds-font-display);
 }
 
 .panel-root--dashboard {

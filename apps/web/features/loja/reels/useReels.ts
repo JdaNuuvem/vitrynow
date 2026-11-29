@@ -13,17 +13,23 @@ export type PublicReel = {
 };
 
 export function useReels(slug: string, enabled: boolean) {
-  const [reels, setReels] = useState<PublicReel[]>([]);
+  const [loaded, setLoaded] = useState<{ slug: string; reels: PublicReel[] } | null>(null);
   useEffect(() => {
-    if (!enabled) return; // sem vídeo publicado: nenhuma chamada (o cardápio do servidor basta, ADR-0013)
+    setLoaded(null);
+    if (!enabled) return;
     let alive = true;
     void apiFetch(`/stores/${encodeURIComponent(slug)}/reels`)
       .then((r) => (r.ok ? r.json() : { reels: [] }))
-      .then((data: { reels?: PublicReel[] }) => alive && setReels(Array.isArray(data.reels) ? data.reels : []))
-      .catch(() => undefined); // vídeo é extra: falhou, o cardápio segue igual
+      .then((data: { reels?: PublicReel[] }) => {
+        if (alive) setLoaded({ slug, reels: Array.isArray(data.reels) ? data.reels : [] });
+      })
+      .catch(() => { if (alive) setLoaded({ slug, reels: EMPTY_REELS }); });
     return () => {
       alive = false;
     };
   }, [slug, enabled]);
-  return reels;
+  const result = enabled && loaded?.slug === slug ? loaded : null;
+  return { reels: result?.reels ?? EMPTY_REELS, ready: !enabled || result !== null };
 }
+
+const EMPTY_REELS: PublicReel[] = [];

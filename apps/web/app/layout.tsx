@@ -6,7 +6,7 @@ import "@/shared/design/tokens.css";
 import "@/shared/design/components.css";
 
 export const metadata: Metadata = {
-  title: "VitryNow",
+  title: "Vitry",
   icons: { icon: "/vitry-mark.svg" },
   description: "Plataforma própria de pedidos — painel e cardápio online",
 };

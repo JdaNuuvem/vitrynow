@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { PANEL_ROUTES, type PanelRoute } from "@/core/navigation/panelNavigation";
+import type { PanelRoute } from "@/core/navigation/panelNavigation";
 import { Icon } from "@/shared/icons/Icon";
 import { Modal } from "@/shared/ui/Modal";
 import { buildSearchIndex, searchEntries } from "./searchIndex";
@@ -18,7 +18,7 @@ export function useSearch(): SearchApi {
   return api;
 }
 
-export function SearchProvider({ children, routes = PANEL_ROUTES }: { children: ReactNode; routes?: readonly PanelRoute[] }) {
+export function SearchProvider({ children, routes }: { children: ReactNode; routes: readonly PanelRoute[] }) {
   const router = useRouter();
   const index = useMemo(() => buildSearchIndex(routes), [routes]);
   const id = useId();
