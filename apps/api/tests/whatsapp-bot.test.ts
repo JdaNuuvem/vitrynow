@@ -4,6 +4,7 @@ import { makeApp, registerStore, resetDb } from "./helpers";
 import { orderStatusMessage, welcomeMessage, type NotificationContext } from "../src/modules/whatsapp/whatsappMessages";
 import { storeMenuUrl } from "../src/lib/storeMenuUrl";
 import { evolutionConfig, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "../src/modules/whatsapp/evolution";
+import type { BotStatus } from "../src/modules/whatsapp/bot";
 import { __resetWelcomeSlotsForTests, notifyOrderStatus } from "../src/modules/whatsapp/notifications";
 import { addDoNotContact } from "../src/modules/privacy/doNotContact";
 
@@ -280,6 +281,88 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const response = await app.inject({ method: "POST", url: `/api/orders/${orderId}/transition`, headers: { cookie: cookie! }, payload: { to: "CONFIRMADO" } });
     expect(response.statusCode).toBe(200);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await app.close();
+    await resetDb();
+  });
+
+  it("GET /api/store/whatsapp/bot devolve o retrato de pareamento (PRO + servidor configurado)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    process.env.PUBLIC_API_URL = "https://api.vitrynow.com.br";
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ state: "open" }), { status: 200 }));
+    const response = await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toMatchObject({
+      feature: { available: true },
+      serverConfigured: true,
+      provisionable: true,
+      instanceName: "burgeria-do-ze",
+      pairing: { url: "https://api.vitrynow.com.br/api/whatsapp/webhook", headerName: "x-evolution-token", token: "token-webhook-teste-01" },
+      connection: { state: "open", number: "5521999999999" },
+    });
+    delete process.env.PUBLIC_API_URL;
+    await app.close();
+    await resetDb();
+  });
+
+  it("GET /api/store/whatsapp/bot sinaliza recurso fora do plano (BASICO) e sem número de loja", async () => {
+    const app = makeApp();
+    await app.ready();
+    const { response, cookie } = await registerStore(app, { plan: "BASICO", pix: false });
+    const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
+    if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
+    const result = await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } });
+    expect(result.statusCode).toBe(200);
+    const body = JSON.parse(result.body) as BotStatus;
+    expect(body.feature.available).toBe(false);
+    expect(body.serverConfigured).toBe(true);
+    expect(body.connection.number).toBeNull();
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /api/store/whatsapp/bot/test sem número válido ⇒ 400 (não cai em rede)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    expect((await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "123" } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: {} })).statusCode).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /api/store/whatsapp/bot/test envia a mensagem de teste pela instância da loja (dono + PRO)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ sent: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://evolution.exemplo/evolution/v2/message/sendText/burgeria-do-ze/5521988887777");
+    const sent = JSON.parse(String(init?.body)) as { text: { text: string } };
+    expect(sent.text.text).toBe("Olá! Este é um teste do robô de WhatsApp da Burgueria do Zé. Se você recebeu esta mensagem, o robô está funcionando.");
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /api/store/whatsapp/bot/test com a Evolution desligada ⇒ 503 (sem cair em rede)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    clearEvolutionEnv();
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
+    expect(response.statusCode).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /api/store/whatsapp/bot/test em loja BASICO ⇒ 402 FEATURE_LOCKED (recurso PRO)", async () => {
+    const app = makeApp();
+    await app.ready();
+    const { response, cookie } = await registerStore(app, { plan: "BASICO", pix: false });
+    const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
+    if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
+    const result = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
+    expect(result.statusCode).toBe(402);
+    expect(JSON.parse(result.body)).toMatchObject({ code: "FEATURE_LOCKED", feature: "whatsapp_auto" });
+    expect(fetchMock).not.toHaveBeenCalled();
     await app.close();
     await resetDb();
   });

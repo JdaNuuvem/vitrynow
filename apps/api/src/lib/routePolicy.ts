@@ -69,6 +69,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/store/domains": "blocked", // conectar um domínio seu é configuração (DNS, verificação)
   "POST /api/store/domains/:id/verify": "blocked", // verificação de TXT é configuração
   "DELETE /api/store/domains/:id": "blocked", // remover domínio é configuração
+  "POST /api/store/whatsapp/bot/test": "blocked", // API-41: teste do robô de WhatsApp é ação de configuração (como o teste de impressora)
   "POST /api/users": "blocked",
   "POST /api/users/:id/delete": "blocked",
   // LGPD (API-52a, RN-PV-10): anonimizar é obrigação legal e NÃO pode depender de pagamento: liberada na Consulta e, na Suspensão, só para OWNER.

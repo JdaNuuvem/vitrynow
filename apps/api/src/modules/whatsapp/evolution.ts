@@ -40,6 +40,28 @@ export function webhookTokenMatches(provided: unknown, token: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** Estado da instância na Evolution (para a tela do painel). `null` = sem configuração, instância inexistente ou indisponível. NUNCA lança. */
+export async function getEvolutionConnectionState(instance: string): Promise<"open" | "close" | "connecting" | null> {
+  const cfg = evolutionConfig();
+  if (!cfg) return null;
+  const url =
+    cfg.version === "v1"
+      ? `${cfg.baseUrl}/instance/state/${encodeURIComponent(instance)}`
+      : `${cfg.baseUrl}/evolution/v2/instance/connectionState/${encodeURIComponent(instance)}`;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+    const response = await fetch(url, { headers: { apikey: cfg.apiKey }, signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return null; // instância ainda não criada (404) ou instância indisponível
+    const payload = (await response.json()) as { state?: unknown };
+    const state = typeof payload.state === "string" ? payload.state.toLowerCase() : "";
+    return state === "open" || state === "close" || state === "connecting" ? state : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Envia um texto por instância. NUNCA lança: falha vira log + `{ ok: false }` (o robô nunca atrasa nem
  * derruba o fluxo do pedido). Em modo fake (sem configuração) também não lança — só loga.
