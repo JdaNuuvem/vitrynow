@@ -8,13 +8,27 @@
   padding: 0;
 }
 
-.panel-root a:not(.ds-button) {
+:where(.panel-root) a:where(:not(.ds-button)) {
   color: inherit;
   text-decoration: none;
 }
 
+.panel-root :where(h1, h2) {
+  font-family: var(--ds-font-display);
+}
+
 .panel-root--dashboard {
   font-variant-numeric: tabular-nums;
+}
+
+/* As bordas dos campos precisam se destacar mais que as divisórias dos cartões. */
+.panel-root--dashboard :where(input, select, textarea, .money-input):not(:where(.loja *)) {
+  --line: var(--line-strong);
+}
+
+.panel-root--dashboard :where(input, textarea):not(:where(.loja *))::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
 }
 
 .panel-root--dashboard :where(a, button, input, textarea, select, summary):focus-visible {

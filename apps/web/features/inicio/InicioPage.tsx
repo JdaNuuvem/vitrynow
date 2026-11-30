@@ -69,7 +69,7 @@ export function InicioPage() {
             <Icon name="clock" size={16} /><span>{calendar.format(updatedAt)}</span>
           </time>}
         </header>
-        <Link className="inicio-primary" href="/dashboard/pedidos/novo"><span aria-hidden="true">+</span>Novo pedido</Link>
+        <Link className="ds-button ds-button--primary inicio-primary" href="/dashboard/pedidos/novo"><span aria-hidden="true">+</span>Novo pedido</Link>
         <div className="inicio__main">
           <div className="inicio__stats">
             {monthly && !hasMoney ? (

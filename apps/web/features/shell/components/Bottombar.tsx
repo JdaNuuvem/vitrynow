@@ -19,9 +19,9 @@ export function Bottombar({ onOpenMenu, onNavigate, menuOpen = false }: { onOpen
           {route.label}
         </Link>
       ))}
-      <button type="button" onClick={onOpenMenu} aria-expanded={menuOpen} aria-controls="shell-sidebar">
-        <Icon name="menu" size={22} />
-        Mais
+      <button type="button" onClick={onOpenMenu} aria-expanded={menuOpen} aria-controls="shell-sidebar" aria-haspopup="dialog">
+        <Icon name="grid" size={21} />
+        Menu completo
       </button>
     </nav>
   );

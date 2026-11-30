@@ -1,11 +1,16 @@
 .vitry-brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  color: var(--ink);
-  font: 750 22px/1 "Open Sans", "Segoe UI", sans-serif;
-  letter-spacing: -1.25px;
-  white-space: nowrap;
+  width: 102px;
+  max-width: 100%;
+  flex: none;
+  vertical-align: middle;
 }
-.vitry-brand img { display: block; width: 36px; height: 36px; flex: none; }
-.vitry-brand__suffix { color: var(--color-primary); }
+.vitry-brand img { width: 100%; height: auto; }
+.vitry-brand--compact { width: 36px; height: 36px; }
+.vitry-brand__light { display: block; }
+.vitry-brand__dark { display: none; }
+:root[data-theme="dark"] .vitry-brand__light,
+.vitry-brand--inverse .vitry-brand__light { display: none; }
+:root[data-theme="dark"] .vitry-brand__dark,
+.vitry-brand--inverse .vitry-brand__dark { display: block; }

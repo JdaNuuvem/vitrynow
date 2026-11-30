@@ -30,9 +30,9 @@ export function Sidebar({ open, onClose, triggerRef, routes }: SidebarProps) {
   return (
     <>
       {open && <div className="shell-scrim" aria-hidden="true" onClick={onClose} />}
-      <aside hidden={!open} ref={asideRef} id="shell-sidebar" tabIndex={-1} className="shell-sidebar" aria-label="Menu do painel">
+      <aside hidden={!open} ref={asideRef} id="shell-sidebar" tabIndex={-1} className="shell-sidebar" role="dialog" aria-modal={open || undefined} aria-labelledby="shell-sidebar-title">
         <div className="shell-sidebar__heading">
-          <strong>Menu do painel</strong>
+          <h2 id="shell-sidebar-title">Todas as páginas</h2>
           <div className="shell-sidebar__preferences">
             <ThemeControls compact />
             <button type="button" className="shell-tool" onClick={onClose} aria-label="Fechar menu">
@@ -40,17 +40,17 @@ export function Sidebar({ open, onClose, triggerRef, routes }: SidebarProps) {
             </button>
           </div>
         </div>
-        {store && <StoreHeader store={store} collapsed={false} />}
-        <div className="shell-sidebar__scroll">
+        {open && <div className="shell-sidebar__scroll">
           <SidebarNav onNavigate={onClose} routes={routes} />
-          {open && store && (
-            <>
+          {store && (
+            <div className="shell-store-details">
+              <StoreHeader store={store} collapsed={false} />
               <StoreHoursCard openingHours={store.openingHours} settingsHref={SETTINGS_HREF} acceptingOrders={store.acceptingOrders} />
               <CaixaWidget reportsHref={REPORTS_HREF} />
-            </>
+            </div>
           )}
           <SidebarFooter onNavigate={onClose} />
-        </div>
+        </div>}
       </aside>
     </>
   );

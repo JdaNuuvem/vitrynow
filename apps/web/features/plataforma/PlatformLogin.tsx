@@ -47,7 +47,7 @@ export function PlatformLogin() {
     <section className="platform-panel platform-auth__card">
       <VitryBrand />
       <header><h1>{challenge ? "Confirme sua entrada" : "Área da plataforma"}</h1>
-        <p>{challenge ? `Digite o código enviado para ${challenge.maskedEmail}.` : "Acesso da equipe VitryNow."}</p></header>
+        <p>{challenge ? `Digite o código enviado para ${challenge.maskedEmail}.` : "Acesso da equipe Vitry."}</p></header>
       <form key={challenge?.challengeId ?? "login"} className="platform-form" onSubmit={submit} aria-busy={busy}>
         {challenge ? <label className="platform-field">Código de segurança
           <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus />

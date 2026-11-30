@@ -24,7 +24,7 @@
 .importacao__table th, .importacao__table td { padding: 8px 10px; text-align: start; border-bottom: 1px solid var(--line); vertical-align: top; }
 .importacao__table th { background: var(--surface-soft); font-weight: 650; white-space: nowrap; }
 .importacao__table tr[data-status="REVIEW"] td { background: var(--warn-bg); }
-.importacao__table tr[data-status="IGNORED"] td { opacity: .6; }
+.importacao__table tr[data-status="IGNORED"] td { color: var(--ink-soft); }
 .importacao__new { color: var(--info-ink); font-size: var(--ds-text-xs); font-weight: 650; }
 .importacao__options { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 .importacao__options legend { font-weight: 650; margin-block-end: 4px; }

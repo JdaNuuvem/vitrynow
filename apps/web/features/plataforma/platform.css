@@ -30,8 +30,6 @@
   flex-wrap: wrap;
 }
 
-.platform-brand .vitry-brand { color: var(--ink); }
-.platform-brand .vitry-brand__suffix { color: var(--color-primary); }
 .platform-brand > span:last-child { align-self: center; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); color: var(--ink-soft); font-size: .85rem; }
 .platform-account { justify-content: flex-end; }
 .platform-account__name { display: grid; line-height: 1.25; font-size: .86rem; }
@@ -68,8 +66,6 @@
 .platform-auth { position: relative; display: grid; place-items: center; padding: 74px 16px 32px; }
 .platform-auth__theme { position: absolute; inset: 16px 20px auto auto; }
 .platform-auth .platform-auth__card { width: min(100%, 420px); padding: clamp(18px, 4vw, 34px); }
-.platform-auth .vitry-brand { color: var(--ink); }
-.platform-auth .vitry-brand__suffix { color: var(--color-primary); }
 .platform-auth h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin-block-end: 5px; font-weight: 760; line-height: 1.18; }
 .platform-auth header p, .platform-dialog header p, .platform-muted { color: var(--ink-soft); }
 

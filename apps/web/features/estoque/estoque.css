@@ -3,7 +3,7 @@
 .estoque__hint, .estoque__muted { color: var(--ink-soft); font-size: .8125rem; }
 .estoque__negative { color: var(--danger); font-weight: 650; }
 .estoque__positive { color: var(--ok); font-weight: 650; }
-.estoque__inactive td { opacity: .6; }
+.estoque__inactive td { color: var(--ink-soft); }
 .estoque__value { font-size: .875rem; }
 
 .estoque__search, .estoque__filters label, .estoque__form label { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }

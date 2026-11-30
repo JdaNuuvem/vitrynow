@@ -1,54 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Category, Product } from "@/core/domain/storefront";
-import { prefersReducedMotion } from "@/lib/motion";
+import { scrollBehavior } from "@/lib/motion";
+import { storeInitials } from "@/lib/storeInitials";
+import { Icon } from "@/shared/icons/Icon";
+import { useBrokenImage } from "../hooks/useBrokenImage";
+import { ListIcon, PlusIcon } from "../icons";
 import { startingPrice } from "../productOptions";
+import { quickAddMode } from "../storeInfo";
+import { ReelRating, ReelSocialActions } from "./ReelEngagement";
+import { ReelMedia } from "./ReelMedia";
 import type { PublicReel } from "./useReels";
 import "./reels-menu.css";
 
-// MODELO DE CARDÁPIO "REELS": o cardápio inteiro como feed vertical em tela cheia (um prato por tela, deslizando).
-// Vídeo quando o prato tem Reel publicado; senão a foto com movimento suave; abas de categoria no topo.
-// Carrinho, detalhe e checkout são os MESMOS do cardápio clássico (a página só troca a lista por este feed).
-
-type Slide = { product: Product; category: Category; reel: PublicReel | null };
-
-function SlideMedia({ slide, active, near, muted, onToggleSound }: { slide: Slide; active: boolean; near: boolean; muted: boolean; onToggleSound: () => void }) {
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = video.current;
-    if (!el) return;
-    if (active) void Promise.resolve(el.play()).catch(() => undefined);
-    else el.pause();
-  }, [active]);
-
-  if (slide.reel) {
-    return (
-      <video
-        ref={video}
-        className="reels-menu__media"
-        src={near ? slide.reel.videoUrl : undefined}
-        poster={slide.reel.posterUrl}
-        muted={muted}
-        loop
-        playsInline
-        preload={active ? "auto" : near ? "metadata" : "none"}
-        onClick={onToggleSound}
-      />
-    );
-  }
-  if (slide.product.imageUrl) {
-    return <img className={`reels-menu__media reels-menu__photo${active ? " reels-menu__photo--active" : ""}`} src={slide.product.imageUrl} alt="" loading={near ? "eager" : "lazy"} />;
-  }
-  return (
-    <div className="reels-menu__media reels-menu__placeholder" aria-hidden="true">
-      <span>{slide.product.name.slice(0, 1).toUpperCase()}</span>
-    </div>
-  );
-}
-
-export function ReelsMenu({ storeName, logoUrl, categories, reels, quantityByProduct, closed, onAdd, onOpen, onShowList, startIndex = 0, onIndexChange }: {
+type ReelsMenuProps = {
   storeName: string;
+  storeSlug?: string;
   logoUrl: string | null;
   categories: Category[];
   reels: PublicReel[];
@@ -57,105 +25,169 @@ export function ReelsMenu({ storeName, logoUrl, categories, reels, quantityByPro
   onAdd: (product: Product) => void;
   onOpen: (product: Product) => void;
   onShowList: () => void;
-  /** volta ao prato onde estava (ao fechar o detalhe o feed é montado de novo) */
   startIndex?: number;
   onIndexChange?: (index: number) => void;
-}) {
-  const slides = useMemo<Slide[]>(() => {
-    const byProduct = new Map(reels.map((r) => [r.product.id, r]));
-    // pratos com vídeo primeiro dentro de cada categoria (chamam mais atenção); a ordem do dono vale entre os demais
+  covered?: boolean;
+};
+
+export function ReelsMenu({
+  storeName, storeSlug, logoUrl, categories, reels, quantityByProduct, closed, onAdd, onOpen, onShowList,
+  startIndex = 0, onIndexChange, covered = false,
+}: ReelsMenuProps) {
+  const slides = useMemo(() => {
+    const byProduct = new Map(reels.map((reel) => [reel.product.id, reel]));
     return categories.flatMap((category) =>
       [...category.products]
         .sort((a, b) => Number(byProduct.has(b.id)) - Number(byProduct.has(a.id)))
         .map((product) => ({ product, category, reel: byProduct.get(product.id) ?? null })),
     );
   }, [categories, reels]);
-  const firstOfCategory = useMemo(() => {
-    const m = new Map<string, number>();
-    slides.forEach((s, i) => { if (!m.has(s.category.id)) m.set(s.category.id, i); });
-    return m;
-  }, [slides]);
-
-  const scroller = useRef<HTMLDivElement>(null);
-  const chips = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(startIndex);
+  const index = Math.max(0, Math.min(active, slides.length - 1));
+  const activeCategory = slides[index]?.category.id;
   const [muted, setMuted] = useState(true);
-  const [hint, setHint] = useState(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  const chips = useRef<HTMLElement>(null);
+  const initialIndex = useRef(startIndex);
+  const viewedProduct = useRef<string | null>(null);
+  const logo = useBrokenImage(logoUrl);
 
   useEffect(() => {
     const root = scroller.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => { for (const e of entries) if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.index)); },
-      { root, threshold: 0.6 },
-    );
-    Array.from(root.children).forEach((c) => observer.observe(c));
-    return () => observer.disconnect();
-  }, [slides.length]);
+    if (!root) return;
+    // Ajusta apenas a rolagem interna, inclusive quando o restaurante abre a prévia no painel.
+    root.scrollTop = Math.min(initialIndex.current, root.children.length - 1) * root.clientHeight;
+  }, []);
 
-  useEffect(() => { if (active > 0) setHint(false); onIndexChange?.(active); }, [active, onIndexChange]);
-  // posição inicial sem animação
-  useEffect(() => { if (startIndex > 0) scroller.current?.children[startIndex]?.scrollIntoView?.({ behavior: "auto" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // a aba da categoria atual fica visível na faixa de abas
-  const activeCategory = slides[active]?.category.id;
+  // A lista de vídeos pode chegar depois do cardápio e reordenar uma categoria.
+  // Preserve o prato de quem já começou a navegar.
   useEffect(() => {
-    chips.current?.querySelector<HTMLElement>(`[data-cat="${activeCategory}"]`)?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    if (!viewedProduct.current || !scroller.current) return;
+    const next = slides.findIndex((slide) => slide.product.id === viewedProduct.current);
+    if (next < 0) { viewedProduct.current = null; return; }
+    scroller.current.scrollTop = next * scroller.current.clientHeight;
+    setActive(next);
+  }, [slides]);
+
+  useEffect(() => { onIndexChange?.(index); }, [index, onIndexChange]);
+
+  useEffect(() => {
+    const bar = chips.current;
+    const chip = bar?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!bar || !chip) return;
+    const left = chip.offsetLeft;
+    if (left < bar.scrollLeft || left + chip.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollTo?.({ left: left - (bar.clientWidth - chip.offsetWidth) / 2, behavior: scrollBehavior() });
+    }
   }, [activeCategory]);
 
-  const goTo = (index: number) => scroller.current?.children[index]?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  function goTo(next: number) {
+    const root = scroller.current;
+    if (!root || next < 0 || next >= slides.length || next === index) return;
+    // Uma categoria distante é um salto, sem tocar os vídeos dos pratos intermediários.
+    if (root.clientHeight && typeof root.scrollTo === "function") {
+      root.scrollTo({ top: next * root.clientHeight, behavior: Math.abs(next - index) === 1 ? scrollBehavior() : "auto" });
+    } else {
+      root.scrollTop = next * root.clientHeight;
+      viewedProduct.current = slides[next].product.id;
+      setActive(next);
+    }
+  }
 
-  if (slides.length === 0) {
-    return <div className="reels-menu reels-menu--empty" role="status">Este cardápio ainda não tem produtos.</div>;
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    const direction = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!direction || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.target instanceof Element && event.target.closest(".reels-menu__social, [role='dialog'], input, textarea, select")) return;
+    event.preventDefault();
+    if (scroller.current?.contains(document.activeElement)) scroller.current.focus({ preventScroll: true });
+    goTo(index + direction);
   }
 
   return (
-    <section className="reels-menu" aria-label={`Cardápio de ${storeName}`} aria-roledescription="feed de pratos">
+    <section className="reels-menu" aria-label={`Cardápio de ${storeName}`} onKeyDown={onKeyDown}>
       <header className="reels-menu__top">
         <div className="reels-menu__brand">
-          {logoUrl ? <img src={logoUrl} alt="" /> : null}
-          <strong>{storeName}</strong>
-          <button type="button" className="reels-menu__list-btn" onClick={onShowList}>Ver em lista</button>
+          <span className="reels-menu__logo" aria-hidden="true">
+            {logoUrl && !logo.failed
+              ? <img ref={logo.ref} src={logoUrl} onError={logo.onError} alt="" />
+              : storeInitials(storeName)}
+          </span>
+          <h1>{storeName}</h1>
+          <button type="button" className="reels-menu__list-btn" onClick={onShowList}><ListIcon />Ver em lista</button>
         </div>
-        <div className="reels-menu__chips" ref={chips} role="tablist" aria-label="Categorias">
-          {categories.map((c) => (
-            <button key={c.id} type="button" role="tab" data-cat={c.id} aria-selected={c.id === activeCategory} className="reels-menu__chip" onClick={() => goTo(firstOfCategory.get(c.id) ?? 0)}>
-              {c.name}
-            </button>
-          ))}
-        </div>
+        {slides.length > 0 && <div className="reels-menu__filters">
+          <nav className="reels-menu__chips" ref={chips} aria-label="Categorias">
+            {categories.filter((category) => category.products.length > 0).map((category) => (
+              <button key={category.id} type="button" className="reels-menu__chip" aria-current={category.id === activeCategory || undefined}
+                onClick={() => goTo(slides.findIndex((slide) => slide.category.id === category.id))}>
+                {category.name}
+              </button>
+            ))}
+          </nav>
+          {slides.length > 1 && <div className="reels-menu__pager" role="group" aria-label="Navegar pelos produtos">
+            <button type="button" aria-label="Produto anterior" disabled={index === 0} onClick={() => goTo(index - 1)}><Icon name="chevronLeft" size={16} /></button>
+            <span aria-live="polite" aria-atomic="true" aria-label={`Produto ${index + 1} de ${slides.length}`}>{index + 1} / {slides.length}</span>
+            <button type="button" aria-label="Próximo produto" disabled={index === slides.length - 1} onClick={() => goTo(index + 1)}><Icon name="chevronRight" size={16} /></button>
+          </div>}
+        </div>}
       </header>
 
-      <div className="reels-menu__scroller" ref={scroller}>
-        {slides.map((slide, i) => {
-          const p = slide.product;
-          const inCart = quantityByProduct[p.id] ?? 0;
-          const unavailable = p.soldOut || p.unavailableByOptions;
-          return (
-            <article key={p.id} data-index={i} className="reels-menu__slide" aria-label={p.name}>
-              <SlideMedia slide={slide} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} onToggleSound={() => setMuted((m) => !m)} />
-              {slide.reel ? (
-                <button type="button" className="reels-menu__sound" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Ligar o som" : "Desligar o som"}>{muted ? "🔇" : "🔊"}</button>
-              ) : null}
-              <div className="reels-menu__info">
-                <span className="reels-menu__cat">{slide.category.name}</span>
-                <h3>{p.name}</h3>
-                {p.description ? <p>{p.description}</p> : null}
-                <div className="reels-menu__buy">
-                  <span className="reels-menu__price">{p.soldOut ? "Esgotado" : startingPrice(p)}</span>
-                  <div className="reels-menu__actions">
-                    <button type="button" className="reels-menu__more" onClick={() => onOpen(p)}>Detalhes</button>
-                    <button type="button" className="reels-menu__add" disabled={unavailable || closed} onClick={() => onAdd(p)} aria-label={`Adicionar ${p.name}`}>
-                      {closed ? "Fechado" : inCart ? `Adicionar (${inCart})` : "Adicionar"}
+      {!slides.length ? <p id="cardapio-conteudo" tabIndex={-1} className="reels-menu__empty" role="status">Este cardápio ainda não tem produtos.</p> : (
+        <div id="cardapio-conteudo" className="reels-menu__scroller" ref={scroller} tabIndex={0} aria-label="Produtos do cardápio"
+          role="region" onScroll={(event) => {
+            const root = event.currentTarget;
+            if (!root.clientHeight) return;
+            const next = Math.max(0, Math.min(slides.length - 1, Math.round(root.scrollTop / root.clientHeight)));
+            viewedProduct.current = slides[next].product.id;
+            setActive(next);
+          }}>
+          {slides.map(({ product, category, reel }, i) => {
+            const current = i === index;
+            const socialStoreSlug = current && !covered && reel ? storeSlug : undefined;
+            const quantity = quantityByProduct[product.id] ?? 0;
+            const unavailable = product.soldOut || product.unavailableByOptions;
+            const configure = quickAddMode(product) === "detail";
+            const action = unavailable ? (product.soldOut ? "Esgotado" : "Indisponível") : closed ? "Fechado" : configure ? "Escolher opções" : "Adicionar";
+            return (
+              <article key={product.id} className="reels-menu__slide" aria-label={product.name} aria-hidden={!current || undefined}
+                ref={(el) => { el?.toggleAttribute("inert", !current); }}>
+                <div className="reels-menu__visual" data-photo-active={current && !covered && !reel && !!product.imageUrl || undefined}>
+                  <ReelMedia reel={reel} imageUrl={product.imageUrl} active={current && !covered} near={Math.abs(i - index) <= 1} muted={muted}
+                    onToggleSound={() => setMuted((value) => !value)} fallback={
+                      <div className="reels-menu__placeholder" aria-hidden="true"><span>{category.icon || storeInitials(product.name)}</span></div>
+                    } />
+                  {socialStoreSlug && (
+                    <div className="reels-menu__social">
+                      <ReelSocialActions key={product.id} productId={product.id} productName={product.name} storeSlug={socialStoreSlug} />
+                    </div>
+                  )}
+                </div>
+                <div className="reels-menu__info">
+                  <span className="reels-menu__cat">{category.name}</span>
+                  <div className="reels-menu__heading">
+                    <h2>{product.name}</h2>
+                    {socialStoreSlug && <ReelRating />}
+                  </div>
+                  {product.description && <p className="reels-menu__description">{product.description}</p>}
+                  <div className="reels-menu__buy">
+                    <strong className="reels-menu__price">{startingPrice(product)}</strong>
+                    <button type="button" className="reels-menu__more" onClick={() => onOpen(product)} data-product-id={product.id}>
+                      Detalhes <Icon name="chevronRight" size={14} />
                     </button>
                   </div>
+                  <button type="button" className="reels-menu__add" disabled={unavailable || closed} onClick={() => onAdd(product)}
+                    aria-label={`${action} ${product.name}`}>
+                    {!unavailable && !closed && !configure && (quantity ? <Icon name="check" size={18} /> : <PlusIcon />)}
+                    <span key={quantity} className="reels-menu__add-label" data-in-cart={quantity > 0 || undefined} aria-live="polite">
+                      {action}{quantity > 0 && !unavailable && !closed && !configure && ` (${quantity})`}
+                    </span>
+                  </button>
                 </div>
-              </div>
-              {i === 0 && hint && slides.length > 1 ? <div className="reels-menu__hint" aria-hidden="true">Deslize para ver o próximo prato</div> : null}
-            </article>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

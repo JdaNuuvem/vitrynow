@@ -1,0 +1,316 @@
+{
+  "data": "2026-11-29T01:05:11.209Z",
+  "ambiente": "Chrome headless 158.0.8127.38, Next dev e fixture HTTP local, vídeos MP4 reais",
+  "testes": [
+    "Nota ilustrativa 4.9 ao lado do título e acessível como avaliação ilustrativa",
+    "Curtir e descurtir; fill efetivo corresponde a --brand-guava; pratos independentes; estado preservado no recarregamento",
+    "Sem Web Share, navegador recebe URL individual em writeText; retorno Link copiado",
+    "URL compartilhada abriu Miso em outra aba",
+    "Sem Web Share e com writeText recusado, campo com URL selecionada e foco devolvido ao botão ao fechar",
+    "Pedir abriu detalhe do produto; todos os controles couberam na tela, clicáveis no centro e sem áreas superpostas",
+    "Clipboard isolada por instrumentação de navegador; área de transferência do usuário preservada"
+  ],
+  "telas": [
+    {
+      "width": 390,
+      "height": 844,
+      "guava": {
+        "guava": "rgb(239, 113, 106)",
+        "fill": "rgb(239, 113, 106)",
+        "token": "#ef716a"
+      },
+      "unselected": {
+        "guava": "rgb(239, 113, 106)",
+        "fill": "none",
+        "token": "#ef716a"
+      },
+      "sharedProduct": "http://127.0.0.1:3480/loja/ramenku?reel=miso",
+      "geometry": {
+        "scrollWidth": 390,
+        "title": {
+          "left": 20,
+          "top": 682.96875,
+          "right": 168.140625,
+          "bottom": 707.15625
+        },
+        "rating": {
+          "left": 176.140625,
+          "top": 686.671875,
+          "right": 222.609375,
+          "bottom": 702.265625
+        },
+        "ratingText": "(4.9)",
+        "ratingDescription": "Avaliação ilustrativa de 4,9 de 5",
+        "buttons": [
+          {
+            "name": "Voltar ao cardápio",
+            "left": 16,
+            "top": 12,
+            "right": 60,
+            "bottom": 56,
+            "hit": true
+          },
+          {
+            "name": "Reproduzir vídeo",
+            "left": 280,
+            "top": 67,
+            "right": 324,
+            "bottom": 111,
+            "hit": true
+          },
+          {
+            "name": "Ligar o som",
+            "left": 330,
+            "top": 67,
+            "right": 374,
+            "bottom": 111,
+            "hit": true
+          },
+          {
+            "name": "Curtir Tonkotsu ramen",
+            "left": 326,
+            "top": 665,
+            "right": 370,
+            "bottom": 709,
+            "hit": true
+          },
+          {
+            "name": "Compartilhar Tonkotsu ramen",
+            "left": 326,
+            "top": 717,
+            "right": 370,
+            "bottom": 761,
+            "hit": true
+          },
+          {
+            "name": "Pedir",
+            "left": 20,
+            "top": 771,
+            "right": 266,
+            "bottom": 817,
+            "hit": true
+          },
+          {
+            "name": "Prato anterior",
+            "left": 274,
+            "top": 772,
+            "right": 318,
+            "bottom": 816,
+            "hit": true
+          },
+          {
+            "name": "Próximo prato",
+            "left": 326,
+            "top": 772,
+            "right": 370,
+            "bottom": 816,
+            "hit": true
+          }
+        ]
+      }
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "guava": {
+        "guava": "rgb(239, 113, 106)",
+        "fill": "rgb(239, 113, 106)",
+        "token": "#ef716a"
+      },
+      "unselected": {
+        "guava": "rgb(239, 113, 106)",
+        "fill": "none",
+        "token": "#ef716a"
+      },
+      "sharedProduct": "http://127.0.0.1:3480/loja/ramenku?reel=miso",
+      "geometry": {
+        "scrollWidth": 320,
+        "title": {
+          "left": 20,
+          "top": 388.078125,
+          "right": 168.140625,
+          "bottom": 412.265625
+        },
+        "rating": {
+          "left": 176.140625,
+          "top": 391.78125,
+          "right": 222.609375,
+          "bottom": 407.375
+        },
+        "ratingText": "(4.9)",
+        "ratingDescription": "Avaliação ilustrativa de 4,9 de 5",
+        "buttons": [
+          {
+            "name": "Voltar ao cardápio",
+            "left": 16,
+            "top": 12,
+            "right": 60,
+            "bottom": 56,
+            "hit": true
+          },
+          {
+            "name": "Reproduzir vídeo",
+            "left": 210,
+            "top": 67,
+            "right": 254,
+            "bottom": 111,
+            "hit": true
+          },
+          {
+            "name": "Ligar o som",
+            "left": 260,
+            "top": 67,
+            "right": 304,
+            "bottom": 111,
+            "hit": true
+          },
+          {
+            "name": "Curtir Tonkotsu ramen",
+            "left": 256,
+            "top": 389,
+            "right": 300,
+            "bottom": 433,
+            "hit": true
+          },
+          {
+            "name": "Compartilhar Tonkotsu ramen",
+            "left": 256,
+            "top": 441,
+            "right": 300,
+            "bottom": 485,
+            "hit": true
+          },
+          {
+            "name": "Pedir",
+            "left": 20,
+            "top": 495,
+            "right": 196,
+            "bottom": 541,
+            "hit": true
+          },
+          {
+            "name": "Prato anterior",
+            "left": 204,
+            "top": 496,
+            "right": 248,
+            "bottom": 540,
+            "hit": true
+          },
+          {
+            "name": "Próximo prato",
+            "left": 256,
+            "top": 496,
+            "right": 300,
+            "bottom": 540,
+            "hit": true
+          }
+        ]
+      }
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "guava": {
+        "guava": "rgb(239, 113, 106)",
+        "fill": "rgb(239, 113, 106)",
+        "token": "#ef716a"
+      },
+      "unselected": {
+        "guava": "rgb(239, 113, 106)",
+        "fill": "none",
+        "token": "#ef716a"
+      },
+      "sharedProduct": "http://127.0.0.1:3480/loja/ramenku?reel=miso",
+      "geometry": {
+        "scrollWidth": 1440,
+        "title": {
+          "left": 500,
+          "top": 708.609375,
+          "right": 711.640625,
+          "bottom": 743.15625
+        },
+        "rating": {
+          "left": 719.640625,
+          "top": 721.3125,
+          "right": 766.109375,
+          "bottom": 736.90625
+        },
+        "ratingText": "(4.9)",
+        "ratingDescription": "Avaliação ilustrativa de 4,9 de 5",
+        "buttons": [
+          {
+            "name": "Voltar ao cardápio",
+            "left": 496,
+            "top": 32,
+            "right": 540,
+            "bottom": 76,
+            "hit": true
+          },
+          {
+            "name": "Reproduzir vídeo",
+            "left": 850,
+            "top": 87,
+            "right": 894,
+            "bottom": 131,
+            "hit": true
+          },
+          {
+            "name": "Ligar o som",
+            "left": 900,
+            "top": 87,
+            "right": 944,
+            "bottom": 131,
+            "hit": true
+          },
+          {
+            "name": "Curtir Tonkotsu ramen",
+            "left": 896,
+            "top": 701,
+            "right": 940,
+            "bottom": 745,
+            "hit": true
+          },
+          {
+            "name": "Compartilhar Tonkotsu ramen",
+            "left": 896,
+            "top": 753,
+            "right": 940,
+            "bottom": 797,
+            "hit": true
+          },
+          {
+            "name": "Pedir",
+            "left": 500,
+            "top": 807,
+            "right": 836,
+            "bottom": 853,
+            "hit": true
+          },
+          {
+            "name": "Prato anterior",
+            "left": 844,
+            "top": 808,
+            "right": 888,
+            "bottom": 852,
+            "hit": true
+          },
+          {
+            "name": "Próximo prato",
+            "left": 896,
+            "top": 808,
+            "right": 940,
+            "bottom": 852,
+            "hit": true
+          }
+        ]
+      }
+    }
+  ],
+  "imagens": [
+    "visualizador-social-390.png",
+    "visualizador-social-320.png",
+    "visualizador-social-1440.png"
+  ],
+  "falhasJavaScript": [],
+  "falhasHttp": []
+}

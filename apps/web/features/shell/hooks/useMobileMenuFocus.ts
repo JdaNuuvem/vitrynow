@@ -25,7 +25,9 @@ export function useMobileMenuFocus(open: boolean, containerRef: RefObject<HTMLEl
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       const panel = containerRef.current;
-      if (!panel || (event.target instanceof Element && event.target.closest('[role="dialog"]'))) return;
+      if (!panel) return;
+      const dialog = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null;
+      if (dialog && dialog !== panel) return;
       if (event.key === "Escape") {
         onCloseRef.current();
       } else if (event.key === "Tab") {

@@ -15,7 +15,7 @@ export function buildSearchIndex(routes: readonly PanelRoute[]): SearchEntry[] {
     label: route.label,
     href: route.href,
     icon: route.icon,
-    haystack: normalize([route.label, ...route.keywords].join(" ")),
+    haystack: normalize([route.label, route.group, ...route.keywords].join(" ")),
   }));
 }
 

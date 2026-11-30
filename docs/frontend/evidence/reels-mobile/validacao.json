@@ -1,0 +1,80 @@
+{
+  "contract": "O cliente identifica o prato e o preço, navega verticalmente pelos pratos, controla a reprodução e adiciona ao mesmo carrinho em layout de vídeo ou lista. O proprietário encontra o módulo pela navegação e confere a prévia de um vídeo.",
+  "environment": "Next.js do pacote de 28/11/2026 em modo de desenvolvimento no Windows, navegador Chrome e API de demonstração em loopback. O build de produção foi compilado separadamente. Teste de consumo HTTP e mídia real. Produtos, sessão do painel e respostas da loja vieram da fixture. Não houve publicação, envio a estabelecimento, cobrança ou conversão pelo worker.",
+  "targetViewports": [
+    "1440x900",
+    "390x844",
+    "320x568"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "A seta para baixo trocou o prato pelo teclado, Escape fechou a prévia do painel e o visualizador. Movimento reduzido manteve o vídeo parado em zero até a reprodução manual e desativou a animação da ficha. O controle de som alterou muted em um vídeo com trilha AAC decodificada. O axe-core auditou o feed a 390 px, registrando zero violações automáticas. O axe deixou o uso de atributos ARIA e as legendas de vídeo para revisão humana. As locuções curtas da demonstração descrevem pratos também descritos em texto na interface."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "O feed não apresentou rolagem horizontal do documento em 1440, 390 e 320 px. Um gesto de toque vertical no viewport de 390 px mudou do Tonkotsu para o Miso. Em 320×568, todo o botão de compra permaneceu dentro da tela."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "Retivemos a resposta de Reels enquanto a foto, o preço e o botão de compra continuavam visíveis."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "Uma pesquisa sem correspondência no painel exibiu Nenhum prato encontrado. Buscar miso recuperou o produto correspondente."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "Um MP4 devolveu 404 simulado. O cartão informou Vídeo indisponível e o teste adicionou o prato ao carrinho."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "O catálogo contém produtos com vídeo, com foto e esgotado. O item sem vídeo manteve foto e ficha. O esgotado deixou a compra desabilitada."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "A reprodução automática ficou restrita ao vídeo corrente, houve pausa e retomada manual, o carrinho recebeu o produto, o cliente voltou do detalhe e alternou lista, busca e visualizador."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "A fixture devolveu 401 para a listagem administrativa sem a sessão fictícia. A sessão de proprietário permitiu filtrar os pratos e abrir a prévia; não foram exercitadas as permissões da API de produção."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "desktop.png",
+      "observation": "Vídeo e ficha com preço e ação de compra em duas colunas."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "celular.png",
+      "observation": "O vídeo ocupa a parte superior e a compra aparece acima da navegação inferior."
+    },
+    {
+      "viewport": "320x568",
+      "artifact": "compacto.png",
+      "observation": "O produto e o botão Adicionar cabem no viewport compacto."
+    },
+    {
+      "viewport": "1440x900",
+      "artifact": "visualizador.png",
+      "observation": "O visualizador da lista clássica mantém o produto ligado ao preço e ao pedido."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "carrinho.png",
+      "observation": "O Miso adicionado pelo feed aparece no carrinho da loja."
+    },
+    {
+      "viewport": "1440x900",
+      "artifact": "painel.png",
+      "observation": "A busca do proprietário filtra o Miso e o diálogo exibe a filmagem vertical."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "menu-completo-celular.png",
+      "observation": "A entrada Menu completo abre o índice Todas as páginas, incluindo a busca por Reels."
+    }
+  ]
+}
