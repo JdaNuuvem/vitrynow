@@ -12,6 +12,10 @@ export type StoreSettings = {
   customDomain: string | null;
   address: string | null;
   whatsapp: string | null;
+  instagramUrl: string | null;
+  facebookUrl: string | null;
+  tiktokUrl: string | null;
+  websiteUrl: string | null;
   openingHours: string | null;
   minOrderCents: number | null;
   deliveryEnabled: boolean;
@@ -39,6 +43,10 @@ export type StoreSettingsInput = {
   primaryColor?: string;
   address?: string;
   whatsapp?: string;
+  instagramUrl?: string;
+  facebookUrl?: string;
+  tiktokUrl?: string;
+  websiteUrl?: string;
   openingHours?: string;
   minOrderCents?: number;
   deliveryFeeCents?: number;

@@ -7,7 +7,7 @@ export function AuthCard({ title, children, backToLogin = false }: { title?: str
   return (
     <div className="auth__card">
       <header className="auth__brandline">
-        <Link href="/" className="auth__brand" aria-label="VitryNow, página inicial"><VitryBrand /></Link>
+        <Link href="/" className="auth__brand" aria-label="Vitry, página inicial"><VitryBrand /></Link>
         <ThemeControls compact />
       </header>
       {title && <h1 className="auth__title">{title}</h1>}

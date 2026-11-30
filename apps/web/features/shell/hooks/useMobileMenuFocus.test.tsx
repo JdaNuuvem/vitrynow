@@ -8,8 +8,9 @@ function Menu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLElement>(null);
   useMobileMenuFocus(open, ref, onClose);
   return (
-    <aside ref={ref} tabIndex={-1} aria-label="Menu do painel">
+    <aside hidden={!open} role="dialog" aria-modal={open || undefined} ref={ref} tabIndex={-1} aria-label="Todas as páginas">
       <a href="#a">Início</a>
+      <button onClick={onClose}>Fechar menu</button>
     </aside>
   );
 }
@@ -18,7 +19,7 @@ function Harness({ onClose = () => {} }: { onClose?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <button onClick={() => setOpen(true)}>Mais</button>
+      <button onClick={() => setOpen(true)}>Menu completo</button>
       <Menu
         open={open}
         onClose={() => {
@@ -33,19 +34,20 @@ function Harness({ onClose = () => {} }: { onClose?: () => void }) {
 describe("useMobileMenuFocus (UX-17)", () => {
   it("ao abrir, o foco entra no menu", async () => {
     render(<Harness />);
-    await userEvent.click(screen.getByRole("button", { name: "Mais" }));
-    expect(screen.getByRole("complementary", { name: "Menu do painel" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Menu completo" }));
+    expect(screen.getByRole("dialog", { name: "Todas as páginas" })).toHaveFocus();
   });
 
   it("antes de abrir o foco não é roubado", () => {
     render(<Harness />);
-    expect(screen.getByRole("complementary", { name: "Menu do painel" })).not.toHaveFocus();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body).toHaveFocus();
   });
 
   it("Esc fecha e o foco volta ao botão que abriu", async () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);
-    const trigger = screen.getByRole("button", { name: "Mais" });
+    const trigger = screen.getByRole("button", { name: "Menu completo" });
     await userEvent.click(trigger);
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -59,10 +61,21 @@ describe("useMobileMenuFocus (UX-17)", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("Tab e Shift+Tab mantêm o foco nos extremos do menu aberto", async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Menu completo" }));
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Fechar menu" })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole("link", { name: "Início" })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Fechar menu" })).toHaveFocus();
+  });
+
   it("depois de fechar, o Esc não fica preso ao documento", async () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);
-    await userEvent.click(screen.getByRole("button", { name: "Mais" }));
+    await userEvent.click(screen.getByRole("button", { name: "Menu completo" }));
     await userEvent.keyboard("{Escape}");
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -1,13 +1,13 @@
-# VitryNow | design system
+# Vitry | design system
 
-O CRM usa superfícies creme, texto verde-escuro, terracota para a ação principal e verde para estados positivos. O resumo da operação, os indicadores com período e as filas aplicam a hierarquia observada na referência CloudPOS. O cardápio segue a referência Ramenku, com a fotografia da loja, busca, categorias e informação do produto em sequência. A identidade editada no CRM é aplicada individualmente a cada loja.
+O painel da Vitry usa ameixa, marfim e goiaba. A barra ameixa identifica a plataforma nos dois temas. A assinatura horizontal usa a versão clara sobre ameixa e a versão principal sobre superfícies claras. No cardápio público, o logotipo, a fotografia e a cor de destaque vêm da configuração de cada restaurante.
 
 ## Fundações
 
 | Decisão | Implementação |
 | --- | --- |
 | Fonte de verdade | `apps/web/shared/design/tokens.css` contém os tokens globais. `shared/styles/panel-tokens.css` liga os aliases de telas existentes a esses tokens. |
-| Tipografia | Urbanist nos títulos e Open Sans no texto de trabalho. Carregamento local e licenças em `apps/web/public/fonts`. Números da operação usam espaçamento tabular. |
+| Tipografia | Plus Jakarta Sans nos títulos do painel e Open Sans nos controles e textos. As fontes são locais. Os arquivos e as licenças ficam em `apps/web/features/loja/fonts` e `apps/web/public/fonts`. Números da operação usam espaçamento tabular. |
 | Cores e superfícies | Use `--panel-canvas`, `--surface`, `--ink`, `--ink-soft`, `--line` e tokens semânticos. Reserve as cores de estado para status ou mensagens com texto. |
 | Temas | Claro, escuro e sistema em `themePreference.ts` e `ThemeControls.tsx`. O tema inicial é claro e a seleção se aplica à navegação e às demais abas do mesmo navegador. |
 | Cor de cada loja | `features/loja/theme.ts` valida a cor e calcula variantes de contraste para os fundos claro e escuro. O checkout e o componente de campanha usam os mesmos tokens locais. |
@@ -24,6 +24,7 @@ Abra `/dev/design-system` para visualizar os componentes nos temas disponíveis 
 | `StateMessage` e `StatusBadge` | Carregamento, confirmação, erro, informação, bloqueio e status operacional. Exponha ação de recuperação quando existir. |
 | `DataTable` e `Pagination` | Listas densas com rolagem horizontal interna quando necessário. Mantenha foco e ação de linha acessíveis pelo teclado. |
 | `Tabs` | Alternância entre vistas com navegação por setas, Home e End. |
+| Diretório de páginas | **Todas as páginas** no cabeçalho do desktop e **Menu completo** na barra inferior do celular abrem o mesmo índice. Ao criar uma página, registre o grupo, o nome, os termos de busca e as permissões em `apps/web/core/navigation/panelNavigation.ts`. O índice e a busca do painel usam esse cadastro. |
 | `StoreHeader`, `MenuBanner` e seletor de opções | Usados no cardápio e nas prévias apropriadas. O banner fotográfico da loja e a campanha promocional têm controles próprios. |
 
 ## Critérios para novas telas

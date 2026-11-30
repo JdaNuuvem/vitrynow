@@ -1,0 +1,233 @@
+{
+  "data": "2026-11-29T01:06:05.292Z",
+  "ambiente": "Chrome headless 158.0.8127.38, Next dev, fixture HTTP e MP4 locais",
+  "testes": [
+    "Nota na mesma linha do nome, sem rolagem horizontal",
+    "Controles da mídia, coração, compartilhamento, detalhes e compra visíveis, com a área central livre e sem sobreposição entre botões",
+    "Compartilhamento nativo instrumentado recebe título e URL individual; nova aba abriu o prato no visualizador",
+    "Curtida da vitrine preservada no visualizador na nova aba e independente do prato seguinte"
+  ],
+  "telas": [
+    {
+      "width": 320,
+      "height": 568,
+      "geometry": {
+        "heading": {
+          "left": 20,
+          "right": 198,
+          "top": 342.421875,
+          "bottom": 370.40625
+        },
+        "rating": {
+          "left": 206,
+          "right": 252.46875,
+          "top": 350.125,
+          "bottom": 365.71875
+        },
+        "controls": [
+          {
+            "name": "Reproduzir vídeo",
+            "left": 210,
+            "right": 254,
+            "top": 115,
+            "bottom": 159,
+            "clickable": true
+          },
+          {
+            "name": "Ligar o som",
+            "left": 260,
+            "right": 304,
+            "top": 115,
+            "bottom": 159,
+            "clickable": true
+          },
+          {
+            "name": "Curtir Tonkotsu ramen",
+            "left": 208,
+            "right": 252,
+            "top": 247.921875,
+            "bottom": 291.921875,
+            "clickable": true
+          },
+          {
+            "name": "Compartilhar Tonkotsu ramen",
+            "left": 260,
+            "right": 304,
+            "top": 247.921875,
+            "bottom": 291.921875,
+            "clickable": true
+          },
+          {
+            "name": "Detalhes",
+            "left": 217.125,
+            "right": 300,
+            "top": 396,
+            "bottom": 440,
+            "clickable": true
+          },
+          {
+            "name": "Adicionar Tonkotsu ramen",
+            "left": 20,
+            "right": 300,
+            "top": 440,
+            "bottom": 486,
+            "clickable": true
+          }
+        ],
+        "overflow": false
+      },
+      "payload": {
+        "title": "Tonkotsu ramen",
+        "url": "http://127.0.0.1:3480/loja/ramenku?reel=tonkotsu"
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "geometry": {
+        "heading": {
+          "left": 20,
+          "right": 204.078125,
+          "top": 617.484375,
+          "bottom": 646.40625
+        },
+        "rating": {
+          "left": 212.078125,
+          "right": 258.546875,
+          "top": 625.1875,
+          "bottom": 640.78125
+        },
+        "controls": [
+          {
+            "name": "Reproduzir vídeo",
+            "left": 280,
+            "right": 324,
+            "top": 115,
+            "bottom": 159,
+            "clickable": true
+          },
+          {
+            "name": "Ligar o som",
+            "left": 330,
+            "right": 374,
+            "top": 115,
+            "bottom": 159,
+            "clickable": true
+          },
+          {
+            "name": "Curtir Tonkotsu ramen",
+            "left": 330,
+            "right": 374,
+            "top": 470.984375,
+            "bottom": 514.984375,
+            "clickable": true
+          },
+          {
+            "name": "Compartilhar Tonkotsu ramen",
+            "left": 330,
+            "right": 374,
+            "top": 522.984375,
+            "bottom": 566.984375,
+            "clickable": true
+          },
+          {
+            "name": "Detalhes",
+            "left": 287.125,
+            "right": 370,
+            "top": 672,
+            "bottom": 716,
+            "clickable": true
+          },
+          {
+            "name": "Adicionar Tonkotsu ramen",
+            "left": 20,
+            "right": 370,
+            "top": 716,
+            "bottom": 762,
+            "clickable": true
+          }
+        ],
+        "overflow": false
+      },
+      "payload": {
+        "title": "Tonkotsu ramen",
+        "url": "http://127.0.0.1:3480/loja/ramenku?reel=tonkotsu"
+      }
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "geometry": {
+        "heading": {
+          "left": 830.59375,
+          "right": 1136.9375,
+          "top": 338,
+          "bottom": 460.09375
+        },
+        "rating": {
+          "left": 1144.9375,
+          "right": 1191.40625,
+          "top": 373.703125,
+          "bottom": 389.296875
+        },
+        "controls": [
+          {
+            "name": "Reproduzir vídeo",
+            "left": 663,
+            "right": 707,
+            "top": 147,
+            "bottom": 191,
+            "clickable": true
+          },
+          {
+            "name": "Ligar o som",
+            "left": 713,
+            "right": 757,
+            "top": 147,
+            "bottom": 191,
+            "clickable": true
+          },
+          {
+            "name": "Curtir Tonkotsu ramen",
+            "left": 713,
+            "right": 757,
+            "top": 708,
+            "bottom": 752,
+            "clickable": true
+          },
+          {
+            "name": "Compartilhar Tonkotsu ramen",
+            "left": 713,
+            "right": 757,
+            "top": 760,
+            "bottom": 804,
+            "clickable": true
+          },
+          {
+            "name": "Detalhes",
+            "left": 1108.53125,
+            "right": 1191.40625,
+            "top": 537.484375,
+            "bottom": 581.484375,
+            "clickable": true
+          },
+          {
+            "name": "Adicionar Tonkotsu ramen",
+            "left": 830.59375,
+            "right": 1191.40625,
+            "top": 593.484375,
+            "bottom": 639.484375,
+            "clickable": true
+          }
+        ],
+        "overflow": false
+      },
+      "payload": {
+        "title": "Tonkotsu ramen",
+        "url": "http://127.0.0.1:3480/loja/ramenku?reel=tonkotsu"
+      }
+    }
+  ],
+  "falhasJavaScript": [],
+  "falhasHttp": []
+}

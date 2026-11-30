@@ -1,0 +1,119 @@
+import { randomBytes } from "node:crypto";
+import { resolveTxt as dnsResolveTxt } from "node:dns/promises";
+import { prisma } from "@meucardapio/db";
+import { customDomainSchema, type StoreDomainStatus, type StoreDomainView } from "@meucardapio/shared-types";
+import type { FastifyPluginAsync } from "fastify";
+import { logAudit } from "../../lib/audit";
+import { isPrismaError } from "../../lib/logging";
+
+// Domínios e subdomínios da loja: o dono cadastra um host SEU (validado como nome de host puro em shared-types),
+// a API gera o valor de um registro TXT (`vitrynow-verify-<48 hex>`); o dono cola no DNS dele o registro
+// `_vitrynow.<host>` com esse valor. Cadastrou o host e "Verificar" chama resolveTxt: achou o token ⇒ VERIFIED
+// (o roteamento por host e o TLS do Caddy entram na fase seguinte). O subdomínio PADRÃO da plataforma
+// (<slug>.PLATFORM_SUBDOMAIN_BASE) não é linha no banco: é derivado do slug a cada resposta.
+// Sem `PLATFORM_SUBDOMAIN_BASE` no servidor, `platform` vem null.
+const VERIFY_PREFIX = "vitrynow-verify-";
+const VERIFY_LABEL = "_vitrynow";
+
+type ResolveTxt = (name: string) => Promise<string[][]>;
+let resolveTxtImpl: ResolveTxt = dnsResolveTxt;
+/** Injeção só para teste (resolveTxt real faria rede fora da máquina do CI). */
+export function setStoreDomainsDnsForTests(fn: ResolveTxt | null): void {
+  resolveTxtImpl = fn ?? dnsResolveTxt;
+}
+
+function platformBase(): string | null {
+  const base = (process.env.PLATFORM_SUBDOMAIN_BASE ?? "").trim().toLowerCase().replace(/\.$/, "");
+  if (!base || base.includes("/") || base.includes(" ")) return null;
+  return base;
+}
+
+function inPlatformZone(host: string, base: string | null): boolean {
+  return base !== null && (host === base || host.endsWith(`.${base}`));
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return isPrismaError(error) && (error as { code?: unknown }).code === "P2002";
+}
+
+function view(row: { id: string; host: string; status: string; token: string; verifiedAt: Date | null }): StoreDomainView {
+  return {
+    id: row.id,
+    host: row.host,
+    status: row.status as StoreDomainStatus,
+    verifyName: `${VERIFY_LABEL}.${row.host}`,
+    verifyValue: row.token,
+    verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+  };
+}
+
+async function dnsTextValues(name: string): Promise<string[]> {
+  try {
+    const sets = await resolveTxtImpl(name);
+    return sets.flat();
+  } catch {
+    // sem registro (NXDOMAIN/ENOTFOUND/SERVFAIL) ou DNS fora do ar: continua PENDING, nunca 5xx por causa do DNS do cliente
+    return [];
+  }
+}
+
+const storeDomainRoutes: FastifyPluginAsync = async (app) => {
+  app.get("/api/store/domains", { preHandler: app.requirePanelAuth }, async (request, reply) => {
+    const { storeId } = request.user;
+    const store = await prisma.store.findUnique({ where: { id: storeId }, select: { slug: true } });
+    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    const rows = await prisma.storeDomain.findMany({ where: { storeId }, orderBy: { createdAt: "asc" } });
+    const base = platformBase();
+    return {
+      domains: rows.map(view),
+      platform: base ? { host: `${store.slug}.${base}`, url: `https://${store.slug}.${base}/loja/${store.slug}` } : null,
+    };
+  });
+
+  app.post("/api/store/domains", { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const parsed = customDomainSchema.safeParse((request.body as { host?: unknown } | null)?.host ?? "");
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const host = parsed.data;
+    if (inPlatformZone(host, platformBase())) {
+      // sem isso o cliente reivindicaria um subdomínio NOSSO (minhaloja.vitrynow.com.br) e o roteamento por host entraria em conflito com o padrão
+      return reply.code(400).send({ error: "Esse domínio fica dentro da zona da plataforma. Use um domínio seu, ex. cardapio.sualoja.com.br.", code: "CUSTOM_DOMAIN_PLATFORM_ZONE" });
+    }
+    // host é ÚNICO no banco (mesma convenção SEC-14 de customDomain): a consulta é UX (mensagem certa), quem decide a disputa é o índice (P2002).
+    const existing = await prisma.storeDomain.findUnique({ where: { host } });
+    if (existing) {
+      if (existing.storeId === storeId) return { domain: view(existing), created: false }; // reenviar o mesmo host não cria nem troca token
+      return reply.code(409).send({ error: "Este domínio já está ligado a outra loja.", code: "CUSTOM_DOMAIN_TAKEN" });
+    }
+    const created = await prisma.storeDomain
+      .create({ data: { storeId, host, status: "PENDING", token: `${VERIFY_PREFIX}${randomBytes(24).toString("hex")}` } })
+      .catch((error: unknown) => (isUniqueViolation(error) ? "taken" : Promise.reject(error)));
+    if (created === "taken") return reply.code(409).send({ error: "Este domínio já está ligado a outra loja.", code: "CUSTOM_DOMAIN_TAKEN" });
+    logAudit({ storeId, userId, action: "store.domain_add", targetType: "StoreDomain", targetId: created.id, metadata: { host } });
+    return reply.code(201).send({ domain: view(created), created: true });
+  });
+
+  app.post("/api/store/domains/:id/verify", { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 15, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const { id } = request.params as { id: string };
+    const row = await prisma.storeDomain.findFirst({ where: { id, storeId } });
+    if (!row) return reply.code(404).send({ error: "domínio não encontrado" });
+    if (row.status === "VERIFIED") return { domain: view(row), verified: true };
+    const values = await dnsTextValues(`${VERIFY_LABEL}.${row.host}`);
+    if (!values.includes(row.token)) return { domain: view(row), verified: false }; // TXT ainda não no lugar (ou outro valor)
+    const updated = await prisma.storeDomain.update({ where: { id: row.id }, data: { status: "VERIFIED", verifiedAt: new Date() } });
+    logAudit({ storeId, userId, action: "store.domain_verify", targetType: "StoreDomain", targetId: row.id, metadata: { host: row.host } });
+    return { domain: view(updated), verified: true };
+  });
+
+  app.delete("/api/store/domains/:id", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const { id } = request.params as { id: string };
+    const result = await prisma.storeDomain.deleteMany({ where: { id, storeId } });
+    if (result.count === 0) return reply.code(404).send({ error: "domínio não encontrado" });
+    logAudit({ storeId, userId, action: "store.domain_remove", targetType: "StoreDomain", targetId: id, metadata: {} });
+    return { deleted: true };
+  });
+};
+
+export default storeDomainRoutes;

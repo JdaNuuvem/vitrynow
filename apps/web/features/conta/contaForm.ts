@@ -6,6 +6,10 @@ export type ContaForm = {
   name: string;
   address: string;
   whatsapp: string;
+  instagramUrl: string;
+  facebookUrl: string;
+  tiktokUrl: string;
+  websiteUrl: string;
   openingHours: string;
   minOrder: string;
   deliveryFee: string;
@@ -19,6 +23,10 @@ export function toForm(store: StoreSettings): ContaForm {
     name: store.name,
     address: store.address ?? "",
     whatsapp: store.whatsapp ?? "",
+    instagramUrl: store.instagramUrl ?? "",
+    facebookUrl: store.facebookUrl ?? "",
+    tiktokUrl: store.tiktokUrl ?? "",
+    websiteUrl: store.websiteUrl ?? "",
     openingHours: store.openingHours ?? "",
     minOrder: store.minOrderCents != null ? maskMoneyInput(String(store.minOrderCents)) : "",
     deliveryFee: store.deliveryFeeCents > 0 ? maskMoneyInput(String(store.deliveryFeeCents)) : "",

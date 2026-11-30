@@ -127,6 +127,10 @@ model Store {
   customDomain String? @unique // nome de host em minúsculas (validado em shared-types); ÚNICO: duas lojas nunca reivindicam o mesmo domínio (SEC-14/ST-18)
   address       String? // exibido no cardápio público
   whatsapp      String? // só dígitos com DDI, ex. "5521999999999" — vira link wa.me
+  instagramUrl  String?
+  facebookUrl   String?
+  tiktokUrl     String?
+  websiteUrl    String?
   openingHours  String? // texto livre, ex. "Seg a sáb, 09:00 às 17:00" (só informativo; a grade fica em `schedule`)
   schedule      Json?   // B5/API-11: grade semanal + exceções + corte (modules/storeHours); null = sem grade (loja aberta quando ligada)
   pausedUntil   DateTime? // "Pausar 15/30/60 min": recusa pedido até este instante
@@ -193,6 +197,7 @@ model Store {
   dish3dJobs     Dish3dJob[]
   floorElements  FloorElement[]
   reservations   Reservation[]
+  domains        StoreDomain[] // vários domínios/subdomínios do cliente por loja (verificação TXT no DNS); o subdomínio padrão da plataforma é derivado do slug, não gravado
 }
 
 enum MenuLayout {
@@ -1552,5 +1557,24 @@ model ReelReport {
 
   @@unique([reelId, reporterKey])
   @@index([status, createdAt])
+  @@index([storeId])
+}
+
+// Domínios próprios da loja (rotas /api/store/domains). O cliente cadastra o host, coloca no DNS dele o registro TXT
+// `_vitrynow.<host>` com o valor do token e a API verifica via resolveTxt. `host` em minúsculas (validado em shared-types),
+// ÚNICO no banco (mesma convenção SEC-14 de `Store.customDomain`): duas lojas nunca reivindicam o mesmo domínio.
+// `status`: PENDING | VERIFIED (lista fechada em shared-types, não enum Prisma — vira texto na tela do painel).
+// O subdomínio padrão da plataforma (ex.: <slug>.vitrynow.com.br) NÃO é linha aqui: é derivado do slug + PLATFORM_SUBDOMAIN_BASE.
+model StoreDomain {
+  id         String    @id @default(cuid())
+  storeId    String
+  host       String    @unique // nome de host puro, ex. "cardapio.minhaloja.com.br"
+  token      String // valor do TXT: "vitrynow-verify-<48 hex>" (gerado pela API; mostrado ao dono na tela)
+  status     String    @default("PENDING")
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  store      Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
   @@index([storeId])
 }

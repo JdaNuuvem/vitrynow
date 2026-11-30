@@ -123,8 +123,8 @@ describe("recursos e limites do plano", () => {
     expect(resolveEntitlements({ ...paid("ACTIVE", -9 * DAY), plan: pro }, basico, NOW)).toMatchObject({ phase: "SUSPENDED", features: [] });
   });
 
-  it("planFeatures ignora chave desconhecida e recurso ainda não entregue (RN-B10-08)", () => {
-    expect(planFeatures({ features: ["multi_user", "scheduled_orders", "whatsapp_auto", "inventado"] })).toEqual(["multi_user", "scheduled_orders"]); // whatsapp_auto ainda não entregue
+  it("planFeatures ignora chave desconhecida (RN-B10-08)", () => {
+    expect(planFeatures({ features: ["multi_user", "scheduled_orders", "whatsapp_auto", "inventado"] })).toEqual(["multi_user", "scheduled_orders", "whatsapp_auto"]);
     expect(planFeatures(null)).toEqual([]);
   });
 

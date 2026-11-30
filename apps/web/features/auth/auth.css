@@ -5,7 +5,7 @@
   justify-content: center;
   min-height: 100vh;
   padding: clamp(16px, 5vw, 48px);
-  background: var(--panel-canvas);
+  background: var(--brand-plum);
   color: var(--ink);
   font-family: var(--ds-font-body);
 }
@@ -19,9 +19,10 @@
   max-width: 424px;
   padding: clamp(22px, 6vw, 40px);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-top: 4px solid var(--brand-guava);
+  border-radius: var(--ds-radius-lg);
   background: var(--surface);
-  box-shadow: 0 3px 12px rgb(43 37 26 / 5%);
+  box-shadow: var(--shadow-float);
 }
 
 .auth__title {
@@ -30,7 +31,7 @@
   letter-spacing: -.04em;
 }
 
-.auth__brandline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+.auth__brandline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .auth__brand { display: inline-flex; text-decoration: none; }
 .auth__field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
 .auth__field input { font-weight: 400; }
@@ -75,7 +76,13 @@
   transition: opacity var(--transition);
 }
 
-.auth__form .auth__button { margin-block-start: 2px; }
+.auth__form .auth__button {
+  margin-block-start: 2px;
+  background: var(--brand-guava);
+  color: var(--brand-plum);
+  font-weight: 700;
+}
+.auth__form .auth__button:hover:enabled { background: color-mix(in srgb, var(--brand-guava) 85%, var(--brand-ivory)); }
 .auth__path-check { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .auth__path-check button { min-height: 36px; }
 .auth__path-status { font-size: var(--ds-text-xs); font-weight: 650; color: var(--ink-soft); }

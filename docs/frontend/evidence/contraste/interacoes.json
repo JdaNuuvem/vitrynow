@@ -1,0 +1,20 @@
+[
+  {
+    "tema": "light",
+    "largura": 1440,
+    "novoPedido": true,
+    "curtir": true,
+    "descurtir": true,
+    "avancarPrato": true,
+    "pedirPratoSelecionado": true
+  },
+  {
+    "tema": "dark",
+    "largura": 390,
+    "novoPedido": true,
+    "curtir": true,
+    "descurtir": true,
+    "avancarPrato": true,
+    "pedirPratoSelecionado": true
+  }
+]

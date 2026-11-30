@@ -1,0 +1,23 @@
+.reel-rating {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  color: inherit; white-space: nowrap; font-size: .8125rem; font-weight: 700;
+  line-height: 1.2; letter-spacing: 0; font-variant-numeric: tabular-nums;
+}
+.reel-social {
+  display: flex; flex-direction: column; gap: 8px; position: relative; width: max-content;
+}
+.reel-social .reel-control { width: 44px; height: 44px; pointer-events: auto; }
+.reel-social__like[aria-pressed="true"] svg { color: var(--brand-guava); fill: currentColor; }
+.reel-social__response {
+  position: absolute; inset-inline-end: calc(100% + 8px); bottom: 0;
+  width: max-content; max-width: min(17rem, calc(100vw - 100px));
+  padding: 8px 12px; border-radius: 10px; background: rgb(0 0 0 / .92); color: white;
+  font-size: .8125rem; font-weight: 600; line-height: 1.3; pointer-events: auto;
+}
+.reel-social__copy { display: flex; align-items: center; gap: 6px; }
+.reel-social__copy label { display: grid; gap: 6px; min-width: 0; }
+.reel-social__copy input {
+  width: 100%; min-width: 0; box-sizing: border-box; padding: 4px;
+  color: black; background: white; border: 1px solid white; border-radius: 4px; font: inherit;
+}
+.reel-social__copy input:focus-visible { outline: 2px solid white; outline-offset: 2px; }

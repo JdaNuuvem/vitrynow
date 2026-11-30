@@ -357,6 +357,32 @@ export const customDomainSchema = z
       }, "use só o nome do domínio, ex. cardapio.minhaloja.com.br (sem http://, porta ou caminho)"),
   );
 
+// Domínios da loja (rotas /api/store/domains): status fechado de verificação DNS do host.
+// PENDING = cadastrado, aguardando o registro TXT `_vitrynow.<host>` no DNS do cliente; VERIFIED = TXT conferido pela API.
+export const storeDomainStatusSchema = z.enum(["PENDING", "VERIFIED"]);
+export type StoreDomainStatus = z.infer<typeof storeDomainStatusSchema>;
+// O que a tela recebe por domínio: nome/valor do TXT (o dono cola no painel de DNS dele) e quando verificou.
+export const storeDomainViewSchema = z.object({
+  id: z.string(),
+  host: z.string(),
+  status: storeDomainStatusSchema,
+  verifyName: z.string(), // `_vitrynow.<host>` — nome do registro TXT
+  verifyValue: z.string(), // `vitrynow-verify-<48 hex>` — valor do TXT
+  verifiedAt: z.string().nullable(),
+});
+export type StoreDomainView = z.infer<typeof storeDomainViewSchema>;
+// Resposta de GET /api/store/domains: os hosts do cliente + o subdomínio padrão da plataforma (derivado do slug; null se a base não está configurada no servidor).
+export const storeDomainsPayloadSchema = z.object({
+  domains: z.array(storeDomainViewSchema),
+  platform: z
+    .object({
+      host: z.string(), // `<slug>.<base>`, ex. minhaloja.vitrynow.com.br
+      url: z.string(), // endereço completo servido nesse subdomínio
+    })
+    .nullable(),
+});
+export type StoreDomainsPayload = z.infer<typeof storeDomainsPayloadSchema>;
+
 // ST-17 / NG-07: URL de imagem só em https, sem usuário/senha e sem esquema estranho (javascript:, data:, file:, http:).
 // O CSP do web (img-src) já recusa http:// no navegador; recusar aqui dá ao lojista a mensagem na hora em vez de
 // uma foto que some sozinha. Até o upload próprio (B12), o lojista cola uma URL https.
@@ -557,6 +583,10 @@ export const updateStoreSettingsSchema = z.object({
     .regex(/^[0-9]{10,15}$/, "use só números com DDI, ex. 5521999999999")
     .optional()
     .or(z.literal("")),
+  instagramUrl: httpsUrl.optional().or(z.literal("")),
+  facebookUrl: httpsUrl.optional().or(z.literal("")),
+  tiktokUrl: httpsUrl.optional().or(z.literal("")),
+  websiteUrl: httpsUrl.optional().or(z.literal("")),
   openingHours: textField({ max: 200 }).optional(),
   minOrderCents: z.number().int().nonnegative().max(100_000_000).optional(),
   deliveryEnabled: z.boolean().optional(),

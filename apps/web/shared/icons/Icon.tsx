@@ -105,6 +105,12 @@ const ICON_PATHS = {
     </>
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  heart: <path d="M20.8 4.9a5.4 5.4 0 0 0-7.6 0L12 6.1l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l8.1 8a1 1 0 0 0 1.4 0l8.1-8a5.4 5.4 0 0 0 0-7.6Z" />,
+  share: <path d="m14 3.5 7.5 7-7.5 7v-4.3c-5.1 0-8.6 1.8-11.5 6 1-7.1 4.8-11 11.5-11.3z" />,
+  play: <path d="M7 4.5 20 12 7 19.5z" />,
+  pause: <path d="M8.5 5v14M15.5 5v14" strokeWidth={3} />,
+  volume: <path d="M11 5 6 9H3v6h3l5 4zM15 8a5.5 5.5 0 0 1 0 8M18 5a9.5 9.5 0 0 1 0 14" />,
+  volumeOff: <path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6m0-6-6 6" />,
   bell: (
     <>
       <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
@@ -126,6 +132,7 @@ const ICON_PATHS = {
     </>
   ),
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

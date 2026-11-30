@@ -59,7 +59,9 @@ export function PrintQueuePage() {
         <Button disabled={busy || loading} onClick={() => void load()}>Atualizar</Button>
         {owner && <Button variant="primary" icon="printer" disabled={busy || loading} onClick={() => void enqueue()}>Imprimir teste</Button>}
       </>}>
-      <Link className="impressoras__queue-link" href="/dashboard/impressoras">← Impressoras</Link>
+      <Link className="impressoras__queue-link" href={owner ? "/dashboard/impressoras" : "/dashboard"}>
+        ← {owner ? "Impressoras" : "Início do painel"}
+      </Link>
     </PageHeading>
     {error && <StateMessage tone="danger" title="A fila precisa de atenção">{error}</StateMessage>}
     {notice && <StateMessage tone="success" title={notice} />}

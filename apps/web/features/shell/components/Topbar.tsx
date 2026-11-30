@@ -10,8 +10,8 @@ import { VitryBrand } from "@/shared/ui/VitryBrand";
 import { useStore } from "../StoreProvider";
 import { StoreAvatar } from "./StoreHeader";
 
-const PRIMARY_ROUTES = PANEL_ROUTES.filter((route) => ["inicio", "pedidos", "mesas", "catalogo", "caixa"].includes(route.id));
-const historyHref = "/dashboard/pedidos/historico";
+const PRIMARY_ROUTES = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico"]
+  .flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
 
 export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuOpen: boolean }) {
   const pathname = usePathname();
@@ -22,20 +22,21 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
   return (
     <header className="shell-topbar">
       <div className="shell-topbar__inner">
-        <Link className="shell-brand" href="/dashboard" aria-label="VitryNow, início do painel">
-          <VitryBrand />
+        <Link className="shell-brand" href="/dashboard" aria-label="Vitry, início do painel">
+          <VitryBrand inverse />
         </Link>
+        <button type="button" className="shell-pages-trigger" onClick={onOpenMenu} aria-expanded={menuOpen} aria-controls="shell-sidebar" aria-haspopup="dialog">
+          <Icon name="grid" size={17} />
+          Todas as páginas
+        </button>
         <nav className="shell-tabs" aria-label="Seções principais">
           {PRIMARY_ROUTES.map((route) => (
             <Link key={route.id} href={route.href}
-              aria-current={isRouteActive(route, pathname) && pathname !== historyHref ? "page" : undefined}>
+              aria-current={isRouteActive(route, pathname) ? "page" : undefined}>
               <Icon name={route.icon} size={18} />
               {route.label}
             </Link>
           ))}
-          <Link href={historyHref} aria-current={pathname === historyHref ? "page" : undefined}>
-            <Icon name="clock" size={18} /> Histórico
-          </Link>
         </nav>
         <div className="shell-tools">
           <button type="button" className="shell-tool shell-tool--search" onClick={openSearch} aria-label="Buscar no painel" title="Buscar (Ctrl K)">
@@ -44,11 +45,10 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
           <button type="button" className="shell-tool" onClick={() => openHelp("avisos")} aria-label="Abrir avisos" title="Avisos">
             <Icon name="bell" size={20} />
           </button>
-          <button type="button" className="shell-account" onClick={onOpenMenu} aria-expanded={menuOpen} aria-controls="shell-sidebar" aria-label="Abrir menu completo do painel">
-            {store ? <StoreAvatar store={store} /> : <Icon name="menu" size={20} />}
-            <span>{store?.name || "Menu"}</span>
-            <Icon name="chevronDown" size={15} />
-          </button>
+          {store && <Link className="shell-store-shortcut" href="/dashboard/conta" aria-label={`Minha loja, ${store.name}`} title={store.name}>
+            <StoreAvatar store={store} />
+            <span>{store.name}</span>
+          </Link>}
         </div>
       </div>
     </header>

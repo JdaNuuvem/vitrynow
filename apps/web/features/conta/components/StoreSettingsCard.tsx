@@ -59,6 +59,15 @@ export function StoreSettingsCard({
         <Field label="Endereço (exibido no cardápio público)" maxLength={300} placeholder="Rua Exemplo, 123, Centro, Cidade - UF" {...bind("address")} />
         <Field label="WhatsApp (só números com DDI, ex. 5521999999999)" placeholder="5521999999999" maxLength={15} inputMode="numeric"
           value={form.whatsapp} onChange={(value) => setForm((previous) => ({ ...previous, whatsapp: phoneDigits(value).slice(0, 15) }))} />
+
+        <div className="conta__section">
+          <h3>Linktree (redes sociais)</h3>
+          <p className="conta__meta">Links exibidos na página pública de links da loja.</p>
+          <Field label="Instagram" placeholder="https://instagram.com/sualoja" maxLength={500} {...bind("instagramUrl")} />
+          <Field label="Facebook" placeholder="https://facebook.com/sualoja" maxLength={500} {...bind("facebookUrl")} />
+          <Field label="TikTok" placeholder="https://tiktok.com/@sualoja" maxLength={500} {...bind("tiktokUrl")} />
+          <Field label="Site" placeholder="https://www.sualoja.com.br" maxLength={500} {...bind("websiteUrl")} />
+        </div>
         <Field label="Horário de funcionamento (texto livre)" maxLength={200} placeholder="Seg a sáb, 09:00 às 17:00" {...bind("openingHours")} />
 
         <label className="conta__field conta__money">

@@ -89,6 +89,7 @@ export const errorMessages = {
   COUPON_VALUE_INVALID: api("Valor do cupom inválido.", "painel"),
   CREDIT_LIMIT_EXCEEDED: api("Limite de crédito excedido.", "painel"),
   CREDIT_NEGATIVE_BALANCE: ok("Não há créditos suficientes para isso.", "painel"),
+  CUSTOM_DOMAIN_PLATFORM_ZONE: ok("Esse domínio fica dentro da zona da plataforma. Use um domínio seu, ex. cardapio.sualoja.com.br.", "painel"),
   CUSTOM_DOMAIN_TAKEN: ok("Este domínio já está ligado a outra loja.", "painel"),
   DELIVERY_DISABLED: ok("Esta loja não está fazendo entregas agora. Escolha retirada.", "loja"),
   DELIVERY_FEE_CHANGED: ok("A taxa de entrega mudou. Confira o novo total.", "loja"),
@@ -311,6 +312,8 @@ export const errorMessages = {
   TOO_MANY_PIXELS: ok("A imagem tem resolução grande demais. Envie uma menor.", "painel"),
   TOTAL_CHANGED: ok("A conta da mesa mudou. Confira o novo total.", "painel"),
   UNDO_WINDOW_EXPIRED: ok("Já passou o prazo para desfazer.", "painel"),
+  // Webhook do robô de WhatsApp (Evolution) — API-41: máquina a máquina; o texto da API vale
+  WEBHOOK_TOKEN_INVALID: api("Token do webhook inválido.", "painel"),
   WEIGHT_NOT_ALLOWED: ok("Este produto não é vendido por peso.", "loja", "painel"),
   WEIGHT_QUANTITY_INVALID: ok("Produto por peso vai em uma única pesagem. Ajuste o peso em vez da quantidade.", "loja", "painel"),
   WEIGHT_REQUIRED: ok("Informe o peso.", "loja", "painel"),

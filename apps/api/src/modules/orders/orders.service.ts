@@ -29,6 +29,7 @@ import { assertPhoneSearchRate, HISTORY_STAFF_FULL_PHONE_DIGITS, OPEN_ORDER_STAT
 import { closedTodayIds, KANBAN_OLD_OPEN_CAP, KANBAN_TODAY_OPEN_HARD_CAP } from "./orders.kanban";
 import { safeTimeZone, startOfStoreDay } from "../../lib/storeTime";
 import { deductStockForOrder, reverseStockForOrder, type StockAlert } from "../../lib/stock";
+import { notifyOrderStatus } from "../whatsapp/notifications";
 
 type Db = typeof prismaClient;
 type Tx = Prisma.TransactionClient;
@@ -315,6 +316,8 @@ export class OrderService {
       if (order.status === "PENDENTE") stockAlerts = (await deductStockForOrder(tx, { id: order.id, storeId: actor.storeId }, this.now()))?.alerts ?? [];
     });
     this.publish(actor.storeId, { type: "order.updated", orderId: order.id });
+    // API-41: aviso de WhatsApp ao cliente (fire-and-forget; nunca lança e não atrasa a resposta).
+    void notifyOrderStatus({ storeId: actor.storeId, orderId: order.id, status: to }).catch(() => {});
     for (const alert of stockAlerts) this.publish(actor.storeId, { type: "stock.low", ...alert });
     return this.get(actor, order.id);
   }

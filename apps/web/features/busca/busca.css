@@ -58,6 +58,8 @@
 .search-modal__list li.is-active {
   background: var(--color-primary-ten);
   color: var(--color-primary);
+  border-inline-start: 3px solid currentColor;
+  padding-inline-start: 9px;
 }
 
 .search-modal__empty {

@@ -10,7 +10,8 @@ import { FeatureUpgradeProvider } from "@/features/planos/FeatureUpgradeContext"
 import { PlanStatusProvider } from "@/features/planos/usePlanStatus";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
-import { PANEL_ROUTES, PRIVACY_ROUTE, type PanelRoute } from "@/core/navigation/panelNavigation";
+import { availablePanelRoutes, type PanelRoute } from "@/core/navigation/panelNavigation";
+import { campaignEnabled } from "@/features/conta/campanha/campaignGateways";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 import { Bottombar } from "./components/Bottombar";
 import { Sidebar } from "./components/Sidebar";
@@ -20,7 +21,6 @@ import "@/shared/styles/panel-tokens.css";
 import "./shell.css";
 
 const PLANS_HREF = "/dashboard/planos";
-const ownerRoutes = [...PANEL_ROUTES, PRIVACY_ROUTE];
 const capabilities = new FetchHttpClient();
 
 function ShellLayout({ children, routes }: { children: ReactNode; routes: readonly PanelRoute[] }) {
@@ -58,7 +58,7 @@ function PanelNavigation({ children }: { children: ReactNode }) {
     capabilities.get("/api/privacy/status").then((result) => { if (active) setPrivacyAvailable(result.ok); });
     return () => { active = false; };
   }, [role]);
-  const routes = role === "OWNER" && privacyAvailable ? ownerRoutes : PANEL_ROUTES;
+  const routes = useMemo(() => availablePanelRoutes(role, privacyAvailable, campaignEnabled), [role, privacyAvailable]);
   return (
     <SearchProvider routes={routes}>
       <HelpProvider>
