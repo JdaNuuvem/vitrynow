@@ -163,7 +163,7 @@ export function WhatsAppBotPage() {
       if (result.status === 401) return router.push("/login");
       if (result.status === 403) return setConnectError(result.code === "READ_ONLY" ? "A loja está em modo de consulta. Atualize o plano para conectar o robô." : FORBIDDEN_TEXT);
       if (result.status === 402) return setConnectError("Este recurso está no plano PRO. Atualize seu plano para conectar o robô.");
-      if (result.status === 429) return setConnectError("Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
+      if (result.status === 429) return setConnectError("Muitos pedidos de conexão seguidos. Aguarde um minuto e tente de novo.");
       return setConnectError(result.error ?? "Não foi possível preparar a conexão agora.");
     }
     const data = result.data!;
