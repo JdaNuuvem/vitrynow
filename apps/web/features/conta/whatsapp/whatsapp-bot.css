@@ -151,9 +151,80 @@
   font-size: 0.875rem;
 }
 
+.whatsappbot__hint {
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.whatsappbot__error {
+  margin: 0 0 12px;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.whatsappbot__connected {
+  margin: 0;
+  color: var(--ok);
+  font-size: 0.9375rem;
+}
+
+.whatsappbot__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.whatsappbot__qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 16px;
+}
+
+.whatsappbot__qr-img {
+  width: 208px;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ds-radius-md);
+  background: var(--surface);
+}
+
+.whatsappbot__qr-caption {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.whatsappbot__manual {
+  margin-top: 18px;
+  font-size: 0.875rem;
+}
+
+.whatsappbot__manual summary {
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.whatsappbot__manual[open] summary {
+  margin-bottom: 4px;
+}
+
 @media (max-width: 560px) {
   .whatsappbot__row .whatsappbot__label {
     width: 100%;
+  }
+
+  .whatsappbot__actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .whatsappbot__form {

@@ -62,6 +62,90 @@ export async function getEvolutionConnectionState(instance: string): Promise<"op
   }
 }
 
+/** Abre a conexão da instância (se existe) só para descobrir se já está aberta. `false` = sem configuração, instância
+ * inexistente ou indisponível. NUNCA lança. Usado para NÃO tentar recriar uma instância que já está aberta. */
+async function evolutionInstanceIsOpen(instance: string): Promise<boolean> {
+  const cfg = evolutionConfig();
+  if (!cfg) return false;
+  const url =
+    cfg.version === "v1"
+      ? `${cfg.baseUrl}/instance/connect/${encodeURIComponent(instance)}`
+      : `${cfg.baseUrl}/evolution/v2/instance/connect/${encodeURIComponent(instance)}`;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+    const response = await fetch(url, { headers: { apikey: cfg.apiKey }, signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return false;
+    const payload = (await response.json()) as { statusCode?: unknown };
+    const status = typeof payload.statusCode === "string" ? payload.statusCode : "";
+    return status.toLowerCase() === "success";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Cria a instância e busca o QR Code para parear na tela do painel (API-41). Uma chamada só ao caller; nunca lança.
+ * `status: "unavailable"` = servidor sem Evolution, rede falhou ou instância ainda indisponível (o painel mostra aviso).
+ * `status: "connected"` = já está aberto (sem QR, o painel mostra conectado). `qrcode` vem em base64 (sem prefixo data:).
+ */
+export async function provisionEvolutionQrCode(
+  instance: string,
+): Promise<{ qrcode: string | null; pairingCode: string | null; status: "qrcode" | "pairingcode" | "scanned" | "connected" | "timedout" | "unavailable" }> {
+  const cfg = evolutionConfig();
+  if (!cfg) return { qrcode: null, pairingCode: null, status: "unavailable" };
+
+  // Se já está aberta não recria: o connect abaixo só leria o estado atual (e recriar pode derrubar uma sessão ativa).
+  if (!(await evolutionInstanceIsOpen(instance))) {
+    const createUrl =
+      cfg.version === "v1"
+        ? `${cfg.baseUrl}/instance/create/${encodeURIComponent(instance)}`
+        : `${cfg.baseUrl}/evolution/v2/instance/create/${encodeURIComponent(instance)}`;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+      await fetch(createUrl, {
+        method: "POST",
+        headers: { apikey: cfg.apiKey, "content-type": "application/json" },
+        body: JSON.stringify(cfg.version === "v1" ? { qrcode: true } : { qrcode: true, token: cfg.webhookToken || undefined }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      // instância já criada (4xx) é ok: quem dá o QR é o conect abaixo.
+    } catch {
+      // rede caiu: segue tentando ler o QR; se também falhar, vira "unavailable".
+    }
+  }
+
+  const url =
+    cfg.version === "v1"
+      ? `${cfg.baseUrl}/instance/connect/${encodeURIComponent(instance)}`
+      : `${cfg.baseUrl}/evolution/v2/instance/connect/${encodeURIComponent(instance)}`;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+    const response = await fetch(url, { headers: { apikey: cfg.apiKey }, signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return { qrcode: null, pairingCode: null, status: "unavailable" };
+    const payload = (await response.json()) as Record<string, unknown>;
+    const qrcode = typeof payload.qrcode === "string" && payload.qrcode ? payload.qrcode : null;
+    const pairingCode = typeof payload.pairingCode === "string" && payload.pairingCode ? payload.pairingCode : null;
+    const rawStatus = typeof payload.statusCode === "string" ? payload.statusCode.toLowerCase() : "";
+    const status: "qrcode" | "pairingcode" | "scanned" | "connected" | "timedout" | "unavailable" =
+      rawStatus === "qrcode" || rawStatus === "pairingcode" || rawStatus === "scanned" || rawStatus === "timedout" || rawStatus === "success"
+        ? rawStatus === "success"
+          ? "connected"
+          : rawStatus
+        : qrcode || pairingCode
+          ? "qrcode"
+          : "unavailable";
+    return { qrcode, pairingCode, status };
+  } catch {
+    return { qrcode: null, pairingCode: null, status: "unavailable" };
+  }
+}
+
 /**
  * Envia um texto por instância. NUNCA lança: falha vira log + `{ ok: false }` (o robô nunca atrasa nem
  * derruba o fluxo do pedido). Em modo fake (sem configuração) também não lança — só loga.

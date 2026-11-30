@@ -59,10 +59,25 @@ export function WhatsAppBotPage() {
   const [testMessage, setTestMessage] = useState<string | null>(null);
   const [busyTest, setBusyTest] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [qrcode, setQrcode] = useState<string | null>(null);
+  const [qrStatus, setQrStatus] = useState<string | null>(null);
+  const [qrExpired, setQrExpired] = useState(false);
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [busyConnect, setBusyConnect] = useState(false);
   const version = useRef(0);
+  const qrBornAt = useRef<number | null>(null);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const reload = useCallback(async () => {
     const request = ++version.current;
+    if (pollTimer.current) {
+      clearInterval(pollTimer.current);
+      pollTimer.current = null;
+    }
+    setQrcode(null);
+    setQrStatus(null);
+    setQrExpired(false);
+    setConnectError(null);
     setLoadError(null);
     const result = await api<BotStatus>("/api/store/whatsapp/bot");
     if (request !== version.current) return;
@@ -104,6 +119,67 @@ export function WhatsAppBotPage() {
       return setTestError(result.error ?? "Não foi possível enviar agora.");
     }
     setTestMessage(`Mensagem de teste enviada para ${digits}. Confira o celular.`);
+  }
+
+  function stopConnectPolling() {
+    if (pollTimer.current) {
+      clearInterval(pollTimer.current);
+      pollTimer.current = null;
+    }
+  }
+
+  function startConnectPolling() {
+    stopConnectPolling();
+    const startedAt = Date.now();
+    qrBornAt.current = startedAt;
+    pollTimer.current = setInterval(async () => {
+      if (startedAt && Date.now() - startedAt > 2 * 60 * 1000) {
+        stopConnectPolling();
+        setQrExpired(true);
+        return;
+      }
+      const result = await api<BotStatus>("/api/store/whatsapp/bot");
+      if (!result.ok) return;
+      const next = result.data!;
+      setPayload(next);
+      if (next.connection.state === "open") {
+        stopConnectPolling();
+        setQrcode(null);
+        setQrStatus(null);
+        setQrExpired(false);
+        setConnectError(null);
+      }
+    }, 3000);
+  }
+
+  async function startConnect() {
+    if (busyConnect || !payload?.serverConfigured) return;
+    setBusyConnect(true);
+    setConnectError(null);
+    stopConnectPolling();
+    const result = await api<{ instanceName: string; qrcode: string | null; status: string }>("/api/store/whatsapp/bot/connect", { method: "POST" });
+    setBusyConnect(false);
+    if (!result.ok) {
+      if (result.status === 401) return router.push("/login");
+      if (result.status === 403) return setConnectError(result.code === "READ_ONLY" ? "A loja está em modo de consulta. Atualize o plano para conectar o robô." : FORBIDDEN_TEXT);
+      if (result.status === 402) return setConnectError("Este recurso está no plano PRO. Atualize seu plano para conectar o robô.");
+      if (result.status === 429) return setConnectError("Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
+      return setConnectError(result.error ?? "Não foi possível preparar a conexão agora.");
+    }
+    const data = result.data!;
+    if (data.qrcode) {
+      setQrcode(data.qrcode);
+      setQrStatus(data.status);
+      setQrExpired(false);
+      startConnectPolling();
+    } else if (data.status === "connected") {
+      setQrcode(null);
+      setQrStatus(null);
+      setQrExpired(false);
+      void reload();
+    } else {
+      setConnectError("Não foi possível gerar o QR Code agora. Tente de novo.");
+    }
   }
 
   if (!payload && loadError) {
@@ -172,43 +248,70 @@ export function WhatsAppBotPage() {
               )}
 
               <Panel title="Parear a instância de WhatsApp" className="whatsappbot__pairing">
-                {payload.serverConfigured ? (
-                  <>
-                    <p className="whatsappbot__lead">Na sua Evolution API, crie (ou edite) uma instância com estes dados:</p>
-                    <div className="whatsappbot__row">
-                      <span className="whatsappbot__label">Nome da instância</span>
-                      <code className="whatsappbot__value">{payload.instanceName}</code>
-                      <button type="button" className="whatsappbot__copy" onClick={() => void copyText("instance", payload.instanceName)}>
-                        {copiedKey === "instance" ? "Copiado" : "Copiar"}
-                      </button>
-                    </div>
-                    {payload.pairing.url && (
-                      <div className="whatsappbot__row">
-                        <span className="whatsappbot__label">URL do webhook</span>
-                        <code className="whatsappbot__value">{payload.pairing.url}</code>
-                        <button type="button" className="whatsappbot__copy" onClick={() => void copyText("url", payload.pairing.url!)}>
-                          {copiedKey === "url" ? "Copiado" : "Copiar"}
-                        </button>
-                      </div>
-                    )}
-                    {payload.pairing.token && (
-                      <div className="whatsappbot__row">
-                        <span className="whatsappbot__label">{`Header ${payload.pairing.headerName}`}</span>
-                        <code className="whatsappbot__value">{payload.pairing.token}</code>
-                        <button type="button" className="whatsappbot__copy" onClick={() => void copyText("token", payload.pairing.token!)}>
-                          {copiedKey === "token" ? "Copiado" : "Copiar"}
-                        </button>
-                      </div>
-                    )}
-                    <ol className="whatsappbot__steps">
-                      <li>Use o <em>nome da instância</em> acima — ele precisa ser exatamente igual ao da sua loja.</li>
-                      <li>Apare a <em>URL do webhook</em> na configuração da instância.</li>
-                      <li>Coloque o valor no campo do header <code>{payload.pairing.headerName}</code>.</li>
-                      <li>Conecte a instância (QR Code). O “Instância conectada” acima vira “Sim”.</li>
-                    </ol>
-                  </>
+                {!payload.serverConfigured ? (
+                  <p className="whatsappbot__lead">O robô ainda não foi configurado no servidor. Assim que estiver ativo, o botão de conexão aparece aqui — fale com o suporte se não aparecer.</p>
+                ) : payload.connection.state === "open" ? (
+                  <p className="whatsappbot__connected">WhatsApp conectado. O robô já responde aos clientes e avisa os pedidos.</p>
                 ) : (
-                  <p className="whatsappbot__lead">O robô ainda não foi configurado no servidor. Assim que estiver ativo, os dados de pareamento aparecem aqui — fale com o suporte se não aparecer.</p>
+                  <>
+                    <p className="whatsappbot__hint">Para conectar, escaneie um QR Code com o celular usado como WhatsApp da loja.</p>
+                    {qrcode && (
+                      <div className="whatsappbot__qr" role="img" aria-label="QR Code para parear o WhatsApp">
+                        <img className="whatsappbot__qr-img" src={`data:image/png;base64,${qrcode}`} alt="" />
+                        <p className="whatsappbot__qr-caption">
+                          {qrExpired
+                            ? "O QR Code expirou. Gere outro abaixo."
+                            : "No app do WhatsApp, abra Aparelhos conectados e toque em Conectar aparelho."}
+                        </p>
+                      </div>
+                    )}
+                    {connectError && !qrcode && <p className="whatsappbot__error">{connectError}</p>}
+                    <div className="whatsappbot__actions">
+                      <Button type="button" variant="primary" icon="whatsapp" busy={busyConnect} onClick={() => void startConnect()}>
+                        {qrcode
+                          ? qrExpired
+                            ? "Gerar outro QR Code"
+                            : "Trocar QR Code"
+                          : payload.connection.state === "close"
+                            ? "Reconectar o WhatsApp"
+                            : "Conectar o WhatsApp"}
+                      </Button>
+                    </div>
+                    <details className="whatsappbot__manual">
+                      <summary>Preferir configurar manualmente na Evolution API?</summary>
+                      <div className="whatsappbot__row">
+                        <span className="whatsappbot__label">Nome da instância</span>
+                        <code className="whatsappbot__value">{payload.instanceName}</code>
+                        <button type="button" className="whatsappbot__copy" onClick={() => void copyText("instance", payload.instanceName)}>
+                          {copiedKey === "instance" ? "Copiado" : "Copiar"}
+                        </button>
+                      </div>
+                      {payload.pairing.url && (
+                        <div className="whatsappbot__row">
+                          <span className="whatsappbot__label">URL do webhook</span>
+                          <code className="whatsappbot__value">{payload.pairing.url}</code>
+                          <button type="button" className="whatsappbot__copy" onClick={() => void copyText("url", payload.pairing.url!)}>
+                            {copiedKey === "url" ? "Copiado" : "Copiar"}
+                          </button>
+                        </div>
+                      )}
+                      {payload.pairing.token && (
+                        <div className="whatsappbot__row">
+                          <span className="whatsappbot__label">{`Header ${payload.pairing.headerName}`}</span>
+                          <code className="whatsappbot__value">{payload.pairing.token}</code>
+                          <button type="button" className="whatsappbot__copy" onClick={() => void copyText("token", payload.pairing.token!)}>
+                            {copiedKey === "token" ? "Copiado" : "Copiar"}
+                          </button>
+                        </div>
+                      )}
+                      <ol className="whatsappbot__steps">
+                        <li>Crie (ou edite) uma instância com o <em>nome</em> acima — igual ao slug da sua loja.</li>
+                        <li>Apare a <em>URL do webhook</em> na configuração da instância.</li>
+                        <li>Coloque o valor no campo do header <code>{payload.pairing.headerName}</code>.</li>
+                        <li>Conecte a instância pelo QR Code gerado lá (ou use o botão acima).</li>
+                      </ol>
+                    </details>
+                  </>
                 )}
               </Panel>
 

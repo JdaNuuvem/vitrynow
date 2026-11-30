@@ -366,4 +366,63 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await app.close();
     await resetDb();
   });
+
+  it("POST /bot/connect cria a instância pelo slug e devolve o QR Code (dono + PRO)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    const CONNECT = "https://evolution.exemplo/evolution/v2/instance/connect/burgeria-do-ze";
+    const CREATE = "https://evolution.exemplo/evolution/v2/instance/create/burgeria-do-ze";
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/connect/")) {
+        const first = String(url) === CONNECT && fetchMock.mock.calls.filter(([u]) => String(u).includes("/connect/")).length === 1;
+        // 1ª leitura (verifica se já está aberta): não aberta ⇒ força a criação. 2ª leitura: devolve o QR.
+        return first
+          ? new Response(JSON.stringify({ statusCode: "close", state: "close" }), { status: 200 })
+          : new Response(JSON.stringify({ statusCode: "qrcode", qrcode: "base64qr", pairingCode: "" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ instanceName: "burgeria-do-ze", statusCode: "SUCCESS" }), { status: 200 });
+    });
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toMatchObject({ instanceName: "burgeria-do-ze", qrcode: "base64qr", status: "qrcode" });
+    const calls = fetchMock.mock.calls.map(([url, init]) => [String(url), init as RequestInit | undefined]) as [string, RequestInit?][];
+    expect(calls.map(([url]) => url)).toEqual([CONNECT, CREATE, CONNECT]);
+    expect(calls[1][1]?.method).toBe("POST"); // só o create é POST
+    for (const [, init] of calls) expect(init?.headers).toMatchObject({ apikey: "chave-api-teste-01" });
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/connect com a Evolution desligada ⇒ 503 (sem cair em rede)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    clearEvolutionEnv();
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
+    expect(response.statusCode).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/connect sem QR na instância ⇒ 502 (falha da Evolution não derruba o painel)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async () => new Response("indisponível", { status: 500 }));
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
+    expect(response.statusCode).toBe(502);
+    expect(fetchMock).toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/connect em loja BASICO ⇒ 402 FEATURE_LOCKED (recurso PRO)", async () => {
+    const app = makeApp();
+    await app.ready();
+    const { response, cookie } = await registerStore(app, { plan: "BASICO", pix: false });
+    const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
+    if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
+    const result = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
+    expect(result.statusCode).toBe(402);
+    expect(JSON.parse(result.body)).toMatchObject({ code: "FEATURE_LOCKED", feature: "whatsapp_auto" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
 });

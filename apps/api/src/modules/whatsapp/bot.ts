@@ -1,10 +1,10 @@
 import { prisma } from "@meucardapio/db";
 import { getSubscriptionView, hasFeature } from "../../lib/subscription";
-import { evolutionConfig, getEvolutionConnectionState, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber } from "./evolution";
+import { evolutionConfig, getEvolutionConnectionState, provisionEvolutionQrCode, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber } from "./evolution";
 
 // API-41: estado e ações do Robô de WhatsApp para o painel do lojista (um serviço, uma fonte de verdade).
-// Nada aqui escreve no banco nem lança: é o retrato de pareamento + o envio de teste. A criação da
-// instância (QR Code) fica na etapa de conexão (provisionInstance), não na leitura de status.
+// Nada aqui escreve no banco nem lança: é o retrato de pareamento, o gatilho da conexão (QR Code) e o envio
+// de teste. provisionInstance só fala com a Evolution (cria a instância + devolve o QR) e não persiste nada.
 export type BotConnectionState = "open" | "close" | "connecting" | null;
 
 export type BotStatus = {
@@ -50,4 +50,33 @@ export async function getBotStatus(storeId: string): Promise<BotStatus> {
 /** Texto FIXO do teste de envio (mesma convenção das mensagens do robô: pt-BR, sem emoji). */
 export function botTestMessage(storeName: string): string {
   return `Olá! Este é um teste do robô de WhatsApp da ${storeName}. Se você recebeu esta mensagem, o robô está funcionando.`;
+}
+
+// — Conexão / pareamento (etapa do QR Code, API-41) —
+export type BotConnectStatus = "qrcode" | "pairingcode" | "scanned" | "connected" | "timedout" | "unavailable";
+
+export type BotConnect = {
+  instanceName: string;
+  qrcode: string | null; // base64, sem prefixo data: (o painel monta data:image/png;base64,<qrcode>)
+  pairingCode: string | null;
+  status: BotConnectStatus;
+};
+
+/** O connect da Evolution pode devolver "connected" (aberto) sem QR, ou um status desconhecido. Normaliza para o nosso vocabulário. */
+function mapEvolutionConnectStatus(status: BotConnectStatus, hasQr: boolean): BotConnectStatus {
+  if (!hasQr && status !== "connected") return "unavailable";
+  return status;
+}
+
+/**
+ * Prepara a instância da loja na Evolution e devolve o QR Code (ou o estado de conexão) para a tela do painel.
+ * Nunca lança: falha vira `status: "unavailable"` (o painel mostra aviso e deixa tentar de novo). Se já está
+ * aberta, não recria a instância — só relê o estado. A criação/leitura é sempre por SLUG da loja.
+ */
+export async function provisionInstance(storeId: string): Promise<BotConnect> {
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { slug: true } });
+  const instanceName = store?.slug ?? "";
+  if (!instanceName || !evolutionConfig()) return { instanceName, qrcode: null, pairingCode: null, status: "unavailable" };
+  const result = await provisionEvolutionQrCode(whatsappInstanceOf(instanceName));
+  return { instanceName, qrcode: result.qrcode, pairingCode: result.pairingCode, status: mapEvolutionConnectStatus(result.status, result.qrcode !== null) };
 }

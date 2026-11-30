@@ -5,7 +5,7 @@ import { clientKey } from "../../lib/clientKey";
 import { requireFeature } from "../../lib/subscription";
 import { evolutionConfig, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { queueWelcome } from "./notifications";
-import { botTestMessage, getBotStatus } from "./bot";
+import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
 
 // API-41: webhook do Evolution (mensagem recebida ⇒ primeira mensagem com o cardápio da loja).
 // O Evolution POSTA para cá em TUDO que acontece na instância (qrcode, status, conexões…): só `messages.upsert`
@@ -71,6 +71,24 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text: botTestMessage(store.name) });
       if (!result.ok) return reply.code(502).send({ error: "Não foi possível enviar agora. Tente de novo." });
       return { sent: true };
+    },
+  );
+
+  // Parear/conectar o robô: só o dono, com o recurso no plano. Cria a instância Evolution (batizada pelo slug)
+  // e devolve o QR Code; a tela exibe e acompanha a conexão depois (GET /api/store/whatsapp/bot). Rate limit baixo:
+  // é um gatilho manual. Nunca deixa o painel cair por causa da Evolution (falha vira 502 simples).
+  app.post(
+    "/api/store/whatsapp/bot/connect",
+    {
+      preHandler: [app.requirePanelAuth, app.requireOwner, requireFeature("whatsapp_auto")],
+      config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
+    },
+    async (request, reply) => {
+      const storeId = request.user.storeId;
+      if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
+      const result = await provisionInstance(storeId);
+      if (result.status === "unavailable") return reply.code(502).send({ error: "Não foi possível preparar a conexão agora. Tente de novo." });
+      return result;
     },
   );
 };

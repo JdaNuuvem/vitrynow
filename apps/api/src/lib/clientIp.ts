@@ -50,6 +50,12 @@ export function isInternalService(request: Req): boolean {
   return secretMatches(auth);
 }
 
+// A conexão vem da rede interna, SEM segredo: o ask de TLS on-demand do Caddy não pode mandar cabeçalho para o
+// endpoint (2.11.9), então o que o identifica é a própria conexão vir do Docker (api:3000 não é publicada fora).
+export function isInternalConnection(request: Req): boolean {
+  return isPrivateAddress(request.socket?.remoteAddress);
+}
+
 // IP do visitante repassado pelo serviço; null se não houver, for inválido ou a chamada não for do serviço.
 function forwardedVisitorIp(request: Req): string | null {
   const visitor = request.headers[VISITOR_IP_HEADER];

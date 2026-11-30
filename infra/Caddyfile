@@ -1,6 +1,18 @@
 {
 	email {$ACME_EMAIL}
 
+	# Domínios e subdomínios por loja (fase 2): os sites com `tls { on_demand }` só pedem certificado quando um cliente
+	# manda SNI (o primeiro visitante de cada host). Antes de emitir, o Caddy 2.11 pergunta ao endpoint abaixo se aquele
+	# host pode ter certificado (GET acrescentando `?domain=<host>` sozinho, sem cabeçalho, timeout 10 s; 2xx = emitir,
+	# demais = negar o handshake). Quem decide é a API consultando o banco: subdomínio da ZONA da plataforma liberado
+	# sempre; domínio próprio só se VERIFIED em StoreDomain. O endpoint só responde a conexão da rede interna do Docker
+	# (api:3001 não é publicada fora; quem decide é a API). Sem o `permission` aqui, CADDY emitiria para QUALQUER SNI que
+	# chegasse à borda. Emissão e renovação são limitadas por si pelo certmagic (um pedido por domínio por vez + cache);
+	# `interval`/`burst` deixaram de existir no 2.11.
+	on_demand_tls {
+		permission http http://api:3001/api/internal/tls-ask
+	}
+
 	# INF-19 / C1 (Nightingale, Sun Tzu): o log de ERRO padrão do Caddy (`http.log.error`, que existe MESMO sem diretiva `log`) grava o
 	# objeto `request` inteiro quando o upstream falha (web ou API fora do ar): URL com ?token=, token no CAMINHO (QR de mesa, link de
 	# acompanhamento) e cabeçalhos custom (x-order-token, x-mfa-challenge, x-admin-token) saíam EM CLARO. Medido em 17/11 (Caddy 2.11.9):
@@ -23,7 +35,8 @@
 	}
 }
 
-{$DOMAIN} {
+# Corpo comum aos três sites abaixo (mesmo proxy, mesmos limites, mesmas rotas fechadas): só o host/SNI muda.
+(standard_site) {
 	encode zstd gzip
 
 	header {
@@ -141,4 +154,45 @@
 	handle {
 		reverse_proxy web:3000
 	}
+}
+
+# ── Sites: o mesmo corpo, três formas de chegar ─────────────────────────────────────────────────────────────
+# 1) O domínio da plataforma ({DOMAIN}): emissão NORMAL no startup, como era antes (ACME HTTP-01; a borda resolve o
+#    nome em DNS antes de qualquer cliente).
+{$DOMAIN} {
+	import standard_site
+}
+
+# 2) Subdomínio padrão da plataforma <slug>.{PLATFORM_SUBDOMAIN_BASE}: ON-DEMAND — cada slug só ganha certificado no
+#    primeiro acesso e o ask da API valida que a zona é a configurada (sem a variável no servidor, nada desta zona emite).
+*.{$PLATFORM_SUBDOMAIN_BASE} {
+	tls {
+		on_demand
+	}
+	import standard_site
+}
+
+# 3) Tudo o mais que chega na borda por HTTPS — domínios PRÓPRIOS das lojas (cardapio.sualoja.com.br, verificados via TXT)
+#    e hosts desconhecidos: também ON-DEMAND. Host não VERIFIED no banco ⇒ o Caddy nega o handshake (o navegador vê erro de
+#    TLS: é preferível a servir o host errado com um certificado nosso). O roteamento continua pelo MESMO corpo: a loja é
+#    identificada por /loja/<slug> no caminho, então nenhuma regra de proxy muda.
+:443 {
+	tls {
+		on_demand
+	}
+	import standard_site
+}
+
+# 4) Porta 80 para tudo o que não for o domínio da plataforma: manda direto para https (como o redirect automático que o
+#    Caddy já faz para o {$DOMAIN}). O desafio ACME HTTP-01 (inclusive das emissões on-demand) é atendido pelo próprio Caddy
+#    ANTES desta regra, então o redirect não interfere em emissão nem renovação (a exclusão abaixo é redundante de propósito:
+#    o config fica correto mesmo se a ordem interna de rotas do Caddy mudar). Sem este bloco o app inteiro ficaria acessível
+#    por http:// em host arbitrário.
+:80 {
+	# O desafio ACME HTTP-01 é atendido pelo próprio Caddy antes das rotas deste bloco; o handle é rede de segurança
+	# (se um dia ele for alcançado, o 404 explicita que algo mudou na ordem interna) e impede o redirect de engoli-lo.
+	handle /.well-known/acme-challenge/* {
+		respond "not found" 404
+	}
+	redir https://{host}{uri} 308
 }
