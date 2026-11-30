@@ -29,6 +29,10 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
         customDomain: true,
         address: true,
         whatsapp: true,
+        instagramUrl: true,
+        facebookUrl: true,
+        tiktokUrl: true,
+        websiteUrl: true,
         openingHours: true,
         minOrderCents: true,
         deliveryEnabled: true,
@@ -76,7 +80,7 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
     // O fuso muda só o "dia" daqui para a frente (relatório, hoje, cupom, esgotado); pedidos gravados ficam em UTC. Auditoria guarda antes/depois.
     const timezoneBefore = parsed.data.timezone ? (await prisma.store.findUnique({ where: { id: storeId }, select: { timezone: true } }))?.timezone : undefined;
 
-    const { logoUrl, coverImageUrl, primaryColor, customDomain, address, whatsapp, openingHours: openingHoursInput, ...rest } = parsed.data;
+    const { logoUrl, coverImageUrl, primaryColor, customDomain, address, whatsapp, instagramUrl, facebookUrl, tiktokUrl, websiteUrl, openingHours: openingHoursInput, ...rest } = parsed.data;
     // `openingHours` (texto livre) só vale para loja SEM grade. Com grade ele é derivado: a escrita é IGNORADA (o painel atual segue salvando o resto sem erro) e a resposta avisa.
     const current = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { schedule: true, openingHours: true } });
     const hasGrid = parseStoredSchedule(current.schedule) !== null;
@@ -96,6 +100,10 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
         customDomain: customDomain === "" ? null : customDomain,
         address: address === "" ? null : address,
         whatsapp: whatsapp === "" ? null : whatsapp,
+        instagramUrl: instagramUrl === "" ? null : instagramUrl,
+        facebookUrl: facebookUrl === "" ? null : facebookUrl,
+        tiktokUrl: tiktokUrl === "" ? null : tiktokUrl,
+        websiteUrl: websiteUrl === "" ? null : websiteUrl,
         openingHours: openingHours === "" ? null : openingHours,
       },
       select: {
@@ -109,6 +117,10 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
         customDomain: true,
         address: true,
         whatsapp: true,
+        instagramUrl: true,
+        facebookUrl: true,
+        tiktokUrl: true,
+        websiteUrl: true,
         openingHours: true,
         minOrderCents: true,
         deliveryEnabled: true,

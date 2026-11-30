@@ -44,6 +44,8 @@ import platformRoutes from "./routes/platform";
 import mfaRoutes from "./routes/mfa";
 import deliveryZoneRoutes from "./routes/deliveryZones";
 import onboardingRoutes from "./routes/onboarding";
+import whatsappRoutes from "./modules/whatsapp/whatsapp.module";
+import storeDomainRoutes from "./modules/storeDomains/storeDomains.module";
 import { clientKey } from "./lib/clientKey";
 import { captchaMode } from "./lib/captcha";
 import { isPrismaError, loggerOptions, redactLogUrl } from "./lib/logging";
@@ -199,6 +201,8 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(mfaRoutes);
   app.register(deliveryZoneRoutes);
   app.register(onboardingRoutes);
+  app.register(whatsappRoutes);
+  app.register(storeDomainRoutes);
 
   return app;
 }

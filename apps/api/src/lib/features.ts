@@ -12,7 +12,7 @@ export const FEATURE_REGISTRY = {
   table_qr: { released: true, tier: "BASICO" }, // QR de mesa — entregue com API-22/24 (routes/tables.ts)
   tab_service: { released: true, tier: "PRO" }, // comanda (conta da mesa) com pagamento dividido — API-42/43 (routes/tables.ts /receive)
   scheduled_orders: { released: true, tier: "PRO" }, // pedido agendado — API-40 (storefront scheduledFor + job schedule.release)
-  whatsapp_auto: { released: false, tier: "PRO" }, // WhatsApp automático — API-41
+  whatsapp_auto: { released: true, tier: "PRO" }, // WhatsApp automático — API-41 (modules/whatsapp); sem EVOLUTION_API_URL a loja roda em modo fake (só log)
   dish_3d: { released: true, tier: "PRO" }, // PRATO 3D (routes/dish3d.ts); sem DISH3D_PROVIDER configurado a rota responde 503 DISH3D_UNAVAILABLE
   floor_3d: { released: true, tier: "PRO" }, // SALÃO 3D: mapa e planta (GET/PUT /api/floor em routes/tables.ts)
   reels: { released: true, tier: "PRO" }, // Reels de até 30 s (ADR-0021); além do plano, a chave geral REELS_ENABLED (desligada por padrão)

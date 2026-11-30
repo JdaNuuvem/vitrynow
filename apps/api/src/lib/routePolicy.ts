@@ -66,6 +66,9 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/store/busy": "blocked", // g1: Consulta/Suspensão já não recebem pedido (CA-OCU-06)
   "DELETE /api/store/busy": "blocked",
   "POST /api/store/status": "blocked", // pausar/fechar por hoje: na Consulta já não há pedido novo para pausar
+  "POST /api/store/domains": "blocked", // conectar um domínio seu é configuração (DNS, verificação)
+  "POST /api/store/domains/:id/verify": "blocked", // verificação de TXT é configuração
+  "DELETE /api/store/domains/:id": "blocked", // remover domínio é configuração
   "POST /api/users": "blocked",
   "POST /api/users/:id/delete": "blocked",
   // LGPD (API-52a, RN-PV-10): anonimizar é obrigação legal e NÃO pode depender de pagamento: liberada na Consulta e, na Suspensão, só para OWNER.
@@ -177,6 +180,8 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /auth/reset-password/inspect": "exempt", // SEC-29: confere o link antes de pedir a senha nova
   // Webhook do Mercado Pago: segue processando em qualquer fase (é o que reativa e concilia o PIX).
   "POST /api/payments/webhook": "exempt",
+  // API-41: webhook do WhatsApp (Evolution): é o próprio cliente escrevendo para a loja; nunca bloqueado pela assinatura.
+  "POST /api/whatsapp/webhook": "exempt",
   "POST /auth/verify-email": "exempt", // API-26: confirma o e-mail pelo link (publico, token no corpo)
   "POST /stores/:slug/orders": "public-order",
   "GET /stores/:slug/menu": "public-menu",

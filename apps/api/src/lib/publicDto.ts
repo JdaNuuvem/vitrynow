@@ -5,7 +5,7 @@ import type { GroupRow } from "../modules/optionGroups/optionGroups.domain";
 import type { Category, Product, ProductAdditional, Store } from "@meucardapio/db";
 import { safeTimeZone } from "./storeTime";
 
-export const PUBLIC_STORE_KEYS = ["name", "slug", "logoUrl", "coverImageUrl", "primaryColor", "address", "whatsapp", "openingHours", "minOrderCents", "deliveryEnabled", "pickupEnabled", "acceptingOrders", "deliveryFeeCents", "hideSoldOutProducts", "timezone", "menuLayout"] as const;
+export const PUBLIC_STORE_KEYS = ["name", "slug", "logoUrl", "coverImageUrl", "primaryColor", "address", "whatsapp", "instagramUrl", "facebookUrl", "tiktokUrl", "websiteUrl", "openingHours", "minOrderCents", "deliveryEnabled", "pickupEnabled", "acceptingOrders", "deliveryFeeCents", "hideSoldOutProducts", "timezone", "menuLayout"] as const;
 // Campanha publicada (CONTRATO-CAMPANHA): `action` so existe quando o destino ainda existe.
 export const PUBLIC_CAMPAIGN_KEYS = ["id", "title", "description", "imageUrl", "imageLayout", "imagePosition"] as const;
 // Horário DERIVADO da grade (PR-01, SSOT D2): acrescentados pelo portão público do cardápio (subscriptionGate), não pelo `publicStore`.
@@ -27,6 +27,10 @@ export const publicStore = (s: Store) => ({
   primaryColor: s.primaryColor,
   address: s.address,
   whatsapp: s.whatsapp,
+  instagramUrl: s.instagramUrl,
+  facebookUrl: s.facebookUrl,
+  tiktokUrl: s.tiktokUrl,
+  websiteUrl: s.websiteUrl,
   openingHours: s.openingHours,
   minOrderCents: s.minOrderCents,
   deliveryEnabled: s.deliveryEnabled,

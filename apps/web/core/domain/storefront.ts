@@ -60,6 +60,10 @@ export type StoreInfo = {
   primaryColor: string | null;
   address: string | null;
   whatsapp: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  tiktokUrl?: string | null;
+  websiteUrl?: string | null;
   openingHours: string | null;
   minOrderCents: number | null;
   deliveryEnabled: boolean;
