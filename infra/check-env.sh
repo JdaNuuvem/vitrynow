@@ -56,7 +56,11 @@ echo "== validando $ENVF"
 pg="$(get POSTGRES_PASSWORD)"
 if [[ "$pg" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then ok "POSTGRES_PASSWORD com 24+ caracteres seguros"; else bad "POSTGRES_PASSWORD precisa de 24+ caracteres [A-Za-z0-9_-] (gere com: openssl rand -hex 24); '/', '+', '@' quebram a DATABASE_URL"; fi
 strong JWT_SECRET; strong MFA_HMAC_KEY; strong API_INTERNAL_SECRET
-for n in DOMAIN ACME_EMAIL APP_VERSION; do [ -n "$(get $n)" ] || bad "$n está vazio ou ausente"; done
+for n in DOMAIN ACME_EMAIL APP_VERSION PLATFORM_SUBDOMAIN_BASE; do [ -n "$(get $n)" ] || bad "$n está vazio ou ausente"; done
+# Domínios e subdomínios por loja (fase 2): nome de host puro, em minúsculas, sem esquema/porta/barra. O Caddy monta o
+# site *.{base} com ela e a API responde o ask de TLS on-demand; sem variável válida nenhum subdomínio de loja emite.
+pbase="$(get PLATFORM_SUBDOMAIN_BASE)"
+if [ -n "$pbase" ] && [[ ! "$pbase" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]]; then bad "PLATFORM_SUBDOMAIN_BASE deve ser um nome de host em minúsculas (ex.: loja.sualoja.com.br), sem https://, porta nem barra"; fi
 https_url WEB_ORIGIN; https_url NEXT_PUBLIC_API_URL
 [ "$(get COOKIE_SECURE)" = "false" ] && bad "COOKIE_SECURE=false só vale em teste local sem https"
 [[ "$(get CADDY_IP)" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || -z "$(get CADDY_IP)" ]] || bad "CADDY_IP inválido"

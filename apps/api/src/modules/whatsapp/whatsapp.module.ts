@@ -2,8 +2,10 @@ import { prisma } from "@meucardapio/db";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { clientIpOf } from "../../lib/clientIp";
 import { clientKey } from "../../lib/clientKey";
-import { evolutionConfig, WHATSAPP_WEBHOOK_HEADER, whatsappNumber, webhookTokenMatches } from "./evolution";
+import { requireFeature } from "../../lib/subscription";
+import { evolutionConfig, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { queueWelcome } from "./notifications";
+import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
 
 // API-41: webhook do Evolution (mensagem recebida ⇒ primeira mensagem com o cardápio da loja).
 // O Evolution POSTA para cá em TUDO que acontece na instância (qrcode, status, conexões…): só `messages.upsert`
@@ -41,6 +43,52 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       if (!to) return reply.code(204).send();
       queueWelcome(store.id, to);
       return reply.code(204).send();
+    },
+  );
+
+  // Estado do robô para o painel do lojista: leitura, qualquer membro autenticado da loja.
+  app.get("/api/store/whatsapp/bot", { preHandler: app.requirePanelAuth }, async (request) => {
+    const { storeId } = request.user;
+    return getBotStatus(storeId);
+  });
+
+  // Teste de envio: só o dono, com o recurso no plano, para um número que ele informa. Rate limit baixo:
+  // é um gatilho manual, não um canal do cliente. Nunca deixa o painel cair por causa da Evolution.
+  app.post(
+    "/api/store/whatsapp/bot/test",
+    {
+      preHandler: [app.requirePanelAuth, app.requireOwner, requireFeature("whatsapp_auto")],
+      config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
+    },
+    async (request, reply) => {
+      const storeId = request.user.storeId;
+      const body = request.body as Record<string, unknown> | undefined;
+      const to = whatsappNumber(typeof body?.to === "string" ? body.to : null);
+      if (!to) return reply.code(400).send({ error: "Informe um número de WhatsApp válido com DDI e DDD, ex. 5521999999999." });
+      const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true, slug: true } });
+      if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+      if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
+      const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text: botTestMessage(store.name) });
+      if (!result.ok) return reply.code(502).send({ error: "Não foi possível enviar agora. Tente de novo." });
+      return { sent: true };
+    },
+  );
+
+  // Parear/conectar o robô: só o dono, com o recurso no plano. Cria a instância Evolution (batizada pelo slug)
+  // e devolve o QR Code; a tela exibe e acompanha a conexão depois (GET /api/store/whatsapp/bot). Rate limit baixo:
+  // é um gatilho manual. Nunca deixa o painel cair por causa da Evolution (falha vira 502 simples).
+  app.post(
+    "/api/store/whatsapp/bot/connect",
+    {
+      preHandler: [app.requirePanelAuth, app.requireOwner, requireFeature("whatsapp_auto")],
+      config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
+    },
+    async (request, reply) => {
+      const storeId = request.user.storeId;
+      if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
+      const result = await provisionInstance(storeId);
+      if (result.status === "unavailable") return reply.code(502).send({ error: "Não foi possível preparar a conexão agora. Tente de novo." });
+      return result;
     },
   );
 };

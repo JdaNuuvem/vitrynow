@@ -4,6 +4,7 @@ import { prisma } from "@meucardapio/db";
 import { customDomainSchema, type StoreDomainStatus, type StoreDomainView } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync } from "fastify";
 import { logAudit } from "../../lib/audit";
+import { isInternalConnection } from "../../lib/clientIp";
 import { isPrismaError } from "../../lib/logging";
 
 // Domínios e subdomínios da loja: o dono cadastra um host SEU (validado como nome de host puro em shared-types),
@@ -113,6 +114,24 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     if (result.count === 0) return reply.code(404).send({ error: "domínio não encontrado" });
     logAudit({ storeId, userId, action: "store.domain_remove", targetType: "StoreDomain", targetId: id, metadata: {} });
     return { deleted: true };
+  });
+
+  // Ask de TLS on-demand do Caddy (`on_demand_tls { permission http ... }` no Caddyfile): ao receber SNI de um host
+  // sem certificado em cache, o Caddy 2.11 faz GET nesta rota acrescentando `?domain=<host>` sozinho (não envia cabeçalho
+  // para o endpoint). 2xx = emitir/carregar o certificado (ACME HTTP-01 na porta 80); qualquer outro status = negar o
+  // handshake. A fonte da verdade é o banco, não a configuração: subdomínio da zona da plataforma sempre liberado (a loja
+  // é identificada por path/slug); domínio próprio só se VERIFIED em StoreDomain — remover o domínio para de emitir logo.
+  app.get("/api/internal/tls-ask", async (request, reply) => {
+    if (!isInternalConnection(request)) return reply.code(404).send({}); // api:3000 não é publicada fora: sem rede interna não é o Caddy
+    const query = request.query as { domain?: unknown };
+    const parsed = customDomainSchema.safeParse(typeof query.domain === "string" ? query.domain : "");
+    if (!parsed.success) return reply.code(404).send({}); // parâmetro ausente ou fora do formato de host: sem nome válido, sem certificado
+    const host = parsed.data;
+    if (inPlatformZone(host, platformBase())) return { allowed: true };
+    const row = await prisma.storeDomain.findUnique({ where: { host }, select: { status: true } });
+    if (row?.status === "VERIFIED") return { allowed: true };
+    request.log.info({ domain: host }, "on-demand TLS: emissão de certificado recusada");
+    return reply.code(404).send({});
   });
 };
 
