@@ -160,6 +160,7 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
   - **Grade e status:** a grade só aparece em "Organizar salão". O status ganhou um brilho no chão além do anel.
   - **Arquivos:** `scene/geometry.ts` (formas; peças do mesmo material FUNDIDAS = poucas chamadas de desenho por mesa, reaproveitadas entre mesas iguais), `scene/textures.ts` e `scene/SalaoCanvas.tsx`. Clique, arraste, etiquetas e enquadramento não mudaram.
   - **Teste:** `scene/geometry.test.ts`. Teto de `#hex` de `palette.ts`: 8 → 19 (materiais novos).
+- **Mesa de 6 lugares (03/12/2026, corrigido):** as cadeiras da mesa quadrada com mais de 4 lugares e da retangular com número ímpar ficavam umas em cima das outras. Agora a mesa quadrada cresce com os lugares (`tableSize`) e a cadeira sobra vai para um lado inteiro (`chairSpots`). O teste "cadeiras não se encavalam" confere todo formato de 1 a 12 lugares (mínimo de 44 cm entre cadeiras).
 
 ### 3e.1 Salão 3D — opcionais (26/11/2026)
 - No painel da mesa: garçom responsável (dono escolhe; garçom assume/larga a própria), pessoas na mesa (mesa com pessoas e sem pedido = Ocupada; zera ao receber), próxima reserva e **Adicionar pedido** (lança na conta da mesa pela MESMA rota do pedido do painel: `POST /api/orders` com `type: "MESA"` e `tableId`; sem pagamento, que fica para o fechamento).

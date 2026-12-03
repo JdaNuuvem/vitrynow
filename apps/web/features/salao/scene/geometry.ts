@@ -17,7 +17,10 @@ export type Spot = { x: number; z: number; ry: number };
 export function tableSize({ shape, seats }: TableLayoutKey) {
   if (shape === "ROUND") return { w: seats > 4 ? 1.3 : 0.9, d: seats > 4 ? 1.3 : 0.9 };
   if (shape === "RECT") return { w: Math.max(1.4, Math.ceil(seats / 2) * 0.65), d: 0.85 };
-  return { w: seats > 4 ? 1.2 : 0.85, d: seats > 4 ? 1.2 : 0.85 };
+  // quadrada: cadeiras divididas pelos 4 lados; o lado cresce para caber uma cadeira (44 cm) por vaga com folga
+  const perSide = Math.ceil(seats / 4);
+  const side = perSide <= 1 ? 0.85 : (perSide + 1) * 0.5;
+  return { w: side, d: side };
 }
 
 /** Posições das cadeiras em volta do tampo (coordenadas locais da mesa). `ry` vira a frente da cadeira para a mesa. */
@@ -33,12 +36,13 @@ export function chairSpots(layout: TableLayoutKey): Spot[] {
   }
   // retangular/quadrada: metade de cada lado comprido; sobra vai na cabeceira
   const spots: Spot[] = [];
-  const perSide = shape === "RECT" ? Math.floor(seats / 2) : Math.min(2, Math.ceil(seats / 4));
+  const perSide = shape === "RECT" ? Math.floor(seats / 2) : Math.ceil(seats / 4);
   const sides = shape === "RECT" ? 2 : 4;
   let left = seats;
   for (let s = 0; s < sides && left > 0; s++) {
     const n = s === sides - 1 ? left : Math.min(perSide, left);
-    const len = s % 2 === 0 ? w : d;
+    // retangular: os DOIS lados usados são os compridos (largura w); quadrada: lados alternam w/d
+    const len = shape === "RECT" || s % 2 === 0 ? w : d;
     for (let i = 0; i < n; i++) {
       const off = ((i + 1) / (n + 1)) * len - len / 2;
       if (s === 0) spots.push({ x: off, z: d / 2 + CHAIR_GAP, ry: Math.PI });

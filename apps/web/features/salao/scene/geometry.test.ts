@@ -37,6 +37,20 @@ describe("salão 3D: formas da maquete", () => {
     }
   });
 
+  it("cadeiras não se encavalam: uma cadeira (44 cm) por vaga em todo formato", () => {
+    for (const shape of ["ROUND", "RECT", "SQUARE"] as const) {
+      for (let seats = 1; seats <= 12; seats++) {
+        const spots = chairSpots({ shape, seats });
+        for (let i = 0; i < spots.length; i++) {
+          for (let j = i + 1; j < spots.length; j++) {
+            const gap = Math.hypot(spots[i].x - spots[j].x, spots[i].z - spots[j].z);
+            expect(gap, `${shape} ${seats} lugares: cadeiras ${i} e ${j}`).toBeGreaterThanOrEqual(0.44);
+          }
+        }
+      }
+    }
+  });
+
   it("mesas iguais reaproveitam a geometria; mais lugares = mais peças", () => {
     const four = tableGeometries({ shape: "SQUARE", seats: 4 });
     expect(tableGeometries({ shape: "SQUARE", seats: 4 })).toBe(four);
