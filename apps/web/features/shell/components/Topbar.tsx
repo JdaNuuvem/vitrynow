@@ -9,14 +9,16 @@ import { Icon } from "@/shared/icons/Icon";
 import { VitryBrand } from "@/shared/ui/VitryBrand";
 import { useStore } from "../StoreProvider";
 import { StoreAvatar } from "./StoreHeader";
+import { ShortcutPicker, useTopbarShortcuts } from "./TopbarShortcuts";
 
-const PRIMARY_ROUTES = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico"]
-  .flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
+const PRIMARY_IDS = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico"];
+const PRIMARY_ROUTES = PRIMARY_IDS.flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
 
 export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuOpen: boolean }) {
   const pathname = usePathname();
   const store = useStore();
-  const { openSearch } = useSearch();
+  const { openSearch, routes } = useSearch();
+  const shortcuts = useTopbarShortcuts(routes, PRIMARY_IDS);
   const { openHelp } = useHelp();
 
   return (
@@ -30,7 +32,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
           Todas as páginas
         </button>
         <nav className="shell-tabs" aria-label="Seções principais">
-          {PRIMARY_ROUTES.map((route) => (
+          {[...PRIMARY_ROUTES, ...shortcuts.extras].map((route) => (
             <Link key={route.id} href={route.href}
               aria-current={isRouteActive(route, pathname) ? "page" : undefined}>
               <Icon name={route.icon} size={18} />
@@ -38,6 +40,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
             </Link>
           ))}
         </nav>
+        <ShortcutPicker {...shortcuts} />
         <div className="shell-tools">
           <button type="button" className="shell-tool shell-tool--search" onClick={openSearch} aria-label="Buscar no painel" title="Buscar (Ctrl K)">
             <Icon name="search" size={20} />

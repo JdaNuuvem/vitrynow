@@ -8,7 +8,8 @@ import { Modal } from "@/shared/ui/Modal";
 import { buildSearchIndex, searchEntries } from "./searchIndex";
 import "./busca.css";
 
-type SearchApi = { openSearch: () => void };
+/** `routes`: as páginas que ESTE usuário pode abrir (já filtradas pelo papel); o menu de cima usa para os atalhos. */
+type SearchApi = { openSearch: () => void; routes: readonly PanelRoute[] };
 
 const SearchContext = createContext<SearchApi | null>(null);
 
@@ -35,7 +36,7 @@ export function SearchProvider({ children, routes }: { children: ReactNode; rout
     setActive(0);
     setOpen(true);
   }, []);
-  const api = useMemo<SearchApi>(() => ({ openSearch }), [openSearch]);
+  const api = useMemo<SearchApi>(() => ({ openSearch, routes }), [openSearch, routes]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
