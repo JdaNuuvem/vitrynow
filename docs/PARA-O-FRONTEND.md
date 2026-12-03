@@ -152,6 +152,15 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 - **Tocado no existente:** `core/navigation/panelNavigation.ts` (item "Salão 3D"); `features/operacao/MesasPage.tsx` (+5 linhas: abre já com a mesa de `?mesa=<id>`, usado pelo "Fechar conta" do salão); `shared/design/no-loose-colors.test.ts` (teto 8 para `features/salao/scene/palette.ts`, paleta dos materiais 3D).
 - **API nova para você usar na tela de Mesas, se quiser:** `GET /api/tables` agora traz `status` (INACTIVE/ASK_BILL/CALL_WAITER/WAITING/OCCUPIED/FREE, rótulos em `TABLE_STATUS_LABEL` do shared-types), `openedAt`, `layout`, `callWaiterAt`, `askBillAt`; "chamou garçom"/"pediu a conta" ficam guardados até `POST /api/tables/:id/alerts/clear` ou o recebimento; evento de tempo real novo `table.updated`.
 
+- **Visual caprichado (03/12/2026, autorizado):** a cena continua three.js (React Three Fiber), toda gerada no código (nada é baixado).
+  - **Mesa:** toalha de linho com caimento e dobras na barra, pé de madeira aparecendo embaixo, mesa posta (prato, talheres, guardanapo, taça) e vasinho com flores.
+  - **Cadeira:** de madeira, com encosto de ripas e almofada vinho.
+  - **Salão:** piso de tábuas (textura desenhada no navegador, repete sem emenda), balcão de madeira com tampo de pedra, planta em vaso de barro, porta com moldura e maçaneta, parede com rodapé.
+  - **Luz e fundo:** luz quente, sombra macia e reflexos de um "estúdio" montado no código (`Environment` com `Lightformer`). Fundo e névoa na cor do tema (`--surface-soft`): a borda do piso some no fundo.
+  - **Grade e status:** a grade só aparece em "Organizar salão". O status ganhou um brilho no chão além do anel.
+  - **Arquivos:** `scene/geometry.ts` (formas; peças do mesmo material FUNDIDAS = poucas chamadas de desenho por mesa, reaproveitadas entre mesas iguais), `scene/textures.ts` e `scene/SalaoCanvas.tsx`. Clique, arraste, etiquetas e enquadramento não mudaram.
+  - **Teste:** `scene/geometry.test.ts`. Teto de `#hex` de `palette.ts`: 8 → 19 (materiais novos).
+
 ### 3e.1 Salão 3D — opcionais (26/11/2026)
 - No painel da mesa: garçom responsável (dono escolhe; garçom assume/larga a própria), pessoas na mesa (mesa com pessoas e sem pedido = Ocupada; zera ao receber), próxima reserva e **Adicionar pedido** (lança na conta da mesa pela MESMA rota do pedido do painel: `POST /api/orders` com `type: "MESA"` e `tableId`; sem pagamento, que fica para o fechamento).
 - Gaveta **Reservas** (`/api/reservations`): nova reserva, Chegou (põe as pessoas na mesa), Não veio, Cancelar; a mesa aparece **Reservada** (amarelo) de 30 min antes a 15 min depois do horário; horário sobreposto na mesma mesa = 409.
