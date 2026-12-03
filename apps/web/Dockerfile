@@ -27,13 +27,21 @@ ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 ARG NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=""
 ENV NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=${NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED}
+# Só no modo rápido LOCAL (infra/docker-compose.local-rapido.yml); vazio em produção = sem efeito.
+#  - NEXT_PUBLIC_LOCAL_RAMENKU: banners da loja de demonstração Ramenku.
+#  - VITRY_LOCAL_HTTP: "1" tira o https forçado (upgrade-insecure-requests/HSTS), pois o local é http://127.0.0.1.
+ARG NEXT_PUBLIC_LOCAL_RAMENKU=""
+ENV NEXT_PUBLIC_LOCAL_RAMENKU=${NEXT_PUBLIC_LOCAL_RAMENKU}
+ARG VITRY_LOCAL_HTTP=""
+ENV VITRY_LOCAL_HTTP=${VITRY_LOCAL_HTTP}
 ENV NEXT_OUTPUT_STANDALONE=1
 # output: "standalone" (next.config.mjs) resolve as dependências reais usadas em runtime
 # (inclusive o pacote workspace @meucardapio/shared-types) sem precisar dos symlinks do
 # node_modules da raiz do monorepo na imagem final.
 RUN pnpm --filter @meucardapio/web build
 
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+# Imagem final (padrão do build sem target). O nome "production" só serve para o modo rápido local apontar para ela.
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS production
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./

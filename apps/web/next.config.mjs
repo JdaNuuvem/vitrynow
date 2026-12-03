@@ -13,7 +13,9 @@ const nextConfig = {
   transpilePackages: ["@meucardapio/shared-types"],
   async headers() {
     const dev = process.env.NODE_ENV !== "production";
-    const common = securityHeaders({ apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001", dev, turnstile: Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) });
+    // VITRY_LOCAL_HTTP=1 só no modo rápido local (Abrir-VitryNow rapido): build de produção em http://127.0.0.1, sem https.
+    const httpsOnly = !dev && process.env.VITRY_LOCAL_HTTP !== "1";
+    const common = securityHeaders({ apiUrl: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001", dev, httpsOnly, turnstile: Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()) });
     const privateLink = common.map((header) =>
       header.key === "Referrer-Policy" ? { ...header, value: "no-referrer" } : header,
     );

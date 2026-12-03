@@ -208,6 +208,11 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
 
+## 3m. Modo rápido do ambiente local (03/12/2026, infra)
+- `Abrir-VitryNow-Rapido.cmd` / `Abrir-VitryNow.cmd rapido` sobe o painel com o build de PRODUÇÃO (estágio final do `apps/web/Dockerfile`, agora com o nome `production`; o build sem target continua igual). O modo comum (`next dev`) não mudou.
+- **Tocado no web (só config):** `next.config.mjs` + `lib/securityHeaders.mjs` ganharam `httpsOnly`. Com `VITRY_LOCAL_HTTP=1` (ARG de build, só no modo rápido), o build de produção não manda `upgrade-insecure-requests` nem HSTS, que quebrariam o `http://127.0.0.1`. Em produção nada muda (teste em `securityHeaders.test.ts`).
+- **Também:** as rotas `app/media/stores/...` (proxy do S3Mock, só local) passam a abrir com `lib/localMediaProxy.ts`: `next dev` OU `VITRY_LOCAL_MEDIA_PROXY=1` (variável de execução que só o modo rápido define). Sem ela, no build de produção, fotos e vídeos davam 404. Em produção continuam fechadas (teste em `localMediaProxy.test.ts`).
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
