@@ -18,9 +18,10 @@ import { useEstoque } from "./hooks/useEstoque";
 import "./estoque.css";
 import { activeStoreTimezone, formatInStoreTimezone } from "@/shared/format/storeTime";
 import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 type Tab = "insumos" | "fichas" | "movimentos";
-const TABS = [{ id: "insumos", label: "Insumos" }, { id: "fichas", label: "Fichas técnicas" }, { id: "movimentos", label: "Movimentações" }] as const;
+const TABS = [{ id: "insumos", label: "Ingredientes" }, { id: "fichas", label: "Receitas dos pratos" }, { id: "movimentos", label: "Histórico" }] as const;
 const REASON_LABEL: Record<string, string> = { ...WASTE_REASONS, ...SPOILAGE_REASONS, ...SYSTEM_WASTE_REASONS, CONTAGEM_SOBRA: "Sobra na contagem", CONTAGEM_FALTA: "Falta na contagem" };
 
 // "2026-11-28" -> "28/11" (data de calendário, sem fuso).
@@ -45,9 +46,10 @@ export function EstoquePage() {
         {owner && <Button icon={hidden ? "eyeOff" : "eye"} aria-pressed={hidden} onClick={toggle}>{hidden ? "Mostrar valores" : "Ocultar valores"}</Button>}
         {owner && <Link className="ds-button ds-button--secondary" href="/dashboard/lucro">Ver lucro e margens</Link>}
         {data && ingredients.length > 0 && <Button onClick={() => setDishLoss(true)}>Perda de prato</Button>}
-        {owner && tab === "insumos" && <Button variant="primary" icon="stock" onClick={() => setEditing("new")}>Novo insumo</Button>}
+        {owner && tab === "insumos" && <Button variant="primary" icon="stock" onClick={() => setEditing("new")}>Novo ingrediente</Button>}
       </>} />
     <SetupHints screen="estoque" />
+    <HowTo id="estoque" />
     {error && <StateMessage title="Estoque indisponível" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
     {!data && !error && <StateMessage title="Carregando estoque" busy />}
     {data && ((data.alerts.expired ?? 0) > 0 || (data.alerts.expiringSoon ?? 0) > 0) && <StateMessage tone={(data.alerts.expired ?? 0) > 0 ? "danger" : "warning"} title="Validade">
@@ -91,9 +93,9 @@ function IngredientsTab({ ingredients, owner, stockValueCents, onEdit, onMove }:
       {owner ? "Cadastre carne, pão, queijo… depois monte a ficha técnica de cada prato: cada venda aceita dá baixa sozinha." : "O dono da loja cadastra os insumos."}
     </StateMessage>;
   }
-  return <Panel title="Insumos" actions={owner && stockValueCents !== undefined ? <span className="estoque__value">Estoque valorizado: <strong>{money(stockValueCents)}</strong></span> : undefined}>
+  return <Panel title="Ingredientes" actions={owner && stockValueCents !== undefined ? <span className="estoque__value">Estoque valorizado: <strong>{money(stockValueCents)}</strong></span> : undefined}>
     <label className="estoque__search">Buscar insumo<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-    <DataTable label="Insumos" headers={owner ? ["Insumo", "Saldo", "Mínimo", "Custo médio", "Valor em estoque", "Ações"] : ["Insumo", "Saldo", "Mínimo", "Ações"]}>
+    <DataTable label="Ingredientes" headers={owner ? ["Ingrediente", "Tem agora", "Mínimo", "Custo médio", "Valor em estoque", "Ações"] : ["Ingrediente", "Tem agora", "Mínimo", "Ações"]}>
       {visible.map((i) => <tr key={i.id} className={i.active ? undefined : "estoque__inactive"}>
         <td>{i.name}{!i.active && <> <StatusBadge>Inativo</StatusBadge></>}</td>
         <td>

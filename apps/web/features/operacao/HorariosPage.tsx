@@ -7,6 +7,7 @@ import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { operationRequest } from "./storeOperations";
 import "./operacao.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type Interval = { start: string; end: string };
 type StoreScheduleInput = { week: Interval[][]; exceptions: { date: string; closed: boolean; intervals?: Interval[] }[]; cutoffMinutes: number };
@@ -154,6 +155,7 @@ export function HorariosPage() {
     <PageHeading title="Horários e preparo" description="Defina quando o cardápio recebe pedidos e o tempo estimado de preparo.">
       <Link className="ds-button ds-button--quiet" href="/dashboard/conta">Voltar a Minha loja</Link>
     </PageHeading>
+    <SetupHints screen="horarios" />
     {error && <p className="operacao__message" role="alert">{error}</p>}
     {notice && <p className="operacao__message" role="status">{notice}</p>}
     {!hours ? error ? <Button onClick={() => void load()}>Tentar novamente</Button> : <StateMessage title="Carregando horários" busy /> : <div className="operacao__grid">

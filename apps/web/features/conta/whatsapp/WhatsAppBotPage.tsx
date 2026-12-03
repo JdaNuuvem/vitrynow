@@ -8,6 +8,7 @@ import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/
 import { phoneDigits } from "@/shared/format/phone";
 import { Icon } from "@/shared/icons/Icon";
 import "./whatsapp-bot.css";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 // API-41: painel do Robô de WhatsApp do lojista (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3k).
 // Mostra o status, os dados para parear a instância Evolution e um teste de envio. Fala com /api/store/whatsapp/bot*.
@@ -207,6 +208,7 @@ export function WhatsAppBotPage() {
           </Link>
         )}
       />
+      <HowTo id="whatsapp" />
 
       {!payload || !badge ? <StateMessage title="Carregando o robô de WhatsApp" busy /> : (
         <>

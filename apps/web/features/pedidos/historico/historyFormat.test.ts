@@ -72,7 +72,7 @@ describe("telefone na lista: sempre mascarado", () => {
 
 describe("typeLabel", () => {
   it("rótulos em português e traço para tipo desconhecido", () => {
-    expect(typeLabel("DELIVERY")).toBe("Delivery");
+    expect(typeLabel("DELIVERY")).toBe("Entrega");
     expect(typeLabel("BALCAO")).toBe("Retirada");
     expect(typeLabel("MESA")).toBe("Mesa");
     expect(typeLabel("OUTRO")).toBe("—");

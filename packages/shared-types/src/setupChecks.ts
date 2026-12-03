@@ -16,7 +16,13 @@ export type SetupScreen =
   | "pratos3d"
   | "dominios"
   | "caixa"
-  | "pedidos";
+  | "pedidos"
+  | "reels"
+  | "cupons"
+  | "agendados"
+  | "horarios"
+  /** todas as telas: o aviso vem na faixa do topo do painel (plano vencido, por exemplo) */
+  | "global";
 
 /** BLOCK = o cliente não consegue ver ou pedir; WARN = funciona, mas errado; INFO = bom saber. */
 export type SetupSeverity = "BLOCK" | "WARN" | "INFO";
@@ -39,14 +45,14 @@ export const SETUP_CHECKS = {
     detail: "Com a loja indisponível, o cardápio abre, mas ninguém consegue fazer pedido. Ligue o botão \"Disponível\" no topo do painel.",
     fixLabel: "Ir para o início",
     fixHref: "/dashboard",
-    screens: ["inicio", "pedidos", "catalogo"],
+    screens: ["inicio", "pedidos", "catalogo", "mesas"],
   },
   NO_ORDER_TYPE: {
     severity: "BLOCK",
     title: "Entrega e retirada estão desligadas",
-    detail: "O cliente precisa escolher entre receber em casa ou buscar na loja. Ligue pelo menos uma das duas.",
-    fixLabel: "Ligar entrega ou retirada",
-    fixHref: "/dashboard/conta/entrega",
+    detail: "O cliente precisa escolher entre receber em casa ou buscar na loja. Em Minha loja, ligue \"Aceita entrega\" ou \"Aceita retirada\".",
+    fixLabel: "Abrir Minha loja",
+    fixHref: "/dashboard/conta",
     screens: ["inicio", "entrega", "pedidos"],
   },
   NO_CATEGORY: {
@@ -100,14 +106,14 @@ export const SETUP_CHECKS = {
   OPTION_GROUP_UNLINKED: {
     severity: "WARN",
     title: "{n} grupo(s) de opções não estão em nenhum produto",
-    detail: "Criar o grupo (ex.: \"Ponto da carne\") é só a primeira parte. Depois, abra o produto e escolha esse grupo para ele aparecer para o cliente.",
+    detail: "Criar o grupo (ex.: \"Ponto da carne\") é só a primeira parte. No Catálogo, toque no botão \"Opções\" do produto e escolha esse grupo para ele aparecer para o cliente.",
     fixLabel: "Ligar ao produto",
     fixHref: "/dashboard/catalogo",
     screens: ["opcoes", "catalogo"],
   },
   PRODUCTS_WITHOUT_RECIPE: {
     severity: "WARN",
-    title: "{n} produto(s) estão sem receita (ficha técnica)",
+    title: "{n} produto(s) estão sem receita",
     detail: "A receita diz quanto de cada ingrediente vai no prato. Sem ela, o estoque não baixa quando você vende e o lucro do prato não aparece.",
     fixLabel: "Montar receitas",
     fixHref: "/dashboard/estoque",
@@ -116,7 +122,7 @@ export const SETUP_CHECKS = {
   INGREDIENTS_WITHOUT_COST: {
     severity: "WARN",
     title: "{n} ingrediente(s) estão sem preço de compra",
-    detail: "O custo do ingrediente vem da entrada de compra. Sem preço, ele conta como R$ 0 e o lucro aparece maior do que é. Lance a compra com o valor pago.",
+    detail: "O custo do ingrediente vem da compra que você lança no Estoque. Sem preço, ele conta como R$ 0 e o lucro aparece maior do que é. Lance a compra com o valor pago (as vendas antigas não mudam: o custo vale a partir da compra).",
     fixLabel: "Lançar compra",
     fixHref: "/dashboard/estoque",
     screens: ["estoque", "lucro"],
@@ -127,7 +133,7 @@ export const SETUP_CHECKS = {
     detail: "Para receber Pix pelo cardápio, conecte a sua conta do Mercado Pago. Enquanto isso, o cliente só vê as outras formas de pagamento.",
     fixLabel: "Conectar Mercado Pago",
     fixHref: "/dashboard/pagamentos",
-    screens: ["inicio", "pagamentos"],
+    screens: ["inicio", "pagamentos", "pedidos"],
   },
   PIX_NEEDS_RECONNECT: {
     severity: "BLOCK",
@@ -192,6 +198,54 @@ export const SETUP_CHECKS = {
     fixLabel: "Abrir caixa",
     fixHref: "/dashboard/caixa",
     screens: ["caixa", "pedidos"],
+  },
+  PLAN_READ_ONLY: {
+    severity: "BLOCK",
+    title: "Seu plano venceu: o cardápio parou de receber pedidos",
+    detail: "Você ainda vê tudo no painel, mas não consegue salvar nada e o cliente não consegue pedir. Pague o plano para voltar a vender na hora.",
+    fixLabel: "Pagar o plano",
+    fixHref: "/dashboard/planos",
+    screens: ["global"],
+  },
+  EMAIL_NOT_VERIFIED: {
+    severity: "WARN",
+    title: "Confirme o seu e-mail",
+    detail: "Mandamos um link para o seu e-mail quando você criou a loja. Sem confirmar, você não consegue assinar o plano. Não achou? Olhe na caixa de spam ou peça outro e-mail.",
+    fixLabel: "Reenviar e-mail",
+    fixHref: "/dashboard/primeiros-passos",
+    screens: ["inicio"],
+  },
+  PRODUCTS_FREE: {
+    severity: "WARN",
+    title: "{n} produto(s) estão com preço R$ 0,00",
+    detail: "O cliente consegue pedir esses produtos de graça. Se foi sem querer, abra o produto e coloque o preço.",
+    fixLabel: "Corrigir preços",
+    fixHref: "/dashboard/catalogo",
+    screens: ["inicio", "catalogo"],
+  },
+  STOCK_NEGATIVE: {
+    severity: "WARN",
+    title: "{n} ingrediente(s) com estoque negativo",
+    detail: "Você vendeu mais do que lançou de compra. Lance a compra (ou confira a quantidade) para o estoque voltar a bater com o que tem na cozinha.",
+    fixLabel: "Lançar compra",
+    fixHref: "/dashboard/estoque",
+    screens: ["estoque"],
+  },
+  REELS_READY_UNPUBLISHED: {
+    severity: "INFO",
+    title: "{n} vídeo(s) prontos esperando você publicar",
+    detail: "O vídeo já foi preparado, mas só aparece no cardápio depois que você tocar em \"Publicar no cardápio\".",
+    fixLabel: "Publicar vídeos",
+    fixHref: "/dashboard/reels",
+    screens: ["reels", "inicio"],
+  },
+  SCHEDULED_NO_PREP_TIME: {
+    severity: "WARN",
+    title: "Pedido agendado sem tempo de preparo",
+    detail: "O pedido agendado vai para a cozinha um pouco antes da hora marcada, descontando o tempo de preparo. Sem esse tempo, ele só chega na hora em que o cliente quer receber: tarde demais. Informe quantos minutos leva para preparar.",
+    fixLabel: "Informar tempo de preparo",
+    fixHref: "/dashboard/conta/horarios",
+    screens: ["agendados", "horarios"],
   },
 } as const satisfies Record<string, SetupCheckDef>;
 

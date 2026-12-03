@@ -11,6 +11,7 @@ import { Button, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import "./conta.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 const accountLabel: Record<StorePaymentSettings["mercadopago"]["status"], string> = {
   CONNECTED: "Conta conectada", NOT_CONNECTED: "Nenhuma conta conectada",
@@ -99,6 +100,7 @@ export function StorePaymentsPage() {
       <PageHeading title="Recebimento por Pix" description="Gerencie a conta que recebe os pagamentos dos pedidos do cardápio."
         actions={<Link href="/dashboard/conta" className="ds-button ds-button--quiet">Voltar à minha loja</Link>} />
       <SetupHints screen="pagamentos" />
+      <HowTo id="pagamentos" />
       {forbidden && <StateMessage title="Acesso do dono da loja" tone="warning">Peça ao dono para gerenciar a conta de pagamentos.</StateMessage>}
       {error && <StateMessage title="Não foi possível carregar a conta" tone="danger" action={<Button onClick={reload}>Consultar novamente</Button>}>{error}</StateMessage>}
       {!settings && !error && !forbidden && <StateMessage title="Consultando a conta da loja" busy />}

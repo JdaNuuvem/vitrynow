@@ -9,6 +9,7 @@ import { CouponRow } from "./components/CouponRow";
 import { NewCouponForm } from "./components/NewCouponForm";
 import { useCupons } from "./hooks/useCupons";
 import "./cupons.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 export function CuponsPage() {
   const { coupons, error, reload, create, update, setActive, remove } = useCupons();
@@ -40,6 +41,7 @@ export function CuponsPage() {
     <main className="cupons">
       <PageHeading title="Cupons" description="Acompanhe o uso dos descontos no cardápio."
         actions={<Button variant="primary" icon="coupons" disabled={!role || working} onClick={() => setEditing("new")}>Novo cupom</Button>} />
+      <SetupHints screen="cupons" />
       {error && <StateMessage title="Cupons indisponíveis" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
       {failure && !deleting && <StateMessage title="Alteração não concluída" tone="danger">{failure}</StateMessage>}
       {!coupons && !error && <StateMessage title="Carregando cupons" busy />}

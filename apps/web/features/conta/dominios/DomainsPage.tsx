@@ -8,6 +8,7 @@ import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/
 import { Icon } from "@/shared/icons/Icon";
 import "./domains.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 // Domínios e subdomínios da loja (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3l).
 // Fala direto com a API /api/store/domains (cookie de sessão do painel); não altera o serviço `useConta`.
@@ -159,6 +160,7 @@ export function DomainsPage() {
         </Link>
       )} />
       <SetupHints screen="dominios" />
+      <HowTo id="dominios" />
 
       {!payload ? <StateMessage title="Carregando domínios" busy /> : (
         <>

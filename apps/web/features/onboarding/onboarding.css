@@ -41,3 +41,25 @@
 .setup-hint--info { border-left-color: var(--line-strong); }
 .setup-hint__tag { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .setup-hints__more { justify-self: start; color: var(--color-primary); font-size: 14px; font-weight: 600; }
+/* ONB-TUTORIAL: "Como fazer" passo a passo (abre na 1ª visita, depois fica recolhido) */
+.howto { margin-bottom: 16px; border: 1px solid var(--color-primary-twenty-five); border-radius: 10px; background: var(--surface); }
+.howto > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px; color: var(--color-primary); font-size: 16px; font-weight: 700; cursor: pointer; list-style: none; }
+.howto > summary::-webkit-details-marker { display: none; }
+.howto__icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-primary); color: var(--on-primary); font-size: 15px; }
+.howto__body { display: grid; gap: 12px; padding: 0 16px 16px; }
+.howto__body > p { color: var(--ink-soft); font-size: 15px; line-height: 1.5; }
+.howto__steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.howto__steps li { display: flex; gap: 12px; align-items: flex-start; }
+.howto__steps p { font-size: 16px; line-height: 1.45; }
+.howto__number { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--color-primary-ten); color: var(--color-primary); font-weight: 800; }
+.howto__link { display: inline-block; margin-top: 4px; color: var(--color-primary); font-weight: 700; font-size: 15px; }
+.howto__example { padding: 10px 12px; border-radius: 8px; background: var(--surface-soft); font-size: 15px; line-height: 1.45; }
+.howto__close { justify-self: start; min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
+/* ONB-AVISOS: aviso do plano vencido no topo de todas as telas e cartão "Como resolver" dos erros */
+.shell-global-hints:empty { display: none; }
+.shell-global-hints { width: min(100%, 1180px); margin-inline: auto; padding: 12px clamp(16px, 3vw, 32px) 0; }
+.shell-global-hints .setup-hints__box { margin-bottom: 0; }
+.error-fix { position: fixed; right: 16px; bottom: 88px; z-index: var(--z-overlay); display: grid; gap: 10px; width: min(calc(100vw - 32px), 420px); padding: 16px; border: 1px solid var(--warn); border-left-width: 5px; border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 18%, transparent); }
+.error-fix strong { font-size: 16px; }
+.error-fix p { color: var(--ink-soft); font-size: 15px; line-height: 1.45; }
+.error-fix__actions { display: flex; flex-wrap: wrap; gap: 8px; }

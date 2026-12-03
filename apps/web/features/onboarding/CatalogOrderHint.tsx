@@ -35,11 +35,11 @@ export function CatalogOrderHint() {
     return (
       <aside className="order-hint" aria-label="Sugestão de ordem">
         <div>
-          <strong>Antes do primeiro produto: cadastre os insumos</strong>
-          <p>Se você quer controlar o estoque, cadastre primeiro o que compra (pão, carne, queijo). Assim, ao criar o produto, a ficha técnica já tem o que ligar e o estoque baixa sozinho a cada venda.</p>
+          <strong>Antes do primeiro produto: cadastre os ingredientes</strong>
+          <p>Quer controlar o estoque? Cadastre primeiro o que você compra (pão, carne, queijo). Depois, na receita de cada prato, é só escolher os ingredientes e o estoque baixa sozinho a cada venda.</p>
         </div>
         <div className="setup__actions">
-          <Link className="ds-button ds-button--primary" href="/dashboard/estoque">Cadastrar insumos</Link>
+          <Link className="ds-button ds-button--primary" href="/dashboard/estoque">Cadastrar ingredientes</Link>
           {role === "OWNER" && <button className="ds-button ds-button--secondary" type="button" disabled={pending} onClick={() => void skipStock()}>Não controlo estoque</button>}
         </div>
       </aside>
@@ -50,11 +50,11 @@ export function CatalogOrderHint() {
     return (
       <aside className="order-hint" aria-label="Produtos sem ficha técnica">
         <div>
-          <strong>{n === 1 ? "1 produto está sem ficha técnica" : `${n} produtos estão sem ficha técnica`}</strong>
-          <p>O estoque só dá baixa nos produtos que têm ficha técnica (quanto de cada insumo vai no prato).</p>
+          <strong>{n === 1 ? "1 produto está sem receita" : `${n} produtos estão sem receita`}</strong>
+          <p>O estoque só baixa nos produtos que têm receita (quanto de cada ingrediente vai no prato). No Estoque, use a aba &quot;Receitas dos pratos&quot;.</p>
         </div>
         <div className="setup__actions">
-          <Link className="ds-button ds-button--secondary" href="/dashboard/estoque">Montar fichas técnicas</Link>
+          <Link className="ds-button ds-button--secondary" href="/dashboard/estoque">Montar receitas</Link>
         </div>
       </aside>
     );

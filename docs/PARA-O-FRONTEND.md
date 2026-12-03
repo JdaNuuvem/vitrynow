@@ -234,3 +234,19 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Textos:** fonte única em `packages/shared-types/src/setupChecks.ts` (`SETUP_CHECKS`: título, explicação, botão, telas onde aparece). Linguagem simples: "receita" e "ingrediente" com a explicação do termo técnico.
 - **API:** `GET /api/setup-check` (só leitura) devolve `issues` (id + quantidade), `hiddenProducts` e `visibleProducts`.
 - CSS novo no fim de `features/onboarding/onboarding.css` (só tokens). Ajuste o visual como preferir.
+
+## Tutoriais passo a passo + "Como resolver" nos erros (ONB-TUTORIAL, 03/12/2026) — JÁ APLICADO no web, com aval do dono
+- **Por quê:** o público tem pouca escolaridade; as telas com várias etapas ou que dependem de outra tela precisam de um passo a passo, e nenhum bloqueio pode deixar o cliente sem saber o que fazer.
+- **`<HowTo id="…" />`** (`features/onboarding/HowTo.tsx`, 1 linha + 1 import) logo abaixo do título de: Estoque, Grupos de opções, Impressoras, Controle de caixa, Mesas, Pagamentos, Domínios, Pratos 3D, Robô de WhatsApp, Planos e Equipe. É um `<details>` que abre sozinho só na 1ª visita (`localStorage vitry.howto.<id>.seen`) e depois fica recolhido. Telas simples não ganharam tutorial.
+- **Textos:** fonte única em `packages/shared-types/src/tutorials.ts` (`TUTORIALS`). Os passos usam o nome exato dos botões da tela: **se renomear um botão, atualize o tutorial**.
+- **"Como resolver":** `ErrorFixToast` montado uma vez no `DashboardShell`. O `FetchHttpClient.toResult` chama `announceErrorFix(code, error)`. Quando o código do erro está em `packages/shared-types/src/errorFixes.ts` (`ERROR_FIXES`: caixa fechado, sem receita, e-mail não confirmado, plano vencido/limite, Mercado Pago, impressora…), aparece um cartão com o botão que leva à tela que resolve. O erro da tela continua aparecendo como antes. DomainsPage e WhatsAppBotPage usam `fetch` próprio e não passam por aqui.
+- **Faixa global:** `<SetupHints screen="global" />` abaixo da Topbar (plano vencido = só consulta). A faixa de avisos também entrou em Reels, Cupons, Pedidos agendados e Horários.
+- **Avisos novos** (`setupChecks.ts` + `GET /api/setup-check`): PLAN_READ_ONLY, EMAIL_NOT_VERIFIED, PRODUCTS_FREE (produto a R$ 0 fora de grupo de preço base), STOCK_NEGATIVE, REELS_READY_UNPUBLISHED, SCHEDULED_NO_PREP_TIME.
+- **Textos trocados (só rótulo, sem mudar lógica):**
+  - Caixa: "Colocar dinheiro na gaveta (suprimento)" / "Tirar dinheiro da gaveta (sangria)".
+  - Estoque: abas "Ingredientes" / "Receitas dos pratos" / "Histórico"; "Novo ingrediente"; colunas "Ingrediente" e "Tem agora".
+  - Opções do produto: "Escolher grupo para este produto" e "Salvar opções do produto".
+  - Tipo de pedido DELIVERY: "Entrega".
+  - Impressoras: "print-client" virou "programa da impressora".
+- **Teste-guarda** `features/onboarding/guidance.test.ts`: todo link de aviso, guia, tutorial e "como resolver" tem que abrir uma página que existe, e os textos não podem ter jargão (CMV, webhook, OAuth, slug, token…).
+
