@@ -217,3 +217,12 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 ## Como conferir
 - `cd apps/web && pnpm exec tsc --noEmit -p tsconfig.json && NODE_OPTIONS=--no-experimental-webstorage pnpm exec vitest run`
 - Conhecido: `ResetPasswordPage › aceita a query legada` falha na máquina do backend (Node 26 vs. 24 do projeto); causa não confirmada.
+
+## Guia de uso em trilhas (ONB-GUIA, 03/12/2026) — mudança JÁ APLICADA no web, com aval do dono
+- **Por quê:** o cliente se perdia com tantas funções (ex.: criava produto antes dos insumos e o estoque não baixava).
+- **Primeiros passos** (`features/onboarding/OnboardingPage.tsx`): virou 5 trilhas em ordem (Comece por aqui → Monte o cardápio → Receba pedidos → Divulgue → Equipe). Cada passo tem uma frase de "para que serve", o botão da tela certa, "opcional" quando cabe, "Melhor fazer antes: …" quando um passo anterior está pendente e "Disponível no plano PRO" para recurso fora do plano. O resumo "x de 8 etapas essenciais" e o selo "pronto para divulgar" continuam.
+- **Catálogo** (`features/catalogo/CatalogoPage.tsx`): 1 linha nova, `<CatalogOrderHint />` (componente novo em `features/onboarding/`). Loja sem insumos e sem produtos ⇒ sugere cadastrar insumos primeiro ("Não controlo estoque" pula de vez). Com insumos ⇒ avisa quantos produtos estão sem ficha técnica. Nunca bloqueia.
+- **Textos:** fonte única em `packages/shared-types/src/onboardingGuide.ts` (`ONBOARDING_GUIDE`). Para mudar um texto ou a ordem, edite lá; não copie no web.
+- **API:** `GET /api/onboarding` ganhou `guide` (estado por trilha) e `catalogOrder`; o formato antigo (`steps`, `progress`) não mudou.
+- **Pendente (sugestão):** o widget do topo (`features/shell/onboarding.ts`) ainda usa a lista antiga de 6 itens com "Criar o primeiro produto" primeiro; dá para passar a ler `next` da API.
+- CSS novo só no fim de `features/onboarding/onboarding.css`, com tokens (sem #hex, sem breakpoint novo). Ajuste o visual como preferir.

@@ -15,3 +15,16 @@
 .setup__button:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary); }
 .setup__button:disabled { opacity: .6; cursor: wait; }
 .setup__error { padding: 12px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); }
+/* ONB-GUIA: trilhas em ordem e sugestão de ordem no catálogo */
+.setup__intro { color: var(--ink-soft); font-size: 15px; margin-top: -8px; }
+.setup__track-title { display: grid; gap: 3px; }
+.setup__track-number { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin-right: 4px; border-radius: 50%; background: var(--color-primary-ten); color: var(--color-primary); font-size: 14px; }
+.setup__list { margin: 0; padding: 0; list-style: none; }
+.setup__list li > div:first-child { max-width: 60ch; }
+.setup__optional { color: var(--ink-soft); font-weight: 500; font-size: 13px; }
+.setup .setup__before { color: var(--warn); font-size: 13px; }
+.setup__step--locked { opacity: .7; }
+.order-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--color-primary-twenty-five); border-radius: 10px; background: var(--color-primary-ten); }
+.order-hint > div:first-child { display: grid; gap: 4px; max-width: 64ch; }
+.order-hint p { color: var(--ink-soft); font-size: 14px; }
+.order-hint .setup__actions { display: flex; flex-wrap: wrap; gap: 6px; }

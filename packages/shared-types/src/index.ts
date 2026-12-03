@@ -871,6 +871,7 @@ export * from "./errorMessages";
 export * from "./stock";
 export * from "./dish3d";
 export * from "./floor";
+export * from "./onboardingGuide"; // guia de uso do painel (trilhas, textos e telas)
 // ── Reels (ADR-0021, REEL-1): vídeo vertical de até 30 s por produto ──
 export const REEL_STATUSES = ["PROCESSING", "READY", "FAILED", "PUBLISHED"] as const;
 export const reelStatusSchema = z.enum(REEL_STATUSES);
