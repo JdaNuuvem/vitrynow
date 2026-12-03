@@ -1,3 +1,5 @@
+import { localMediaProxyEnabled } from "@/lib/localMediaProxy";
+
 export const dynamic = "force-dynamic";
 
 const STORE_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -8,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: { storeId: st
   const base = process.env.MEDIA_INTERNAL_URL;
   const { storeId, file } = params;
   const type = WEBP_FILE.test(file) ? "image/webp" : GLB_FILE.test(file) ? "model/gltf-binary" : null;
-  if (process.env.NODE_ENV !== "development" || !base || !STORE_ID.test(storeId) || !type) {
+  if (!localMediaProxyEnabled() || !base || !STORE_ID.test(storeId) || !type) {
     return new Response(null, { status: 404 });
   }
 

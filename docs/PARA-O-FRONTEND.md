@@ -152,6 +152,15 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 - **Tocado no existente:** `core/navigation/panelNavigation.ts` (item "Salão 3D"); `features/operacao/MesasPage.tsx` (+5 linhas: abre já com a mesa de `?mesa=<id>`, usado pelo "Fechar conta" do salão); `shared/design/no-loose-colors.test.ts` (teto 8 para `features/salao/scene/palette.ts`, paleta dos materiais 3D).
 - **API nova para você usar na tela de Mesas, se quiser:** `GET /api/tables` agora traz `status` (INACTIVE/ASK_BILL/CALL_WAITER/WAITING/OCCUPIED/FREE, rótulos em `TABLE_STATUS_LABEL` do shared-types), `openedAt`, `layout`, `callWaiterAt`, `askBillAt`; "chamou garçom"/"pediu a conta" ficam guardados até `POST /api/tables/:id/alerts/clear` ou o recebimento; evento de tempo real novo `table.updated`.
 
+- **Visual caprichado (03/12/2026, autorizado):** a cena continua three.js (React Three Fiber), toda gerada no código (nada é baixado).
+  - **Mesa:** toalha de linho com caimento e dobras na barra, pé de madeira aparecendo embaixo, mesa posta (prato, talheres, guardanapo, taça) e vasinho com flores.
+  - **Cadeira:** de madeira, com encosto de ripas e almofada vinho.
+  - **Salão:** piso de tábuas (textura desenhada no navegador, repete sem emenda), balcão de madeira com tampo de pedra, planta em vaso de barro, porta com moldura e maçaneta, parede com rodapé.
+  - **Luz e fundo:** luz quente, sombra macia e reflexos de um "estúdio" montado no código (`Environment` com `Lightformer`). Fundo e névoa na cor do tema (`--surface-soft`): a borda do piso some no fundo.
+  - **Grade e status:** a grade só aparece em "Organizar salão". O status ganhou um brilho no chão além do anel.
+  - **Arquivos:** `scene/geometry.ts` (formas; peças do mesmo material FUNDIDAS = poucas chamadas de desenho por mesa, reaproveitadas entre mesas iguais), `scene/textures.ts` e `scene/SalaoCanvas.tsx`. Clique, arraste, etiquetas e enquadramento não mudaram.
+  - **Teste:** `scene/geometry.test.ts`. Teto de `#hex` de `palette.ts`: 8 → 19 (materiais novos).
+
 ### 3e.1 Salão 3D — opcionais (26/11/2026)
 - No painel da mesa: garçom responsável (dono escolhe; garçom assume/larga a própria), pessoas na mesa (mesa com pessoas e sem pedido = Ocupada; zera ao receber), próxima reserva e **Adicionar pedido** (lança na conta da mesa pela MESMA rota do pedido do painel: `POST /api/orders` com `type: "MESA"` e `tableId`; sem pagamento, que fica para o fechamento).
 - Gaveta **Reservas** (`/api/reservations`): nova reserva, Chegou (põe as pessoas na mesa), Não veio, Cancelar; a mesa aparece **Reservada** (amarelo) de 30 min antes a 15 min depois do horário; horário sobreposto na mesma mesa = 409.
@@ -175,6 +184,7 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 - **Novo:** `features/loja/reels/ReelsMenu.tsx` (+ `reels-menu.css`): com `store.menuLayout === "REELS"` a aba Cardápio vira feed vertical em tela cheia (um prato por tela; vídeo quando há Reel, foto com movimento suave quando não; abas de categoria; Detalhes/Adicionar usam o MESMO carrinho/detalhe; "Ver em lista" volta ao clássico na visita).
 - **Tocado no existente:** `LojaPage.tsx` (troca a lista pelo `ReelsMenu` só na aba Cardápio quando o modelo é Reels; guarda o prato onde o cliente estava); `conta/aparencia/AppearancePage.tsx` (+ `MenuLayoutSetting.tsx`: escolha Clássico/Reels); `reels/ReelsFeed.tsx` (barra de progresso, próximo vídeo pré-carregado, "Toque para ouvir", dica de deslizar).
 - **API:** `Store.menuLayout` (CLASSIC|REELS) em `POST /api/store/settings` e no cardápio público (`store.menuLayout`). Migração `20261127200000_cardapio_reels`.
+- **REELS-PC (03/12/2026, autorizado), só CSS em `reels-menu.css`, celular igual:** no PC (container ≥ 801px) o tamanho do título e o respiro do painel vinham de `cqw` da JANELA, mas o cartão para em 1060px. Em tela larga o nome chegava a 4rem num painel de ~360px, quebrava em 2 linhas e a nota "(4.9)" ficava solta no meio, ao lado. Agora `.reels-menu__info` é container (`reel-info`) e o `h2` usa `clamp(1.75rem, 9cqi, 3rem)` do próprio painel; o padding ficou `clamp(24px, 3cqw, 44px)`. `.reels-menu__heading` ganhou `flex-wrap` (nota ao lado quando cabe, embaixo quando não cabe). O vídeo do Reel (vertical) usa `object-fit: contain` no PC (a coluna é quase quadrada e o `cover` cortava metade do vídeo); a foto continua `cover`. Conferido em 1920, 1280, 1024 e 390px.
 - **Prévia da Aparência no modelo Reels (feito, autorizado):** `AppearancePage.tsx` guarda o modelo escolhido (mesmo antes de salvar) e passa `layout` para `AppearanceEditor.tsx` → `components/StoreIdentityPreview.tsx`, que no modelo Reels mostra o próprio `ReelsMenu` com os pratos ativos (fotos; vídeos só no cardápio). `MenuLayoutSetting.tsx` ganhou `onChange`; `appearance.css` ganhou `.appearance-preview__reels` (prende o feed, que é `position: fixed`, dentro da moldura). Teste: `StoreIdentityPreview.test.tsx`.
 
 ## 3i. Texturas do prato 3D bloqueadas pela CSP (28/11/2026, corrigido)
@@ -208,6 +218,11 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
 
+## 3m. Modo rápido do ambiente local (03/12/2026, infra)
+- `Abrir-VitryNow-Rapido.cmd` / `Abrir-VitryNow.cmd rapido` sobe o painel com o build de PRODUÇÃO (estágio final do `apps/web/Dockerfile`, agora com o nome `production`; o build sem target continua igual). O modo comum (`next dev`) não mudou.
+- **Tocado no web (só config):** `next.config.mjs` + `lib/securityHeaders.mjs` ganharam `httpsOnly`. Com `VITRY_LOCAL_HTTP=1` (ARG de build, só no modo rápido), o build de produção não manda `upgrade-insecure-requests` nem HSTS, que quebrariam o `http://127.0.0.1`. Em produção nada muda (teste em `securityHeaders.test.ts`).
+- **Também:** as rotas `app/media/stores/...` (proxy do S3Mock, só local) passam a abrir com `lib/localMediaProxy.ts`: `next dev` OU `VITRY_LOCAL_MEDIA_PROXY=1` (variável de execução que só o modo rápido define). Sem ela, no build de produção, fotos e vídeos davam 404. Em produção continuam fechadas (teste em `localMediaProxy.test.ts`).
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
@@ -231,6 +246,7 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Por quê:** o público tem pouca familiaridade com sistemas; em vez de dar erro depois, avisamos antes o que falta para cada função funcionar.
 - **Tela nova** `/dashboard/por-que-nao-aparece` (`features/onboarding/WhyNotShowingPage.tsx`) + item "Por que não aparece?" no grupo "Minha loja" do `panelNavigation.ts`. Mostra o que impede o cliente de ver/pedir (vermelho), o que funciona errado (amarelo), dicas, e a lista de produtos escondidos com o motivo.
 - **Faixa de avisos** `<SetupHints screen="…" />` (1 linha + 1 import) logo abaixo do título de: Início, Catálogo, Grupos de opções, Estoque, Lucro, Pagamentos, Bairros de entrega, Mesas, Impressoras, Pratos 3D, Domínios, Caixa e Pedidos. Some sozinha quando está tudo certo ou se a consulta falhar.
+  - **Correção (03/12/2026):** no Início a faixa estava DENTRO de `.inicio__layout`, grade de 2 colunas que posiciona os filhos pela ordem. Isso empurrava tudo uma casa: aviso à direita, "Novo pedido" embaixo, números espremidos na coluna estreita. Agora ela fica ANTES de `.inicio__layout` (logo após os `PlanStatusBanner`). Nas outras telas, conferi no navegador (1920px): a faixa não cai em grade de várias colunas.
 - **Textos:** fonte única em `packages/shared-types/src/setupChecks.ts` (`SETUP_CHECKS`: título, explicação, botão, telas onde aparece). Linguagem simples: "receita" e "ingrediente" com a explicação do termo técnico.
 - **API:** `GET /api/setup-check` (só leitura) devolve `issues` (id + quantidade), `hiddenProducts` e `visibleProducts`.
 - CSS novo no fim de `features/onboarding/onboarding.css` (só tokens). Ajuste o visual como preferir.

@@ -63,6 +63,8 @@ export function InicioPage() {
     <main className="inicio">
       <PlanStatusBanner variant="desktop" plansHref="/dashboard/planos" />
       <PlanStatusBanner variant="mobile" plansHref="/dashboard/planos" />
+      {/* Fora da grade: .inicio__layout posiciona os filhos pela ordem (título, Novo pedido, números, operações). */}
+      <SetupHints screen="inicio" />
       <div className="inicio__layout">
         <header className="inicio__heading">
           <div><h1>Visão geral</h1>{store && <p className="inicio__store">{store.name}</p>}</div>
@@ -70,7 +72,6 @@ export function InicioPage() {
             <Icon name="clock" size={16} /><span>{calendar.format(updatedAt)}</span>
           </time>}
         </header>
-        <SetupHints screen="inicio" />
         <Link className="ds-button ds-button--primary inicio-primary" href="/dashboard/pedidos/novo"><span aria-hidden="true">+</span>Novo pedido</Link>
         <div className="inicio__main">
           <div className="inicio__stats">

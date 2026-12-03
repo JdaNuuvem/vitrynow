@@ -1,3 +1,5 @@
+import { localMediaProxyEnabled } from "@/lib/localMediaProxy";
+
 export const dynamic = "force-dynamic";
 
 // Proxy de DESENVOLVIMENTO (S3Mock) dos Reels: em produção o Caddy serve /media direto do disco.
@@ -10,7 +12,7 @@ export async function GET(request: Request, { params }: { params: { storeId: str
   const base = process.env.MEDIA_INTERNAL_URL;
   const { storeId, file } = params;
   const type = MP4.test(file) ? "video/mp4" : POSTER.test(file) ? "image/webp" : null;
-  if (process.env.NODE_ENV !== "development" || !base || !STORE_ID.test(storeId) || !type) return new Response(null, { status: 404 });
+  if (!localMediaProxyEnabled() || !base || !STORE_ID.test(storeId) || !type) return new Response(null, { status: 404 });
 
   const range = request.headers.get("range");
   try {
