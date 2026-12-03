@@ -61,12 +61,12 @@ export function StoreSettingsCard({
           value={form.whatsapp} onChange={(value) => setForm((previous) => ({ ...previous, whatsapp: phoneDigits(value).slice(0, 15) }))} />
 
         <div className="conta__section">
-          <h3>Linktree (redes sociais)</h3>
-          <p className="conta__meta">Links exibidos na página pública de links da loja.</p>
-          <Field label="Instagram" placeholder="https://instagram.com/sualoja" maxLength={500} {...bind("instagramUrl")} />
-          <Field label="Facebook" placeholder="https://facebook.com/sualoja" maxLength={500} {...bind("facebookUrl")} />
-          <Field label="TikTok" placeholder="https://tiktok.com/@sualoja" maxLength={500} {...bind("tiktokUrl")} />
-          <Field label="Site" placeholder="https://www.sualoja.com.br" maxLength={500} {...bind("websiteUrl")} />
+          <h3>Redes sociais</h3>
+          <p className="conta__meta">Aparecem na página de links da sua loja. Pode escrever só o @ do perfil.</p>
+          <Field label="Instagram" placeholder="@sualoja" maxLength={500} {...bind("instagramUrl")} />
+          <Field label="Facebook" placeholder="@sualoja" maxLength={500} {...bind("facebookUrl")} />
+          <Field label="TikTok" placeholder="@sualoja" maxLength={500} {...bind("tiktokUrl")} />
+          <Field label="Site (se tiver)" placeholder="www.sualoja.com.br" maxLength={500} {...bind("websiteUrl")} />
         </div>
         <Field label="Horário escrito (só aparece se você não montou os horários em “Horários e preparo”)" maxLength={200} placeholder="Seg a sáb, 09:00 às 17:00" {...bind("openingHours")} />
 
