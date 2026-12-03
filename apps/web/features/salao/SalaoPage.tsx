@@ -3,13 +3,14 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
+import { joinedSeats, TABLE_JOIN_MAX, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { formatCents } from "@/shared/format/money";
 import { STATUS_TOKEN_VAR } from "./scene/palette";
 import type { FloorElement, FloorElementKind, SalaoTable, Selection, TableAccount, TableShape } from "./types";
-import { clearAlert, loadAccount, saveFloor, useSalao } from "./useSalao";
+import { clearAlert, joinTables, loadAccount, saveFloor, separateTables, useSalao } from "./useSalao";
+import { groupOf, groupTables, joinCandidates, type TableGroup } from "./groups";
 import { AddOrderDialog, ReservationsDrawer, TableCrew, timeOf } from "./SalaoExtras";
 import { operationRequest } from "@/features/operacao/storeOperations";
 import type { TeamMember } from "./types";
@@ -66,6 +67,9 @@ export function SalaoPage() {
   }, [visibleTables]);
   const openCents = visibleTables.reduce((sum, t) => sum + t.accountCents, 0);
   const selectedTable = selection?.kind === "table" ? tables?.find((t) => t.id === selection.id) ?? null : null;
+  // JUNTAR MESAS: fora do modo edição, tocar em qualquer mesa do grupo abre a conta do GRUPO (pela principal)
+  const groups = useMemo(() => groupTables(tables ?? []), [tables]);
+  const selectedGroup = selectedTable && !editing ? groupOf(groups, selectedTable.id) : null;
   const selectedElement = selection?.kind === "element" ? elements[selection.index] ?? null : null;
 
   function updateTable(id: string, patch: Partial<SalaoTable["layout"]>) {
@@ -191,7 +195,9 @@ export function SalaoPage() {
           editing ? (
             <TableEditor table={selectedTable} onChange={(patch) => updateTable(selectedTable.id, patch)} onClose={() => setSelection(null)} />
           ) : (
-            <TablePanel table={selectedTable} owner={owner} me={me} team={team} onClose={() => setSelection(null)} onChanged={() => void reloadTables()} />
+            selectedGroup ? (
+              <TablePanel group={selectedGroup} candidates={joinCandidates(groups, selectedGroup)} owner={owner} me={me} team={team} onClose={() => setSelection(null)} onChanged={() => void reloadTables()} />
+            ) : null
           )
         ) : null}
         {showReservations && tables ? <ReservationsDrawer tables={tables} onClose={() => setShowReservations(false)} onChanged={() => void reloadTables()} /> : null}
@@ -212,7 +218,10 @@ export function SalaoPage() {
   );
 }
 
-function TablePanel({ table, owner, me, team, onClose, onChanged }: { table: SalaoTable; owner: boolean; me: string | null; team: TeamMember[]; onClose: () => void; onChanged: () => void }) {
+function TablePanel({ group, candidates, owner, me, team, onClose, onChanged }: { group: TableGroup; candidates: SalaoTable[]; owner: boolean; me: string | null; team: TeamMember[]; onClose: () => void; onChanged: () => void }) {
+  const table = group.leader;
+  const joined = group.tables.length > 1;
+  const pendingOrders = group.tables.reduce((sum, t) => sum + t.pendingOrders, 0);
   const [adding, setAdding] = useState(false);
   const [account, setAccount] = useState<TableAccount | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -229,44 +238,58 @@ function TablePanel({ table, owner, me, team, onClose, onChanged }: { table: Sal
     return () => {
       alive = false;
     };
-  }, [table.id, table.accountCents, table.pendingOrders]);
+  }, [table.id, group.accountCents, pendingOrders, group.tables.length]);
 
+  // aviso de qualquer mesa do grupo vale para o grupo: "Atendido" limpa o aviso em todas
   async function attend(kind: "CALL_WAITER" | "ASK_BILL") {
     setBusy(true);
-    const r = await clearAlert(table.id, kind);
+    const targets = group.tables.filter((t) => (kind === "ASK_BILL" ? t.askBillAt : t.callWaiterAt));
+    const results = await Promise.all(targets.map((t) => clearAlert(t.id, kind)));
     setBusy(false);
-    if (!r.ok) return setError(r.error);
+    const failed = results.find((r) => !r.ok);
+    if (failed && !failed.ok) return setError(failed.error);
     onChanged();
   }
+  const firstAlert = (kind: "ASK_BILL" | "CALL_WAITER") => {
+    const at = (t: SalaoTable) => (kind === "ASK_BILL" ? t.askBillAt : t.callWaiterAt);
+    const hit = group.tables.filter(at).sort((x, y) => at(x)!.localeCompare(at(y)!))[0]; // o aviso mais antigo
+    if (!hit) return null;
+    return { who: joined ? `A mesa ${hit.label} ` : "", time: since(at(hit)) };
+  };
+  const askBill = firstAlert("ASK_BILL");
+  const callWaiter = firstAlert("CALL_WAITER");
 
-  const time = since(table.openedAt);
+  const opened = group.tables.map((t) => t.openedAt).filter((v): v is string => !!v).sort()[0] ?? null;
+  const time = since(opened);
+  const title = joined ? `Mesas ${group.label}` : `Mesa ${table.label}`;
   return (
-    <aside className="salao-panel" aria-label={`Mesa ${table.label}`}>
+    <aside className="salao-panel" aria-label={title}>
       <header className="salao-panel__head">
-        <span className="salao-panel__number">{table.label}</span>
+        <span className="salao-panel__number">{table.label}{joined ? <small>+{group.tables.length - 1}</small> : null}</span>
         <div>
-          <h2>Mesa {table.label}</h2>
+          <h2>{title}</h2>
           <StatusBadge tone={STATUS_TONE[table.status]}>{TABLE_STATUS_LABEL[table.status]}</StatusBadge>
           <p className="salao__muted">
-            {[table.layout.area, SHAPE_LABEL[table.layout.shape], `${table.layout.seats} lugares`, time ? `aberta há ${time}` : null].filter(Boolean).join(" · ")}
+            {[table.layout.area, joined ? "juntas" : SHAPE_LABEL[table.layout.shape], `${group.seats} lugares`, time ? `aberta há ${time}` : null].filter(Boolean).join(" · ")}
           </p>
         </div>
         <Button variant="quiet" onClick={onClose}>Fechar</Button>
       </header>
 
-      {table.askBillAt ? (
+      {askBill ? (
         <div className="salao-panel__alert">
-          Pediu a conta há {since(table.askBillAt)}.
+          {askBill.who ? `${askBill.who}pediu` : "Pediu"} a conta há {askBill.time}.
           <Button busy={busy} onClick={() => void attend("ASK_BILL")}>Atendido</Button>
         </div>
       ) : null}
-      {table.callWaiterAt ? (
+      {callWaiter ? (
         <div className="salao-panel__alert">
-          Chamou o garçom há {since(table.callWaiterAt)}.
+          {callWaiter.who ? `${callWaiter.who}chamou` : "Chamou"} o garçom há {callWaiter.time}.
           <Button busy={busy} onClick={() => void attend("CALL_WAITER")}>Atendido</Button>
         </div>
       ) : null}
       {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}
+      {table.active ? <JoinTables group={group} candidates={candidates} onChanged={onChanged} /> : null}
       <TableCrew table={table} owner={owner} me={me} team={team} onChanged={onChanged} />
       {table.nextReservation ? <p className="salao__muted">Próxima reserva: {timeOf(table.nextReservation.startsAt)} · {table.nextReservation.customerName} · {table.nextReservation.partySize}p</p> : null}
 
@@ -297,7 +320,7 @@ function TablePanel({ table, owner, me, team, onClose, onChanged }: { table: Sal
 
       <div className="salao-panel__total">
         <span>Total parcial</span>
-        <strong>{formatCents(account?.totalCents ?? table.accountCents)}</strong>
+        <strong>{formatCents(account?.totalCents ?? group.accountCents)}</strong>
       </div>
       <div className="salao-panel__actions">
         {account?.pendingOrders ? <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos">Aceitar pedidos</Link> : null}
@@ -306,6 +329,78 @@ function TablePanel({ table, owner, me, team, onClose, onChanged }: { table: Sal
       </div>
       {adding ? <AddOrderDialog table={table} onClose={() => setAdding(false)} onDone={() => { setAdding(false); onChanged(); }} /> : null}
     </aside>
+  );
+}
+
+/** JUNTAR MESAS (dia a dia): escolher as mesas que ficam juntas com esta; a conta vira uma só até receber. */
+function JoinTables({ group, candidates, onChanged }: { group: TableGroup; candidates: SalaoTable[]; onChanged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const joined = group.tables.length > 1;
+  const room = TABLE_JOIN_MAX - group.tables.length;
+  // grupo trocou (outra mesa, ou juntou/separou): recomeça a escolha
+  const groupKey = group.tables.map((t) => t.id).join(",");
+  useEffect(() => {
+    setOpen(false);
+    setPicked([]);
+    setError(null);
+  }, [groupKey]);
+
+  const chosen = candidates.filter((t) => picked.includes(t.id));
+  const preview = [...group.tables, ...chosen];
+  const toggle = (id: string) => setPicked((all) => (all.includes(id) ? all.filter((x) => x !== id) : all.length < room ? [...all, id] : all));
+
+  async function run(action: () => Promise<{ ok: true } | { ok: false; error: string }>) {
+    setBusy(true);
+    setError(null);
+    const r = await action();
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setOpen(false);
+    setPicked([]);
+    onChanged();
+  }
+
+  return (
+    <section className="salao-join" aria-label="Juntar mesas">
+      {joined ? (
+        <p className="salao-join__info">
+          <strong>Mesas juntas: {group.label}</strong> · {group.seats} lugares. A conta é uma só; ao receber, elas se separam sozinhas.
+        </p>
+      ) : null}
+      {open ? (
+        <>
+          <p className="salao-panel__section">Juntar com qual mesa?</p>
+          {candidates.length === 0 ? (
+            <p className="salao__muted">Nenhuma mesa livre para juntar agora.</p>
+          ) : (
+            <div className="salao-join__list">
+              {candidates.map((t) => (
+                <button key={t.id} type="button" className="salao-join__pick" aria-pressed={picked.includes(t.id)} disabled={!picked.includes(t.id) && picked.length >= room} onClick={() => toggle(t.id)}>
+                  {t.label}
+                  <small>{t.layout.seats} lug.</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {chosen.length ? (
+            <p className="salao-join__preview">Ficam juntas: <strong>{preview.map((t) => t.label).join(" + ")}</strong> · {joinedSeats(preview.map((t) => t.layout.seats))} lugares</p>
+          ) : null}
+          <div className="salao-panel__actions">
+            <Button variant="quiet" disabled={busy} onClick={() => { setOpen(false); setPicked([]); }}>Cancelar</Button>
+            <Button variant="primary" busy={busy} disabled={!chosen.length} onClick={() => void run(() => joinTables(group.leader.id, chosen.map((t) => t.id)))}>Juntar mesas</Button>
+          </div>
+        </>
+      ) : (
+        <div className="salao-panel__actions salao-join__actions">
+          {room > 0 ? <Button onClick={() => setOpen(true)}>{joined ? "Juntar mais uma mesa" : "Juntar mesas"}</Button> : null}
+          {joined ? <Button busy={busy} onClick={() => void run(() => separateTables(group.leader.id))}>Separar mesas</Button> : null}
+        </div>
+      )}
+      {error ? <StateMessage tone="danger" title="Não deu para juntar">{error}</StateMessage> : null}
+    </section>
   );
 }
 

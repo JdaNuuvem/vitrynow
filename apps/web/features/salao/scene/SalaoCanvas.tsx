@@ -3,10 +3,11 @@
 import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { DoubleSide, type Mesh, type Texture } from "three";
-import { TABLE_STATUS_LABEL } from "@meucardapio/shared-types";
+import { DoubleSide, Plane, Raycaster, Vector2, Vector3, type Mesh, type Texture } from "three";
+import { FLOOR_LIMIT_METERS, TABLE_STATUS_LABEL } from "@meucardapio/shared-types";
 import type { FloorElement, SalaoTable, Selection } from "../types";
-import { plantGeometries, tableGeometries, tableSize } from "./geometry";
+import { groupTables, type TableGroup } from "../groups";
+import { joinedFootprint, joinedTableGeometries, plantGeometries, tableGeometries, tableSize } from "./geometry";
 import { MATERIALS, statusColor, themeColor } from "./palette";
 import { FLOOR_TILE_METERS, softDiscTexture, woodFloorTexture } from "./textures";
 
@@ -15,11 +16,12 @@ import { FLOOR_TILE_METERS, softDiscTexture, woodFloorTexture } from "./textures
 //    algo muda).
 //  - TableObject: uma mesa com toalha, cadeiras e a mesa posta (geometry.ts funde as peças por material e reaproveita
 //    entre mesas iguais) + brilho/anel de status + etiqueta. Memo por mesa: mudar o status de uma mesa re-renderiza só ela.
+//    Mesas JUNTAS (fora do modo edição) viram UMA mesa comprida no lugar da principal, com uma toalha e a etiqueta "01 + 02".
 //  - ElementObject: parede, balcão, planta ou porta.
 // Tudo é gerado no código (sem baixar modelos nem texturas): leve no celular.
 
 const SNAP = 0.25;
-const snap = (v: number) => Math.round(v / SNAP) * SNAP;
+const snap = (v: number) => Math.min(FLOOR_LIMIT_METERS, Math.max(-FLOOR_LIMIT_METERS, Math.round(v / SNAP) * SNAP));
 const deg = (d: number) => (d * Math.PI) / 180;
 
 type Props = {
@@ -39,7 +41,7 @@ function elapsed(iso: string | null): string | null {
 }
 
 /** Anel + brilho no chão com a cor do status. Pulsa quando a mesa chamou o garçom ou pediu a conta. */
-const StatusGlow = ({ color, pulse, selected, radius, glow }: { color: string; pulse: boolean; selected: boolean; radius: number; glow: Texture }) => {
+const StatusGlow = ({ color, pulse, selected, radius, stretch = 1, glow }: { color: string; pulse: boolean; selected: boolean; radius: number; stretch?: number; glow: Texture }) => {
   const ref = useRef<Mesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   useFrame(({ clock }) => {
@@ -49,7 +51,7 @@ const StatusGlow = ({ color, pulse, selected, radius, glow }: { color: string; p
     invalidate(); // só as mesas com aviso pedem novos quadros
   });
   return (
-    <group>
+    <group scale={[stretch, 1, 1]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} renderOrder={1}>
         <planeGeometry args={[radius * 2.3, radius * 2.3]} />
         <meshBasicMaterial color={color} map={glow} transparent opacity={selected ? 0.45 : 0.28} depthWrite={false} toneMapped={false} />
@@ -62,57 +64,86 @@ const StatusGlow = ({ color, pulse, selected, radius, glow }: { color: string; p
   );
 };
 
-const TableObject = memo(function TableObject({ table, selected, editing, glow, onPick }: { table: SalaoTable; selected: boolean; editing: boolean; glow: Texture; onPick: (e: ThreeEvent<PointerEvent>, id: string) => void }) {
-  const { shape, seats } = table.layout;
-  const { w, d } = tableSize({ shape, seats });
-  const geo = useMemo(() => tableGeometries({ shape, seats }), [shape, seats]);
+type TableObjectProps = { group: TableGroup; selected: boolean; editing: boolean; glow: Texture; onPick: (e: ThreeEvent<PointerEvent>, id: string) => void };
+
+/** Mesma mesa (ou mesmas mesas do grupo, pela referência que o useSalao preserva): não redesenha. */
+const sameGroup = (a: TableObjectProps, b: TableObjectProps) =>
+  a.selected === b.selected && a.editing === b.editing && a.glow === b.glow && a.onPick === b.onPick &&
+  a.group.tables.length === b.group.tables.length && a.group.tables.every((t, i) => t === b.group.tables[i]);
+
+const TableObject = memo(function TableObject({ group, selected, editing, glow, onPick }: TableObjectProps) {
+  const table = group.leader;
+  const joined = group.tables.length > 1;
+  const sizes = group.tables.map((t) => tableSize(t.layout));
+  const shapeKey = group.tables.map((t) => `${t.layout.shape}:${t.layout.seats}`).join("+");
+  // mesa comprida: as peças lado a lado ao longo do comprimento da principal, a principal na ponta (no lugar dela)
+  const foot = joined ? joinedFootprint(sizes) : null;
+  const geo = useMemo(
+    () => (joined ? joinedTableGeometries(group.tables.map((t) => tableSize(t.layout)), group.seats) : tableGeometries(table.layout)),
+    [shapeKey, group.seats], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const w = foot ? foot.length : sizes[0].w;
+  const d = foot ? foot.depth : sizes[0].d;
+  const offsetX = foot ? -sizes[0].w / 2 + foot.length / 2 : 0;
   const color = statusColor(table.status);
   const alert = table.status === "ASK_BILL" || table.status === "CALL_WAITER";
-  const radius = Math.max(w, d) / 2 + 0.75;
-  const time = elapsed(table.openedAt);
+  const radius = (joined ? d : Math.max(w, d)) / 2 + 0.75;
+  const stretch = joined ? (w / 2 + 0.75) / radius : 1;
+  const opened = group.tables.map((t) => t.openedAt).filter((v): v is string => !!v).sort()[0] ?? null;
+  const time = elapsed(opened);
+  const guests = group.tables.reduce((sum, t) => sum + (t.guests ?? 0), 0);
   return (
     <group position={[table.layout.posX, 0, table.layout.posZ]} rotation={[0, deg(table.layout.rotation), 0]}>
-      <group onPointerDown={(e) => onPick(e, table.id)}>
-        <mesh geometry={geo.cloth} castShadow receiveShadow>
-          <meshPhysicalMaterial color={MATERIALS.cloth} roughness={0.85} sheen={1} sheenRoughness={0.6} sheenColor={MATERIALS.cloth} side={DoubleSide} />
-        </mesh>
-        <mesh geometry={geo.wood} castShadow receiveShadow>
-          <meshStandardMaterial color={MATERIALS.wood} roughness={0.55} />
-        </mesh>
-        <mesh geometry={geo.cushion} castShadow>
-          <meshPhysicalMaterial color={MATERIALS.cushion} roughness={0.9} sheen={0.6} sheenColor={MATERIALS.cushion} />
-        </mesh>
-        <mesh geometry={geo.ceramic} castShadow receiveShadow>
-          <meshPhysicalMaterial color={MATERIALS.ceramic} roughness={0.25} clearcoat={0.6} />
-        </mesh>
-        <mesh geometry={geo.metal}>
-          <meshStandardMaterial color={MATERIALS.metal} metalness={0.9} roughness={0.25} />
-        </mesh>
-        <mesh geometry={geo.glass}>
-          <meshPhysicalMaterial color={MATERIALS.glass} roughness={0.05} transparent opacity={0.4} depthWrite={false} />
-        </mesh>
-        <mesh geometry={geo.flower}>
-          <meshStandardMaterial color={MATERIALS.flower} roughness={0.6} />
-        </mesh>
-        <mesh geometry={geo.leaf}>
-          <meshStandardMaterial color={MATERIALS.leaf} roughness={0.7} />
-        </mesh>
-        {/* área de clique generosa (invisível) */}
-        <mesh position={[0, 0.5, 0]} visible={false}>
-          <cylinderGeometry args={[radius - 0.2, radius - 0.2, 1, 16]} />
-        </mesh>
+      <group position={[offsetX, 0, 0]}>
+        <group onPointerDown={(e) => onPick(e, table.id)}>
+          <mesh geometry={geo.cloth} castShadow receiveShadow>
+            <meshPhysicalMaterial color={MATERIALS.cloth} roughness={0.85} sheen={1} sheenRoughness={0.6} sheenColor={MATERIALS.cloth} side={DoubleSide} />
+          </mesh>
+          <mesh geometry={geo.wood} castShadow receiveShadow>
+            <meshStandardMaterial color={MATERIALS.wood} roughness={0.55} />
+          </mesh>
+          <mesh geometry={geo.cushion} castShadow>
+            <meshPhysicalMaterial color={MATERIALS.cushion} roughness={0.9} sheen={0.6} sheenColor={MATERIALS.cushion} />
+          </mesh>
+          <mesh geometry={geo.ceramic} castShadow receiveShadow>
+            <meshPhysicalMaterial color={MATERIALS.ceramic} roughness={0.25} clearcoat={0.6} />
+          </mesh>
+          <mesh geometry={geo.metal}>
+            <meshStandardMaterial color={MATERIALS.metal} metalness={0.9} roughness={0.25} />
+          </mesh>
+          <mesh geometry={geo.glass}>
+            <meshPhysicalMaterial color={MATERIALS.glass} roughness={0.05} transparent opacity={0.4} depthWrite={false} />
+          </mesh>
+          <mesh geometry={geo.flower}>
+            <meshStandardMaterial color={MATERIALS.flower} roughness={0.6} />
+          </mesh>
+          <mesh geometry={geo.leaf}>
+            <meshStandardMaterial color={MATERIALS.leaf} roughness={0.7} />
+          </mesh>
+          {/* área de clique generosa (invisível) */}
+          {joined ? (
+            <mesh position={[0, 0.5, 0]} visible={false}>
+              <boxGeometry args={[w + 1.1, 1, d + 1.1]} />
+            </mesh>
+          ) : (
+            <mesh position={[0, 0.5, 0]} visible={false}>
+              <cylinderGeometry args={[radius - 0.2, radius - 0.2, 1, 16]} />
+            </mesh>
+          )}
+        </group>
+        <StatusGlow color={color} pulse={alert} selected={selected} radius={radius} stretch={stretch} glow={glow} />
+        <Html position={[0, 1.6, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
+          <div className={`salao-tag${selected ? " salao-tag--selected" : ""}`} data-status={table.status}>
+            <span className="salao-tag__dot" />
+            <strong>{group.label}</strong>
+            {!editing && table.status !== "FREE" && table.status !== "INACTIVE" ? <span>{TABLE_STATUS_LABEL[table.status]}{guests ? ` · ${guests}p` : ""}{time ? ` · ${time}` : ""}</span> : null}
+            {!editing && joined && (table.status === "FREE" || table.status === "INACTIVE") ? <span>{group.seats} lugares</span> : null}
+          </div>
+        </Html>
       </group>
-      <StatusGlow color={color} pulse={alert} selected={selected} radius={radius} glow={glow} />
-      <Html position={[0, 1.6, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-        <div className={`salao-tag${selected ? " salao-tag--selected" : ""}`} data-status={table.status}>
-          <span className="salao-tag__dot" />
-          <strong>{table.label}</strong>
-          {!editing && table.status !== "FREE" && table.status !== "INACTIVE" ? <span>{TABLE_STATUS_LABEL[table.status]}{table.guests ? ` · ${table.guests}p` : ""}{time ? ` · ${time}` : ""}</span> : null}
-        </div>
-      </Html>
     </group>
   );
-});
+}, sameGroup);
 
 function Plant({ size }: { size: number }) {
   const geo = useMemo(() => plantGeometries(size), [size]);
@@ -220,6 +251,40 @@ const ElementObject = memo(function ElementObject({ el, index, selected, editing
   );
 });
 
+/**
+ * Arraste do modo edição: segue o ponteiro na JANELA (não só em cima do piso) até soltar. Assim a mesa não "escapa" quando o
+ * dedo/mouse passa por cima do painel da mesa, sai do salão ou vai rápido. O ponto no chão sai do raio da câmera até o plano y=0.
+ */
+function DragFollower({ active, onMove, onEnd }: { active: boolean; onMove: (x: number, z: number) => void; onEnd: () => void }) {
+  const camera = useThree((s) => s.camera);
+  const canvas = useThree((s) => s.gl.domElement);
+  const handlers = useRef({ onMove, onEnd });
+  handlers.current = { onMove, onEnd };
+  useEffect(() => {
+    if (!active) return;
+    const ground = new Plane(new Vector3(0, 1, 0), 0);
+    const ray = new Raycaster();
+    const ndc = new Vector2();
+    const hit = new Vector3();
+    const move = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      if (ray.ray.intersectPlane(ground, hit)) handlers.current.onMove(snap(hit.x), snap(hit.z)); // acima do horizonte: ignora
+    };
+    const end = () => handlers.current.onEnd();
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, [active, camera, canvas]);
+  return null;
+}
+
 function bounds(tables: SalaoTable[], elements: FloorElement[]) {
   const xs = [...tables.map((t) => t.layout.posX), ...elements.map((e) => e.posX)];
   const zs = [...tables.map((t) => t.layout.posZ), ...elements.map((e) => e.posZ)];
@@ -244,6 +309,13 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
   useEffect(() => () => { floor.dispose(); glow.dispose(); }, [floor, glow]);
   // fundo e névoa na cor do tema: a borda do piso some no fundo (claro ou escuro)
   const backdrop = useMemo(() => themeColor("--surface-soft", "white"), []);
+
+  // no modo edição cada mesa aparece sozinha (para arrastar); fora dele, as juntas viram uma mesa comprida
+  const groups = useMemo(
+    () => (editing ? tables.map((t) => ({ leader: t, tables: [t], label: t.label, seats: t.layout.seats, accountCents: t.accountCents })) : groupTables(tables)),
+    [tables, editing],
+  );
+  const selectedId = selection?.kind === "table" ? selection.id : null;
 
   const pickTable = (e: ThreeEvent<PointerEvent>, id: string) => {
     e.stopPropagation();
@@ -299,22 +371,15 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
         maxDistance={frame.size * 3}
         enableDamping={false}
       />
-      {/* piso: recebe o arraste no modo edição */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[frame.cx, 0, frame.cz]}
-        receiveShadow
-        onPointerMove={(e) => {
-          if (!drag) return;
-          e.stopPropagation();
-          const x = snap(e.point.x);
-          const z = snap(e.point.z);
-          if (drag.kind === "table") onMoveTable(drag.id, x, z);
-          else onMoveElement(drag.index, x, z);
+      <DragFollower
+        active={!!drag}
+        onMove={(x, z) => {
+          if (drag?.kind === "table") onMoveTable(drag.id, x, z);
+          else if (drag) onMoveElement(drag.index, x, z);
         }}
-        onPointerUp={() => setDrag(null)}
-        onPointerLeave={() => setDrag(null)}
-      >
+        onEnd={() => setDrag(null)}
+      />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[frame.cx, 0, frame.cz]} receiveShadow>
         <planeGeometry args={[floorSize, floorSize]} />
         <meshStandardMaterial map={floor} roughness={0.6} envMapIntensity={0.4} />
       </mesh>
@@ -323,8 +388,8 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
       {elements.map((el, i) => (
         <ElementObject key={el.id ?? `new-${i}`} el={el} index={i} editing={editing} selected={selection?.kind === "element" && selection.index === i} onPick={pickElement} />
       ))}
-      {tables.map((t) => (
-        <TableObject key={t.id} table={t} editing={editing} glow={glow} selected={selection?.kind === "table" && selection.id === t.id} onPick={pickTable} />
+      {groups.map((g) => (
+        <TableObject key={g.leader.id} group={g} editing={editing} glow={glow} selected={!!selectedId && g.tables.some((t) => t.id === selectedId)} onPick={pickTable} />
       ))}
     </Canvas>
   );

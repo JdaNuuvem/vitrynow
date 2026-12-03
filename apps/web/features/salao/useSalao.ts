@@ -75,3 +75,13 @@ export async function saveFloor(tables: SalaoTable[], elements: FloorElement[]) 
     elements: elements.map(({ id: _id, ...e }) => ({ ...e, area: e.area ?? null })),
   });
 }
+
+/** Junta mesas à mesa `tableId` (que vira a principal, ou entra no grupo dela). Uma conta só até receber. */
+export async function joinTables(tableId: string, tableIds: string[]) {
+  return operationRequest<{ group: { leaderId: string; tableIds: string[]; label: string } }>(`/api/tables/${encodeURIComponent(tableId)}/join`, "POST", { tableIds });
+}
+
+/** Separa o grupo da mesa: cada pedido volta para a mesa onde foi feito. */
+export async function separateTables(tableId: string) {
+  return operationRequest<{ ok: true }>(`/api/tables/${encodeURIComponent(tableId)}/separate`, "POST", {});
+}

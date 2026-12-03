@@ -208,11 +208,61 @@ const cache = new Map<string, TableGeometries>();
 
 /** Geometrias de UMA mesa com as cadeiras e a mesa posta. Iguais por formato+lugares: reaproveitadas entre mesas. */
 export function tableGeometries(layout: TableLayoutKey): TableGeometries {
-  const key = `${layout.shape}:${layout.seats}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
   const { w, d } = tableSize(layout);
   const round = layout.shape === "ROUND";
+  return buildTable(`${layout.shape}:${layout.seats}`, { w, d, round, legs: round ? [] : cornerLegs(0, w, d), spots: chairSpots(layout), vases: [0] });
+}
+
+// ---------- mesas juntas: uma mesa comprida ----------
+
+/** Peças de mesas juntas lado a lado (na ordem do grupo, a principal primeiro) ao longo do comprimento. */
+export function joinedFootprint(parts: readonly { w: number; d: number }[]) {
+  const length = parts.reduce((sum, p) => sum + p.w, 0);
+  const depth = Math.max(...parts.map((p) => p.d));
+  let start = -length / 2;
+  const centers = parts.map((p) => {
+    const c = start + p.w / 2;
+    start += p.w;
+    return c;
+  });
+  return { length, depth, centers };
+}
+
+/** Cadeiras da mesa comprida: uma em cada ponta (a partir de 4 lugares) e o resto dividido pelos dois lados compridos. */
+export function longTableSpots(length: number, depth: number, seats: number): Spot[] {
+  const ends = seats >= 4 ? 2 : 0;
+  const rest = seats - ends;
+  const sideA = Math.ceil(rest / 2);
+  const sideB = rest - sideA;
+  const spots: Spot[] = [];
+  const along = (n: number, z: number, ry: number) => {
+    for (let i = 0; i < n; i++) spots.push({ x: ((i + 1) / (n + 1)) * length - length / 2, z, ry });
+  };
+  along(sideA, depth / 2 + CHAIR_GAP, Math.PI);
+  along(sideB, -depth / 2 - CHAIR_GAP, 0);
+  if (ends) spots.push({ x: length / 2 + CHAIR_GAP, z: 0, ry: -Math.PI / 2 }, { x: -length / 2 - CHAIR_GAP, z: 0, ry: Math.PI / 2 });
+  return spots;
+}
+
+/** Mesas juntas: UMA toalha comprida, os pés de cada mesa, cadeiras pela regra de lugares do grupo, um vasinho por mesa. */
+export function joinedTableGeometries(parts: readonly { w: number; d: number }[], seats: number): TableGeometries {
+  const { length, depth, centers } = joinedFootprint(parts);
+  const legs = parts.flatMap((p, i) => cornerLegs(centers[i], p.w, depth));
+  const key = `junta:${parts.map((p) => `${p.w.toFixed(2)}x${p.d.toFixed(2)}`).join("+")}:${seats}`;
+  return buildTable(key, { w: length, d: depth, round: false, legs, spots: longTableSpots(length, depth, seats), vases: centers });
+}
+
+function cornerLegs(cx: number, w: number, d: number): [number, number][] {
+  const lx = w / 2 - 0.07;
+  const lz = d / 2 - 0.07;
+  return [[cx + lx, lz], [cx - lx, lz], [cx + lx, -lz], [cx - lx, -lz]];
+}
+
+type TableSpec = { w: number; d: number; round: boolean; legs: [number, number][]; spots: Spot[]; vases: number[] };
+
+function buildTable(key: string, { w, d, round, legs, spots, vases }: TableSpec): TableGeometries {
+  const hit = cache.get(key);
+  if (hit) return hit;
   const top = TABLE_HEIGHT;
   const cloth = clothGeometry(w, d, round ? w / 2 : 0.06, top + 0.004);
 
@@ -220,11 +270,8 @@ export function tableGeometries(layout: TableLayoutKey): TableGeometries {
   if (round) {
     wood.push(at(new CylinderGeometry(0.05, 0.06, top - 0.04, 12), 0, (top - 0.04) / 2, 0));
     wood.push(at(new CylinderGeometry(0.06, 0.24, 0.05, 24), 0, 0.025, 0)); // base
-  } else {
-    const lx = w / 2 - 0.07;
-    const lz = d / 2 - 0.07;
-    for (const [x, z] of [[lx, lz], [-lx, lz], [lx, -lz], [-lx, -lz]]) wood.push(at(new CylinderGeometry(0.03, 0.022, top - 0.03, 10), x, (top - 0.03) / 2, z));
   }
+  for (const [x, z] of legs) wood.push(at(new CylinderGeometry(0.03, 0.022, top - 0.03, 10), x, (top - 0.03) / 2, z));
   wood.push(at(round ? new CylinderGeometry(w / 2 - 0.01, w / 2 - 0.01, 0.03, 32) : new RoundedBoxGeometry(w - 0.02, 0.03, d - 0.02, 2, 0.01), 0, top - 0.015, 0)); // tampo (sob a toalha)
 
   const cushion: BufferGeometry[] = [];
@@ -233,7 +280,7 @@ export function tableGeometries(layout: TableLayoutKey): TableGeometries {
   const glass: BufferGeometry[] = [];
   const chair = chairParts();
   const y = top + 0.006;
-  for (const spot of chairSpots(layout)) {
+  for (const spot of spots) {
     const place = new Matrix4().makeRotationY(spot.ry).setPosition(spot.x, 0, spot.z);
     for (const g of chair.wood) wood.push(g.clone().applyMatrix4(place));
     for (const g of chair.cushion) cushion.push(g.clone().applyMatrix4(place));
@@ -249,16 +296,18 @@ export function tableGeometries(layout: TableLayoutKey): TableGeometries {
     glass.push(local(new LatheGeometry(glassProfile, 16), -0.15, 0, 0.13));
   }
 
-  // arranjo do centro: vasinho de cerâmica com três flores
-  ceramic.push(at(new LatheGeometry(vaseProfile, 20), 0, y, 0));
+  // arranjo do centro: vasinho de cerâmica com três flores (mesas juntas: um por mesa)
   const flower: BufferGeometry[] = [];
   const leaf: BufferGeometry[] = [];
-  for (const [x, z, h] of [[0.03, 0, 0.27], [-0.025, 0.02, 0.24], [0, -0.03, 0.3]]) {
-    leaf.push(at(new CylinderGeometry(0.003, 0.003, h - 0.1, 5), x / 2, y + 0.1 + (h - 0.1) / 2, z / 2));
-    flower.push(at(new SphereGeometry(0.028, 10, 8), x, y + h, z));
+  for (const vx of vases) {
+    ceramic.push(at(new LatheGeometry(vaseProfile, 20), vx, y, 0));
+    for (const [x, z, h] of [[0.03, 0, 0.27], [-0.025, 0.02, 0.24], [0, -0.03, 0.3]]) {
+      leaf.push(at(new CylinderGeometry(0.003, 0.003, h - 0.1, 5), vx + x / 2, y + 0.1 + (h - 0.1) / 2, z / 2));
+      flower.push(at(new SphereGeometry(0.028, 10, 8), vx + x, y + h, z));
+    }
+    leaf.push(at(new IcosahedronGeometry(0.03, 0).scale(1, 0.4, 1.8), vx + 0.02, y + 0.2, 0.01, 0.6));
+    leaf.push(at(new IcosahedronGeometry(0.03, 0).scale(1, 0.4, 1.8), vx - 0.02, y + 0.19, -0.01, -0.9));
   }
-  leaf.push(at(new IcosahedronGeometry(0.03, 0).scale(1, 0.4, 1.8), 0.02, y + 0.2, 0.01, 0.6));
-  leaf.push(at(new IcosahedronGeometry(0.03, 0).scale(1, 0.4, 1.8), -0.02, y + 0.19, -0.01, -0.9));
 
   const result: TableGeometries = {
     cloth,

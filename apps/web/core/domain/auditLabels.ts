@@ -11,6 +11,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "store.settings_update": "alterou configurações da loja",
   "user.delete": "removeu usuário da equipe",
   "order.refund": "estornou pagamento de pedido",
+  "table.join": "juntou mesas",
+  "table.separate": "separou mesas juntas",
 };
 
 export function auditActionLabel(action: string): string {
