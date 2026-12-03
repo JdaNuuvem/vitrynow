@@ -117,7 +117,8 @@ export function Pratos3dPage() {
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome ou categoria" />
         </label>
         {!data ? (
-          <StateMessage busy title="Carregando pratos…" />
+          // Sem lista por erro (ex.: fora do plano): o motivo já está acima; nada de "carregando" eterno.
+          error ? null : <StateMessage busy title="Carregando pratos…" />
         ) : products.length === 0 ? (
           <StateMessage title="Nenhum prato encontrado">
             Cadastre produtos em <Link href="/dashboard/catalogo">Produtos</Link>.

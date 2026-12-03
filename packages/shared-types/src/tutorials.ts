@@ -34,7 +34,7 @@ export const TUTORIALS = {
     title: "Como ligar a impressora (passo a passo)",
     intro: "O pedido sai impresso sozinho na cozinha. Você precisa de um computador com Windows ligado na loja, com a impressora conectada nele.",
     steps: [
-      { text: "No computador da loja, instale o programa da impressora do VitryNow. O instalador é enviado pela equipe VitryNow." },
+      { text: "No computador da loja, instale o programa \"Vitry Impressão\" (arquivo Vitry-Impressao-Setup.exe). Peça o instalador à equipe VitryNow." },
       { text: "Aqui no painel, toque em \"Gerar chave\", dê um nome (ex.: \"Cozinha\") e toque em \"Copiar chave\"." },
       { text: "Abra o programa no computador. Ele pede o endereço do servidor: digite {apiUrl}" },
       { text: "Cole a chave que você copiou e escolha a impressora da lista." },
@@ -81,6 +81,7 @@ export const TUTORIALS = {
       { text: "Toque em \"Adicionar domínio\" e digite o endereço que você comprou. Ex.: cardapio.minhaloja.com.br" },
       { text: "A tela mostra um código. Entre no site onde você comprou o domínio, procure \"DNS\" e crie um registro do tipo TXT com esse código." },
       { text: "Volte aqui e toque em \"Verificar registro\". Pode levar algumas horas para funcionar." },
+      { text: "Por último, ainda no DNS, crie um registro do tipo CNAME apontando o seu domínio para o endereço da plataforma que aparece nesta tela. Sem isso o cardápio não abre no seu domínio." },
       { text: "Achou difícil? Peça para quem cuida do seu site fazer: mande para ele esta tela." },
     ],
   },

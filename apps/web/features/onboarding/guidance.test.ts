@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { ERROR_FIXES, ONBOARDING_GUIDE, SETUP_CHECKS, TUTORIALS, errorFixFor } from "@meucardapio/shared-types";
+import { ERROR_FIXES, ONBOARDING_GUIDE, SETUP_CHECKS, STAFF_LIMITS, TUTORIALS, errorFixFor } from "@meucardapio/shared-types";
 import { errorMessages } from "@meucardapio/shared-types/errors";
 
 // ONB-AVISOS/ONB-TUTORIAL: toda orientação leva a um lugar que EXISTE. Um botão "resolver" que cai numa página
@@ -40,10 +40,15 @@ describe("orientação ao usuário: links e códigos válidos", () => {
     expect(errorFixFor(undefined)).toBeUndefined();
   });
 
+  it("todo aviso de 'só o dono' do funcionário está numa tela que existe", () => {
+    expect(Object.keys(STAFF_LIMITS).filter((href) => !pages.has(href))).toEqual([]);
+  });
+
   it("textos simples: avisos e tutoriais sem jargão solto (termo técnico só com a explicação junto)", () => {
     const texts = [
       ...Object.values(SETUP_CHECKS).flatMap((check) => [check.title, check.detail]),
       ...ONBOARDING_GUIDE.flatMap((track) => track.steps.flatMap((step) => [step.title, step.why])),
+      ...Object.values(STAFF_LIMITS),
     ].join(" ");
     for (const jargon of ["CMV", "webhook", "OAuth", "slug", "print-client", "token"]) expect(texts).not.toContain(jargon);
     // "insumo" e "ficha técnica" só aparecem acompanhados da palavra simples

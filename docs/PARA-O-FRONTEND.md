@@ -250,3 +250,18 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - Impressoras: "print-client" virou "programa da impressora".
 - **Teste-guarda** `features/onboarding/guidance.test.ts`: todo link de aviso, guia, tutorial e "como resolver" tem que abrir uma página que existe, e os textos não podem ter jargão (CMV, webhook, OAuth, slug, token…).
 
+## Funcionário orientado + telas mais simples (ONB-EQUIPE, 03/12/2026) — JÁ APLICADO no web, com aval do dono
+- **Aviso do funcionário:** `StaffLimitNote` (montado no `DashboardShell`, ao lado da faixa global) diz ao STAFF, antes de ele preencher algo, o que naquela tela é só com o dono. O dono não vê nada. Textos em `packages/shared-types/src/staffLimits.ts` (`STAFF_LIMITS`, por endereço da tela). O `guidance.test.ts` reprova endereço que não existe.
+- **Menu:** "Pratos 3D" ganhou `ownerOnly` no `panelNavigation.ts`; a API não deixa o funcionário nem abrir a lista.
+- **Pratos 3D:** a tela não fica mais em "Carregando…" para sempre quando a API recusa (ex.: fora do plano). Aparece o erro, e o "Como resolver" leva a Planos.
+- **Auditoria:** `core/domain/auditLabels.ts` traduz todas as ações que a API grava. O teste `auditLabels.test.ts` lê `apps/api/src` e reprova ação nova sem frase. Ação desconhecida aparece como "outra ação (código)".
+- **Domínios:**
+  - passo novo do CNAME, apontando para o endereço da plataforma da loja (sem ele, o domínio é verificado mas o cardápio não abre);
+  - textos sem "TXT no DNS" no topo; "Aguardando DNS" virou "Esperando confirmação".
+- **WhatsApp:** "Evolution API", "instância" e "DDI" saíram dos textos principais. A configuração manual virou "Configuração técnica (só para quem cuida do servidor)".
+- **Domínios e WhatsApp:** passam a avisar o `ErrorFixToast` (`announceErrorFix`), como o resto do painel.
+- **Caixa:** o painel do limite virou "Quanto a equipe pode tirar da gaveta", com a explicação do R$ 0,00. O erro `CASH_WITHDRAWAL_NEEDS_OWNER` agora diz quem resolve, sem revelar o valor do limite ao funcionário.
+- **Minha loja:** o campo de horário em texto livre explica que só aparece quando a grade de "Horários e preparo" não foi montada. O WhatsApp da loja ganhou exemplo simples.
+- **Aparência:** os dois botões dizem o que salvam ("Salvar modelo do cardápio" e "Salvar cor e imagens"); "Código HEX" virou "Código da cor".
+- **Importar produtos:** a ajuda do preço aceita "12,50" (o leitor já aceitava). Novo campo `panelHelp` em `IMPORT_COLUMNS`; o texto do guia da IA não mudou.
+
