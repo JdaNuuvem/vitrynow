@@ -13,7 +13,7 @@ export type GuideStepDef = {
   linkLabel: string;
   /** recurso do plano; sem ele o passo vem com available=false e não conta no progresso */
   feature?: GuideFeature;
-  /** passo opcional: pular não deixa a trilha "pela metade" (ex.: estoque, para quem não controla insumos) */
+  /** passo opcional: pular não deixa a trilha "pela metade" (ex.: estoque, que ninguém é obrigado a usar) */
   optional?: boolean;
   /** passos que convém fazer antes (o painel sugere a ordem, nunca bloqueia) */
   after?: readonly string[];
@@ -36,11 +36,9 @@ export const ONBOARDING_GUIDE: readonly GuideTrackDef[] = [
   {
     id: "MENU",
     title: "Monte o cardápio",
-    summary: "Nesta ordem o estoque já nasce ligado aos produtos e dá baixa sozinho a cada venda.",
+    summary: "Cadastre os produtos com foto e preço e o cardápio já funciona. Estoque não é obrigatório.",
     steps: [
-      { id: "INGREDIENTS", title: "Ingredientes do estoque", why: "Cadastre o que você compra (pão, carne, queijo) antes dos produtos. Assim, na hora de montar a receita do prato, os ingredientes já estão lá. Não controla estoque? Pode pular.", href: "/dashboard/estoque", linkLabel: "Cadastrar ingredientes", optional: true },
       { id: "FIRST_PRODUCT", title: "Produtos", why: "Os pratos e bebidas que o cliente vê no cardápio. Primeiro crie uma categoria (ex.: Lanches) e depois coloque os produtos dentro dela, com foto e preço.", href: "/dashboard/catalogo", linkLabel: "Abrir catálogo" },
-      { id: "RECIPES", title: "Receita de cada prato", why: "Diga quanto de cada ingrediente vai no prato (ex.: 1 pão, 150 g de carne). É isso que faz o estoque baixar sozinho e mostra o lucro de cada prato.", href: "/dashboard/estoque", linkLabel: "Montar receitas", optional: true, after: ["INGREDIENTS", "FIRST_PRODUCT"] },
       { id: "OPTIONS", title: "Opcionais e adicionais", why: "Ponto da carne, tamanho, bacon extra: escolhas que o cliente faz no produto. Crie o grupo e depois, no Catálogo, toque em \"Opções\" no produto para usar o grupo nele.", href: "/dashboard/catalogo/opcoes", linkLabel: "Criar opcionais", optional: true, after: ["FIRST_PRODUCT"] },
     ],
   },
@@ -54,6 +52,15 @@ export const ONBOARDING_GUIDE: readonly GuideTrackDef[] = [
       { id: "CASH", title: "Caixa", why: "Abra e feche o caixa do dia para conferir o dinheiro que entrou.", href: "/dashboard/caixa", linkLabel: "Abrir caixa", optional: true },
       { id: "DELIVERERS", title: "Entregadores", why: "Cadastre quem entrega para mandar o pedido certo para cada um.", href: "/dashboard/entregadores", linkLabel: "Cadastrar entregadores", optional: true },
       { id: "TABLES", title: "Mesas com QR", why: "Cada mesa ganha um QR: o cliente pede sentado, sem garçom anotar.", href: "/dashboard/mesas", linkLabel: "Criar mesas", optional: true, feature: "table_qr" },
+    ],
+  },
+  {
+    id: "STOCK",
+    title: "Controle de estoque (opcional)",
+    summary: "Não é obrigatório: dá para vender só com os produtos. Use se quiser que o estoque baixe sozinho a cada venda e ver o lucro de cada prato.",
+    steps: [
+      { id: "INGREDIENTS", title: "Ingredientes do estoque", why: "Cadastre o que você compra (pão, carne, queijo). Pode começar a qualquer hora, mesmo com os produtos já cadastrados.", href: "/dashboard/estoque", linkLabel: "Cadastrar ingredientes", optional: true },
+      { id: "RECIPES", title: "Receita de cada prato", why: "Diga quanto de cada ingrediente vai no prato (ex.: 1 pão, 150 g de carne). É isso que faz o estoque baixar sozinho e mostra o lucro de cada prato.", href: "/dashboard/estoque", linkLabel: "Montar receitas", optional: true, after: ["INGREDIENTS", "FIRST_PRODUCT"] },
     ],
   },
   {

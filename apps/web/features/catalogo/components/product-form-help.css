@@ -1,0 +1,13 @@
+/* FACIL: rótulos visíveis, prévia da foto e confirmações do cadastro de produto. Só tokens. */
+.catalogo-form__row { align-items: end; }
+.catalogo-form__row > .catalogo-field--grow { flex: 1; }
+.product-photo__preview { display: flex; align-items: center; gap: 12px; }
+.product-photo__preview img { width: 88px; height: 88px; object-fit: cover; border: 1px solid var(--line); border-radius: var(--ds-radius-sm); }
+.product-photo__link summary { min-height: 44px; display: flex; align-items: center; color: var(--ink-soft); font-size: 13px; cursor: pointer; }
+.product-photo__link input { width: 100%; }
+.product-form__check { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: var(--ds-radius-sm); background: var(--warn-bg); }
+.product-form__check p { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.45; }
+.catalogo-category__empty { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.catalogo-category__add { align-self: flex-start; }
+.catalogo-new { flex-wrap: wrap; }
+.catalogo-new > p { flex-basis: 100%; margin: 0; }

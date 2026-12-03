@@ -141,6 +141,9 @@ describe("PedidosPage: carregando não é vazio (revisão da Da Vinci, B1)", () 
     render(<PedidosPage />);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(within(column("Pendente")).getByText("Nenhum pedido aqui.")).toBeInTheDocument();
+    // FACIL: no quadro vazio, diz como o pedido chega e oferece o balcão
+    expect(screen.getByText("Nenhum pedido aberto agora")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Lançar pedido do balcão" })).toHaveAttribute("href", "/dashboard/pedidos/novo");
   });
 });
 

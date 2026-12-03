@@ -121,12 +121,12 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
       const counted = trackSteps.filter((s) => s.available);
       return { id: track.id, steps: trackSteps, progress: { done: counted.filter((s) => s.status === "DONE").length, total: counted.length } };
     });
-    // "Sugerir a ordem": loja sem insumos e sem produtos, que ainda não pulou o estoque ⇒ o catálogo oferece ir aos insumos primeiro.
+    // Estoque é OPCIONAL: nada sugere cadastrar ingrediente antes do produto. Só quem já usa o estoque (tem ingrediente)
+    // fica sabendo dos produtos sem receita (para esses, o estoque não baixa).
     const catalogOrder = {
       ingredients,
       products,
       productsWithoutRecipe: ingredients > 0 ? productsWithoutRecipe : 0,
-      suggestIngredientsFirst: ingredients === 0 && products === 0 && markOf.get("INGREDIENTS") !== "SKIPPED",
     };
 
     const doneCount = steps.filter((s) => s.status === "DONE").length;

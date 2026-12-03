@@ -9,11 +9,11 @@ export type Tutorial = { title: string; intro: string; steps: readonly TutorialS
 export const TUTORIALS = {
   estoque: {
     title: "Como usar o estoque (passo a passo)",
-    intro: "O estoque baixa sozinho a cada venda. Para isso funcionar, faça nesta ordem:",
+    intro: "Usar o estoque é opcional: dá para vender só com os produtos cadastrados. Se quiser que ele baixe sozinho a cada venda, faça nesta ordem:",
     steps: [
       { text: "Cadastre os ingredientes que você compra: toque em \"Novo ingrediente\". Ex.: Pão, Carne, Queijo." },
       { text: "Lance a compra de cada ingrediente: toque em \"Compra\", diga quanto chegou e quanto você pagou. É daí que vem o custo e a quantidade em estoque." },
-      { text: "Monte a receita de cada prato na aba \"Receitas dos pratos\": diga quanto de cada ingrediente vai no prato e toque em \"Salvar ficha\"." },
+      { text: "Monte a receita de cada prato na aba \"Receitas dos pratos\": diga quanto de cada ingrediente vai no prato e toque em \"Salvar receita\"." },
       { text: "Pronto: quando você aceita um pedido, o estoque baixa sozinho. Estragou algo? Use \"Perda\"." },
       { text: "De vez em quando, confira o que tem de verdade na cozinha e use \"Contagem\" para acertar o número." },
     ],

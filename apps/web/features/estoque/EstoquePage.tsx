@@ -41,7 +41,7 @@ export function EstoquePage() {
   const ingredients = data?.ingredients ?? [];
 
   return <main className="estoque">
-    <PageHeading title="Estoque" description="Insumos, fichas técnicas e tudo o que entrou, foi vendido, desperdiçado ou estragou."
+    <PageHeading title="Estoque" description="Ingredientes, receitas dos pratos e tudo o que entrou, foi vendido ou estragou. Usar o estoque é opcional."
       actions={<>
         {owner && <Button icon={hidden ? "eyeOff" : "eye"} aria-pressed={hidden} onClick={toggle}>{hidden ? "Mostrar valores" : "Ocultar valores"}</Button>}
         {owner && <Link className="ds-button ds-button--secondary" href="/dashboard/lucro">Ver lucro e margens</Link>}
@@ -53,12 +53,12 @@ export function EstoquePage() {
     {error && <StateMessage title="Estoque indisponível" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
     {!data && !error && <StateMessage title="Carregando estoque" busy />}
     {data && ((data.alerts.expired ?? 0) > 0 || (data.alerts.expiringSoon ?? 0) > 0) && <StateMessage tone={(data.alerts.expired ?? 0) > 0 ? "danger" : "warning"} title="Validade">
-      {(data.alerts.expired ?? 0) > 0 && <>{data.alerts.expired} insumo(s) com lote VENCIDO: separe e lance a perda como "Venceu". </>}
-      {(data.alerts.expiringSoon ?? 0) > 0 && <>{data.alerts.expiringSoon} insumo(s) vencem nos próximos dias: use primeiro.</>}
+      {(data.alerts.expired ?? 0) > 0 && <>{data.alerts.expired} ingrediente(s) com lote VENCIDO: separe e lance a perda como "Venceu". </>}
+      {(data.alerts.expiringSoon ?? 0) > 0 && <>{data.alerts.expiringSoon} ingrediente(s) vencem nos próximos dias: use primeiro.</>}
     </StateMessage>}
     {data && (data.alerts.negative > 0 || data.alerts.lowStock > 0) && <StateMessage tone={data.alerts.negative > 0 ? "danger" : "warning"} title="Atenção ao estoque">
-      {data.alerts.negative > 0 && <>{data.alerts.negative} insumo(s) com saldo NEGATIVO: confira a contagem ou registre a compra. </>}
-      {data.alerts.lowStock > 0 && <>{data.alerts.lowStock} insumo(s) abaixo do mínimo.</>}
+      {data.alerts.negative > 0 && <>{data.alerts.negative} ingrediente(s) com saldo NEGATIVO: confira a contagem ou registre a compra. </>}
+      {data.alerts.lowStock > 0 && <>{data.alerts.lowStock} ingrediente(s) abaixo do mínimo.</>}
     </StateMessage>}
     {data && <Tabs label="Seções do estoque" items={TABS} selected={tab} onSelect={setTab}>
       {tab === "insumos" && <IngredientsTab ingredients={ingredients} owner={owner} stockValueCents={data.stockValueCents}
@@ -89,12 +89,12 @@ function IngredientsTab({ ingredients, owner, stockValueCents, onEdit, onMove }:
   const term = query.trim().toLocaleLowerCase("pt-BR");
   const visible = ingredients.filter((i) => i.name.toLocaleLowerCase("pt-BR").includes(term));
   if (ingredients.length === 0) {
-    return <StateMessage title="Nenhum insumo cadastrado">
-      {owner ? "Cadastre carne, pão, queijo… depois monte a ficha técnica de cada prato: cada venda aceita dá baixa sozinha." : "O dono da loja cadastra os insumos."}
+    return <StateMessage title="Nenhum ingrediente cadastrado">
+      {owner ? "Opcional: cadastre carne, pão, queijo… depois monte a receita de cada prato e cada venda aceita dá baixa sozinha. Não quer controlar estoque? Pode ignorar esta tela." : "O dono da loja cadastra os ingredientes."}
     </StateMessage>;
   }
   return <Panel title="Ingredientes" actions={owner && stockValueCents !== undefined ? <span className="estoque__value">Estoque valorizado: <strong>{money(stockValueCents)}</strong></span> : undefined}>
-    <label className="estoque__search">Buscar insumo<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+    <label className="estoque__search">Buscar ingrediente<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
     <DataTable label="Ingredientes" headers={owner ? ["Ingrediente", "Tem agora", "Mínimo", "Custo médio", "Valor em estoque", "Ações"] : ["Ingrediente", "Tem agora", "Mínimo", "Ações"]}>
       {visible.map((i) => <tr key={i.id} className={i.active ? undefined : "estoque__inactive"}>
         <td>{i.name}{!i.active && <> <StatusBadge>Inativo</StatusBadge></>}</td>
@@ -114,7 +114,7 @@ function IngredientsTab({ ingredients, owner, stockValueCents, onEdit, onMove }:
         </td>
       </tr>)}
     </DataTable>
-    {visible.length === 0 && <StateMessage title="Nenhum insumo encontrado" />}
+    {visible.length === 0 && <StateMessage title="Nenhum ingrediente encontrado" />}
   </Panel>;
 }
 
@@ -141,31 +141,31 @@ function RecipesTab({ owner, onOpen }: { owner: boolean; onOpen: (target: Recipe
 
   return <>
     <Panel title="Pratos">
-      <p className="estoque__hint">Cada pedido ACEITO baixa do estoque o que está na ficha. Cancelar o pedido devolve (se já foi preparado, vira desperdício). Pratos sem ficha não mexem no estoque.</p>
-      <DataTable label="Fichas dos pratos" headers={owner ? ["Prato", "Preço", "Custo da ficha", "CMV", "Margem", ""] : ["Prato", "Preço", ""]}>
+      <p className="estoque__hint">Cada pedido ACEITO baixa do estoque o que está na receita. Cancelar o pedido devolve (se já foi preparado, vira perda). Pratos sem receita não mexem no estoque.</p>
+      <DataTable label="Receitas dos pratos" headers={owner ? ["Prato", "Preço", "Custo da receita", "Custo (% do preço)", "Margem", ""] : ["Prato", "Preço", ""]}>
         {categories.flatMap((c) => c.products.map((p) => {
           const m = margins.get(p.id);
           return <tr key={p.id}>
             <td>{p.name}<span className="estoque__muted"> · {c.name}</span></td>
             <td>{money(p.priceCents)}</td>
-            {owner && <td>{m?.hasRecipe ? money(m.costCents) : <StatusBadge tone="warning">Sem ficha</StatusBadge>}</td>}
+            {owner && <td>{m?.hasRecipe ? money(m.costCents) : <StatusBadge tone="warning">Sem receita</StatusBadge>}</td>}
             {owner && <td>{m?.hasRecipe && m.costPercent !== null ? `${m.costPercent.toLocaleString("pt-BR")}%` : "—"}</td>}
             {owner && <td className={m && m.marginCents < 0 ? "estoque__negative" : undefined}>{m?.hasRecipe ? money(m.marginCents) : "—"}</td>}
-            <td><Button onClick={() => open({ kind: "product", id: p.id, title: p.name, priceCents: p.priceCents })}>{owner ? "Editar ficha" : "Ver ficha"}</Button></td>
+            <td><Button onClick={() => open({ kind: "product", id: p.id, title: p.name, priceCents: p.priceCents })}>{owner ? "Editar receita" : "Ver receita"}</Button></td>
           </tr>;
         }))}
       </DataTable>
     </Panel>
     <Panel title="Adicionais e opções">
       <p className="estoque__hint">Ex.: “bacon extra” consome 30 g de bacon. A baixa multiplica pela quantidade escolhida no pedido.</p>
-      <DataTable label="Fichas das opções" headers={["Opção", "Grupo", "Preço", ""]}>
+      <DataTable label="Receitas das opções" headers={["Opção", "Grupo", "Preço", ""]}>
         {groups.flatMap((g) => g.options.map((o) => <tr key={o.id}>
           <td>{o.name}</td><td>{g.name}</td><td>{money(o.priceCents)}</td>
-          <td><Button onClick={() => open({ kind: "option", id: o.id, title: o.name, subtitle: `Grupo ${g.name}` })}>{owner ? "Editar ficha" : "Ver ficha"}</Button></td>
+          <td><Button onClick={() => open({ kind: "option", id: o.id, title: o.name, subtitle: `Grupo ${g.name}` })}>{owner ? "Editar receita" : "Ver receita"}</Button></td>
         </tr>))}
         {categories.flatMap((c) => c.products.flatMap((p) => p.additionals.filter((a) => a.id).map((a) => <tr key={a.id}>
           <td>{a.name}</td><td>Adicional de {p.name}</td><td>{money(a.priceCents)}</td>
-          <td><Button onClick={() => open({ kind: "option", id: a.id!, title: a.name, subtitle: `Adicional de ${p.name}` })}>{owner ? "Editar ficha" : "Ver ficha"}</Button></td>
+          <td><Button onClick={() => open({ kind: "option", id: a.id!, title: a.name, subtitle: `Adicional de ${p.name}` })}>{owner ? "Editar receita" : "Ver receita"}</Button></td>
         </tr>)))}
       </DataTable>
     </Panel>
@@ -206,7 +206,7 @@ function MovementsTab({ ingredients, owner, onChanged }: { ingredients: Ingredie
 
   return <Panel title="Movimentações">
     <div className="estoque__filters">
-      <label>Insumo<select value={ingredientId} onChange={(event) => setIngredientId(event.target.value)}>
+      <label>Ingrediente<select value={ingredientId} onChange={(event) => setIngredientId(event.target.value)}>
         <option value="">Todos</option>{ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
       </select></label>
       <label>Tipo<select value={type} onChange={(event) => setType(event.target.value)}>
@@ -218,7 +218,7 @@ function MovementsTab({ ingredients, owner, onChanged }: { ingredients: Ingredie
     {rows && rows.length === 0 && <StateMessage title="Nenhuma movimentação" />}
     {undoError && <StateMessage tone="danger" title="Não foi possível desfazer">{undoError}</StateMessage>}
     {losses && <p className="estoque__hint">Lançou errado? “Desfazer” devolve o saldo (perda de prato desfaz o prato todo). A equipe desfaz só a própria perda, até 30 minutos depois.</p>}
-    {rows && rows.length > 0 && <DataTable label="Movimentações" headers={[ "Quando", "Insumo", "Tipo", "Motivo", "Quantidade", ...(owner ? ["Custo"] : []), "Quem", ""]}>
+    {rows && rows.length > 0 && <DataTable label="Movimentações" headers={[ "Quando", "Ingrediente", "Tipo", "Motivo", "Quantidade", ...(owner ? ["Custo"] : []), "Quem", ""]}>
       {rows.map((m) => <tr key={m.id}>
         <td>{formatInStoreTimezone(m.createdAt, activeStoreTimezone(), { dateStyle: "short", timeStyle: "short" })}</td>
         <td>{m.ingredient.name}</td>

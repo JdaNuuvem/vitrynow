@@ -64,7 +64,7 @@ export function RecipeEditor({ title, subtitle, priceCents, load, save, ingredie
     if (inFlight.current || !rows) return;
     const items = parsed.filter((p) => p.row.ingredientId);
     if (items.some((p) => !p.quantity || p.quantity <= 0)) return setError("Confira as quantidades: todas precisam ser maiores que zero.");
-    if (new Set(items.map((p) => p.row.ingredientId)).size !== items.length) return setError("O mesmo insumo aparece duas vezes.");
+    if (new Set(items.map((p) => p.row.ingredientId)).size !== items.length) return setError("O mesmo ingrediente aparece duas vezes.");
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -80,41 +80,41 @@ export function RecipeEditor({ title, subtitle, priceCents, load, save, ingredie
 
   return <Modal open labelledBy={heading} width={640} sheetOnMobile onClose={() => { if (!inFlight.current) onClose(); }}>
     <form className="estoque__form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <h2 id={heading}>Ficha técnica · {title}</h2>
+      <h2 id={heading}>Receita · {title}</h2>
       {subtitle && <p className="estoque__hint">{subtitle}</p>}
-      <p className="estoque__hint">{perKilo ? "Produto vendido por peso: informe quanto de cada insumo vai em 1 kg vendido." : "Informe quanto de cada insumo vai em UMA unidade vendida. Ex.: hambúrguer = 180 g de carne + 1 pão."}</p>
-      {!rows && !error && <StateMessage title="Carregando ficha" busy />}
-      {rows && active.length === 0 && <StateMessage title="Nenhum insumo cadastrado">Cadastre os insumos na aba Insumos antes de montar a ficha.</StateMessage>}
+      <p className="estoque__hint">{perKilo ? "Produto vendido por peso: informe quanto de cada ingrediente vai em 1 kg vendido." : "Informe quanto de cada ingrediente vai em UMA unidade vendida. Ex.: hambúrguer = 180 g de carne + 1 pão."}</p>
+      {!rows && !error && <StateMessage title="Carregando receita" busy />}
+      {rows && active.length === 0 && <StateMessage title="Nenhum ingrediente cadastrado">Cadastre os ingredientes na aba Ingredientes antes de montar a receita.</StateMessage>}
       {rows && <ul className="estoque__recipe">
         {rows.map((row) => {
           const ingredient = byId.get(row.ingredientId);
           return <li key={row.key}>
-            <select aria-label="Insumo" value={row.ingredientId} disabled={busy} onChange={(event) => {
+            <select aria-label="Ingrediente" value={row.ingredientId} disabled={busy} onChange={(event) => {
               const next = byId.get(event.target.value);
               update(row.key, { ingredientId: event.target.value, unit: next ? inputUnitOptions(next.unit).at(-1)!.id : "base" });
             }}>
-              <option value="">Escolha o insumo</option>
+              <option value="">Escolha o ingrediente</option>
               {active.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
             <input aria-label="Quantidade" inputMode="decimal" value={row.qty} disabled={busy || !ingredient} onChange={(event) => update(row.key, { qty: event.target.value })} />
             {ingredient && <select aria-label="Unidade" value={row.unit} disabled={busy} onChange={(event) => update(row.key, { unit: event.target.value as InputUnit })}>
               {inputUnitOptions(ingredient.unit).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>}
-            <Button variant="quiet" icon="close" aria-label="Remover insumo" disabled={busy} onClick={() => setRows((current) => current?.filter((r) => r.key !== row.key) ?? null)} />
+            <Button variant="quiet" icon="close" aria-label="Remover ingrediente" disabled={busy} onClick={() => setRows((current) => current?.filter((r) => r.key !== row.key) ?? null)} />
           </li>;
         })}
       </ul>}
-      {rows && active.length > 0 && <Button icon="stock" disabled={busy} onClick={() => setRows((current) => [...(current ?? []), { key: ++seq.current, ingredientId: "", qty: "", unit: "base" }])}>Adicionar insumo</Button>}
+      {rows && active.length > 0 && <Button icon="stock" disabled={busy} onClick={() => setRows((current) => [...(current ?? []), { key: ++seq.current, ingredientId: "", qty: "", unit: "base" }])}>Adicionar ingrediente</Button>}
       {owner && rows && <div className="estoque__recipe-total">
         <span>Custo estimado: <strong>{money(costCents)}</strong></span>
-        {priceCents !== undefined && priceCents > 0 && <span>Preço {money(priceCents)} · CMV {((costCents * 100) / priceCents).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · margem <strong>{money(priceCents - costCents)}</strong></span>}
-        {parsed.some((p) => p.ingredient && (p.ingredient.unitCostMillicents ?? 0) === 0) && <span className="estoque__hint">Insumo sem compra registrada entra com custo zero.</span>}
+        {priceCents !== undefined && priceCents > 0 && <span>Preço {money(priceCents)} · custo {((costCents * 100) / priceCents).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% · margem <strong>{money(priceCents - costCents)}</strong></span>}
+        {parsed.some((p) => p.ingredient && (p.ingredient.unitCostMillicents ?? 0) === 0) && <span className="estoque__hint">Ingrediente sem compra lançada entra com custo zero.</span>}
       </div>}
-      {!owner && <p className="estoque__hint">Só o dono altera a ficha técnica.</p>}
-      {error && <StateMessage tone="danger" title="Ficha não salva">{error}</StateMessage>}
+      {!owner && <p className="estoque__hint">Só o dono altera a receita.</p>}
+      {error && <StateMessage tone="danger" title="Receita não salva">{error}</StateMessage>}
       <div className="estoque__actions">
         <Button onClick={onClose} disabled={busy}>Fechar</Button>
-        {owner && <Button type="submit" variant="primary" busy={busy} disabled={!rows}>Salvar ficha</Button>}
+        {owner && <Button type="submit" variant="primary" busy={busy} disabled={!rows}>Salvar receita</Button>}
       </div>
       {parsed.length > 0 && <p className="estoque__hint">Consumo por unidade: {parsed.filter((p) => p.ingredient && p.quantity).map((p) => `${p.ingredient!.name} ${formatQty(p.quantity!, p.ingredient!.unit)}`).join(" · ") || "—"}</p>}
     </form>

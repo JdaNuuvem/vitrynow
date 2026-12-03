@@ -87,7 +87,7 @@ export function MovementForm({ kind, ingredient, gateway, run, onClose }: {
       </div>
       {kind === "purchase" && <label>Valor total pago<MoneyInput name="total" value={total} onChange={setTotal} /></label>}
       {kind === "purchase" && <label>Validade do lote (opcional)<input type="date" value={expiresOn} disabled={busy} onChange={(event) => setExpiresOn(event.target.value)} /></label>}
-      {kind === "purchase" && <p className="estoque__hint">O custo do insumo é recalculado pela média ponderada com o estoque atual.</p>}
+      {kind === "purchase" && <p className="estoque__hint">O custo do ingrediente é atualizado pela média entre o que você já tinha e o que comprou agora.</p>}
       {kind === "count" && <p className="estoque__hint">O saldo passa a ser o contado. Sobra ou falta fica registrada como ajuste de contagem.</p>}
       {error && <StateMessage tone="danger" title="Lançamento não registrado">{error}</StateMessage>}
       <div className="estoque__actions">
