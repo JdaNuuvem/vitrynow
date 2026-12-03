@@ -64,3 +64,85 @@
 .operacao__payment { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; }
 .operacao__payment legend { padding: 0 4px; font-size: .8125rem; font-weight: 650; }
 .operacao__warning { color: var(--warn); font-weight: 650; }
+
+/* MESAS reorganizada (03/12/2026, a pedido do dono): resumo, grade de mesas por status, conta com itens e fechamento
+   com divisão calculada (TableCloseForm). Só tokens. */
+.mesas-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-block-end: 14px; }
+.mesas-resumo > div { display: grid; gap: 2px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.mesas-resumo span { font-size: 13px; color: var(--ink-soft); }
+.mesas-resumo strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.mesas-resumo a { font-size: 13px; font-weight: 650; color: var(--color-primary); }
+.mesas-resumo > div[data-alert="true"] { background: var(--warn-bg); border-color: var(--warn-line); }
+/* lista e ajustes à esquerda, conta à direita; no celular: lista, conta, ajustes (a conta logo depois da mesa tocada) */
+.mesas-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto 1fr; grid-template-areas: "lista conta" "admin conta"; gap: 0 16px; align-items: start; }
+.mesas-lista { grid-area: lista; }
+.mesas-conta { grid-area: conta; }
+.mesas-admin { grid-area: admin; }
+
+.mesas-filtro { display: flex; flex-wrap: wrap; gap: 4px; }
+.operacao .mesas-filtro__item { min-height: 36px; padding: 4px 12px; border-radius: 999px; font-size: 13px; }
+.operacao .mesas-filtro__item[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--on-primary); }
+
+.mesas-grade { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.operacao .mesas-grade__mesa {
+  display: grid; justify-items: start; align-content: start; gap: 6px; width: 100%; min-height: 112px; padding: 12px;
+  text-align: start; border: 1px solid var(--line); border-inline-start: 5px solid var(--line); border-radius: 10px; background: var(--surface);
+}
+.mesas-grade__mesa[data-status="FREE"] { border-inline-start-color: var(--ok); }
+.mesas-grade__mesa[data-status="OCCUPIED"] { border-inline-start-color: var(--danger); }
+.mesas-grade__mesa[data-status="WAITING"] { border-inline-start-color: var(--info-ink); }
+.mesas-grade__mesa:is([data-status="ASK_BILL"], [data-status="CALL_WAITER"], [data-status="RESERVED"]) { border-inline-start-color: var(--warn-line); background: var(--warn-bg); }
+.mesas-grade__mesa[data-status="INACTIVE"] { opacity: .6; }
+.operacao .mesas-grade__mesa[aria-pressed="true"] { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.mesas-grade__nome { font-size: 22px; font-weight: 750; line-height: 1; }
+.mesas-grade__valor { font-size: 15px; font-variant-numeric: tabular-nums; }
+.mesas-grade__mesa small { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
+
+.mesas-conta__vazia { display: grid; gap: 6px; padding-block: 24px; text-align: center; }
+.operacao .mesas-conta__topo { display: flex; justify-content: space-between; align-items: start; gap: 10px; margin: 0 !important; }
+.mesas-conta__topo > div { display: grid; gap: 6px; justify-items: start; }
+.mesas-conta__secao { margin: 6px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.mesas-pedidos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mesas-pedidos > li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.mesas-pedidos__topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mesas-pedidos__total { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.mesas-pedidos__itens { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 14px; color: var(--ink-soft); }
+.mesas-pedidos__itens li { display: flex; justify-content: space-between; gap: 8px; }
+.mesas-ajustes { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 10px; }
+.mesas-ajustes[open] { gap: 12px; }
+.mesas-ajustes summary { cursor: pointer; font-weight: 650; min-height: 32px; display: flex; align-items: center; }
+.mesas-ajustes > * + * { margin-top: 10px; }
+
+/* fechamento: como vão pagar + pessoas */
+.conta-fechar { display: grid; gap: 12px; }
+.conta-fechar__modos { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.conta-fechar__modos legend { font-weight: 700; font-size: 15px; padding: 0; margin-bottom: 8px; }
+.conta-fechar__opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.operacao .conta-fechar__opcao { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.operacao .conta-fechar__opcao[data-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-ten); }
+.conta-fechar__opcao input { accent-color: var(--color-primary); width: 18px; min-height: 18px; }
+.conta-fechar__pessoas-qtd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 650; }
+.conta-fechar__stepper { display: inline-flex; align-items: center; gap: 10px; }
+.conta-fechar__stepper .ds-button { min-width: 44px; font-size: 20px; }
+.conta-fechar__stepper strong { min-width: 2ch; text-align: center; font-size: 20px; }
+.conta-fechar__pessoas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.conta-fechar__pessoas > li { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.conta-fechar__pessoa { font-weight: 700; min-width: 72px; align-self: center; }
+.conta-fechar__valor { min-width: 110px; }
+.conta-fechar__valor input { width: 110px; }
+.conta-fechar__valor--auto { display: grid; align-self: center; }
+.conta-fechar__valor--auto strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.conta-fechar__valor--auto small { font-size: 12px; color: var(--ink-soft); }
+.conta-fechar__itens { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conta-fechar__itens > li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.conta-fechar__itens > li[data-missing="true"] { border-color: var(--warn-line); }
+.conta-fechar__item-nome { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.conta-fechar__donos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.operacao .conta-fechar__dono { min-width: 40px; min-height: 40px; padding: 0; border-radius: 999px; font-weight: 700; }
+.operacao .conta-fechar__dono[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--on-primary); }
+.conta-fechar__ok { color: var(--ok); font-weight: 650; }
+.conta-fechar__receber { min-height: 52px; font-size: 16px; }
+@media (max-width: 800px) {
+  .mesas-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "lista" "conta" "admin"; }
+  .conta-fechar__opcoes { grid-template-columns: minmax(0, 1fr); }
+}
