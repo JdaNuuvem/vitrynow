@@ -22,6 +22,7 @@ import "./inicio.css";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
 import { formatInStoreTimezone } from "@/shared/format/storeTime";
 import { activeStoreTimezone } from "@/shared/format/storeTime";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type Update = { error: string | null; updatedAt: Date | null; retry: () => void };
 function UpdateNotice({ label, source }: { label: string; source: Update }) {
@@ -69,6 +70,7 @@ export function InicioPage() {
             <Icon name="clock" size={16} /><span>{calendar.format(updatedAt)}</span>
           </time>}
         </header>
+        <SetupHints screen="inicio" />
         <Link className="ds-button ds-button--primary inicio-primary" href="/dashboard/pedidos/novo"><span aria-hidden="true">+</span>Novo pedido</Link>
         <div className="inicio__main">
           <div className="inicio__stats">

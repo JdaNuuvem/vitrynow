@@ -13,6 +13,7 @@ import { operationRequest } from "./storeOperations";
 import { buildReceiveBody, closeTotals, parseMoney, remainingCents, type PaymentPart } from "./tableClose";
 import { TableQr } from "./TableQr";
 import "./operacao.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; pendingOrders: number; accountOrders: number; accountCents: number };
 type Settings = { qrOrderingEnabled: boolean; qrOrdersNeedApproval: boolean; serviceFeePercent?: number };
@@ -197,6 +198,7 @@ export function MesasPage() {
 
   return <main className="operacao">
     <PageHeading title="Mesas" description="Gerencie os links de mesa, acompanhe pedidos e receba a conta." />
+    <SetupHints screen="mesas" />
     {error && <p className="operacao__message" role="alert">{error}</p>}
     {notice && <p className="operacao__message" role="status">{notice}</p>}
     {request && <div className="operacao__message operacao__row operacao__row--spread" role="status">

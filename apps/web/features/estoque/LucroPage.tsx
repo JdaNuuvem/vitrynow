@@ -14,6 +14,7 @@ import { useMoney } from "./useMoney";
 import { LossAlertSetting } from "./components/LossAlertSetting";
 import "./estoque.css";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 const REASON_LABEL: Record<string, string> = { ...WASTE_REASONS, ...SPOILAGE_REASONS, ...SYSTEM_WASTE_REASONS };
 const pct = (value: number | null) => (value === null ? "—" : `${value.toLocaleString("pt-BR")}%`);
@@ -75,6 +76,7 @@ export function LucroPage() {
         <Button icon={hidden ? "eyeOff" : "eye"} aria-pressed={hidden} onClick={toggle}>{hidden ? "Mostrar valores" : "Ocultar valores"}</Button>
         <Link className="ds-button ds-button--secondary" href="/dashboard/estoque">Ir para o estoque</Link>
       </>} />
+    <SetupHints screen="lucro" />
     <div className="estoque__toolbar">
       <DateRangeFilter range={range} onChange={setRange} />
       <div className="estoque__export">

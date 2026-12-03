@@ -44,6 +44,7 @@ import platformRoutes from "./routes/platform";
 import mfaRoutes from "./routes/mfa";
 import deliveryZoneRoutes from "./routes/deliveryZones";
 import onboardingRoutes from "./routes/onboarding";
+import setupCheckRoutes from "./routes/setupCheck";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.module";
 import storeDomainRoutes from "./modules/storeDomains/storeDomains.module";
 import { clientKey } from "./lib/clientKey";
@@ -201,6 +202,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(mfaRoutes);
   app.register(deliveryZoneRoutes);
   app.register(onboardingRoutes);
+  app.register(setupCheckRoutes);
   app.register(whatsappRoutes);
   app.register(storeDomainRoutes);
 

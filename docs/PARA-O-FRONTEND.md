@@ -226,3 +226,11 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **API:** `GET /api/onboarding` ganhou `guide` (estado por trilha) e `catalogOrder`; o formato antigo (`steps`, `progress`) não mudou.
 - **Pendente (sugestão):** o widget do topo (`features/shell/onboarding.ts`) ainda usa a lista antiga de 6 itens com "Criar o primeiro produto" primeiro; dá para passar a ler `next` da API.
 - CSS novo só no fim de `features/onboarding/onboarding.css`, com tokens (sem #hex, sem breakpoint novo). Ajuste o visual como preferir.
+
+## Avisos de dependência + tela "Por que não aparece?" (ONB-AVISOS, 03/12/2026) — JÁ APLICADO no web, com aval do dono
+- **Por quê:** o público tem pouca familiaridade com sistemas; em vez de dar erro depois, avisamos antes o que falta para cada função funcionar.
+- **Tela nova** `/dashboard/por-que-nao-aparece` (`features/onboarding/WhyNotShowingPage.tsx`) + item "Por que não aparece?" no grupo "Minha loja" do `panelNavigation.ts`. Mostra o que impede o cliente de ver/pedir (vermelho), o que funciona errado (amarelo), dicas, e a lista de produtos escondidos com o motivo.
+- **Faixa de avisos** `<SetupHints screen="…" />` (1 linha + 1 import) logo abaixo do título de: Início, Catálogo, Grupos de opções, Estoque, Lucro, Pagamentos, Bairros de entrega, Mesas, Impressoras, Pratos 3D, Domínios, Caixa e Pedidos. Some sozinha quando está tudo certo ou se a consulta falhar.
+- **Textos:** fonte única em `packages/shared-types/src/setupChecks.ts` (`SETUP_CHECKS`: título, explicação, botão, telas onde aparece). Linguagem simples: "receita" e "ingrediente" com a explicação do termo técnico.
+- **API:** `GET /api/setup-check` (só leitura) devolve `issues` (id + quantidade), `hiddenProducts` e `visibleProducts`.
+- CSS novo no fim de `features/onboarding/onboarding.css` (só tokens). Ajuste o visual como preferir.
