@@ -156,6 +156,8 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/reservations": "blocked", // SALÃO 3D: reserva nova (compromisso novo)
   "PATCH /api/reservations/:id": "finish", // SALÃO 3D: chegou/cancelar/remarcar o que já existe
   "POST /api/tables/:id/alerts/clear": "finish", // SALÃO 3D: aviso da mesa atendido (operação do que já chegou)
+  "POST /api/tables/:id/join": "finish", // SALÃO 3D: juntar mesas (operação do salão; a conta une, nada é cobrado)
+  "POST /api/tables/:id/separate": "finish", // SALÃO 3D: separar mesas juntas
   "POST /api/products/:id/3d": "blocked", // PRATO 3D: gerar (gasta créditos)
   "POST /api/products/:id/3d/publish": "blocked",
   "POST /api/products/:id/3d/unpublish": "blocked",

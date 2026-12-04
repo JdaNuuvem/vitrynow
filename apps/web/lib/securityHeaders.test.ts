@@ -84,4 +84,13 @@ describe("cabeçalhos de segurança do web (NG-07)", () => {
   it("desenvolvimento não manda HSTS (não prende o localhost em https)", () => {
     expect(names(securityHeaders({ apiUrl: "http://localhost:3001", dev: true }))).not.toContain("Strict-Transport-Security");
   });
+
+  it("modo rápido local (produção em http://127.0.0.1): sem https forçado, mas o resto da política de produção igual", () => {
+    const local = securityHeaders({ apiUrl: "http://127.0.0.1:3001", httpsOnly: false });
+    expect(names(local)).not.toContain("Strict-Transport-Security");
+    const csp: string = local.find((x: { key: string }) => x.key === "Content-Security-Policy").value;
+    expect(csp).not.toContain("upgrade-insecure-requests");
+    expect(directive(csp, "script-src")).toBe("script-src 'self' 'unsafe-inline'"); // sem eval: continua a de produção
+    expect(directive(csp, "connect-src")).toBe("connect-src 'self' blob: http://127.0.0.1:3001 ws://127.0.0.1:3001");
+  });
 });

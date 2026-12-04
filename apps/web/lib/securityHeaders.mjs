@@ -25,7 +25,9 @@ function wsOrigin(httpOrigin) {
 // Só entra na política quando a loja tem a chave do site configurada no build (sem chave, nada muda).
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
-export function buildCsp({ apiUrl, dev = false, turnstile = false } = {}) {
+// `httpsOnly` (padrão: fora do dev): manda o navegador usar só https (upgrade-insecure-requests + HSTS). O modo rápido
+// LOCAL (build de produção servido em http://127.0.0.1, VITRY_LOCAL_HTTP=1) desliga só isso; o resto da política fica igual.
+export function buildCsp({ apiUrl, dev = false, turnstile = false, httpsOnly = !dev } = {}) {
   const api = origin(apiUrl);
   const captcha = turnstile ? [TURNSTILE_ORIGIN] : [];
   // `blob:`: o visualizador 3D (model-viewer/three) lê as texturas embutidas no .glb por fetch() de um blob: criado na
@@ -44,16 +46,16 @@ export function buildCsp({ apiUrl, dev = false, turnstile = false } = {}) {
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
     "frame-ancestors": ["'none'"],
-    ...(dev ? {} : { "upgrade-insecure-requests": [] }),
+    ...(httpsOnly ? { "upgrade-insecure-requests": [] } : {}),
   };
   return Object.entries(directives)
     .map(([name, values]) => (values.length ? `${name} ${values.join(" ")}` : name))
     .join("; ");
 }
 
-export function securityHeaders({ apiUrl, dev = false, turnstile = false } = {}) {
+export function securityHeaders({ apiUrl, dev = false, turnstile = false, httpsOnly = !dev } = {}) {
   const headers = [
-    { key: "Content-Security-Policy", value: buildCsp({ apiUrl, dev, turnstile }) },
+    { key: "Content-Security-Policy", value: buildCsp({ apiUrl, dev, turnstile, httpsOnly }) },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -61,6 +63,6 @@ export function securityHeaders({ apiUrl, dev = false, turnstile = false } = {})
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ];
   // HSTS só em produção: em desenvolvimento (http://localhost) prenderia o navegador em https.
-  if (!dev) headers.push({ key: "Strict-Transport-Security", value: "max-age=15552000" });
+  if (httpsOnly) headers.push({ key: "Strict-Transport-Security", value: "max-age=15552000" });
   return headers;
 }

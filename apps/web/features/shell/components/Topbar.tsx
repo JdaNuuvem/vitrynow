@@ -9,14 +9,16 @@ import { Icon } from "@/shared/icons/Icon";
 import { VitryBrand } from "@/shared/ui/VitryBrand";
 import { useStore } from "../StoreProvider";
 import { StoreAvatar } from "./StoreHeader";
+import { ShortcutPicker, useTopbarShortcuts } from "./TopbarShortcuts";
 
-const PRIMARY_ROUTES = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico", "relatorios"]
-  .flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
+const PRIMARY_IDS = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico", "relatorios"];
+const PRIMARY_ROUTES = PRIMARY_IDS.flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
 
 export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuOpen: boolean }) {
   const pathname = usePathname();
   const store = useStore();
-  const { openSearch } = useSearch();
+  const { openSearch, routes } = useSearch();
+  const shortcuts = useTopbarShortcuts(routes, PRIMARY_IDS);
   const { openHelp, opened, unreadCount } = useHelp();
 
   return (
@@ -26,7 +28,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
           <VitryBrand inverse />
         </Link>
         <nav className="shell-tabs" aria-label="Seções principais">
-          {PRIMARY_ROUTES.map((route) => (
+          {[...PRIMARY_ROUTES, ...shortcuts.extras].map((route) => (
             <Link key={route.id} href={route.href} className={route.id === "relatorios" ? "shell-tabs__reports" : undefined}
               aria-current={isRouteActive(route, pathname) ? "page" : undefined}>
               <Icon name={route.icon} size={18} />
@@ -34,6 +36,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
             </Link>
           ))}
         </nav>
+        <ShortcutPicker {...shortcuts} />
         {store && <Link className="shell-store-shortcut" href="/dashboard/conta" aria-label={`Minha loja, ${store.name}`} title={store.name}>
           <StoreAvatar store={store} />
           <span className="shell-store-shortcut__name">{store.name}</span>

@@ -152,6 +152,35 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 - **Tocado no existente:** `core/navigation/panelNavigation.ts` (item "Salão 3D"); `features/operacao/MesasPage.tsx` (+5 linhas: abre já com a mesa de `?mesa=<id>`, usado pelo "Fechar conta" do salão); `shared/design/no-loose-colors.test.ts` (teto 8 para `features/salao/scene/palette.ts`, paleta dos materiais 3D).
 - **API nova para você usar na tela de Mesas, se quiser:** `GET /api/tables` agora traz `status` (INACTIVE/ASK_BILL/CALL_WAITER/WAITING/OCCUPIED/FREE, rótulos em `TABLE_STATUS_LABEL` do shared-types), `openedAt`, `layout`, `callWaiterAt`, `askBillAt`; "chamou garçom"/"pediu a conta" ficam guardados até `POST /api/tables/:id/alerts/clear` ou o recebimento; evento de tempo real novo `table.updated`.
 
+- **Visual caprichado (03/12/2026, autorizado):** a cena continua three.js (React Three Fiber), toda gerada no código (nada é baixado).
+  - **Mesa:** toalha de linho com caimento e dobras na barra, pé de madeira aparecendo embaixo, mesa posta (prato, talheres, guardanapo, taça) e vasinho com flores.
+  - **Cadeira:** de madeira, com encosto de ripas e almofada vinho.
+  - **Salão:** piso de tábuas (textura desenhada no navegador, repete sem emenda), balcão de madeira com tampo de pedra, planta em vaso de barro, porta com moldura e maçaneta, parede com rodapé.
+  - **Luz e fundo:** luz quente, sombra macia e reflexos de um "estúdio" montado no código (`Environment` com `Lightformer`). Fundo e névoa na cor do tema (`--surface-soft`): a borda do piso some no fundo.
+  - **Grade e status:** a grade só aparece em "Organizar salão". O status ganhou um brilho no chão além do anel.
+  - **Arquivos:** `scene/geometry.ts` (formas; peças do mesmo material FUNDIDAS = poucas chamadas de desenho por mesa, reaproveitadas entre mesas iguais), `scene/textures.ts` e `scene/SalaoCanvas.tsx`. Clique, arraste, etiquetas e enquadramento não mudaram.
+  - **Teste:** `scene/geometry.test.ts`. Teto de `#hex` de `palette.ts`: 8 → 19 (materiais novos).
+- **Mesa de 6 lugares (03/12/2026, corrigido):** as cadeiras da mesa quadrada com mais de 4 lugares e da retangular com número ímpar ficavam umas em cima das outras. Agora a mesa quadrada cresce com os lugares (`tableSize`) e a cadeira sobra vai para um lado inteiro (`chairSpots`). O teste "cadeiras não se encavalam" confere todo formato de 1 a 12 lugares (mínimo de 44 cm entre cadeiras).
+- **Arraste mais firme (03/12/2026, corrigido):** em "Organizar salão" a mesa soltava sozinha quando o ponteiro passava por cima do painel da mesa ou saía do piso. Agora o arraste segue o ponteiro na janela inteira até soltar (`DragFollower` em `SalaoCanvas.tsx`, ponto no chão pelo raio da câmera) e fica dentro do limite da planta (±`FLOOR_LIMIT_METERS`).
+- **Juntar mesas (03/12/2026, a pedido do dono): dia a dia, conta única.**
+  - **Na tela do salão:** no painel da mesa, "Juntar mesas" mostra as mesas livres para juntar, da mais perto para a mais longe. Antes de confirmar aparece o resultado, por exemplo "Ficam juntas: 02 + 03 · 6 lugares". Qualquer pessoa da equipe pode juntar.
+  - **No 3D:** as mesas juntas viram UMA mesa comprida no lugar da principal, com uma toalha só, uma cadeira em cada ponta, as outras nos lados compridos, um vasinho por mesa e a etiqueta "02 + 03". Em "Organizar salão" cada mesa volta a aparecer sozinha, para arrastar.
+  - **Lugares:** cada emenda perde as 2 cadeiras das pontas que se encostam: 2 mesas de 4 = 6 lugares, 3 mesas de 4 = 8 (`joinedSeats` no shared-types, fonte única).
+  - **Conta:** a conta é uma só. Os pedidos de qualquer mesa do grupo somam, "Atendido" limpa o aviso de todas e receber (por qualquer mesa do grupo) cobra tudo. A nota fica na mesa principal e as mesas se separam sozinhas. "Separar mesas" desfaz antes disso, e cada pedido volta para a mesa onde foi feito.
+  - **API:**
+    - `POST /api/tables/:id/join` com `{ tableIds }` (até 8 mesas por grupo); responde `{ group: { leaderId, tableIds, label } }`.
+    - `POST /api/tables/:id/separate`.
+    - `GET /api/tables` traz `joinedToId` (a principal; `null` = sozinha ou é a principal) e o MESMO `status` em todas as mesas do grupo.
+    - `GET /api/tables/:id/account` de qualquer mesa do grupo devolve a conta do grupo: `table.label` = "02 + 03" e `tables` lista cada mesa.
+    - `POST /api/tables/:id/receive` cobra o grupo.
+    - Erros novos no catálogo: `TABLE_ALREADY_JOINED` (409) e `TABLE_JOIN_INVALID`.
+    - Auditoria: `table.join` e `table.separate`.
+  - **Arquivos:**
+    - `features/salao/groups.ts` (+ teste): agrupa, soma a conta e lista as mesas que dá para juntar;
+    - `scene/geometry.ts`: `joinedTableGeometries`, `longTableSpots`, `joinedFootprint`;
+    - `SalaoCanvas.tsx`; `SalaoPage.tsx` (`JoinTables`); `useSalao.ts` (`joinTables`, `separateTables`); `salao.css` (`.salao-join*`, só tokens).
+  - **PROPOSTA para a sua tela de Mesas (`MesasPage.tsx`, NÃO alterada aqui):** a conta e o "Receber" já saem certos pela API. Abrir a 02 de um grupo mostra e recebe a conta do grupo. Mas a lista mostra cada mesa sozinha, por exemplo "02 Livre" e "03 R$ 77,80 em aberto". Sugestão: quando `joinedToId` vier preenchido, mostrar "junta com 02" e somar a conta na principal.
+
 ### 3e.1 Salão 3D — opcionais (26/11/2026)
 - No painel da mesa: garçom responsável (dono escolhe; garçom assume/larga a própria), pessoas na mesa (mesa com pessoas e sem pedido = Ocupada; zera ao receber), próxima reserva e **Adicionar pedido** (lança na conta da mesa pela MESMA rota do pedido do painel: `POST /api/orders` com `type: "MESA"` e `tableId`; sem pagamento, que fica para o fechamento).
 - Gaveta **Reservas** (`/api/reservations`): nova reserva, Chegou (põe as pessoas na mesa), Não veio, Cancelar; a mesa aparece **Reservada** (amarelo) de 30 min antes a 15 min depois do horário; horário sobreposto na mesma mesa = 409.
@@ -175,6 +204,7 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 - **Novo:** `features/loja/reels/ReelsMenu.tsx` (+ `reels-menu.css`): com `store.menuLayout === "REELS"` a aba Cardápio vira feed vertical em tela cheia (um prato por tela; vídeo quando há Reel, foto com movimento suave quando não; abas de categoria; Detalhes/Adicionar usam o MESMO carrinho/detalhe; "Ver em lista" volta ao clássico na visita).
 - **Tocado no existente:** `LojaPage.tsx` (troca a lista pelo `ReelsMenu` só na aba Cardápio quando o modelo é Reels; guarda o prato onde o cliente estava); `conta/aparencia/AppearancePage.tsx` (+ `MenuLayoutSetting.tsx`: escolha Clássico/Reels); `reels/ReelsFeed.tsx` (barra de progresso, próximo vídeo pré-carregado, "Toque para ouvir", dica de deslizar).
 - **API:** `Store.menuLayout` (CLASSIC|REELS) em `POST /api/store/settings` e no cardápio público (`store.menuLayout`). Migração `20261127200000_cardapio_reels`.
+- **REELS-PC (03/12/2026, autorizado), só CSS em `reels-menu.css`, celular igual:** no PC (container ≥ 801px) o tamanho do título e o respiro do painel vinham de `cqw` da JANELA, mas o cartão para em 1060px. Em tela larga o nome chegava a 4rem num painel de ~360px, quebrava em 2 linhas e a nota "(4.9)" ficava solta no meio, ao lado. Agora `.reels-menu__info` é container (`reel-info`) e o `h2` usa `clamp(1.75rem, 9cqi, 3rem)` do próprio painel; o padding ficou `clamp(24px, 3cqw, 44px)`. `.reels-menu__heading` ganhou `flex-wrap` (nota ao lado quando cabe, embaixo quando não cabe). O vídeo do Reel (vertical) usa `object-fit: contain` no PC (a coluna é quase quadrada e o `cover` cortava metade do vídeo); a foto continua `cover`. Conferido em 1920, 1280, 1024 e 390px.
 - **Prévia da Aparência no modelo Reels (feito, autorizado):** `AppearancePage.tsx` guarda o modelo escolhido (mesmo antes de salvar) e passa `layout` para `AppearanceEditor.tsx` → `components/StoreIdentityPreview.tsx`, que no modelo Reels mostra o próprio `ReelsMenu` com os pratos ativos (fotos; vídeos só no cardápio). `MenuLayoutSetting.tsx` ganhou `onChange`; `appearance.css` ganhou `.appearance-preview__reels` (prende o feed, que é `position: fixed`, dentro da moldura). Teste: `StoreIdentityPreview.test.tsx`.
 
 ## 3i. Texturas do prato 3D bloqueadas pela CSP (28/11/2026, corrigido)
@@ -207,6 +237,11 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `POST /api/store/domains/:id/verify` → `{ domain, verified: boolean }` (TXT ainda não no lugar ⇒ `verified: false`; erro de DNS do cliente NUNCA vira 5xx); re-verificar um VERIFIED não consulta DNS de novo
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
+
+## 3m. Modo rápido do ambiente local (03/12/2026, infra)
+- `Abrir-VitryNow-Rapido.cmd` / `Abrir-VitryNow.cmd rapido` sobe o painel com o build de PRODUÇÃO (estágio final do `apps/web/Dockerfile`, agora com o nome `production`; o build sem target continua igual). O modo comum (`next dev`) não mudou.
+- **Tocado no web (só config):** `next.config.mjs` + `lib/securityHeaders.mjs` ganharam `httpsOnly`. Com `VITRY_LOCAL_HTTP=1` (ARG de build, só no modo rápido), o build de produção não manda `upgrade-insecure-requests` nem HSTS, que quebrariam o `http://127.0.0.1`. Em produção nada muda (teste em `securityHeaders.test.ts`).
+- **Também:** as rotas `app/media/stores/...` (proxy do S3Mock, só local) passam a abrir com `lib/localMediaProxy.ts`: `next dev` OU `VITRY_LOCAL_MEDIA_PROXY=1` (variável de execução que só o modo rápido define). Sem ela, no build de produção, fotos e vídeos davam 404. Em produção continuam fechadas (teste em `localMediaProxy.test.ts`).
 
 ## 3o. Cadastro da primeira entrada ("Começar", 03/12/2026): tela NOVA, mais 2 toques no existente, a pedido do dono
 - **Por quê:** o dono pediu um cadastro guiado na primeira vez que entra, para coletar endereço, CPF ou CNPJ, o Pix que a loja vai usar e a personalização (logo, banner, cor).
@@ -285,6 +320,8 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - novos: boas-vindas ao criar a loja, código de entrada e avisos da verificação;
   - configuração em `docs/RUNBOOK-infra.md` §6b.
 
+
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
@@ -294,6 +331,17 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 ## Como conferir
 - `cd apps/web && pnpm exec tsc --noEmit -p tsconfig.json && NODE_OPTIONS=--no-experimental-webstorage pnpm exec vitest run`
 - Conhecido: `ResetPasswordPage › aceita a query legada` falha na máquina do backend (Node 26 vs. 24 do projeto); causa não confirmada.
+
+## Atalhos do menu de cima (TOPO-ATALHOS, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **O quê:** botão "+" depois das seções fixas do `Topbar`. Abre a lista das páginas que o usuário pode abrir (agrupadas como no menu) para virarem atalho na barra, por exemplo Estoque. Até 4 extras, cada um com "Tirar". As 6 seções fixas não mudaram.
+- **Onde:**
+  - `features/shell/components/TopbarShortcuts.tsx` (hook + painel) e `topbar-shortcuts.css` (só tokens, camada `--z-nav`);
+  - `features/shell/topbarShortcuts.ts` (guarda a escolha).
+  - No `Topbar.tsx`: 1 import e o `<ShortcutPicker />` depois do `<nav>`; a lista virou `[...PRIMARY_ROUTES, ...shortcuts.extras]`.
+- **Lista por papel:** o `useSearch()` passou a expor `routes` (as páginas já filtradas pelo papel). O funcionário não vê páginas que são só do dono.
+- **Guardado no navegador** (`localStorage vitry.topbar.atalhos`): cada computador da loja tem os seus atalhos e não há rota nova na API.
+- A `.shell-tabs` ganhou rolagem horizontal escondida, para não quebrar a barra entre 801 e 1099 px. Abaixo de 800 px o "+" some, como as abas.
+- Ícone novo `plus` em `shared/icons/Icon.tsx`.
 
 ## Guia de uso em trilhas (ONB-GUIA, 03/12/2026) — mudança JÁ APLICADA no web, com aval do dono
 - **Por quê:** o cliente se perdia com tantas funções (ex.: criava produto antes dos insumos e o estoque não baixava).
