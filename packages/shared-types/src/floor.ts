@@ -68,6 +68,22 @@ export function tableStatusOf(t: { active: boolean; pendingOrders: number; accou
   return "FREE";
 }
 
+// ---------- Juntar mesas (dia a dia) ----------
+// Mesas juntas viram UM grupo: a principal (a que foi tocada primeiro) + as juntadas. Uma conta só; ao receber, se separam.
+export const TABLE_JOIN_MAX = 8; // mesas por grupo
+export const tableJoinSchema = z.object({ tableIds: z.array(z.string().min(1).max(50)).min(1).max(TABLE_JOIN_MAX - 1) }).strict()
+  .refine((v) => new Set(v.tableIds).size === v.tableIds.length, "mesa repetida");
+
+/**
+ * Lugares de mesas juntas lado a lado: cada emenda perde as 2 cadeiras das pontas que se encostam
+ * (2 mesas de 4 = 6 lugares; 3 mesas de 4 = 8). Nunca menos que a maior mesa do grupo.
+ */
+export function joinedSeats(seats: readonly number[]): number {
+  if (seats.length === 0) return 0;
+  const total = seats.reduce((sum, n) => sum + n, 0) - 2 * (seats.length - 1);
+  return Math.max(Math.max(...seats), total);
+}
+
 // ---------- Opcionais do salão ----------
 // Reserva "logo": de 30 min antes até 15 min depois do horário (a mesa aparece como Reservada no mapa).
 export const RESERVATION_SOON_BEFORE_MIN = 30;

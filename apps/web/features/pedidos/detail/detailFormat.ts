@@ -31,7 +31,7 @@ export type PaymentView = { lines: string[]; highlight: string | null };
 
 const CARD_LABEL: Record<string, string> = { CREDITO: "crédito", DEBITO: "débito", VR: "VR", VA: "VA" };
 
-export function paymentView(order: Pick<OrderDetail, "paymentMethod" | "payment" | "totalCents" | "changeForCents">): PaymentView {
+export function paymentView(order: Pick<OrderDetail, "paymentMethod" | "payment" | "totalCents" | "changeForCents" | "paidAt">): PaymentView {
   const total = formatCents(order.totalCents);
   const status = order.payment?.status;
 
@@ -42,6 +42,8 @@ export function paymentView(order: Pick<OrderDetail, "paymentMethod" | "payment"
     if (status === "APROVADO") return { lines: ["Pago online (PIX)"], highlight: null };
     if (status === "PENDENTE" || status === "EM_ANALISE") return { lines: ["Aguardando o pagamento"], highlight: null };
     if (status === "REJEITADO" || status === "EXPIRADO" || status === "CANCELADO") return { lines: ["Pagamento não concluído"], highlight: null };
+    // Pix pela chave da loja (sem cobrança do Mercado Pago): o cliente pagou o "copia e cola"; a equipe confere no banco.
+    if (!order.payment && order.paidAt) return { lines: ["Pix recebido (chave da loja)"], highlight: null };
     return { lines: ["PIX (conferir na hora)"], highlight: null };
   }
 

@@ -149,6 +149,20 @@ model Store {
   deliveryOutsideMode   DeliveryOutsideMode @default(REFUSE) // API-16: bairro fora da lista (só com bairros cadastrados)
   freeShippingFromCents Int?                                 // API-16: frete grátis geral a partir do subtotal líquido
   deliveryFeeCents Int    @default(0) // taxa de entrega fixa somada a pedidos DELIVERY
+  // PERFIL (onboarding da 1ª entrada, shared-types/storeProfile): documento, endereço em partes e a chave PIX da loja.
+  taxId             String? // CPF (11 dígitos) ou CNPJ (14, pode ter letras); só o dono vê (GET /api/store/profile)
+  addressCep        String? // 8 dígitos; com as partes abaixo a API monta `address` (o texto do cardápio)
+  addressStreet     String?
+  addressNumber     String?
+  addressComplement String?
+  addressDistrict   String?
+  addressCity       String?
+  addressState      String? // UF
+  pixKeyType        String? // CPF | CNPJ | EMAIL | PHONE | RANDOM; null = a loja não recebe pela chave
+  pixKey            String? // já normalizada (formato do PIX)
+  pixReceiverName   String? // nome de quem recebe, como o PIX exige (sem acento, até 25)
+  pixCity           String? // cidade de quem recebe (até 15)
+  setupWizardSeenAt DateTime? // o dono já passou pelo assistente (terminou ou deixou para depois); null = abre sozinho
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -285,6 +299,12 @@ model Table {
   waiterUserId String?
   waiter       User?    @relation("TableWaiter", fields: [waiterUserId], references: [id], onDelete: SetNull)
   guests       Int?
+  // JUNTAR MESAS (dia a dia): mesa juntada aponta para a mesa principal do grupo (que fica com joinedToId nulo).
+  // Grupo = principal + as que apontam para ela: UMA conta (pedidos de todas) e se desfaz sozinho ao receber.
+  // Grupo é plano: quem está junta não tem outras juntas a ela (a API garante; a loja também).
+  joinedToId   String?
+  joinedTo     Table?   @relation("TableJoin", fields: [joinedToId], references: [id], onDelete: SetNull)
+  joined       Table[]  @relation("TableJoin")
   reservations Reservation[]
   createdAt DateTime @default(now())
   orders    Order[]
@@ -292,6 +312,7 @@ model Table {
 
   @@unique([storeId, label])
   @@unique([id, storeId]) // alvo da FK composta de Order: o banco recusa mesa de outra loja
+  @@index([joinedToId])
 }
 
 // Contador atômico por loja (hoje: sequência do código do pedido). Incrementado com

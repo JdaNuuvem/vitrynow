@@ -160,6 +160,26 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
   - **Grade e status:** a grade só aparece em "Organizar salão". O status ganhou um brilho no chão além do anel.
   - **Arquivos:** `scene/geometry.ts` (formas; peças do mesmo material FUNDIDAS = poucas chamadas de desenho por mesa, reaproveitadas entre mesas iguais), `scene/textures.ts` e `scene/SalaoCanvas.tsx`. Clique, arraste, etiquetas e enquadramento não mudaram.
   - **Teste:** `scene/geometry.test.ts`. Teto de `#hex` de `palette.ts`: 8 → 19 (materiais novos).
+- **Mesa de 6 lugares (03/12/2026, corrigido):** as cadeiras da mesa quadrada com mais de 4 lugares e da retangular com número ímpar ficavam umas em cima das outras. Agora a mesa quadrada cresce com os lugares (`tableSize`) e a cadeira sobra vai para um lado inteiro (`chairSpots`). O teste "cadeiras não se encavalam" confere todo formato de 1 a 12 lugares (mínimo de 44 cm entre cadeiras).
+- **Arraste mais firme (03/12/2026, corrigido):** em "Organizar salão" a mesa soltava sozinha quando o ponteiro passava por cima do painel da mesa ou saía do piso. Agora o arraste segue o ponteiro na janela inteira até soltar (`DragFollower` em `SalaoCanvas.tsx`, ponto no chão pelo raio da câmera) e fica dentro do limite da planta (±`FLOOR_LIMIT_METERS`).
+- **Juntar mesas (03/12/2026, a pedido do dono): dia a dia, conta única.**
+  - **Na tela do salão:** no painel da mesa, "Juntar mesas" mostra as mesas livres para juntar, da mais perto para a mais longe. Antes de confirmar aparece o resultado, por exemplo "Ficam juntas: 02 + 03 · 6 lugares". Qualquer pessoa da equipe pode juntar.
+  - **No 3D:** as mesas juntas viram UMA mesa comprida no lugar da principal, com uma toalha só, uma cadeira em cada ponta, as outras nos lados compridos, um vasinho por mesa e a etiqueta "02 + 03". Em "Organizar salão" cada mesa volta a aparecer sozinha, para arrastar.
+  - **Lugares:** cada emenda perde as 2 cadeiras das pontas que se encostam: 2 mesas de 4 = 6 lugares, 3 mesas de 4 = 8 (`joinedSeats` no shared-types, fonte única).
+  - **Conta:** a conta é uma só. Os pedidos de qualquer mesa do grupo somam, "Atendido" limpa o aviso de todas e receber (por qualquer mesa do grupo) cobra tudo. A nota fica na mesa principal e as mesas se separam sozinhas. "Separar mesas" desfaz antes disso, e cada pedido volta para a mesa onde foi feito.
+  - **API:**
+    - `POST /api/tables/:id/join` com `{ tableIds }` (até 8 mesas por grupo); responde `{ group: { leaderId, tableIds, label } }`.
+    - `POST /api/tables/:id/separate`.
+    - `GET /api/tables` traz `joinedToId` (a principal; `null` = sozinha ou é a principal) e o MESMO `status` em todas as mesas do grupo.
+    - `GET /api/tables/:id/account` de qualquer mesa do grupo devolve a conta do grupo: `table.label` = "02 + 03" e `tables` lista cada mesa.
+    - `POST /api/tables/:id/receive` cobra o grupo.
+    - Erros novos no catálogo: `TABLE_ALREADY_JOINED` (409) e `TABLE_JOIN_INVALID`.
+    - Auditoria: `table.join` e `table.separate`.
+  - **Arquivos:**
+    - `features/salao/groups.ts` (+ teste): agrupa, soma a conta e lista as mesas que dá para juntar;
+    - `scene/geometry.ts`: `joinedTableGeometries`, `longTableSpots`, `joinedFootprint`;
+    - `SalaoCanvas.tsx`; `SalaoPage.tsx` (`JoinTables`); `useSalao.ts` (`joinTables`, `separateTables`); `salao.css` (`.salao-join*`, só tokens).
+  - **Tela de Mesas:** aplicado na reorganização abaixo (seção "Mesas reorganizada"). A mesa juntada mostra "Junta com 02" e a principal mostra a conta somada.
 
 ### 3e.1 Salão 3D — opcionais (26/11/2026)
 - No painel da mesa: garçom responsável (dono escolhe; garçom assume/larga a própria), pessoas na mesa (mesa com pessoas e sem pedido = Ocupada; zera ao receber), próxima reserva e **Adicionar pedido** (lança na conta da mesa pela MESMA rota do pedido do painel: `POST /api/orders` com `type: "MESA"` e `tableId`; sem pagamento, que fica para o fechamento).
@@ -217,6 +237,83 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `POST /api/store/domains/:id/verify` → `{ domain, verified: boolean }` (TXT ainda não no lugar ⇒ `verified: false`; erro de DNS do cliente NUNCA vira 5xx); re-verificar um VERIFIED não consulta DNS de novo
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
+
+## 3o. Cadastro da primeira entrada ("Começar", 03/12/2026): tela NOVA, mais 2 toques no existente, a pedido do dono
+- **Por quê:** o dono pediu um cadastro guiado na primeira vez que entra, para coletar endereço, CPF ou CNPJ, o Pix que a loja vai usar e a personalização (logo, banner, cor).
+- **Tela nova `/dashboard/comecar`** (`features/onboarding/comecar/`):
+  - abre em tela cheia, por cima do painel;
+  - tem 5 passos, e cada um tem "Fazer depois";
+  - o botão "Sair e terminar depois" fica no topo.
+- **Os passos:**
+  - **Sua loja:** nome, CPF ou CNPJ e WhatsApp. O documento é conferido na hora, inclusive o CNPJ com letras da Receita.
+  - **Endereço:** o dono digita o CEP e a rua, o bairro, a cidade e a UF se preenchem sozinhos (a busca é feita pela API); falta só o número. Se o CEP não for achado, dá para preencher à mão.
+  - **Como receber:** "Minha chave Pix" (tipo, chave, nome e cidade de quem recebe) ou "Mercado Pago", que leva para Pagamentos.
+  - **Aparência:** usa o `AppearanceEditor` que já existe, com a prévia.
+  - **Horários e entrega:** dias, abre e fecha (fechar depois da meia-noite funciona), entrega e retirada, taxa e pedido mínimo.
+  - **Tela final:** mostra o que falta, com "Fazer agora".
+- **Quando abre:**
+  - **Primeira vez:** abre sozinha na primeira entrada do DONO (`SetupWizardGate`). Funcionário não vê.
+  - **Depois de passar por ela:** o aviso "Faltam dados da loja para começar a vender" (`STORE_PROFILE_INCOMPLETE`, na faixa do topo) fica até o essencial estar feito: documento, endereço e Pix (chave ou Mercado Pago).
+  - **Lojas que já existiam:** a migração marca como "já viram", então a tela não abre sozinha para elas; só o aviso aparece.
+- **Toques no existente:**
+  - `features/shell/DashboardShell.tsx`: uma linha que monta o `<SetupWizardGate role={role} />`.
+  - `core/navigation/panelNavigation.ts`: item "Cadastro da loja" (só para o dono) em Minha loja.
+  - Também foi adicionado o texto da auditoria `store.profile_update` em `core/domain/auditLabels.ts`.
+- **API nova** (regras em `packages/shared-types/src/storeProfile.ts`):
+  - `GET` e `POST /api/store/profile` (documento, endereço, chave Pix; só o dono). O endereço salvo também atualiza o texto `Store.address` que o cardápio mostra.
+  - `POST /api/store/profile/wizard-seen`.
+  - `GET /api/cep/:cep`.
+  - O endereço editado como texto livre em Minha loja não atualiza os campos separados; o assistente é quem grava os dois.
+
+## 3p. Pix pela chave da loja no cardápio (03/12/2026): a pedido do dono, com 3 toques no existente
+- **Por quê:** no cadastro ("Começar"), o dono escolhe entre conectar o Mercado Pago (confirma sozinho) e cadastrar a chave Pix. Com a chave, o cliente paga pelo QR ou pelo "copia e cola" e a equipe confirma no pedido.
+- **Cliente (cardápio):**
+  - O checkout não mudou: o Pix aparece quando `store.payment.pixAvailable` é verdadeiro, e agora isso também vale com a chave.
+  - `store.payment.pixMode` diz qual é: `GATEWAY` (Mercado Pago) ou `KEY` (chave da loja).
+  - Depois do pedido com a chave, o recibo mostra o componente novo `PixKeyPayBox` (`features/loja/components/`):
+    - o valor e quem recebe;
+    - o botão "Copiar código Pix", com o código para copiar;
+    - o QR, desenhado no navegador;
+    - o aviso de que a loja confere o pagamento.
+  - Não há "aguardando pagamento" nem consulta automática: o pedido já foi para a loja e o acompanhamento segue normal.
+  - **Toques no existente:**
+    - `OrderResultScreen` ganhou a propriedade `pixKey`;
+    - `useOrderFlow` separa a resposta `payment.kind = "PIX_KEY"` em `placed.pixKey`, deixando o fluxo do Mercado Pago como estava;
+    - `LojaPage` repassa o valor;
+    - os tipos ficam em `core/domain/storefront.ts`.
+- **Painel (pedidos):**
+  - **No quadro:** o pedido Pix pela chave aparece na hora. O selo diz "Pix a conferir" e, depois da confirmação, "Pix recebido ✓" (`OrderCard.paymentBadges`).
+  - **No detalhe:** aparece o aviso "Confira o Pix no app do banco" com o botão **Pix recebido** (`detail/PixReceivedAction.tsx`, novo).
+  - **Texto do pagamento:** "Pix recebido (chave da loja)" (`detailFormat.paymentView`).
+- **API:**
+  - O pedido Pix pela chave sai com `paymentMethod = PIX`, sem cobrança no provedor e sem esperar pagamento. A resposta traz `payment: { kind: "PIX_KEY", pixQrCode }`, que é o BR Code com o valor e o código do pedido.
+  - `POST /api/orders/:id/pix-received` grava `paidAt`, que entra no caixa e nos relatórios.
+  - A lista e o detalhe do pedido agora mandam `paidAt`.
+  - Se o Mercado Pago estiver conectado, ele vence a chave.
+- **Ponto para decidir depois:** o tíquete da cozinha mostra "A COBRAR" para esse Pix até haver confirmação automática, pela mesma regra de hoje: só um pagamento APROVADO vira PAGO.
+
+## 3n. Mesas reorganizada + divisão da conta calculada (03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Por quê:** o dono achou a tela de Mesas "crua" e pediu algo mais organizado, com a divisão da conta calculada sozinha.
+- **O que mudou na tela (`features/operacao/MesasPage.tsx`):**
+  - **Resumo no topo:** mesas ocupadas, livres, total em aberto e pedidos para aceitar (com o link "Aceitar").
+  - **Mesas em blocos:** cada mesa é um bloco com a cor do status (vem de `status` em `GET /api/tables`): Livre, Ocupada, Pediu a conta, Chamou o garçom etc. O bloco mostra o valor em aberto, "aberta há…" e os pedidos para aceitar. Há filtro Todas / Ocupadas / Livres. Mesa juntada no salão aparece como "Junta com 02".
+  - **Conta da mesa:** os pedidos aparecem com os itens. O fechamento fica logo abaixo. "QR e ajustes da mesa" (QR, link, nome, desativar, trocar QR) foi para uma parte que abre e fecha.
+  - **Ordem:** no computador, lista e ajustes ficam à esquerda e a conta à direita. No celular a ordem é lista, conta e ajustes, e tocar na mesa rola até a conta.
+  - O aviso "Mesa X pediu a conta" ganhou o botão "Ver mesa". O resultado do recebimento ("Pagamento registrado… Troco de…") aparece junto da conta.
+- **Fechar a conta (`features/operacao/TableCloseForm.tsx`, novo):** a pergunta é "Como vão pagar?", com 4 opções.
+  - **Uma pessoa paga tudo:** igual ao de antes.
+  - **Dividir igual:** escolhe quantas pessoas (2 a 10) e a tela mostra o valor de cada uma. Por exemplo, R$ 141,57 dividido por 3 dá R$ 47,19 para cada.
+  - **Cada um paga um valor:** digita o valor de cada pessoa e a última paga "o resto". Valor demais trava o botão.
+  - **Pelo que cada um comeu:** toca no número da pessoa ao lado de cada item, ou em "Todos" para dividir o item. A taxa de serviço e o desconto entram na proporção do que cada um consumiu. Item sem dono trava o botão ("Falta marcar…").
+  - **Por pessoa:** cada pessoa escolhe a forma de pagamento e, se for dinheiro, o troco.
+- **Cálculo (`features/operacao/splitBill.ts`, novo, com teste):**
+  - `apportion` divide pelo método dos maiores restos e a soma fecha o total no centavo;
+  - também exporta `splitEqual`, `lastPaysRest` e `splitByItems`.
+  - O envio continua pelo `buildReceiveBody` de `tableClose.ts` (sem mudança). O servidor confere tudo como antes.
+  - Se só uma pessoa tiver valor, vai como pagamento único, sem precisar do plano PRO.
+- **Nada mudou na API.**
+- **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
+- **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
 
 ## 3m. Modo rápido do ambiente local (03/12/2026, infra)
 - `Abrir-VitryNow-Rapido.cmd` / `Abrir-VitryNow.cmd rapido` sobe o painel com o build de PRODUÇÃO (estágio final do `apps/web/Dockerfile`, agora com o nome `production`; o build sem target continua igual). O modo comum (`next dev`) não mudou.

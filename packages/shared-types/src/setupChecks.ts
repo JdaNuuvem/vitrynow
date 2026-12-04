@@ -127,6 +127,14 @@ export const SETUP_CHECKS = {
     fixHref: "/dashboard/estoque",
     screens: ["estoque", "lucro"],
   },
+  STORE_PROFILE_INCOMPLETE: {
+    severity: "WARN",
+    title: "Faltam dados da loja para começar a vender",
+    detail: "Termine o cadastro: CPF ou CNPJ, endereço da loja e como você quer receber o Pix. Leva uns 3 minutos e você pode parar e voltar quando quiser.",
+    fixLabel: "Terminar o cadastro",
+    fixHref: "/dashboard/comecar",
+    screens: ["global"],
+  },
   PIX_NOT_CONNECTED: {
     severity: "WARN",
     title: "O Pix não aparece para o cliente",
