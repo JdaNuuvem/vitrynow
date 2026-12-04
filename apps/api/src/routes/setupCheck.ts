@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import type { HiddenProductReason, SetupCheckId } from "@meucardapio/shared-types";
+import { panelRoleSchema, type HiddenProductReason, type SetupCheckId } from "@meucardapio/shared-types";
 import { getEntitlements } from "../lib/subscription";
 
 // ONB-AVISOS: "Por que não aparece?" — confere a configuração da loja e diz o que impede o cliente de ver ou pedir.
@@ -16,7 +16,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
     await Promise.all([
       prisma.store.findUniqueOrThrow({
         where: { id: storeId },
-        select: { acceptingOrders: true, deliveryEnabled: true, pickupEnabled: true, hideSoldOutProducts: true, deliveryOutsideMode: true, qrOrderingEnabled: true, printMode: true, prepMinutesDelivery: true, prepMinutesPickup: true },
+        select: { acceptingOrders: true, deliveryEnabled: true, pickupEnabled: true, hideSoldOutProducts: true, deliveryOutsideMode: true, qrOrderingEnabled: true, printMode: true, prepMinutesDelivery: true, prepMinutesPickup: true, taxId: true, addressCep: true, pixKey: true },
       }),
       prisma.category.findMany({ where: { storeId }, select: { id: true, name: true } }),
       prisma.product.findMany({
@@ -44,7 +44,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
     ]);
   const [entitlements, user, freeProducts, negativeStock, reelsReady] = await Promise.all([
     getEntitlements(storeId, now),
-    userId ? prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } }) : null,
+    userId ? prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, role: true } }) : null,
     // preço R$ 0 de propósito: produto com grupo de PREÇO-BASE (pizza P/M/G) tem o preço nas opções
     prisma.product.count({ where: { storeId, active: true, sellAlone: true, priceCents: 0, optionGroups: { none: { group: { priceMode: "BASE" } } } } }),
     prisma.ingredient.count({ where: { storeId, active: true, stockQty: { lt: 0 } } }),
@@ -79,6 +79,8 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   const add = (id: SetupCheckId, when: boolean, count = 1) => { if (when) issues.push({ id, count }); };
   add("PLAN_READ_ONLY", entitlements.phase === "READ_ONLY");
   add("EMAIL_NOT_VERIFIED", Boolean(user && !user.emailVerifiedAt));
+  // assistente da 1a entrada: o essencial para vender (documento, endereço e como recebe o Pix). Só o dono consegue resolver.
+  add("STORE_PROFILE_INCOMPLETE", user?.role === panelRoleSchema.enum.OWNER && !(store.taxId && store.addressCep && (store.pixKey || account?.status === "CONNECTED")));
   add("NOT_ACCEPTING_ORDERS", !store.acceptingOrders);
   add("NO_ORDER_TYPE", !store.deliveryEnabled && !store.pickupEnabled);
   add("NO_CATEGORY", categories.length === 0);

@@ -56,6 +56,8 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/deliverers/:id": "blocked",
   "POST /api/deliverers/:id/delete": "blocked",
   "POST /api/store/settings": "blocked",
+  "POST /api/store/profile": "blocked", // assistente da 1a entrada: documento, endereço e chave PIX
+  "POST /api/store/profile/wizard-seen": "allowed", // só marca que o dono já viu o assistente (não muda dado de negócio)
   "POST /api/store/availability": "blocked",
   "POST /api/store/hours": "blocked",
   "POST /api/store/hours/suggest": "allowed", // PR-03/a2: só SUGERE (não grava nada)

@@ -21,6 +21,7 @@ import { StoreProvider } from "./StoreProvider";
 import { ErrorFixToast } from "@/features/onboarding/ErrorFixToast";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { StaffLimitNote } from "@/features/onboarding/StaffLimitNote";
+import { SetupWizardGate } from "@/features/onboarding/comecar/SetupWizardGate";
 import "@/shared/styles/panel-tokens.css";
 import "./shell.css";
 
@@ -49,6 +50,7 @@ function ShellLayout({ children, routes, role }: { children: ReactNode; routes: 
         <div className="shell-global-hints"><SetupHints screen="global" /><StaffLimitNote pathname={pathname} role={role} /></div>
         {children}
         <ErrorFixToast />
+        <SetupWizardGate role={role} />
         <Bottombar onOpenMenu={openMenu} onNavigate={closeMenu} menuOpen={menuOpen} />
       </div>
     </>
