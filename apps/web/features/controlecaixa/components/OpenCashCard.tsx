@@ -29,7 +29,7 @@ export function OpenCashCard({ onOpen }: { onOpen: (openingBalanceCents: number,
   }
 
   return (
-    <Panel title="Abrir caixa" className="controlecaixa-card--narrow">
+    <Panel title="Abrir caixa" className="controlecaixa__opening-form">
       <form className="cash-edit" onSubmit={submit}>
         <div className="cash-edit__money">
           <label htmlFor={id + "-abertura"}>Saldo inicial em dinheiro</label>
