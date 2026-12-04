@@ -5,13 +5,14 @@ import { changeChoice, choiceMaximum, selectedCount } from "../productOptions";
 import "./product-options.css";
 
 type FieldProps = {
+  fieldId?: string;
   group: PublicOptionGroup;
   selections: OptionSelection[];
   onChange: (next: OptionSelection[]) => void;
   disabled?: boolean;
 };
 
-export function ProductOptionFields({ group, selections, onChange, disabled }: FieldProps) {
+export function ProductOptionFields({ fieldId, group, selections, onChange, disabled }: FieldProps) {
   const id = useId();
   const count = selectedCount(group, selections);
   const single = group.minSelect === 1 && group.maxSelect === 1;
@@ -22,8 +23,13 @@ export function ProductOptionFields({ group, selections, onChange, disabled }: F
       : group.maxSelect === null ? "Opcional" : `Opcional · até ${group.maxSelect}`;
 
   return (
-    <fieldset className="product-choice" disabled={disabled} aria-describedby={`${id}-help`}>
-      <legend>{group.name}</legend>
+    <fieldset id={fieldId} tabIndex={fieldId ? -1 : undefined} className="product-choice" disabled={disabled} aria-describedby={`${id}-help`}>
+      <legend>
+        <span>{group.name}</span>
+        <span aria-hidden="true" className="product-choice__requirement" data-required={group.minSelect > 0 || undefined}>
+          {group.minSelect > 0 ? "Obrigatório" : "Opcional"}
+        </span>
+      </legend>
       <p className="product-choice__help" id={`${id}-help`}>
         {limits} · {count} selecionado{count === 1 ? "" : "s"}
         {group.helpText && <span>{group.helpText}</span>}
@@ -54,7 +60,7 @@ export function ProductOptionFields({ group, selections, onChange, disabled }: F
           }
 
           return (
-            <div className="product-choice__entry product-choice__entry--step" key={option.id}>
+            <div className="product-choice__entry product-choice__entry--step" key={option.id} data-selected={quantity > 0 || undefined}>
               <span>{option.name}</span><strong>{price}</strong>
               <div className="product-choice__step" role="group" aria-label={`Quantidade de ${option.name}`}>
                 <button type="button" disabled={quantity === 0} onClick={() => choose(quantity - 1)} aria-label={`Remover uma unidade de ${option.name}`}>−</button>

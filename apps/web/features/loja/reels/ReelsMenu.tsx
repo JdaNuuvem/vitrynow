@@ -170,7 +170,7 @@ export function ReelsMenu({
                   </div>
                   {product.description && <p className="reels-menu__description">{product.description}</p>}
                   <div className="reels-menu__buy">
-                    <strong className="reels-menu__price">{startingPrice(product)}</strong>
+                    <strong className="reels-menu__price">{startingPrice(product, product.promoCents)}</strong>
                     <button type="button" className="reels-menu__more" onClick={() => onOpen(product)} data-product-id={product.id}>
                       Detalhes <Icon name="chevronRight" size={14} />
                     </button>

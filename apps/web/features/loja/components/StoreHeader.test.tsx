@@ -13,6 +13,8 @@ const store: StoreInfo = {
 const setup = (over: Partial<StoreInfo> = {}, extra: { showCategoriesHead?: boolean; onViewAllCategories?: () => void; onOpenSearch?: () => void } = {}) =>
   render(<StoreHeader store={{ ...store, ...over }} onOpenSearch={extra.onOpenSearch ?? vi.fn()} onViewAllCategories={extra.onViewAllCategories ?? vi.fn()} showCategoriesHead={extra.showCategoriesHead ?? false} />);
 
+afterEach(() => { vi.restoreAllMocks(); });
+
 describe("capa (spec 09 §2.1)", () => {
   it("com capa válida usa a imagem e não o bloco vazio", () => {
     const { container } = setup();
@@ -38,17 +40,17 @@ describe("capa (spec 09 §2.1)", () => {
 });
 
 describe("logo (spec 09 §2.2)", () => {
-  it("sem logo mostra as iniciais, decorativas", () => {
+  it("sem logo usa um lettering com o nome cadastrado", () => {
     const { container } = setup({ logoUrl: null });
-    const initials = container.querySelector(".loja__logo--initials") as HTMLElement;
-    expect(initials).toHaveTextContent("PB");
-    expect(initials).toHaveAttribute("aria-hidden", "true");
+    const lettering = container.querySelector(".store-wordmark__lettering");
+    expect(lettering).toHaveTextContent(store.name);
+    expect(lettering).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("logo quebrado cai nas iniciais e o nome da loja continua na tela", () => {
+  it("logo quebrado volta ao lettering e mantém o título acessível", () => {
     const { container } = setup();
-    fireEvent.error(container.querySelector(".loja__logo img") as HTMLImageElement);
-    expect(container.querySelector(".loja__logo--initials")).toHaveTextContent("PB");
+    fireEvent.error(container.querySelector(".store-wordmark img") as HTMLImageElement);
+    expect(container.querySelector(".store-wordmark__lettering")).toHaveTextContent(store.name);
     expect(screen.getByRole("heading", { name: "Pizzaria Boa Massa" })).toBeInTheDocument();
   });
 });
@@ -67,35 +69,38 @@ describe("horário e status (spec 12 §2.5)", () => {
 
   it("sem horário estruturado avisa que recebe pedidos, sem inventar hora de fechamento", () => {
     setup();
-    expect(screen.getByText("Recebendo pedidos")).toBeInTheDocument();
-    expect(screen.queryByText(/aberto agora|fecha às|fechado agora/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Estamos abertos para pedidos");
+    expect(screen.getByRole("status")).not.toHaveTextContent(/aberto até|fecha às|fechado agora/i);
   });
 
   it("loja que não aceita pedidos: 'Fechado agora' com a frase de apoio anunciada como status", () => {
     setup({ acceptingOrders: false });
-    expect(screen.getByText("Fechado agora")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("Esta loja não está recebendo pedidos agora.");
+    expect(screen.getByRole("status")).toHaveTextContent("Fechado agora");
+    expect(screen.getByRole("status")).toHaveTextContent("Esta loja não está recebendo pedidos agora");
     expect(screen.queryByText("Recebendo pedidos")).not.toBeInTheDocument();
   });
 
   it("apresenta a pausa informada pela API mesmo com o interruptor ligado", () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-18T17:45:00Z"));
     setup({ accepting: false, hours: { status: "PAUSADO", reason: "PAUSED", nextOpenAt: "2026-11-18T18:00:00Z", closesAt: null, message: "Voltamos em 15 min" } });
-    expect(screen.getByText("Pedidos pausados")).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent("Voltamos em 15 min");
+    expect(screen.getByRole("status")).toHaveTextContent("Pedidos pausados");
+    expect(screen.getByRole("status")).toHaveTextContent("Voltamos hoje às 15:00");
+    expect(screen.getByRole("status")).toHaveTextContent("Voltamos em breve");
   });
 
   it("usa o horário da loja e mostra prazo de preparo somente para modalidade habilitada", () => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-18T17:45:00Z"));
     setup({ accepting: true, hours: { status: "ABERTO", reason: null, nextOpenAt: null, closesAt: "2026-11-18T23:00:00Z", message: "Aberto até 20:00" },
       deliveryEnabled: false, prepMinutes: { delivery: 40, pickup: 15 } });
-    expect(screen.getByText("Aberto até 20:00")).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent("Aberto até 20:00");
+    fireEvent.click(screen.getByRole("button", { name: /Ver horários/ }));
     expect(screen.getByText("Retirada: 15 min de preparo")).toBeVisible();
     expect(screen.queryByText(/40 min/)).not.toBeInTheDocument();
   });
 
   it("preserva o bloqueio geral sem exibir a mensagem do horário", () => {
     setup({ acceptingOrders: false, accepting: false, hours: { status: "PAUSADO", reason: "PAUSED", nextOpenAt: null, closesAt: null, message: "Voltamos em 15 min" } });
-    expect(screen.getByRole("status")).toHaveTextContent("Esta loja não está recebendo pedidos agora.");
+    expect(screen.getByRole("status")).toHaveTextContent("Esta loja não está recebendo pedidos agora");
     expect(screen.queryByText("Voltamos em 15 min")).not.toBeInTheDocument();
   });
 
@@ -142,6 +147,7 @@ describe("busca e categorias", () => {
 describe("contato", () => {
   it("o link do WhatsApp tem nome acessível", () => {
     setup();
+    fireEvent.click(screen.getByRole("button", { name: /Ver horários/ }));
     const link = screen.getByRole("link", { name: /WhatsApp/ });
     expect(link).toHaveAttribute("href", "https://wa.me/5521999999999");
     expect(link).toHaveAttribute("rel", "noreferrer");
@@ -149,6 +155,7 @@ describe("contato", () => {
 
   it("sem WhatsApp não há link", () => {
     setup({ whatsapp: null });
+    fireEvent.click(screen.getByRole("button", { name: /Ver horários/ }));
     expect(screen.queryByRole("link", { name: /WhatsApp/ })).not.toBeInTheDocument();
   });
 });
@@ -159,19 +166,19 @@ describe("imagem que falha ANTES da hidratação (B1 da revisão da Da Vinci)", 
     delete (HTMLImageElement.prototype as unknown as Record<string, unknown>).naturalWidth;
   });
 
-  it("capa e logo já falhos ao montar caem no bloco liso e nas iniciais, sem depender do onError", () => {
+  it("capa e logo já falhos ao montar caem no bloco liso e no lettering, sem depender do onError", () => {
     // O navegador já terminou de falhar (complete e largura 0) quando o React hidrata: o evento passou.
     Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
     Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get: () => 0 });
     const { container } = setup({ coverImageUrl: "http://localhost:9/nao-existe.jpg", logoUrl: "http://localhost:9/logo.png" });
     expect(container.querySelector(".loja__cover--empty")).toBeInTheDocument();
     expect(container.querySelector(".loja__cover img")).not.toBeInTheDocument();
-    expect(container.querySelector(".loja__logo--initials")).toHaveTextContent("PB");
-    expect(container.querySelector(".loja__logo img")).not.toBeInTheDocument();
+    expect(container.querySelector(".store-wordmark__lettering")).toHaveTextContent(store.name);
+    expect(container.querySelector(".store-wordmark img")).not.toBeInTheDocument();
   });
 
   it("o logo usa alt vazio (o nome da loja já está no título)", () => {
     const { container } = setup();
-    expect(container.querySelector(".loja__logo img")).toHaveAttribute("alt", "");
+    expect(container.querySelector(".store-wordmark img")).toHaveAttribute("alt", "");
   });
 });
