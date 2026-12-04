@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import { catalogMessage } from "@/shared/errors/catalogMessage";
+import { announceErrorFix } from "@/features/onboarding/ErrorFixToast";
 import type { HttpClient, HttpResult, RequestOptions } from "./HttpClient";
 
 const FALLBACK_ERROR = "Não foi possível concluir a ação. Tente de novo.";
@@ -35,7 +36,9 @@ async function toResult<T>(response: Response): Promise<HttpResult<T>> {
   const payload = await response.json().catch(() => null);
   if (response.ok) return { ok: true, data: payload as T };
   const code = typeof payload?.code === "string" ? payload.code : undefined;
-  return { ok: false, status: response.status, error: extractErrorMessage(payload), code, ...(payload?.details != null ? { details: payload.details } : {}) };
+  const error = extractErrorMessage(payload);
+  announceErrorFix(code, error); // erro de pré-requisito (caixa fechado, plano, Mercado Pago…): o painel mostra onde resolver
+  return { ok: false, status: response.status, error, code, ...(payload?.details != null ? { details: payload.details } : {}) };
 }
 
 export class FetchHttpClient implements HttpClient {

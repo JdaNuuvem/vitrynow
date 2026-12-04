@@ -74,7 +74,7 @@ export function CashMovementEditor({ fixedType, onConfirm, onSuccess }: {
       <fieldset disabled={busy} className="cash-edit__fields">
         {!fixedType && <Field id={id + "-tipo"} label="Tipo">
           <select id={id + "-tipo"} value={type} onChange={(event) => { setType(event.target.value === "SANGRIA" ? "SANGRIA" : "SUPRIMENTO"); setReason(""); setReasonText(""); }}>
-            <option value="SUPRIMENTO">Suprimento (entrada)</option><option value="SANGRIA">Sangria (saída)</option>
+            <option value="SUPRIMENTO">Colocar dinheiro na gaveta (suprimento)</option><option value="SANGRIA">Tirar dinheiro da gaveta (sangria)</option>
           </select>
         </Field>}
         <div className="cash-edit__money">

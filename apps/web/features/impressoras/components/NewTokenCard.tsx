@@ -51,7 +51,7 @@ export function NewTokenCard({ onCreate }: { onCreate: (label: string) => Promis
       </form>
       {newToken && (
         <div className="impressoras-card__token">
-          <p>A chave aparece uma vez. Cole o código na configuração do print-client.</p>
+          <p>A chave aparece uma vez. Cole o código no programa da impressora, no computador da loja.</p>
           <code>{newToken}</code>
           <div className="print-settings__actions">
             <Button onClick={() => void copyToken()}>Copiar chave</Button>
