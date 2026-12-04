@@ -120,6 +120,10 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   // Equipe, plano e privacidade
   "user.delete": "removeu usuário da equipe",
   "user.display_name": "mudou o nome de usuário da equipe",
+  "user.two_factor_on": "ligou a verificação em duas etapas",
+  "user.two_factor_off": "desligou a verificação em duas etapas",
+  "user.two_factor_codes": "gerou novos códigos de recuperação",
+  "user.two_factor_recovery_used": "entrou com um código de recuperação",
   "subscription.checkout": "gerou cobrança do plano",
   "subscription.cancel": "cancelou o plano",
   "subscription.extend_trial": "teste grátis estendido pelo suporte",

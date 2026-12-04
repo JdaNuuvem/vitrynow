@@ -1,0 +1,27 @@
+/* Verificação em duas etapas (Minha loja). Só tokens (no-loose-colors). */
+.two-factor { display: grid; gap: 12px; }
+.two-factor h3 { margin: 0; font-size: 15px; }
+.two-factor__text { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.5; }
+.two-factor__text b { color: var(--ink); }
+.two-factor__state { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.two-factor__state--on { color: var(--ok); }
+.two-factor__choices { display: grid; gap: 8px; }
+.two-factor__choice { display: grid; gap: 4px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.two-factor__choice:hover { background: var(--surface-soft); }
+.two-factor__choice span { color: var(--ink-soft); font-size: 13px; }
+.two-factor__form { display: grid; gap: 12px; }
+.two-factor__field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.two-factor__field input { min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 400; }
+.two-factor .two-factor__code { max-width: 180px; font-size: 20px; letter-spacing: .2em; text-align: center; font-variant-numeric: tabular-nums; }
+.two-factor__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.two-factor__actions button:not(.conta__primary) { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.two-factor__actions .two-factor__danger { color: var(--danger); }
+.two-factor button:disabled { opacity: .55; cursor: default; }
+.two-factor__steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; line-height: 1.5; }
+.two-factor__qr { justify-self: start; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.two-factor__key { margin: 0; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.two-factor__key code, .two-factor__codes code { color: var(--ink); font-size: 14px; font-weight: 700; letter-spacing: .06em; }
+.two-factor__codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 0; padding: 12px 14px; list-style: none; border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--surface-soft); }
+.two-factor__check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.two-factor__check input { width: 20px; height: 20px; accent-color: var(--color-primary); }
+.two-factor :is(button, input):focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }
