@@ -123,8 +123,9 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
   // Barra de categorias fixa e destaque da categoria na tela (spec 12 §2.1). Tudo por IntersectionObserver: nenhum
   // ouvinte de scroll. O marcador fica logo abaixo da identidade; quando ela sai de vista, as barras fixas aparecem.
   const [identityMarker, setIdentityMarker] = useState<Element | null>(null);
-  const identityGone = useScrolledPast(identityMarker);
-  const wide = useMediaQuery("(min-width: 768px)");
+  const [ribbonHeight, setRibbonHeight] = useState(0);
+  const identityGone = useScrolledPast(identityMarker, ribbonHeight);
+  const wide = useMediaQuery("(min-width: 801px)");
   const sectionIds = useMemo(() => (menu?.categories ?? []).filter((category) => category.products.length > 0).map((category) => "categoria-" + category.id), [menu]);
   // Faixa de leitura: abaixo das barras fixas (56 + 56 no celular; uma linha só de 64 em tela larga).
   // A tela do cardápio só existe quando nada (detalhe, busca, categorias, resultado do pedido) está por cima.
@@ -138,7 +139,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     if (!atEnd) setPinnedId(null);
   }, [atEnd]);
   useRevealOnEnter(itemsScreenShown);
-  const spyId = useScrollSpy(sectionIds, { topOffsetPx: wide ? 72 : 120, enabled: itemsScreenShown });
+  const spyId = useScrollSpy(sectionIds, { topOffsetPx: ribbonHeight + (wide ? 72 : 120), enabled: itemsScreenShown });
 
   // M-07: a pílula do carrinho pulsa (1 → 1,06 → 1, 300 ms) quando entra item ou o total muda, com a pílula já na tela.
   // Web Animations API (só `transform`), sem classe nem remontagem: o foco do botão não se perde. A 1ª aparição tem
@@ -343,6 +344,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
             <div className={tab === "itens" && banner && store.coverImageUrl && !showFeaturedHero ? "loja__intro--campaign" : undefined}>
               <StoreHeader
                 store={store}
+                onRibbonHeightChange={setRibbonHeight}
                 compactCover
                 featuredHero={showFeaturedHero && <FeaturedDishHero dishes={featuredProducts} reels={reels}
                   cutoutsByImage={localDishCutouts(slug)}

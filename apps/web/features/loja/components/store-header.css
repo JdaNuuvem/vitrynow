@@ -21,17 +21,25 @@
 .store-ribbon__group > span { display: inline-flex; align-items: center; gap: 25px; white-space: nowrap; }
 .store-ribbon__group > span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .7; }
 .store-ribbon__reading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.store-ribbon__motion {
-  display: grid; place-items: center; flex: none; width: 44px; border: 0;
-  border-inline-start: 1px solid color-mix(in srgb, var(--ribbon-ink) 32%, transparent);
-  background: var(--ribbon-paper); color: var(--ribbon-ink); cursor: pointer;
+:is(.loja__page, .mesa-cardapio__main) .store-ribbon-slot { height: var(--loja-ribbon-height, 36px); }
+:is(.loja__page, .mesa-cardapio__main) .store-ribbon-slot > .store-ribbon {
+  position: fixed; inset: 0 0 auto; z-index: var(--z-nav);
 }
-.store-ribbon__motion:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-.store-ribbon[data-paused] .store-ribbon__track { animation-play-state: paused; }
+.loja__page > .reels-menu-return:first-child { margin-top: var(--loja-ribbon-height, 36px); }
+.loja__page:has(> .reels-menu-return) .store-ribbon-slot { height: 0; }
+.loja__page .loja__bar, .loja__page .loja__chipsbox { top: var(--loja-ribbon-height, 36px); }
+.loja__page .loja__section { scroll-margin-top: calc(var(--loja-ribbon-height, 36px) + var(--loja-stick) * 2 - 4px); }
+.loja__page .loja__content { scroll-margin-top: calc(var(--loja-ribbon-height, 36px) + var(--loja-stick) * 2); }
+.loja__page #loja-destaques { scroll-margin-top: var(--loja-ribbon-height, 36px); }
+.mesa-cardapio__main .mesa-cardapio__content,
+.mesa-cardapio__main .mesa-cardapio__content .loja__section { scroll-margin-top: calc(var(--loja-ribbon-height, 36px) + 16px); }
+@media (min-width: 801px) {
+  .loja__page .loja__section, .loja__page .loja__content { scroll-margin-top: calc(var(--loja-ribbon-height, 36px) + 68px); }
+}
 @keyframes store-ribbon-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
   .store-ribbon__track { animation: none; }
-  .store-ribbon__window, .store-ribbon__motion { display: none; }
+  .store-ribbon__window { display: none; }
   .store-ribbon__reading {
     position: static; width: 100%; height: auto; overflow: visible; clip-path: none; white-space: normal;
     margin: auto; padding: 8px 14px; text-align: center; line-height: 1.4;
@@ -43,11 +51,10 @@
   color: var(--loja-ink); font-family: var(--loja-title);
 }
 .store-masthead__row {
-  display: grid; grid-template-columns: minmax(52px, 1fr) minmax(0, 4fr) minmax(52px, 1fr);
+  display: flex; justify-content: space-between;
   align-items: center; gap: 8px; padding-block: clamp(16px, 3cqi, 32px);
 }
-.store-masthead__tool { display: flex; justify-content: flex-start; min-width: 0; }
-.store-masthead__tool--end { justify-content: flex-end; }
+.store-masthead__tools { display: flex; align-items: center; justify-content: flex-end; flex: none; gap: clamp(4px, 1.6cqi, 14px); }
 .store-masthead__info {
   display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0;
   border: 1px solid var(--loja-line); border-radius: 50%;
@@ -56,7 +63,7 @@
 .store-masthead__info:hover, .store-masthead__info[aria-expanded="true"] { border-color: var(--loja-accent-active-ink); color: var(--loja-accent-active-ink); }
 .store-masthead__info:focus-visible, .store-masthead__contact:focus-visible { outline: 2px solid var(--loja-accent-active-ink); outline-offset: 2px; }
 .store-masthead__info svg { width: 21px; height: 21px; }
-.store-masthead__identity { min-width: 0; text-align: center; }
+.store-masthead__identity { min-width: 0; text-align: start; }
 .store-masthead__identity .mesa-cardapio__label { margin: 4px 0 0; }
 .store-masthead__name { display: block; margin: 0; font-size: clamp(2.35rem, 7.6cqi, 4.35rem); line-height: 1; }
 .store-wordmark { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; color: var(--loja-ink); vertical-align: middle; }
@@ -81,4 +88,3 @@
 .store-masthead__details dt svg { width: 17px; height: 17px; }
 .store-masthead__details dd { margin: 0; font-size: clamp(1rem, 2.3cqi, 1.15rem); line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
 .store-masthead__contact { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 7px 17px; border-radius: 100px; color: var(--loja-accent-on); background: var(--loja-accent); font-size: 1rem; font-weight: 700; text-decoration: none; }
-@media (pointer: coarse) { .store-ribbon__motion { min-height: 44px; } }

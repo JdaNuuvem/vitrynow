@@ -50,8 +50,8 @@ function DishPhoto({ product, category, cutout, poster, thumbnail = false, prior
 
 type Connection = EventTarget & { saveData?: boolean; effectiveType?: string };
 
-function DishBackdrop({ photoUrl, reel, covered, paused, onToggle }: {
-  photoUrl: string | null; reel?: PublicReel; covered: boolean; paused: boolean; onToggle: () => void;
+function DishBackdrop({ photoUrl, reel, covered }: {
+  photoUrl: string | null; reel?: PublicReel; covered: boolean;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -107,8 +107,7 @@ function DishBackdrop({ photoUrl, reel, covered, paused, onToggle }: {
     };
   }, [videoUrl, covered]);
 
-  const allowed = eligible && !covered && !!videoUrl && videoUrl !== unplayable;
-  const showVideo = allowed && !paused;
+  const showVideo = eligible && !covered && !!videoUrl && videoUrl !== unplayable;
   useEffect(() => {
     const video = player.current;
     if (!video || !showVideo || !videoUrl) return;
@@ -118,18 +117,14 @@ function DishBackdrop({ photoUrl, reel, covered, paused, onToggle }: {
     return () => { mounted = false; video.pause(); };
   }, [videoUrl, showVideo]);
 
-  return <>
+  return (
     <div className="dish-orbit__backdrop" aria-hidden="true" ref={area}>
       {imageUrl && <img ref={image.ref} src={imageUrl} alt="" width={720} height={480} decoding="async" onError={image.onError} />}
       {showVideo && <video ref={player} src={videoUrl} muted playsInline loop preload="none" tabIndex={-1}
         disablePictureInPicture disableRemotePlayback data-playing={playing || undefined}
         onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => setUnplayable(videoUrl)} />}
     </div>
-    {allowed && <button type="button" className="dish-orbit__ambient-toggle" onClick={() => { setPlaying(false); onToggle(); }}
-      aria-label={paused ? "Reproduzir vídeo de fundo" : "Pausar vídeo de fundo"}>
-      <Icon name={paused ? "play" : "pause"} size={15} />
-    </button>}
-  </>;
+  );
 }
 
 type Props = {
@@ -145,7 +140,6 @@ type Props = {
 
 export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutoutsByImage, covered = false, onSelect, onOpenProduct, onOpenReel }: Props) {
   const [slide, setSlide] = useState({ id: initialProductId, previous: null as string | null, direction: 0 });
-  const [ambientPaused, setAmbientPaused] = useState(false);
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const thumbRow = useRef<HTMLDivElement>(null);
   const reelForDish = useMemo(() => {
@@ -206,8 +200,7 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
         event.preventDefault();
         change(event.key === "ArrowRight" ? 1 : -1);
       }}>
-      <DishBackdrop key={product.id} photoUrl={product.imageUrl} reel={reels[reelIndex]}
-        covered={covered || !onOpenProduct} paused={ambientPaused} onToggle={() => setAmbientPaused((value) => !value)} />
+      <DishBackdrop key={product.id} photoUrl={product.imageUrl} reel={reels[reelIndex]} covered={covered || !onOpenProduct} />
       <div className="dish-orbit__body" onPointerDown={beginSwipe} onPointerUp={endSwipe} onPointerCancel={() => { gesture.current = null; }}>
         <div className="dish-orbit__art" aria-hidden="true">
           {outgoing && <div key={"out-" + outgoing.product.id} className="dish-orbit__traveller dish-orbit__traveller--leaving"
@@ -239,11 +232,11 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
       </div>
       <div className="dish-orbit__footer">
         {onOpenProduct && <div className="dish-orbit__actions">
-          {hasReel && <button type="button" className="dish-orbit__primary" onClick={(event) => {
+          {hasReel && <button type="button" className="dish-orbit__primary dish-orbit__play" aria-label={`Ver Reel de ${product.name}`} onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true });
             onOpenReel(reelIndex);
           }}>
-            <Icon name="play" size={17} />Ver Reel
+            <Icon name="play" size={20} fill="currentColor" />
           </button>}
           <button type="button" className={hasReel ? "dish-orbit__detail" : "dish-orbit__primary"}
             data-featured-product-id={product.id} onClick={() => onOpenProduct(product)}>

@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { StoreInfo } from "@/core/domain/storefront";
 import { formatInStoreTimezone, storeDateInput } from "@/shared/format/storeTime";
-import { Icon } from "@/shared/icons/Icon";
 import { STORE_CLOSED_MESSAGE } from "../checkoutForm";
 import { isStoreAcceptingOrders } from "../storeInfo";
 
-type Props = { store: StoreInfo; tableLabel?: string; qrDisabled: boolean; preview: boolean };
+type Props = { store: StoreInfo; tableLabel?: string; qrDisabled: boolean; preview: boolean; onHeightChange?: (height: number) => void };
 
 function nextOpeningLabel(at: number, now: number, timezone?: string) {
   const date = new Date(at);
@@ -19,7 +18,7 @@ function nextOpeningLabel(at: number, now: number, timezone?: string) {
   return day + " às " + hour;
 }
 
-function storeMessages({ store, qrDisabled, tableLabel }: Omit<Props, "preview">, now: number | null) {
+function storeMessages({ store, qrDisabled, tableLabel }: Pick<Props, "store" | "qrDisabled" | "tableLabel">, now: number | null) {
   if (qrDisabled) return ["Pedidos com o atendente", "Chame o atendente para fazer seu pedido", "Cardápio da mesa para consulta"];
   if (!store.acceptingOrders) return ["Fechado agora", STORE_CLOSED_MESSAGE, "Cardápio disponível para consulta"];
 
@@ -57,9 +56,29 @@ function storeMessages({ store, qrDisabled, tableLabel }: Omit<Props, "preview">
 }
 
 export function StoreStatusRibbon(props: Props) {
-  const { store, preview } = props;
+  const { store, preview, onHeightChange } = props;
+  const ribbon = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<number | null>(null);
-  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    const element = ribbon.current;
+    const page = element?.closest<HTMLElement>(".loja__page, .mesa-cardapio__main");
+    if (preview || !element || !page) return;
+    const measure = () => {
+      const height = Math.ceil(element.getBoundingClientRect().height);
+      if (!height) return;
+      page.style.setProperty("--loja-ribbon-height", height + "px");
+      onHeightChange?.(height);
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    if (!observer) window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener("resize", measure);
+      page.style.removeProperty("--loja-ribbon-height");
+    };
+  }, [preview, onHeightChange]);
   const hasTimedStatus = Boolean(store.hours?.nextOpenAt || store.hours?.closesAt);
   useEffect(() => {
     if (!hasTimedStatus) return;
@@ -80,18 +99,17 @@ export function StoreStatusRibbon(props: Props) {
   const copiesPerGroup = Math.max(1, Math.ceil(170 / characters));
   const reading = messages.filter((message) => message !== "Recebendo pedidos").join(" · ");
   return (
-    <div className="store-ribbon" data-closed={closed || undefined} data-paused={paused || undefined}>
-      <p className="store-ribbon__reading" role="status" aria-label="Disponibilidade da loja">{reading}</p>
-      <div className="store-ribbon__window" aria-hidden="true">
-        <div className="store-ribbon__track">{[0, 1].map((copy) =>
-          <div className="store-ribbon__group" key={copy}>{Array.from({ length: copiesPerGroup }, (_, sequence) =>
-            messages.map((message) => <span key={sequence + message}>{message}</span>)
+    <div className={preview ? undefined : "store-ribbon-slot"}>
+      <div ref={ribbon} className="store-ribbon" data-closed={closed || undefined}>
+        <p className="store-ribbon__reading" role="status" aria-label="Disponibilidade da loja">{reading}</p>
+        <div className="store-ribbon__window" aria-hidden="true">
+          <div className="store-ribbon__track">{[0, 1].map((copy) =>
+            <div className="store-ribbon__group" key={copy}>{Array.from({ length: copiesPerGroup }, (_, sequence) =>
+              messages.map((message) => <span key={sequence + message}>{message}</span>)
+            )}</div>
           )}</div>
-        )}</div>
+        </div>
       </div>
-      {!preview && <button type="button" className="store-ribbon__motion" aria-label={paused ? "Retomar movimento da faixa" : "Pausar movimento da faixa"} onClick={() => setPaused(!paused)}>
-        <Icon name={paused ? "play" : "pause"} size={14} />
-      </button>}
     </div>
   );
 }

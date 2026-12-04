@@ -72,21 +72,6 @@
     linear-gradient(180deg, rgb(14 10 14 / .68), rgb(14 10 14 / .36) 35%, rgb(14 10 14 / .74) 65%, rgb(14 10 14 / .94)),
     linear-gradient(110deg, color-mix(in srgb, var(--brand-plum) 38%, transparent), transparent 80%);
 }
-.dish-orbit__ambient-toggle {
-  position: absolute;
-  z-index: 2;
-  top: clamp(10px, 2.5cqw, 22px);
-  right: clamp(14px, 3cqw, 32px);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgb(255 255 255 / .5);
-  border-radius: 50%;
-  color: var(--orbit-light);
-  background: rgb(15 12 15 / .68);
-  cursor: pointer;
-}
 .dish-orbit__body { display: grid; touch-action: pan-y pinch-zoom; }
 .dish-orbit__art {
   position: relative;
@@ -178,6 +163,8 @@
   cursor: pointer;
 }
 .dish-orbit__primary { border: 1px solid rgb(255 255 255 / .5); color: var(--loja-accent-on); background: var(--loja-accent); }
+.dish-orbit__play { flex: none; width: 46px; height: 46px; padding: 0; }
+.dish-orbit__play svg { transform: translateX(1px); }
 .dish-orbit__detail { color: var(--orbit-light); padding-inline: 7px; }
 .dish-orbit__nav { gap: 1px; margin-left: auto; }
 .dish-orbit__nav button {

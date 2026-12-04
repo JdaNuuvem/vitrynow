@@ -19,6 +19,7 @@ export function StoreHeader({
   tableLabel,
   qrDisabled = false,
   preview = false,
+  onRibbonHeightChange,
 }: {
   store: StoreInfo;
   onOpenSearch: () => void;
@@ -31,6 +32,7 @@ export function StoreHeader({
   tableLabel?: string;
   qrDisabled?: boolean;
   preview?: boolean;
+  onRibbonHeightChange?: (height: number) => void;
 }) {
   const [showInfo, setShowInfo] = useState(false);
   const cover = useBrokenImage(store.coverImageUrl);
@@ -46,21 +48,21 @@ export function StoreHeader({
 
   return (
     <header className="loja__store-header">
-      <StoreStatusRibbon store={store} qrDisabled={qrDisabled} tableLabel={tableLabel} preview={preview} />
+      <StoreStatusRibbon store={store} qrDisabled={qrDisabled} tableLabel={tableLabel} preview={preview} onHeightChange={onRibbonHeightChange} />
       <div className="store-masthead">
         <div className="store-masthead__row">
-          <div className="store-masthead__tool">
-            {!preview && hasInfo && <button type="button" className="store-masthead__info"
-              aria-label={store.openingHours ? "Ver horários e informações da loja" : "Informações da loja"}
-              aria-expanded={showInfo} aria-controls="loja-horarios" onClick={() => setShowInfo(!showInfo)}>
-              <InfoIcon />
-            </button>}
-          </div>
           <div className="store-masthead__identity">
             <Title className="store-masthead__name" aria-label={name}><StoreWordmark name={name} logoUrl={store.logoUrl} /></Title>
             {tableLabel && <p className="mesa-cardapio__label">{tableLabel}</p>}
           </div>
-          <div className="store-masthead__tool store-masthead__tool--end">{!preview && <StoreThemeSwitch />}</div>
+          {!preview && <div className="store-masthead__tools">
+            {hasInfo && <button type="button" className="store-masthead__info"
+              aria-label={store.openingHours ? "Ver horários e informações da loja" : "Informações da loja"}
+              aria-expanded={showInfo} aria-controls="loja-horarios" onClick={() => setShowInfo(!showInfo)}>
+              <InfoIcon />
+            </button>}
+            <StoreThemeSwitch />
+          </div>}
         </div>
         {!preview && hasInfo && <section className="store-masthead__details" id="loja-horarios" aria-label="Informações da loja" hidden={!showInfo}>
           <h2>Informações da loja</h2>
