@@ -3,7 +3,8 @@ import { minOrderMessage, couponMinOrderMessage } from "@meucardapio/shared-type
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { createOrderSchema } from "@meucardapio/shared-types";
+import { createOrderSchema, pixBrCode } from "@meucardapio/shared-types";
+import { storePixState } from "../lib/storePix";
 import { quoteOrder } from "../lib/quoteOrder";
 import { gatewayForStore } from "../modules/storePayments/gateway";
 import { PixUnavailableError } from "../modules/storePayments/storePayments.service";
@@ -217,7 +218,11 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "O valor para troco precisa cobrir o total do pedido." });
       }
     }
-    const usePix = paymentMethod === "PIX";
+    // Pix pela CHAVE da loja (sem Mercado Pago): pedido normal, já vai para a cozinha; o cliente recebe o "copia e cola" com o valor
+    // e a equipe confirma o dinheiro no pedido ("Pix recebido"). Com Mercado Pago conectado, segue a cobrança automática abaixo.
+    const pixState = paymentMethod === "PIX" ? await storePixState({ id: store.id }) : null;
+    const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
+    const usePix = paymentMethod === "PIX" && !pixKey;
     // NG-16: o cliente recebe este token UMA vez; só o hash vai ao banco.
     const accessToken = newOrderToken();
 
@@ -259,6 +264,13 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     } catch (error) {
       if (error instanceof CouponExhaustedError) return reply.code(400).send({ error: COUPON_EXHAUSTED_MESSAGE, code: "COUPON_EXHAUSTED" });
       throw error;
+    }
+    if (pixKey) {
+      const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: totalCents, txid: order.code });
+      return reply.code(201).send({
+        orderId: order.id, code: order.code, token: accessToken.token, totalCents, discountCents, ...(scheduledFor ? { scheduledFor } : {}),
+        payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: null, receiverName: pixKey.receiverName },
+      });
     }
     if (!usePix) {
       return reply.code(201).send({ orderId: order.id, code: order.code, token: accessToken.token, totalCents, discountCents, ...(scheduledFor ? { scheduledFor } : {}) });

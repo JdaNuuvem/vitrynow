@@ -123,7 +123,7 @@ export function ImportacaoPage() {
             <p className="importacao__muted">Colunas (a primeira linha do CSV tem os nomes):</p>
             <ul className="importacao__cols">
               {IMPORT_COLUMNS.map((c) => (
-                <li key={c.key}><code>{c.key}</code>{c.required ? " (obrigatória)" : " (opcional)"}: {c.help} <span className="importacao__muted">Ex.: {c.example}</span></li>
+                <li key={c.key}><code>{c.key}</code>{c.required ? " (obrigatória)" : " (opcional)"}: {"panelHelp" in c ? c.panelHelp : c.help} <span className="importacao__muted">Ex.: {c.example}</span></li>
               ))}
             </ul>
             <div className="importacao__row">

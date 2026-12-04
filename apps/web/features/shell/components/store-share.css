@@ -1,0 +1,5 @@
+/* FACIL: link do cardápio visível e fácil de mandar (copiar ou WhatsApp). Só tokens. */
+.shell-store__url { margin: 0; overflow-wrap: anywhere; color: var(--ink-soft); font-size: 12px; line-height: 16px; user-select: all; }
+.shell-store__share { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.shell-store__share .shell-store__link { min-height: 32px; gap: 4px; text-decoration: none; }
+.shell-store__hint { margin: 0; color: var(--ink); font-size: 12px; line-height: 16px; }

@@ -10,6 +10,7 @@ import { FeatureUpgradeProvider } from "@/features/planos/FeatureUpgradeContext"
 import { PlanStatusProvider } from "@/features/planos/usePlanStatus";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
+import type { PanelRole } from "@/core/gateways/AuthGateway";
 import { availablePanelRoutes, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { campaignEnabled } from "@/features/conta/campanha/campaignGateways";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
@@ -17,13 +18,17 @@ import { Bottombar } from "./components/Bottombar";
 import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { StoreProvider } from "./StoreProvider";
+import { ErrorFixToast } from "@/features/onboarding/ErrorFixToast";
+import { SetupHints } from "@/features/onboarding/SetupHints";
+import { StaffLimitNote } from "@/features/onboarding/StaffLimitNote";
+import { SetupWizardGate } from "@/features/onboarding/comecar/SetupWizardGate";
 import "@/shared/styles/panel-tokens.css";
 import "./shell.css";
 
 const PLANS_HREF = "/dashboard/planos";
 const capabilities = new FetchHttpClient();
 
-function ShellLayout({ children, routes }: { children: ReactNode; routes: readonly PanelRoute[] }) {
+function ShellLayout({ children, routes, role }: { children: ReactNode; routes: readonly PanelRoute[]; role: PanelRole | null }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTrigger = useRef<HTMLElement | null>(null);
@@ -42,7 +47,10 @@ function ShellLayout({ children, routes }: { children: ReactNode; routes: readon
       <Sidebar open={menuOpen} onClose={closeMenu} triggerRef={menuTrigger} routes={routes} />
       <div className="shell-content" ref={contentRef}>
         <Topbar onOpenMenu={openMenu} menuOpen={menuOpen} />
+        <div className="shell-global-hints"><SetupHints screen="global" /><StaffLimitNote pathname={pathname} role={role} /></div>
         {children}
+        <ErrorFixToast />
+        <SetupWizardGate role={role} />
         <Bottombar onOpenMenu={openMenu} onNavigate={closeMenu} menuOpen={menuOpen} />
       </div>
     </>
@@ -63,7 +71,7 @@ function PanelNavigation({ children }: { children: ReactNode }) {
     <SearchProvider routes={routes}>
       <HelpProvider>
         <SecurityConfirmProvider>
-          <ShellLayout routes={routes}>{children}</ShellLayout>
+          <ShellLayout routes={routes} role={role}>{children}</ShellLayout>
         </SecurityConfirmProvider>
       </HelpProvider>
     </SearchProvider>

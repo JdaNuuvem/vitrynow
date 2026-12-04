@@ -68,7 +68,7 @@ export function ProductLossForm({ gateway, run, onClose }: {
   return <Modal open labelledBy={title} width={480} sheetOnMobile fitContent onClose={() => { if (!inFlight.current) onClose(); }}>
     <form className="estoque__form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <h2 id={title}>Perda de prato pronto</h2>
-      <p className="estoque__hint">Cada insumo da ficha técnica do prato sai do estoque como desperdício.</p>
+      <p className="estoque__hint">Cada ingrediente da receita do prato sai do estoque como perda.</p>
       {loadError && <StateMessage tone="danger" title="Cardápio indisponível">{loadError}</StateMessage>}
       {!categories && !loadError && <StateMessage title="Carregando cardápio" busy />}
       {categories && <>

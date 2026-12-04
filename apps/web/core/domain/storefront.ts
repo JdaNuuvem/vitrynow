@@ -75,7 +75,8 @@ export type StoreInfo = {
   hours?: PublicStoreHours | null;
   prepMinutes?: { delivery: number | null; pickup: number | null };
   deliveryFeeCents: number;
-  payment?: { pixAvailable: boolean };
+  /** `pixMode`: GATEWAY = Mercado Pago (confirma sozinho); KEY = chave Pix da loja (a loja confere e confirma). */
+  payment?: { pixAvailable: boolean; pixMode?: "GATEWAY" | "KEY" | null };
   campaign?: MenuBannerConfig | null;
   // API-40: a loja aceita pedido agendado (a vitrine mostra "Agendar"). Fuso da loja: datas e horários do agendamento.
   scheduling?: boolean;
@@ -117,7 +118,9 @@ export type CartLine = { productId: string; quantity: number; additionalIds: str
 export type DeliveryType = "DELIVERY" | "BALCAO";
 export type PaymentMethod = "PIX" | "DINHEIRO" | "CREDITO" | "DEBITO" | "VR" | "VA";
 
-export type PixPayment = { pixQrCode: string | null; pixQrCodeBase64: string | null; expiresAt?: string | null };
+export type PixPayment = { pixQrCode: string | null; pixQrCodeBase64: string | null; expiresAt?: string | null; kind?: "PIX_KEY"; receiverName?: string };
+/** Pix pela chave da loja: "copia e cola" estático com o valor; sem acompanhamento automático (a loja confirma). */
+export type PixKeyPayment = { pixQrCode: string; receiverName: string };
 
 export type OrderTracking = {
   store: { name: string };

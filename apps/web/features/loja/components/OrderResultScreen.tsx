@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { PixPayment } from "@/core/domain/storefront";
+import type { PixKeyPayment, PixPayment } from "@/core/domain/storefront";
+import { PixKeyPayBox } from "./PixKeyPayBox";
 import type { ReadOrderTracking } from "@/core/gateways/StorefrontGateway";
 import { OrderTrackingPanel } from "./OrderTrackingPanel";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -45,6 +46,7 @@ export function OrderResultScreen({
   code,
   cancelled,
   pixData,
+  pixKey = null,
   paymentConfirmed,
   paymentFailedMessage,
   cancelError,
@@ -66,6 +68,8 @@ export function OrderResultScreen({
   code: string;
   cancelled: boolean;
   pixData: PixPayment | null;
+  /** Pix pela chave da loja: mostra o "copia e cola" no recibo; quem confirma o dinheiro é a loja. */
+  pixKey?: PixKeyPayment | null;
   paymentConfirmed: boolean;
   paymentFailedMessage: string | null;
   cancelError: string | null;
@@ -327,6 +331,7 @@ export function OrderResultScreen({
         </div>
       )}
 
+      {pixKey && !cancelled && <PixKeyPayBox pix={pixKey} totalCents={totalCents} code={code} wide={wide} />}
       {readTracking && !trackingUnavailable && <OrderTrackingPanel read={readTracking} chatLink={chatLink} timeZone={timeZone} />}
       {summary && <Receipt summary={summary} />}
       <button type="button" onClick={onBack} className="loja__cta">

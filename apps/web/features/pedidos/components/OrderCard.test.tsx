@@ -35,7 +35,7 @@ describe("OrderCard: o que o card mostra", () => {
     setup();
     expect(screen.getByText("#0042")).toBeInTheDocument();
     expect(screen.getByText("Pendente")).toBeInTheDocument();
-    expect(screen.getByText(/Delivery · Maria/)).toBeInTheDocument();
+    expect(screen.getByText(/Entrega · Maria/)).toBeInTheDocument();
     expect(screen.getByText("2× Pizza")).toBeInTheDocument();
     expect(screen.getByText(/35,50/)).toBeInTheDocument();
   });

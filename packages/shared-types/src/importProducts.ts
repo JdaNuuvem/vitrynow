@@ -6,7 +6,9 @@ export const IMPORT_COLUMNS = [
   { key: "categoria", required: true, example: "Pizzas", help: "Nome da categoria. Se já existir (sem diferenciar acento ou maiúscula), é reaproveitada." },
   { key: "nome", required: true, example: "Pizza Margherita", help: "Até 80 caracteres." },
   { key: "descricao", required: false, example: "Molho, muçarela e manjericão", help: "Opcional. Até 300 caracteres." },
-  { key: "preco", required: true, example: "42.50", help: "Em reais, com ponto decimal e sem R$ nem separador de milhar (ex.: 12.50). Se não souber, deixe vazio." },
+  { key: "preco", required: true, example: "42.50", help: "Em reais, com ponto decimal e sem R$ nem separador de milhar (ex.: 12.50). Se não souber, deixe vazio.",
+    // Texto da TELA (pessoa enchendo a planilha): o leitor aceita vírgula, ponto e R$. O `help` acima fica para o guia da IA (texto validado).
+    panelHelp: "Em reais. Pode escrever 12,50 ou 12.50, com ou sem R$. Se não souber, deixe vazio." },
 ] as const;
 export type ImportColumnKey = (typeof IMPORT_COLUMNS)[number]["key"];
 export const IMPORT_COLUMN_KEYS: readonly string[] = IMPORT_COLUMNS.map((c) => c.key);

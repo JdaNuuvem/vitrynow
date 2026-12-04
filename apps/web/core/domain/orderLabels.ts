@@ -11,7 +11,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export const TYPE_LABELS: Record<OrderType, string> = {
-  DELIVERY: "Delivery",
+  DELIVERY: "Entrega",
   MESA: "Mesa",
   BALCAO: "Retirada",
 };

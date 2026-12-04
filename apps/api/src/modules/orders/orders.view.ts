@@ -92,6 +92,7 @@ export function toPanelOrder(
     tipCents: order.tipCents,
     totalCents: order.totalCents,
     paymentMethod: order.paymentMethod,
+    paidAt: order.paidAt, // "Pix recebido" do Pix pela chave da loja (e dinheiro recebido): o painel mostra quando entrou
     changeForCents: order.changeForCents,
     delivererId: order.delivererId,
     deliverer: order.deliverer ? { id: order.deliverer.id, name: order.deliverer.name } : null,

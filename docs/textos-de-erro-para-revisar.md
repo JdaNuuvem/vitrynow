@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **295 códigos: 240 aprovados, 55 com o texto da API (decidido), 0 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **299 códigos: 242 aprovados, 57 com o texto da API (decidido), 0 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -58,6 +58,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `CASH_REASON_INVALID` | painel | Motivo inválido para esta operação. |
 | `CASH_REASON_REQUIRED` | painel | Informe o motivo. |
 | `CASH_WITHDRAWAL_EXCEEDS_BALANCE` | painel | A sangria passa do dinheiro em caixa. |
+| `CASH_WITHDRAWAL_NEEDS_OWNER` | painel | Para tirar esse valor da gaveta, peça ao dono: ele faz a retirada ou aumenta o seu limite. |
 | `CATEGORY_LIMIT_REACHED` | painel | A loja atingiu o máximo de categorias. |
 | `NOT_REFUND_PENDING` | painel | Este estorno não tem um cancelamento associado. |
 | `OPTION_GROUP_INVALID` | painel | Grupo de opções inválido. |
@@ -73,6 +74,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `SCHEDULE_INVALID` | painel | Horário inválido. |
 | `STORAGE_UNAVAILABLE` | painel | Não foi possível guardar a imagem agora. Tente de novo. |
 | `TOO_MANY_OPTIONS` | painel | O grupo passou do limite de opções. |
+| `WEBHOOK_TOKEN_INVALID` | painel | Token do webhook inválido. |
 
 ## Aprovados (o web mostra este texto no lugar do da API, quando o catálogo estiver ligado)
 
@@ -127,8 +129,10 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `DISH3D_ALREADY_RUNNING` | painel | Este prato já está sendo gerado. Aguarde terminar. |
 | `DISH3D_PROVIDER_ERROR` | painel | O serviço de 3D não respondeu. Seus créditos foram devolvidos; tente de novo. |
 | `DISH3D_NO_MODEL` | painel | Gere o modelo 3D antes de publicar. |
+| `DISH3D_SIZE_REQUIRED` | painel | Informe o tamanho real do prato antes de publicar. |
+| `DISH3D_MODEL_UNMEASURABLE` | painel | Não foi possível medir este modelo. Gere o 3D de novo. |
 | `AI_CREDITS_INSUFFICIENT` | painel | Você não tem créditos suficientes para gerar o prato 3D. |
-| `PRODUCT_NO_RECIPE` | painel | Este produto não tem ficha técnica. Monte a ficha ou lance a perda por insumo. |
+| `PRODUCT_NO_RECIPE` | painel | Este produto ainda não tem receita (quanto de cada ingrediente vai nele). Monte a receita no Estoque ou lance a perda ingrediente por ingrediente. |
 | `CASH_ALREADY_OPEN` | painel | Já existe um caixa aberto. |
 | `CHANGE_ONLY_CASH` | loja, painel | Troco só vale para pagamento em dinheiro. |
 | `CHANGE_TOO_LOW` | loja, painel | O valor para troco precisa cobrir o que será pago em dinheiro. |
@@ -138,6 +142,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `COUPON_INVALID` | loja | Este cupom não existe ou não vale nesta loja. |
 | `COUPON_MIN_ORDER` | loja | Este cupom vale a partir de um valor mínimo. Adicione mais itens. |
 | `CREDIT_NEGATIVE_BALANCE` | painel | Não há créditos suficientes para isso. |
+| `CUSTOM_DOMAIN_PLATFORM_ZONE` | painel | Esse domínio fica dentro da zona da plataforma. Use um domínio seu, ex. cardapio.sualoja.com.br. |
 | `CUSTOM_DOMAIN_TAKEN` | painel | Este domínio já está ligado a outra loja. |
 | `DELIVERY_DISABLED` | loja | Esta loja não está fazendo entregas agora. Escolha retirada. |
 | `DELIVERY_FEE_CHANGED` | loja | A taxa de entrega mudou. Confira o novo total. |
@@ -188,7 +193,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `PRODUCT_UNAVAILABLE_BY_RULE` | loja | Este produto não está disponível neste horário. |
 | `QR_ORDERING_DISABLED` | loja | Esta loja não está recebendo pedidos pelo QR code. Peça à equipe. |
 | `QUEUE_WITHOUT_PRINTER` | painel | A fila de impressão está ligada, mas nenhuma impressora foi configurada. |
-| `READ_ONLY` | painel | Sua conta está só para consulta. Regularize o plano para editar. |
+| `READ_ONLY` | painel | Seu plano venceu: dá para ver tudo, mas não dá para salvar e o cardápio não recebe pedidos. Pague o plano para voltar. |
 | `REAUTH_FAILED` | painel | Senha incorreta. Não foi possível confirmar sua identidade. |
 | `REAUTH_REQUIRED` | painel | Confirme sua senha para continuar. |
 | `REPORT_TOO_LARGE` | painel | O relatório ficou grande demais. Escolha um período menor. |
@@ -200,7 +205,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `STORE_IN_USE` | painel | Este endereço de loja já está em uso. Escolha outro. |
 | `STORE_UNAVAILABLE` | loja | Esta loja não está disponível no momento. |
 | `SUBSCRIPTION_INACTIVE` | painel | Sua assinatura está inativa. Regularize em Planos. |
-| `SUSPENDED` | painel | Sua conta está suspensa. Fale com o suporte. |
+| `SUSPENDED` | painel | Sua loja está suspensa porque o plano não foi pago. Pague o plano para voltar na hora. |
 | `TABLE_BUSY` | loja, painel | Esta mesa já está ocupada. |
 | `TABLE_NOT_FOUND` | loja, painel | Mesa não encontrada. |
 | `VERIFY_RESEND_LIMITED` | painel, email | Aguarde alguns minutos para pedir outro e-mail de verificação. |
@@ -220,7 +225,6 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `CASH_CLOSED_OWNER_ONLY` | painel | O pedido é de um caixa fechado. Só o dono pode cancelar. |
 | `CASH_PREVIEW_CHANGED` | painel | O saldo mudou. Confira os valores antes de fechar. |
 | `CASH_SESSION_CHANGED` | painel | O caixa em atividade mudou. Confira antes de fechar. |
-| `CASH_WITHDRAWAL_NEEDS_OWNER` | painel | Peça ao dono para autorizar essa sangria. |
 | `CATEGORY_NAME_TAKEN` | painel | Já existe uma categoria com esse nome. |
 | `CATEGORY_NOT_EMPTY` | painel | A categoria ainda tem produtos. Mova ou exclua os produtos antes. |
 | `CONFIRMATION_REQUIRED` | painel | Sem o aceite, quem tiver o QR lança pedidos que vão direto à cozinha. Confirme para desligar. |
