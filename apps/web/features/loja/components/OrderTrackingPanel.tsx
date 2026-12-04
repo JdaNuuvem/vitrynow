@@ -4,6 +4,7 @@ import type { OrderTracking } from "@/core/domain/storefront";
 import type { ReadOrderTracking } from "@/core/gateways/StorefrontGateway";
 import { TRACKING_UNAVAILABLE_MESSAGE } from "../hooks/useOrderFlow";
 import { formatInStoreTimezone } from "@/shared/format/storeTime";
+import { Icon } from "@/shared/icons/Icon";
 
 // SSOT D1: horários no fuso da LOJA (vem do cardápio público), não no do celular do cliente.
 export function OrderTrackingPanel({ read, chatLink, timeZone }: { read: ReadOrderTracking; chatLink?: string | null; timeZone?: string }) {
@@ -40,7 +41,7 @@ export function OrderTrackingPanel({ read, chatLink, timeZone }: { read: ReadOrd
   );
 
   return (
-    <div className="loja__tracking">
+    <div className="loja__tracking menu-tracking">
       <div aria-live="polite">
         {tracking && (
           <>
@@ -63,6 +64,7 @@ export function OrderTrackingPanel({ read, chatLink, timeZone }: { read: ReadOrd
         {error && <p className="loja__order-note">{error}</p>}
       </div>
       <button type="button" className="loja__tracking-button" onClick={refresh} disabled={loading}>
+        <Icon name="clock" size={16} />
         {loading ? "Consultando andamento…" : error ? "Tentar novamente" : tracking ? "Atualizar andamento" : "Acompanhar pedido"}
       </button>
     </div>

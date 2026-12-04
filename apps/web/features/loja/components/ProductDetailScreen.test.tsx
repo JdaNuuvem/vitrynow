@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Product } from "@/core/domain/storefront";
@@ -64,7 +64,11 @@ describe("ProductDetailScreen: escolha e total", () => {
     ] } });
     const add = screen.getByRole("button", { name: /^Adicionar · R\$/ });
     expect(add).toBeDisabled();
+    const pending = screen.getByRole("button", { name: "Escolher Tamanho" });
+    await userEvent.click(pending);
+    expect(screen.getByRole("group", { name: "Tamanho" })).toHaveFocus();
     await userEvent.click(screen.getByRole("radio", { name: /Grande/ }));
+    expect(screen.queryByRole("button", { name: "Escolher Tamanho" })).not.toBeInTheDocument();
     const moreSauce = screen.getByRole("button", { name: "Adicionar uma unidade de Barbecue" });
     await userEvent.click(moreSauce);
     await userEvent.click(moreSauce);
@@ -126,6 +130,16 @@ describe("ProductDetailScreen: loja fechada (B3 da revisão da Da Vinci)", () =>
 });
 
 describe("ProductDetailScreen: foco e teclado (WEB-22, F2)", () => {
+  it("preserva a foto real quando disponível e recolhe a área de mídia quando ela falha", () => {
+    setup({ product: { ...product, imageUrl: "/prato.webp" } });
+    const image = screen.getByRole("img", { name: product.name });
+    expect(image).toHaveAttribute("src", "/prato.webp");
+    fireEvent.error(image);
+    expect(screen.queryByRole("img", { name: product.name })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: product.name })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Adicionar ·/ })).toBeEnabled();
+  });
+
   it("abre com o foco no título do produto, não no body", () => {
     setup();
     expect(screen.getByRole("heading", { level: 1, name: "Cheeseburguer" })).toHaveFocus();

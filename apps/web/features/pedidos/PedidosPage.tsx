@@ -7,6 +7,7 @@ import type { Order } from "@/core/domain/orders";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { Button, PageHeading, StateMessage } from "@/shared/design/components";
+import { Icon } from "@/shared/icons/Icon";
 import type { CardAction } from "./orderActions";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { OrderCard } from "./components/OrderCard";
@@ -40,8 +41,11 @@ export function PedidosPage() {
   const openedHere = useRef(false);
   const lastOpened = useRef<string | null>(null);
   const groups = groupOrders(p.orders);
+  const emptyStages = KANBAN_COLUMNS.filter((status) => groups.byStatus[status].length === 0).length;
+  const occupiedLanes = KANBAN_COLUMNS.length - emptyStages + (groups.others.length ? 1 : 0);
+  const [showEmptyStages, setShowEmptyStages] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget>(null);
-  // No celular o quadro vira abas por estado (spec 02 §3); no desktop todas as colunas aparecem.
+  // No celular o quadro usa abas por estado (spec 02 §3).
   const [tab, setTab] = useState<string>(KANBAN_COLUMNS[0]);
 
   // Pedido que o servidor já mudou/sumiu enquanto a folha estava aberta: a folha acompanha o pedido atual.
@@ -96,9 +100,11 @@ export function PedidosPage() {
     <main className={`pedidos${selectedId && desktop ? " pedidos--with-detail" : ""}`}>
       <div className="pedidos__content">
       <PageHeading title="Pedidos" actions={<>
-        <Link href={HISTORY_HREF} className="ds-button ds-button--secondary">Histórico</Link>
-        <Link href="/dashboard/pedidos/pix" className="ds-button ds-button--secondary">Pix pendentes</Link>
-      <Link href="/dashboard/pedidos/agendados" className="ds-button ds-button--secondary">Agendados</Link>
+        <nav aria-label="Consultas de pedidos" className="pedidos__views">
+          <Link className="ds-button ds-button--secondary" href={HISTORY_HREF}>Histórico</Link>
+          <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/pix">Pix pendentes</Link>
+          <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/agendados">Agendados</Link>
+        </nav>
         <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary">Novo pedido</Link>
       </>} />
       <SetupHints screen="pedidos" />
@@ -167,9 +173,21 @@ export function PedidosPage() {
       )}
 
       {p.loadState === "ready" && (
-      <div className="pedidos__board">
+      <>
+      <div className="pedidos__board-bar">
+        <h2>Fila de pedidos</h2>
+        {emptyStages > 0 && <button type="button" className="pedidos__empty-toggle" aria-controls="pedidos-quadro"
+          aria-expanded={showEmptyStages} onClick={() => setShowEmptyStages((shown) => !shown)}>
+          {showEmptyStages ? "Ocultar etapas vazias" : `Mostrar etapas vazias (${emptyStages})`}
+          <Icon name="chevronDown" size={15} />
+        </button>}
+      </div>
+      <div className="pedidos__board" id="pedidos-quadro" role="region" aria-label="Quadro de pedidos por etapa" tabIndex={0}
+        data-compact={!showEmptyStages || undefined} data-single-lane={!showEmptyStages && occupiedLanes === 1 || undefined}>
+        {!occupiedLanes && !showEmptyStages && <p className="pedidos__empty-board"><Icon name="orders" size={24} />Nenhum pedido no quadro.</p>}
         {KANBAN_COLUMNS.map((status) => (
-          <section key={status} className={`pedidos__column${tab === status ? " is-active" : ""}`} aria-label={statusLabel(status)}>
+          <section key={status} className={`pedidos__column${tab === status ? " is-active" : ""}`} aria-label={statusLabel(status)}
+            data-stage={status} data-occupied={groups.byStatus[status].length > 0 || undefined}>
             <h2>
               {statusLabel(status)} <span className="pedidos__count">{groups.byStatus[status].length}</span>
             </h2>
@@ -181,13 +199,14 @@ export function PedidosPage() {
         ))}
         {/* Coletor: pedido com status que esta tela ainda não conhece nunca some (contrato B3 §10). Sem ações. */}
         {groups.others.length > 0 && (
-          <section className="pedidos__column pedidos__column--others is-active" aria-label="Outros">
+          <section className="pedidos__column pedidos__column--others is-active" aria-label="Outros" data-occupied>
             <h2>Outros</h2>
             <p className="pedidos__column-hint">Pedidos com um status que esta tela ainda não conhece. Eles ficam aqui para você não perder nenhum.</p>
             <div className="pedidos__list">{groups.others.map((order) => card(order, true))}</div>
           </section>
         )}
       </div>
+      </>
       )}
 
       {p.undoOffer && <UndoToast text={p.undoOffer.text} onUndo={() => p.undo(p.undoOffer!.orderId)} onDismiss={p.dismissUndo} />}

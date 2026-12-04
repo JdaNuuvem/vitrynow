@@ -17,7 +17,7 @@ export function NewCategoryForm({ onCreate }: { onCreate: (name: string, icon: s
     // Erro na própria tela, anunciado ao leitor de tela (antes era alert() nativo).
     if (failure) return setError(failure);
     // FACIL: diz o próximo passo (antes a categoria aparecia sem nenhum aviso).
-    setCreated(`Categoria "${name.trim()}" criada. Agora toque em "+ Adicionar produto" dentro dela.`);
+    setCreated(`Categoria "${name.trim()}" criada. Agora toque em "+ novo produto" nela.`);
     setName("");
     setIcon("");
   }
@@ -26,13 +26,13 @@ export function NewCategoryForm({ onCreate }: { onCreate: (name: string, icon: s
     <div className="catalogo-new">
       <input
         className="catalogo-new__icon"
+        aria-label="Emoji da nova categoria"
         placeholder="Emoji"
-        aria-label="Emoji da nova categoria (opcional)"
         value={icon}
         onChange={(event) => setIcon(event.target.value)}
         maxLength={4}
       />
-      <input placeholder="Nova categoria (ex.: Lanches)" aria-label="Nome da nova categoria" maxLength={50} value={name} onChange={(event) => { setName(event.target.value); setError(null); }}
+      <input placeholder="Nome da categoria" aria-label="Nome da nova categoria" maxLength={50} value={name} onChange={(event) => { setName(event.target.value); setError(null); }}
         onKeyDown={(event) => { if (event.key === "Enter") void submit(); }} />
       <button type="button" className="catalogo__btn catalogo__btn--primary" onClick={submit}>
         Adicionar categoria

@@ -117,7 +117,7 @@ describe("StickyBar (barra de 56 px no celular)", () => {
   it("escondida: aria-hidden e o buscar fora do Tab", () => {
     const { container } = render(<StickyBar visible={false} identity={identity} onOpenSearch={vi.fn()} />);
     expect(container.querySelector("header")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("Pizzaria Boa Massa")).toBeInTheDocument();
+    expect(container.querySelector(".store-wordmark")).not.toBeInTheDocument();
     expect(container.querySelector("button")).toHaveAttribute("tabindex", "-1");
   });
 
@@ -130,8 +130,8 @@ describe("StickyBar (barra de 56 px no celular)", () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
   });
 
-  it("sem logo mostra o monograma", () => {
-    render(<StickyBar visible identity={identity} onOpenSearch={vi.fn()} />);
-    expect(screen.getByText("PB")).toBeInTheDocument();
+  it("sem logo mostra a mesma assinatura da loja", () => {
+    const { container } = render(<StickyBar visible identity={identity} onOpenSearch={vi.fn()} />);
+    expect(container.querySelector(".store-wordmark__lettering")).toHaveTextContent(identity.name);
   });
 });
