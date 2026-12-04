@@ -148,6 +148,7 @@ export const errorMessages = {
   PAYMENT_METHOD_REQUIRED: api("Escolha a forma de pagamento.", "loja"),
   PHONE_REQUIRED: ok("Informe seu telefone com DDD.", "loja"),
   PICKUP_DISABLED: ok("Esta loja não está aceitando retirada agora. Escolha entrega.", "loja"),
+  PIX_CONFIRM_INVALID: ok("Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado).", "painel"),
   PIX_UNAVAILABLE: ok("O Pix está indisponível agora. Escolha outra forma de pagamento.", "loja"),
   PLATFORM_ROLE_REQUIRED: ok("Só a equipe da plataforma pode fazer isso.", "painel"),
   PRODUCT_NOT_FOUND: ok("Este produto não existe mais. Atualize a página.", "loja", "painel"),

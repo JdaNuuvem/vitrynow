@@ -129,6 +129,12 @@ const orderRoutes: FastifyPluginAsync = async (app) => {
     return orderService.abandonRefund(actorOf(request), id, code, note);
   });
 
+  // Pix pela chave da loja: a equipe confere no banco e confirma (qualquer pessoa da equipe, como receber em dinheiro).
+  app.post("/api/orders/:id/pix-received", auth, async (request) => {
+    const { id } = request.params as { id: string };
+    return orderService.confirmPixReceived(actorOf(request), id);
+  });
+
   app.post("/api/orders/:id/undo", auth, async (request) => {
     const { id } = request.params as { id: string };
     return { order: await orderService.undo(actorOf(request), id) };

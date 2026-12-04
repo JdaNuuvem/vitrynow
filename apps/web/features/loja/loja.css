@@ -2083,3 +2083,5 @@
 .loja__schedule select { min-height: 44px; }
 .loja__schedule .loja__hint, .loja__schedule .loja__error-text { grid-column: 1 / -1; }
 .loja__captcha { min-height: 65px; margin-top: 8px; }
+/* Pix pela chave da loja (PixKeyPayBox): QR no centro, como o resto do recibo */
+.loja__pixkey .loja__qr { display: block; margin-inline: auto; }

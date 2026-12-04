@@ -205,6 +205,25 @@ export class OrderService {
     return { internalNote: text };
   }
 
+  // Pix pela CHAVE da loja (sem Mercado Pago): o dinheiro cai direto na conta do lojista e ninguém avisa o sistema. A equipe
+  // confere no app do banco e marca "Pix recebido": grava `paidAt` (vira dinheiro recebido no caixa e nos relatórios).
+  // Só vale para pedido PIX SEM cobrança do Mercado Pago (essa se confirma sozinha) e ainda não marcado; nunca desmarca.
+  async confirmPixReceived(actor: PanelActor, orderId: string) {
+    const paidAt = this.now();
+    const updated = await this.db.order.updateMany({
+      where: { id: orderId, storeId: actor.storeId, paymentMethod: "PIX", paidAt: null, status: { not: "CANCELADO" }, payment: { is: null } },
+      data: { paidAt },
+    });
+    if (updated.count !== 1) {
+      const exists = await this.db.order.findFirst({ where: { id: orderId, storeId: actor.storeId }, select: { id: true } });
+      if (!exists) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+      throw err(409, "PIX_CONFIRM_INVALID", "Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado).");
+    }
+    this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "order.pix_received", targetType: "Order", targetId: orderId, metadata: {} });
+    this.publish(actor.storeId, { type: "order.updated", orderId });
+    return { paidAt };
+  }
+
   async get(actor: PanelActor, orderId: string) {
     const order = await this.db.order.findFirst({
       where: { id: orderId, storeId: actor.storeId },
