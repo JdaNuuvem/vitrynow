@@ -13,6 +13,7 @@ import { useBrokenImage } from "../hooks/useBrokenImage";
 import { orderLabel, orderHash } from "@/shared/format/orderCode";
 import { whatsappHref } from "@/shared/format/phone";
 import { formatInStoreTimezone } from "@/shared/format/storeTime";
+import "../purchase-flow.css";
 
 // Conversa com a loja no WhatsApp, só com o código do pedido na mensagem (sem token nem dado do cliente). Sem número
 // cadastrado devolve null e a tela mostra só o texto.
@@ -24,7 +25,7 @@ const formatClockIn = (timeZone?: string) => (ms: number) => formatInStoreTimezo
 
 function Receipt({ summary }: { summary: OrderSummary }) {
   return (
-    <section className="loja__result-summary" aria-label="Resumo do pedido">
+    <section className="loja__result-summary menu-receipt" aria-label="Resumo do pedido">
       <h2 className="loja__summary-title">Resumo do pedido</h2>
       <ul>{summary.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
       {summary.discountCents != null && summary.discountCents > 0 && (
@@ -151,7 +152,7 @@ export function OrderResultScreen({
 
   if (cancelled) {
     return (
-      <main className="loja__result">
+      <main className="loja__result menu-result">
         <span className="loja__result-symbol"><Icon name="close" size={32} /></span>
         <h1 ref={headingRef} tabIndex={-1} className="loja__result-title">
           Pedido #{code} cancelado
@@ -165,7 +166,7 @@ export function OrderResultScreen({
 
   if (resume === "expired") {
     return (
-      <main className="loja__result">
+      <main className="loja__result menu-result">
         <span className="loja__result-symbol"><Icon name="orders" size={32} /></span>
         {storeName && <p className="loja__result-store">{storeName}</p>}
         <h1 ref={headingRef} tabIndex={-1} className="loja__result-title">
@@ -188,7 +189,7 @@ export function OrderResultScreen({
 
   if (pixData && paymentFailedMessage) {
     return (
-      <main className="loja__result">
+      <main className="loja__result menu-result">
         <span className="loja__result-symbol loja__result-symbol--error"><Icon name="close" size={32} /></span>
         <h1 ref={headingRef} tabIndex={-1} className="loja__result-title">
           Pedido #{code} não concluído
@@ -215,13 +216,15 @@ export function OrderResultScreen({
       <img src={`data:image/png;base64,${pixData.pixQrCodeBase64}`} alt={`QR Code do PIX do pedido ${orderHash(code)}`} className="loja__qr" />
     ) : null;
     return (
-      <main className="loja__result">
+      <main className="loja__result menu-result menu-result--pix">
+        <header className="menu-result__payment-heading">
         {storeName && <p className="loja__result-store">{storeName}</p>}
         <h1 ref={headingRef} tabIndex={-1} className="loja__result-title">
           {resumedValid ? `${orderLabel(code)} enviado` : `${orderLabel(code)}`}
         </h1>
         {totalCents !== null && <p className="loja__result-total">Total a pagar: {formatCents(totalCents)}</p>}
         {resumedValid && pixExpiresAt !== null && <p className="loja__result-hint">Vale até {formatClock(pixExpiresAt)}</p>}
+        </header>
 
         {watchingPix && (
           <div role="status">
@@ -234,7 +237,7 @@ export function OrderResultScreen({
         {pixData.pixQrCode && (
           <>
             <button type="button" onClick={copyPixCode} className="loja__cta">
-              Copiar código PIX
+              <Icon name="copy" size={18} /> Copiar código PIX
             </button>
             <p aria-live="polite" className="loja__result-hint">
               {copyNote}
@@ -290,20 +293,23 @@ export function OrderResultScreen({
   }
 
   return (
-    <main className="loja__result loja__result--receipt">
-      {coverUrl && !cover.failed ? (
-        <img
-          className="loja__receipt-hero" ref={cover.ref} onError={cover.onError}
-          alt="" src={coverUrl} width={390} height={390}
-          srcSet={ramenku ? "/campanhas/ramenku-pedido-390.webp 390w, /campanhas/ramenku-pedido-780.webp 780w" : undefined}
-          sizes={ramenku ? "(max-width: 520px) 100vw, 520px" : undefined}
-        />
-      ) : <span className={`loja__result-symbol${paymentConfirmed ? " loja__result-symbol--paid" : ""}`}>
-        <Icon name={paymentConfirmed ? "check" : "orders"} size={32} />
-      </span>}
-      <header className="loja__receipt-heading">
-        <h1 ref={headingRef} tabIndex={-1} className="loja__result-title">{title}</h1>
-        <p className="loja__result-code">Pedido #{code}</p>
+    <main className="loja__result loja__result--receipt menu-result">
+      <header className="loja__receipt-heading menu-result__receipt-head">
+        {coverUrl && !cover.failed ? (
+          <img
+            className="loja__receipt-hero" ref={cover.ref} onError={cover.onError}
+            alt="" src={coverUrl} width={390} height={390}
+            srcSet={ramenku ? "/campanhas/ramenku-pedido-390.webp 390w, /campanhas/ramenku-pedido-780.webp 780w" : undefined}
+            sizes={ramenku ? "(max-width: 480px) 27vw, 138px" : undefined}
+          />
+        ) : <span className={`loja__result-symbol${paymentConfirmed ? " loja__result-symbol--paid" : ""}`}>
+          <Icon name={paymentConfirmed ? "check" : "orders"} size={32} />
+        </span>}
+        <div>
+          {storeName && <p className="loja__result-store">{storeName}</p>}
+          <h1 ref={headingRef} tabIndex={-1} className="loja__result-title">{title}</h1>
+          <p className="loja__result-code">Pedido #{code}</p>
+        </div>
       </header>
 
       <div role="status">
@@ -326,10 +332,8 @@ export function OrderResultScreen({
       )}
 
       {pixKey && !cancelled && <PixKeyPayBox pix={pixKey} totalCents={totalCents} code={code} wide={wide} />}
-
-      {summary && <Receipt summary={summary} />}
-
       {readTracking && !trackingUnavailable && <OrderTrackingPanel read={readTracking} chatLink={chatLink} timeZone={timeZone} />}
+      {summary && <Receipt summary={summary} />}
       <button type="button" onClick={onBack} className="loja__cta">
         Voltar ao cardápio
       </button>
