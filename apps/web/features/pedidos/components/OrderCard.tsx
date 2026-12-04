@@ -35,6 +35,8 @@ export function paymentBadges(order: Order): { text: string; tone: "ok" | "warn"
   else if (order.payment?.status === "APROVADO") badges.push({ text: "PIX pago ✓", tone: "ok" });
   else if (order.payment?.status === "REEMBOLSADO") badges.push({ text: "Estornado", tone: "ok" });
   else if (order.payment?.status === "PENDENTE") badges.push({ text: "Pagamento pendente", tone: "warn" });
+  // Pix pela chave da loja (sem Mercado Pago): a equipe confere no banco e confirma no detalhe do pedido.
+  else if (order.paymentMethod === "PIX" && !order.payment && order.status !== "CANCELADO") badges.push(order.paidAt ? { text: "Pix recebido ✓", tone: "ok" } : { text: "Pix a conferir", tone: "warn" });
   return badges.slice(0, 2);
 }
 

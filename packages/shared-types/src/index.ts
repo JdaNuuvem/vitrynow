@@ -580,7 +580,7 @@ export const updateStoreSettingsSchema = z.object({
   address: textField({ max: 300, multiline: true }).optional(), // API-49
   whatsapp: z
     .string()
-    .regex(/^[0-9]{10,15}$/, "use só números com DDI, ex. 5521999999999")
+    .regex(/^[0-9]{10,15}$/, "confira o WhatsApp: DDD e número, ex. (21) 99999-9999")
     .optional()
     .or(z.literal("")),
   instagramUrl: httpsUrl.optional().or(z.literal("")),
@@ -871,6 +871,12 @@ export * from "./errorMessages";
 export * from "./stock";
 export * from "./dish3d";
 export * from "./floor";
+export * from "./onboardingGuide"; // guia de uso do painel (trilhas, textos e telas)
+export * from "./setupChecks"; // "Por que não aparece?" e avisos de dependência
+export * from "./errorFixes"; // botão "onde resolver" para erros de pré-requisito
+export * from "./tutorials"; // passo a passo das telas complexas
+export * from "./staffLimits"; // o que o funcionário não pode fazer em cada tela
+export * from "./storeProfile"; // documento, endereço com CEP, chave PIX e o "copia e cola" do PIX
 // ── Reels (ADR-0021, REEL-1): vídeo vertical de até 30 s por produto ──
 export const REEL_STATUSES = ["PROCESSING", "READY", "FAILED", "PUBLISHED"] as const;
 export const reelStatusSchema = z.enum(REEL_STATUSES);

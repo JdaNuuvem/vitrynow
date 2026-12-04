@@ -11,6 +11,8 @@ import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
 import { Dish3dViewer, formatRealSize } from "@/shared/dish3d/Dish3dViewer";
 import "./pratos3d.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 // PRATO 3D (tela nova): o dono envia 1 a 4 fotos do prato, a geração roda em segundo plano (~2 a 5 min),
 // o modelo chega como RASCUNHO e só vai ao cardápio quando o dono publica.
@@ -98,6 +100,8 @@ export function Pratos3dPage() {
         description="Mande de 1 a 4 fotos do prato e receba um modelo 3D que o cliente gira no cardápio e vê na mesa pela câmera do celular."
         actions={credits ? <span className="pratos3d__credits">Saldo: <strong>{credits.balance}</strong> créditos · cada prato: {credits.cost}</span> : null}
       />
+      <SetupHints screen="pratos3d" />
+      <HowTo id="pratos3d" />
 
       {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}
       {data && !data.available ? (
@@ -113,7 +117,8 @@ export function Pratos3dPage() {
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome ou categoria" />
         </label>
         {!data ? (
-          <StateMessage busy title="Carregando pratos…" />
+          // Sem lista por erro (ex.: fora do plano): o motivo já está acima; nada de "carregando" eterno.
+          error ? null : <StateMessage busy title="Carregando pratos…" />
         ) : products.length === 0 ? (
           <StateMessage title="Nenhum prato encontrado">
             Cadastre produtos em <Link href="/dashboard/catalogo">Produtos</Link>.

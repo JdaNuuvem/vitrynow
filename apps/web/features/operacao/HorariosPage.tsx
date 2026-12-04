@@ -6,7 +6,9 @@ import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { operationRequest } from "./storeOperations";
+import { normalizeTime, timezoneLabel } from "./timeInput";
 import "./operacao.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type Interval = { start: string; end: string };
 type StoreScheduleInput = { week: Interval[][]; exceptions: { date: string; closed: boolean; intervals?: Interval[] }[]; cutoffMinutes: number };
@@ -35,9 +37,9 @@ const EMPTY_SCHEDULE: StoreScheduleInput = { week: WEEKDAYS.map(() => []), excep
 function Intervals({ intervals, label, change }: { intervals: Interval[]; label: string; change: (values: Interval[]) => void }) {
   return <div className="operacao__stack">
     {intervals.map((interval, index) => <div className="operacao__row" key={index}>
-      <input aria-label={`Abertura de ${label} ${index + 1}`} required pattern="([01][0-9]|2[0-3]):[0-5][0-9]" placeholder="09:00" value={interval.start} onChange={event => change(intervals.map((value, i) => i === index ? { ...value, start: event.target.value } : value))} />
+      <input aria-label={`Abertura de ${label} ${index + 1}`} required pattern="([01][0-9]|2[0-3]):[0-5][0-9]" title="Escreva a hora, ex.: 09:00 ou 9h" placeholder="09:00" value={interval.start} onChange={event => change(intervals.map((value, i) => i === index ? { ...value, start: event.target.value } : value))} onBlur={event => change(intervals.map((value, i) => i === index ? { ...value, start: normalizeTime(event.target.value) } : value))} />
       <span>até</span>
-      <input aria-label={`Fechamento de ${label} ${index + 1}`} required pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" placeholder="18:00" value={interval.end} onChange={event => change(intervals.map((value, i) => i === index ? { ...value, end: event.target.value } : value))} />
+      <input aria-label={`Fechamento de ${label} ${index + 1}`} required pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00" title="Escreva a hora, ex.: 18:00 ou 18h" placeholder="18:00" value={interval.end} onChange={event => change(intervals.map((value, i) => i === index ? { ...value, end: event.target.value } : value))} onBlur={event => change(intervals.map((value, i) => i === index ? { ...value, end: normalizeTime(event.target.value) } : value))} />
       <button className="ds-button ds-button--quiet" type="button" aria-label={`Remover horário de ${label} ${index + 1}`} onClick={() => change(intervals.filter((_, i) => i !== index))}>Remover</button>
     </div>)}
     <div><button className="ds-button" type="button" disabled={intervals.length >= 6} onClick={() => change([...intervals, NEW_INTERVAL])}>Adicionar horário</button></div>
@@ -154,13 +156,14 @@ export function HorariosPage() {
     <PageHeading title="Horários e preparo" description="Defina quando o cardápio recebe pedidos e o tempo estimado de preparo.">
       <Link className="ds-button ds-button--quiet" href="/dashboard/conta">Voltar a Minha loja</Link>
     </PageHeading>
+    <SetupHints screen="horarios" />
     {error && <p className="operacao__message" role="alert">{error}</p>}
     {notice && <p className="operacao__message" role="status">{notice}</p>}
     {!hours ? error ? <Button onClick={() => void load()}>Tentar novamente</Button> : <StateMessage title="Carregando horários" busy /> : <div className="operacao__grid">
       {role === "OWNER" && <form className="operacao__card" onSubmit={(event: FormEvent) => { event.preventDefault(); void save("hours", { schedule: scheduled ? schedule : null }, "Horários salvos."); }}>
         <h2>Horário semanal</h2>
         <fieldset className="horarios__fields" disabled={busy}>
-        <label className="operacao__check"><input type="checkbox" checked={scheduled} onChange={event => setScheduled(event.target.checked)} /> Usar horários automáticos</label>
+        <label className="operacao__check"><input type="checkbox" checked={scheduled} onChange={event => setScheduled(event.target.checked)} /> Abrir e fechar o cardápio sozinho nos horários abaixo</label>
         <details className="operacao__group">
           <summary>Preencher a partir de um texto</summary>
           <label>Escreva os horários como você divulga (vazio = usa o texto antigo da loja)
@@ -173,15 +176,17 @@ export function HorariosPage() {
           </div>}
         </details>
         {scheduled && <>
-          <small>Fuso da loja {hours.timezone}. Dia sem intervalo fica fechado.</small>
+          <small>Horas no {timezoneLabel(hours.timezone)}. Dia sem horário fica fechado. Pode escrever a hora como fala, ex.: 9h, 18h30.</small>
           {WEEKDAYS.map((day, index) => <fieldset className="operacao__group" key={day}>
             <legend>{day}</legend>
             <Intervals label={day} intervals={schedule.week[index]} change={intervals => setSchedule(current => ({ ...current, week: current.week.map((value, i) => i === index ? intervals : value) }))} />
+            {/* FACIL: a maioria abre igual todo dia; preencher 7 vezes cansa e gera erro. */}
+            {schedule.week[index].length > 0 && <div><button className="ds-button ds-button--quiet" type="button" onClick={() => setSchedule(current => ({ ...current, week: current.week.map(() => current.week[index].map((interval) => ({ ...interval }))) }))}>Copiar {day.toLowerCase()} para todos os dias</button></div>}
           </fieldset>)}
           <label>Parar de receber antes de fechar (minutos)<input type="number" min={0} max={240} required value={schedule.cutoffMinutes} onChange={event => setSchedule(current => ({ ...current, cutoffMinutes: Number(event.target.value) }))} /></label>
           <h2>Datas especiais</h2>
           {schedule.exceptions.map((exception, index) => <fieldset key={index} className="operacao__group">
-            <legend>Exceção {index + 1}</legend>
+            <legend>Data especial {index + 1}</legend>
             <div className="operacao__row">
               <input aria-label={`Data da exceção ${index + 1}`} type="date" required value={exception.date} onChange={event => editException(index, { date: event.target.value })} />
               <label className="operacao__check"><input type="checkbox" checked={exception.closed} onChange={event => editException(index, { closed: event.target.checked })} /> Fechado</label>

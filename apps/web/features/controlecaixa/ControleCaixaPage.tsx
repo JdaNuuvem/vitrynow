@@ -16,6 +16,8 @@ import { OpenCashCard } from "./components/OpenCashCard";
 import { SessionSummaryCard } from "./components/SessionSummaryCard";
 import { StaleWarning } from "./components/StaleWarning";
 import "./controlecaixa.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 export function ControleCaixaPage() {
   const { state, error, reload, open, close, addMovement, previewClose, lastClosing, dismissClosing, dismissRuleNotice } = useCashier();
@@ -32,6 +34,8 @@ export function ControleCaixaPage() {
     <main className="controlecaixa">
       <PageHeading title="Caixa" description={state && <StatusBadge tone={state.session ? "success" : "neutral"}>{state.session ? "Caixa aberto" : "Caixa fechado"}</StatusBadge>}
         actions={<Link href="/dashboard/relatorios" className="ds-button ds-button--secondary">Ver relatórios</Link>} />
+      <SetupHints screen="caixa" />
+      <HowTo id="caixa" />
       <Tabs label="Caixa" selected={tab} onSelect={setTab} items={[{ id: "operacao", label: "Operação" }, { id: "historico", label: "Histórico" }]}>
         {tab === "historico" ? <CashHistory /> : (
           <div className="controlecaixa__stack">

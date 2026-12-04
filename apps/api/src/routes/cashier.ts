@@ -289,7 +289,8 @@ const cashierRoutes: FastifyPluginAsync = async (app) => {
             const store = await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: { cashStaffWithdrawalLimitCents: true } });
             const used = await tx.cashMovement.aggregate({ where: { cashSessionId: open.id, type: "SANGRIA", createdByRole: panelRoleSchema.enum.STAFF }, _sum: { amountCents: true } });
             if ((used._sum.amountCents ?? 0) + amountCents > store.cashStaffWithdrawalLimitCents) {
-              throw new CodedError(403, "CASH_WITHDRAWAL_NEEDS_OWNER", "Peça ao dono para autorizar essa sangria.");
+              // Diz o que houve e quem resolve, SEM mostrar o valor do limite (o STAFF não vê o limite da loja; ver /api/cashier/current).
+              throw new CodedError(403, "CASH_WITHDRAWAL_NEEDS_OWNER", "Esse valor passa do que o dono liberou para a equipe tirar da gaveta neste caixa. Peça ao dono: ele faz a retirada ou aumenta o limite na tela do Caixa.");
             }
           }
           const session = await tx.cashSession.findUniqueOrThrow({ where: { id: open.id }, include: { movements: true } });

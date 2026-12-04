@@ -32,6 +32,16 @@ type Pending = { kind: "product"; product: Product } | { kind: "category" } | nu
 export function CategorySection({ category, visibleProducts = category.products, onUpdateIcon, onDeleteCategory, onDeleteProduct, onSaveProduct, onAvailability, canDelete = true, actions, categories, onProductGroups, onMoveProduct, ordering = false }: CategorySectionProps) {
   const [editing, setEditing] = useState<Product | null>(null);
   const [adding, setAdding] = useState(false);
+  // FACIL: depois de salvar, o dono vê que deu certo e se o produto aparece no cardápio.
+  const [saved, setSaved] = useState<string | null>(null);
+  const saveAndTell = async (input: ProductInput, productId?: string) => {
+    const failure = await onSaveProduct(input, productId);
+    if (!failure) {
+      setSaved(input.active === false ? `"${input.name}" salvo. Ele está escondido do cardápio.` : `"${input.name}" salvo. Já aparece no cardápio.`);
+      window.setTimeout(() => setSaved(null), 6000);
+    }
+    return failure;
+  };
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,12 +128,14 @@ export function CategorySection({ category, visibleProducts = category.products,
               busy={ordering} onMove={(direction) => onMoveProduct(product.id, direction)} />}
           />
         ))}
+        {visibleProducts.length === 0 && <p className="catalogo-category__empty">Ainda não tem produto nesta categoria.</p>}
+        {saved && <p className="catalogo__notice" role="status">{saved}</p>}
       </div>
 
       {editing && (
-        <ProductForm categoryId={category.id} categories={categories} initial={editing} onSave={onSaveProduct} onClose={() => setEditing(null)} />
+        <ProductForm categoryId={category.id} categories={categories} initial={editing} onSave={saveAndTell} onClose={() => setEditing(null)} />
       )}
-      {adding && <ProductForm categoryId={category.id} onSave={onSaveProduct} onClose={() => setAdding(false)} />}
+      {adding && <ProductForm categoryId={category.id} onSave={saveAndTell} onClose={() => setAdding(false)} />}
 
       {copy && (
         <ConfirmDialog

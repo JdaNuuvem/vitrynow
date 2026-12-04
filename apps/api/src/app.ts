@@ -30,6 +30,7 @@ import cashierRoutes from "./routes/cashier";
 import couponRoutes from "./modules/coupons/coupons.module";
 import paymentRoutes from "./modules/payments/payments.module";
 import storeRoutes from "./routes/store";
+import storeProfileRoutes from "./routes/storeProfile";
 import menuCampaignRoutes from "./routes/menuCampaign";
 import delivererRoutes from "./modules/deliverers/deliverers.module";
 import reportRoutes from "./routes/reports";
@@ -44,6 +45,7 @@ import platformRoutes from "./routes/platform";
 import mfaRoutes from "./routes/mfa";
 import deliveryZoneRoutes from "./routes/deliveryZones";
 import onboardingRoutes from "./routes/onboarding";
+import setupCheckRoutes from "./routes/setupCheck";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.module";
 import storeDomainRoutes from "./modules/storeDomains/storeDomains.module";
 import { clientKey } from "./lib/clientKey";
@@ -186,6 +188,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(couponRoutes);
   app.register(paymentRoutes);
   app.register(storeRoutes);
+  app.register(storeProfileRoutes);
   app.register(menuCampaignRoutes);
   app.register(delivererRoutes);
   app.register(reportRoutes);
@@ -201,6 +204,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(mfaRoutes);
   app.register(deliveryZoneRoutes);
   app.register(onboardingRoutes);
+  app.register(setupCheckRoutes);
   app.register(whatsappRoutes);
   app.register(storeDomainRoutes);
 

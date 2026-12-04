@@ -70,7 +70,7 @@ describe("PIX por loja — conexão, estado e desconexão (HTTP)", () => {
       pixAvailable: false,
       pending: { pixPending: 0, refundPending: 0 },
     });
-    expect((await menuStore()).payment).toEqual({ pixAvailable: false });
+    expect((await menuStore()).payment).toEqual({ pixAvailable: false, pixMode: null });
     const refused = await pixOrder("PIX");
     expect(refused.statusCode).toBe(409);
     expect(json(refused)).toMatchObject({ code: "PIX_UNAVAILABLE" });
@@ -104,7 +104,7 @@ describe("PIX por loja — conexão, estado e desconexão (HTTP)", () => {
     expect(view.pixAvailable).toBe(true);
     expect(view.mercadopago).toMatchObject({ status: "CONNECTED", sellerMasked: maskSeller("vendedor-1") });
     expect(JSON.stringify(view)).not.toMatch(/fake-|access_token|refresh_token|accessToken|refreshToken|vendedor-1/);
-    expect((await menuStore()).payment).toEqual({ pixAvailable: true });
+    expect((await menuStore()).payment).toEqual({ pixAvailable: true, pixMode: "GATEWAY" });
     expect(json(await pixOrder("PIX")).code).not.toBe("PIX_UNAVAILABLE"); // passou do portão; a rota do pedido decide o resto
   });
 
@@ -206,7 +206,7 @@ describe("PIX por loja — conexão, estado e desconexão (HTTP)", () => {
     expect((await post("/api/store/payments/mercadopago/disconnect")).statusCode).toBe(200);
     const account = await prisma.paymentAccount.findFirstOrThrow();
     expect(account).toMatchObject({ status: "DISCONNECTED", accessTokenEnc: null, refreshTokenEnc: null });
-    expect((await menuStore()).payment).toEqual({ pixAvailable: false });
+    expect((await menuStore()).payment).toEqual({ pixAvailable: false, pixMode: null });
     expect(json(await get("/api/store/payments")).mercadopago.status).toBe("NOT_CONNECTED");
 
     let rows: Array<{ action: string; metadata: unknown }> = [];
@@ -238,7 +238,7 @@ describe("PIX por loja — conexão, estado e desconexão (HTTP)", () => {
       const response = await post("/api/store/payments/mercadopago/connect");
       expect(response.statusCode).toBe(409);
       expect(json(response).code).toBe("PAYMENTS_DISABLED");
-      expect((await menuStore()).payment).toEqual({ pixAvailable: false });
+      expect((await menuStore()).payment).toEqual({ pixAvailable: false, pixMode: null });
     } finally {
       if (saved === undefined) delete process.env.MP_OAUTH_MODE;
       else process.env.MP_OAUTH_MODE = saved;

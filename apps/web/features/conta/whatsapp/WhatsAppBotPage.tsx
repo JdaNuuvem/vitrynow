@@ -1,5 +1,6 @@
 "use client";
 
+import { announceErrorFix } from "@/features/onboarding/ErrorFixToast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/
 import { phoneDigits } from "@/shared/format/phone";
 import { Icon } from "@/shared/icons/Icon";
 import "./whatsapp-bot.css";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 // API-41: painel do Robô de WhatsApp do lojista (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3k).
 // Mostra o status, os dados para parear a instância Evolution e um teste de envio. Fala com /api/store/whatsapp/bot*.
@@ -34,7 +36,12 @@ async function api<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
   } catch {
     payload = null;
   }
-  if (!response.ok) return { ok: false, status: response.status, error: typeof payload?.error === "string" ? payload.error : "Não foi possível falar com o servidor. Tente de novo.", code: typeof payload?.code === "string" ? payload.code : undefined };
+  if (!response.ok) {
+    const error = typeof payload?.error === "string" ? payload.error : "Não foi possível falar com o servidor. Tente de novo.";
+    const code = typeof payload?.code === "string" ? payload.code : undefined;
+    announceErrorFix(code, error); // "Como resolver" (ex.: plano vencido), igual ao resto do painel
+    return { ok: false, status: response.status, error, code };
+  }
   return { ok: true, status: response.status, data: payload as T };
 }
 
@@ -207,6 +214,7 @@ export function WhatsAppBotPage() {
           </Link>
         )}
       />
+      <HowTo id="whatsapp" />
 
       {!payload || !badge ? <StateMessage title="Carregando o robô de WhatsApp" busy /> : (
         <>
@@ -221,7 +229,7 @@ export function WhatsAppBotPage() {
                 <strong className={payload.feature.available ? "is-ok" : "is-no"}>{payload.feature.available ? "Sim" : "Não"}</strong>
               </li>
               <li>
-                <span>Servidor configurado (Evolution API)</span>
+                <span>Robô ligado na plataforma</span>
                 <strong className={payload.serverConfigured ? "is-ok" : "is-no"}>{payload.serverConfigured ? "Sim" : "Não"}</strong>
               </li>
               <li>
@@ -229,7 +237,7 @@ export function WhatsAppBotPage() {
                 <strong className={payload.connection.number ? "is-ok" : "is-no"}>{payload.connection.number ?? "não definido"}</strong>
               </li>
               <li>
-                <span>Instância conectada</span>
+                <span>WhatsApp conectado ao robô</span>
                 <strong>{payload.connection.state === "open" ? "Sim" : payload.connection.state === "close" ? "Não" : "aguardando"}</strong>
               </li>
             </ul>
@@ -243,11 +251,11 @@ export function WhatsAppBotPage() {
             <>
               {!payload.connection.number && (
                 <StateMessage tone="info" title="Defina o WhatsApp da loja primeiro">
-                  Cadastre o número do WhatsApp em <Link href="/dashboard/conta">Minha loja</Link> antes de parear o robô.
+                  Cadastre o número do WhatsApp em <Link href="/dashboard/conta">Minha loja</Link> antes de conectar o robô.
                 </StateMessage>
               )}
 
-              <Panel title="Parear a instância de WhatsApp" className="whatsappbot__pairing">
+              <Panel title="Conectar o WhatsApp da loja" className="whatsappbot__pairing">
                 {!payload.serverConfigured ? (
                   <p className="whatsappbot__lead">O robô ainda não foi configurado no servidor. Assim que estiver ativo, o botão de conexão aparece aqui — fale com o suporte se não aparecer.</p>
                 ) : payload.connection.state === "open" ? (
@@ -278,7 +286,7 @@ export function WhatsAppBotPage() {
                       </Button>
                     </div>
                     <details className="whatsappbot__manual">
-                      <summary>Preferir configurar manualmente na Evolution API?</summary>
+                      <summary>Configuração técnica (só para quem cuida do servidor)</summary>
                       <div className="whatsappbot__row">
                         <span className="whatsappbot__label">Nome da instância</span>
                         <code className="whatsappbot__value">{payload.instanceName}</code>
@@ -318,7 +326,7 @@ export function WhatsAppBotPage() {
               <Panel title="Testar envio" className="whatsappbot__test">
                 {canEdit && payload.serverConfigured ? (
                   <form className="whatsappbot__form" onSubmit={(event) => { event.preventDefault(); void sendTest(); }}>
-                    <Field id="wtest-to" label="Número de destino" hint="Com DDI e DDD, só dígitos, ex. 5521999999999." error={testError ?? undefined}>
+                    <Field id="wtest-to" label="Número de destino" hint="Comece com 55, depois o DDD e o número, só números. Ex.: 5521999999999." error={testError ?? undefined}>
                       <input id="wtest-to" type="tel" inputMode="tel" maxLength={15} autoComplete="off" placeholder="5521999999999" value={testTo} aria-invalid={testError ? true : undefined} onChange={(event) => { setTestTo(event.target.value); setTestError(null); setTestMessage(null); }} />
                     </Field>
                     <Button type="submit" variant="primary" icon="whatsapp" busy={busyTest}>Enviar mensagem de teste</Button>

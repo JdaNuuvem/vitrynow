@@ -223,6 +223,8 @@ describe("API-27 — caixa: regras do servidor", () => {
     const sangria = (cookie: string, amountCents: number) => move(cookie, { type: "SANGRIA", amountCents, reason: "DESPESA_LOJA" });
     const antes = await sangria(staff, 100);
     expect([antes.statusCode, json(antes).code]).toEqual([403, "CASH_WITHDRAWAL_NEEDS_OWNER"]);
+    expect(json(antes).error).toContain("Peça ao dono"); // diz quem resolve, sem revelar o valor do limite
+    expect(json(antes).error).not.toMatch(/R\$/);
     expect(await movementsCount(ctx.storeId)).toBe(0);
     expect((await move(staff, { type: "SUPRIMENTO", amountCents: 1000, reason: "TROCO" })).statusCode).toBe(201); // suprimento do STAFF sempre vale
     // o STAFF não muda o limite

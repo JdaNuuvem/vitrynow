@@ -1,7 +1,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { ONBOARDING_STEPS, isReservedSlug, onboardingStepStatusSchema, verifyEmailSchema, type OnboardingStepId } from "@meucardapio/shared-types";
+import { ONBOARDING_GUIDE, ONBOARDING_GUIDE_STEP_IDS, ONBOARDING_STEPS, isReservedSlug, onboardingStepStatusSchema, verifyEmailSchema, type OnboardingStepId } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
+import { getEntitlements } from "../lib/subscription";
 import { consumeVerificationToken, sendVerificationEmail } from "../lib/emailVerification";
 import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
 
@@ -9,6 +10,9 @@ const SLUG_PATTERN = /^[a-z0-9-]{1,80}$/;
 // Passos que o sistema enxerga sozinho nos dados da loja; os outros o dono marca (feito/pulado).
 const AUTOMATIC: ReadonlySet<OnboardingStepId> = new Set(["STORE_DATA", "HOURS", "FIRST_PRODUCT", "PRINTER"]);
 const ESSENTIAL: readonly OnboardingStepId[] = ["STORE_DATA", "HOURS", "FIRST_PRODUCT"]; // RN-ONB-05
+// Passos do GUIA (fora do checklist de 8) que o sistema também enxerga sozinho nos dados.
+const GUIDE_AUTOMATIC: ReadonlySet<string> = new Set(["INGREDIENTS", "RECIPES", "OPTIONS", "CASH", "DELIVERERS", "TABLES", "COUPON", "REELS", "DISH_3D", "TEAM"]);
+const isAutomatic = (id: string) => AUTOMATIC.has(id as OnboardingStepId) || GUIDE_AUTOMATIC.has(id);
 
 // Cadastro, verificação de e-mail e checklist guiado (ONB). O envio de e-mail usa o provedor FALSO (lib/emailSender).
 const onboardingRoutes: FastifyPluginAsync = async (app) => {
@@ -76,6 +80,55 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
     if (orderFirst) events.push({ kind: "FIRST_REAL_ORDER", occurredAt: orderFirst.createdAt });
     if (events.length > 0) await prisma.activationEvent.createMany({ data: events.map((e) => ({ storeId, ...e })), skipDuplicates: true });
 
+    // Guia em trilhas (ONB-GUIA): mesmo estado do checklist + passos extras detectados nos dados; recurso fora do plano vem indisponível.
+    const [ingredients, products, productsWithoutRecipe, optionGroups, cash, deliverers, tables, coupons, reels, dish3d, users, entitlements] = await Promise.all([
+      prisma.ingredient.count({ where: { storeId } }),
+      prisma.product.count({ where: { storeId } }),
+      prisma.product.count({ where: { storeId, active: true, recipeItems: { none: {} } } }),
+      prisma.optionGroup.count({ where: { storeId } }),
+      prisma.cashSession.count({ where: { storeId } }),
+      prisma.deliverer.count({ where: { storeId } }),
+      prisma.table.count({ where: { storeId } }),
+      prisma.coupon.count({ where: { storeId } }),
+      prisma.reel.count({ where: { storeId } }),
+      prisma.dish3dJob.count({ where: { storeId } }),
+      prisma.user.count({ where: { storeId } }),
+      getEntitlements(storeId),
+    ]);
+    const guideAuto: Record<string, boolean> = {
+      ...autoDone,
+      INGREDIENTS: ingredients > 0,
+      RECIPES: ingredients > 0 && products > 0 && productsWithoutRecipe === 0,
+      OPTIONS: optionGroups > 0,
+      CASH: cash > 0,
+      DELIVERERS: deliverers > 0,
+      TABLES: tables > 0,
+      COUPON: coupons > 0,
+      REELS: reels > 0,
+      DISH_3D: dish3d > 0,
+      TEAM: users > 1,
+    };
+    const statusOf = (id: string) => (isAutomatic(id) && guideAuto[id] ? "DONE" : (markOf.get(id) ?? "PENDING"));
+    const features = new Set<string>(entitlements.features);
+    const guide = ONBOARDING_GUIDE.map((track) => {
+      const trackSteps = track.steps.map((step) => ({
+        id: step.id,
+        status: statusOf(step.id),
+        automatic: isAutomatic(step.id),
+        optional: Boolean(step.optional),
+        available: !step.feature || features.has(step.feature),
+      }));
+      const counted = trackSteps.filter((s) => s.available);
+      return { id: track.id, steps: trackSteps, progress: { done: counted.filter((s) => s.status === "DONE").length, total: counted.length } };
+    });
+    // Estoque é OPCIONAL: nada sugere cadastrar ingrediente antes do produto. Só quem já usa o estoque (tem ingrediente)
+    // fica sabendo dos produtos sem receita (para esses, o estoque não baixa).
+    const catalogOrder = {
+      ingredients,
+      products,
+      productsWithoutRecipe: ingredients > 0 ? productsWithoutRecipe : 0,
+    };
+
     const doneCount = steps.filter((s) => s.status === "DONE").length;
     const next = steps.find((s) => s.status === "PENDING") ?? steps.find((s) => s.status === "SKIPPED") ?? null;
     return {
@@ -84,6 +137,8 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
       progress: { done: doneCount, total: ONBOARDING_STEPS.length },
       next: next?.id ?? null,
       readyToShare: ESSENTIAL.every((id) => steps.find((s) => s.id === id)?.status === "DONE"),
+      guide,
+      catalogOrder,
     };
   });
 
@@ -91,11 +146,11 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
   app.post("/api/onboarding/steps/:step", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
     const { storeId, userId } = request.user;
     const { step } = request.params as { step: string };
-    if (!(ONBOARDING_STEPS as readonly string[]).includes(step)) return reply.code(404).send({ error: "passo não encontrado" });
+    if (!ONBOARDING_GUIDE_STEP_IDS.includes(step)) return reply.code(404).send({ error: "passo não encontrado" });
     const parsed = onboardingStepStatusSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { status } = parsed.data;
-    if (status === "DONE" && AUTOMATIC.has(step as OnboardingStepId)) {
+    if (status === "DONE" && isAutomatic(step)) {
       return reply.code(400).send({ error: "Este passo é concluído sozinho quando a loja tem os dados.", code: "STEP_AUTOMATIC" });
     }
     if (status === "PENDING") await prisma.onboardingStep.deleteMany({ where: { storeId, step } });
