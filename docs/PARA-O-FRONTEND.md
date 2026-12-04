@@ -208,6 +208,33 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
 
+## 3o. Cadastro da primeira entrada ("Começar", 03/12/2026): tela NOVA, mais 2 toques no existente, a pedido do dono
+- **Por quê:** o dono pediu um cadastro guiado na primeira vez que entra, para coletar endereço, CPF ou CNPJ, o Pix que a loja vai usar e a personalização (logo, banner, cor).
+- **Tela nova `/dashboard/comecar`** (`features/onboarding/comecar/`):
+  - abre em tela cheia, por cima do painel;
+  - tem 5 passos, e cada um tem "Fazer depois";
+  - o botão "Sair e terminar depois" fica no topo.
+- **Os passos:**
+  - **Sua loja:** nome, CPF ou CNPJ e WhatsApp. O documento é conferido na hora, inclusive o CNPJ com letras da Receita.
+  - **Endereço:** o dono digita o CEP e a rua, o bairro, a cidade e a UF se preenchem sozinhos (a busca é feita pela API); falta só o número. Se o CEP não for achado, dá para preencher à mão.
+  - **Como receber:** "Minha chave Pix" (tipo, chave, nome e cidade de quem recebe) ou "Mercado Pago", que leva para Pagamentos.
+  - **Aparência:** usa o `AppearanceEditor` que já existe, com a prévia.
+  - **Horários e entrega:** dias, abre e fecha (fechar depois da meia-noite funciona), entrega e retirada, taxa e pedido mínimo.
+  - **Tela final:** mostra o que falta, com "Fazer agora".
+- **Quando abre:**
+  - **Primeira vez:** abre sozinha na primeira entrada do DONO (`SetupWizardGate`). Funcionário não vê.
+  - **Depois de passar por ela:** o aviso "Faltam dados da loja para começar a vender" (`STORE_PROFILE_INCOMPLETE`, na faixa do topo) fica até o essencial estar feito: documento, endereço e Pix (chave ou Mercado Pago).
+  - **Lojas que já existiam:** a migração marca como "já viram", então a tela não abre sozinha para elas; só o aviso aparece.
+- **Toques no existente:**
+  - `features/shell/DashboardShell.tsx`: uma linha que monta o `<SetupWizardGate role={role} />`.
+  - `core/navigation/panelNavigation.ts`: item "Cadastro da loja" (só para o dono) em Minha loja.
+  - Também foi adicionado o texto da auditoria `store.profile_update` em `core/domain/auditLabels.ts`.
+- **API nova** (regras em `packages/shared-types/src/storeProfile.ts`):
+  - `GET` e `POST /api/store/profile` (documento, endereço, chave Pix; só o dono). O endereço salvo também atualiza o texto `Store.address` que o cardápio mostra.
+  - `POST /api/store/profile/wizard-seen`.
+  - `GET /api/cep/:cep`.
+  - O endereço editado como texto livre em Minha loja não atualiza os campos separados; o assistente é quem grava os dois.
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.

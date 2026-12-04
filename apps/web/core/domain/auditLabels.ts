@@ -101,6 +101,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "print.mode_reconcile": "modo de impressão ajustado (automático)",
   // Loja
   "store.settings_update": "alterou dados da loja",
+  "store.profile_update": "alterou documento, endereço ou Pix da loja",
   "store.hours_update": "alterou horários",
   "store.prep_times_update": "alterou tempo de preparo",
   "store.availability": "abriu ou pausou a loja",

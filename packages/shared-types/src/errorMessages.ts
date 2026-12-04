@@ -16,6 +16,9 @@ export const errorMessages = {
   ALREADY_SUSPENDED: ok("A loja já está suspensa.", "painel"),
   BASE_PRICE_ZERO: ok("Informe um preço base maior que zero.", "painel"),
   BUSY_DURATION_INVALID: ok("Escolha por quanto tempo a loja fica no modo ocupado.", "painel"),
+  CEP_INVALID: ok("O CEP tem 8 números.", "painel"),
+  CEP_NOT_FOUND: ok("Não achamos esse CEP. Confira os números ou preencha o endereço à mão.", "painel"),
+  CEP_UNAVAILABLE: ok("A busca de CEP não respondeu agora. Preencha o endereço à mão.", "painel"),
   CAPTCHA_REQUIRED: ok("Confirme que você não é um robô.", "loja", "painel"),
   // Fechamento da mesa (taxa, desconto, divisão) — API-24/42/43
   DISCOUNT_TOO_HIGH: ok("O desconto precisa ser menor que o total da conta.", "painel"),
