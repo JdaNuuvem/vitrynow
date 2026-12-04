@@ -9,7 +9,12 @@ import { zoneNameKey } from "./deliveryZones";
 // (GEOCODE_URL / OVERPASS_URL) sem mudar nada aqui.
 
 const GEOCODE_URL = () => process.env.GEOCODE_URL ?? "https://nominatim.openstreetmap.org";
-const OVERPASS_URL = () => process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter";
+/**
+ * Servidores da lista de bairros, em ordem (separados por vírgula). O principal vive lotado ("at capacity"): quando ele
+ * falha, a busca passa para o próximo da lista pública de espelhos do Overpass.
+ */
+const OVERPASS_URLS = () => (process.env.OVERPASS_URL ?? "https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter")
+  .split(",").map((url) => url.trim()).filter(Boolean);
 /** Identificação exigida pelo OpenStreetMap. Em produção, coloque um contato da empresa (site ou e-mail de suporte). */
 const USER_AGENT = () => process.env.GEO_USER_AGENT ?? "VitryNow/1.0 (cardapio digital)";
 /** Pausa entre consultas seguidas ao mesmo servidor (regra de uso: 1 por segundo). Testes usam 0. */
@@ -68,18 +73,20 @@ export async function findNearbyPlaces(origin: GeoPoint, radiusKm: number): Prom
   const meters = Math.round(radiusKm * 1000);
   const around = `around:${meters},${origin.lat},${origin.lng}`;
   const query = `[out:json][timeout:20];(nwr(${around})[place~"^(suburb|neighbourhood|quarter)$"][name];relation(${around})[boundary=administrative][admin_level=10][name];);out center;`;
-  const url = `${OVERPASS_URL()}?${new URLSearchParams({ data: query })}`;
+  const servers = OVERPASS_URLS();
+  // cada servidor uma vez; com um servidor só, ele tem duas chances
+  const attempts = servers.length > 1 ? servers : [servers[0], servers[0]];
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (attempt > 0) await pause();
+  for (const [index, server] of attempts.entries()) {
+    if (index > 0) await pause();
     try {
-      const { status, body } = await getJson(url, 25_000, { headers: headers(), maxBytes: 4 * 1024 * 1024 });
-      if (isUnavailable(status)) continue; // servidor público cheio: tenta mais uma vez
+      const { status, body } = await getJson(`${server}?${new URLSearchParams({ data: query })}`, 25_000, { headers: headers(), maxBytes: 4 * 1024 * 1024 });
+      if (isUnavailable(status)) continue; // servidor cheio: próximo
       const elements = (body as { elements?: OverpassElement[] } | null)?.elements;
-      if (!Array.isArray(elements)) continue;
+      if (!Array.isArray(elements)) continue; // espelho com defeito responde 200 com página de erro: próximo
       return { ok: true, places: toPlaces(elements, origin, radiusKm) };
     } catch {
-      // rede lenta ou servidor fora: tenta mais uma vez
+      // rede lenta ou servidor fora: próximo
     }
   }
   return { ok: false, reason: "UNAVAILABLE" };

@@ -278,7 +278,7 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `POST /api/delivery-zones/nearby` `{ bands }`: só busca, não grava bairro. Erros: `GEO_ADDRESS_MISSING` (409), `GEO_NOT_FOUND` (404), `GEO_UNAVAILABLE` (503);
   - `POST /api/delivery-zones/bulk` `{ zones: [{ name, feeCents }] }`: grava os marcados, pula repetidos, respeita o limite;
   - `wizard.steps.AREA`: feito quando há bairro cadastrado ou a loja não entrega.
-- **Produção:** coloque em `GEO_USER_AGENT` um contato da empresa (regra de uso do OpenStreetMap). `GEOCODE_URL` e `OVERPASS_URL` permitem usar um servidor próprio.
+- **Produção:** coloque em `GEO_USER_AGENT` um contato da empresa (regra de uso do OpenStreetMap). `GEOCODE_URL` e `OVERPASS_URL` permitem usar um servidor próprio; `OVERPASS_URL` aceita uma lista separada por vírgula, e se um servidor estiver lotado a busca passa para o próximo.
 
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
