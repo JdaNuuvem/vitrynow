@@ -6,24 +6,28 @@ import { useBrokenImage } from "../hooks/useBrokenImage";
 import { Icon } from "@/shared/icons/Icon";
 import { StoreWordmark } from "./StoreWordmark";
 
-export function CategorySectionHeading({ category }: { category: { name: string; icon: string | null } }) {
+export function CategorySectionHeading({ category, count }: { category: { name: string; icon: string | null }; count?: number }) {
   return (
-    <h2 className="loja__section-title">
-      {category.icon && <span aria-hidden="true">{category.icon}</span>}
-      {category.name}
-    </h2>
+    <header className="menu-section-heading">
+      <h2 className="loja__section-title">
+        {category.icon && <span aria-hidden="true">{category.icon}</span>}
+        {category.name}
+      </h2>
+      {count !== undefined && <span>{count} {count === 1 ? "item" : "itens"}</span>}
+    </header>
   );
 }
 
 type StickyIdentity = { name: string; logoUrl: string | null; initials: string };
 
-function CategoryThumbnail({ category }: { category: Category }) {
+export function CategoryThumbnail({ category, large = false }: { category: Category; large?: boolean }) {
   const src = category.products.find((product) => product.imageUrl)?.imageUrl;
   const image = useBrokenImage(src ?? null);
   if (src && !image.failed) {
-    return <img ref={image.ref} src={src} className="loja__chip-photo" loading="lazy" width={24} height={24} alt="" onError={image.onError} />;
+    return <img ref={image.ref} src={src} className="loja__chip-photo" loading="lazy" decoding="async" width={large ? 180 : 24} height={large ? 120 : 24} alt="" onError={image.onError} />;
   }
-  return category.icon ? <span className="loja__chip-icon" aria-hidden="true">{category.icon}</span> : null;
+  if (category.icon) return <span className="loja__chip-icon" aria-hidden="true">{category.icon}</span>;
+  return large ? <Icon name="products" size={32} /> : null;
 }
 
 // Barra de categorias (spec 12 §2.1). Fica fixa no topo ao rolar; o chip da categoria que está na tela fica

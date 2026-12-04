@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Menu, Product } from "@/core/domain/storefront";
 import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { formatCents } from "@/shared/format/money";
@@ -44,6 +44,7 @@ import { activeCategoryId as activeCategory, isCompactCategory, isStoreAccepting
 import { lojaThemeStyle } from "./theme";
 import "./loja.css";
 import "./cardapio.css";
+import "./vitrine.css";
 import "./motion.css";
 
 // useLayoutEffect avisa no servidor (SSR); lá o efeito não precisa rodar.
@@ -126,6 +127,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
   const [ribbonHeight, setRibbonHeight] = useState(0);
   const identityGone = useScrolledPast(identityMarker, ribbonHeight);
   const wide = useMediaQuery("(min-width: 801px)");
+  const wideShowcase = useMediaQuery("(min-width: 1024px)");
   const sectionIds = useMemo(() => (menu?.categories ?? []).filter((category) => category.products.length > 0).map((category) => "categoria-" + category.id), [menu]);
   // Faixa de leitura: abaixo das barras fixas (56 + 56 no celular; uma linha só de 64 em tela larga).
   // A tela do cardápio só existe quando nada (detalhe, busca, categorias, resultado do pedido) está por cima.
@@ -315,9 +317,22 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     }
 
     if (showCategories) {
-      return <CategoriesScreen categories={visibleCategories} onClose={() => setShowCategories(false)} onSelect={scrollToCategory} />;
+      return <CategoriesScreen categories={visibleCategories} onClose={() => {
+        setShowCategories(false);
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".loja__category-picker button")?.focus());
+      }} onSelect={(id) => scrollToCategory(id, true)} />;
     }
 
+    const hasExtras = tab === "itens" && Boolean(banner || reels.length);
+    const extrasAfterFirstCategory = hasExtras && hasProducts && (!wideShowcase || !showFeaturedHero);
+    const extras = hasExtras && (
+      <aside className="menu-extras" aria-label="Campanhas e vídeos da loja">
+        <MenuBanner banner={banner} categories={categories}
+          onSelectCategory={(id) => scrollToCategory(id, true)}
+          onOpenProduct={(product) => openProduct(product, banner?.id)} />
+        <ReelsStrip reels={reels} onOpen={setReelsAt} />
+      </aside>
+    );
     return (
       <main className="loja__page">
         {tab === "itens" && store.menuLayout === "REELS" && !forceList ? (
@@ -341,7 +356,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
               }}>Ver em Reels</button>
             )}
             <StickyBar visible={identityGone} identity={identity} onOpenSearch={openSearch} />
-            <div className={tab === "itens" && banner && store.coverImageUrl && !showFeaturedHero ? "loja__intro--campaign" : undefined}>
+            <div className={`menu-opening${hasExtras && showFeaturedHero ? " menu-opening--split" : ""}${tab === "pesquisa" ? " menu-opening--search" : ""}`}>
               <StoreHeader
                 store={store}
                 onRibbonHeightChange={setRibbonHeight}
@@ -368,17 +383,11 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
                   </div>
                 ) : undefined}
               />
-              <MenuBanner
-                banner={tab === "itens" ? banner : undefined}
-                categories={categories}
-                onSelectCategory={(id) => scrollToCategory(id, true)}
-                onOpenProduct={(product) => openProduct(product, banner?.id)}
-              />
-              {tab === "itens" ? <ReelsStrip reels={reels} onOpen={setReelsAt} /> : null}
+              {!extrasAfterFirstCategory && extras}
             </div>
             <div ref={setIdentityMarker} className="loja__marker" aria-hidden="true" />
             {/* Filha da página inteira (não da folha da identidade): é o que a deixa fixa até o fim da rolagem. */}
-            <CategoryChips
+            {tab === "itens" && <CategoryChips
               categories={visibleCategories}
               activeCategoryId={featuredProducts.length && !spyId && !pinnedId ? null : activeCategoryId}
               stuck={identityGone}
@@ -390,7 +399,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
                 requestAnimationFrame(() => document.getElementById("loja-destaques")?.scrollIntoView({ behavior: scrollBehavior() }));
               } : undefined}
               onOpenSearch={openSearch}
-            />
+            />}
 
             {/* Destino do link "Ir para o cardápio" (primeiro foco da página). */}
             <div className="loja__content" id="cardapio-conteudo" tabIndex={-1}>
@@ -411,27 +420,30 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
                       )}
                     </div>
                   )}
-                  {visibleCategories.map((category) => {
+                  {visibleCategories.map((category, index) => {
                     const compact = isCompactCategory(category);
                     return (
-                      <section key={category.id} id={"categoria-" + category.id} className="loja__section" tabIndex={-1}>
-                        <CategorySectionHeading category={category} />
-                        <div className={"loja__list" + (compact ? " loja__list--compact" : "")}>
-                          {category.products.map((product) => (
-                            <ProductListItem
-                              key={product.id}
-                              closed={closed}
-                              compact={compact}
-                              categoryIcon={category.icon}
-                              product={product}
-                              quantityInCart={cart.quantityByProduct[product.id] ?? 0}
-                              onOpen={openProduct}
-                              onQuickAdd={quickAdd}
-                              onRemoveOne={(item) => cart.removeOne(item.id)}
-                            />
-                          ))}
-                        </div>
-                      </section>
+                      <Fragment key={category.id}>
+                        <section id={"categoria-" + category.id} className="loja__section menu-section" tabIndex={-1}>
+                          <CategorySectionHeading category={category} count={category.products.length} />
+                          <div className={`loja__list menu-dishes${compact ? " loja__list--compact" : " menu-dishes--photographic"}`}>
+                            {category.products.map((product) => (
+                              <ProductListItem
+                                key={product.id}
+                                closed={closed}
+                                compact={compact && !product.imageUrl}
+                                categoryIcon={category.icon}
+                                product={product}
+                                quantityInCart={cart.quantityByProduct[product.id] ?? 0}
+                                onOpen={openProduct}
+                                onQuickAdd={quickAdd}
+                                onRemoveOne={(item) => cart.removeOne(item.id)}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                        {index === 0 && extrasAfterFirstCategory && extras}
+                      </Fragment>
                     );
                   })}
                 </>
