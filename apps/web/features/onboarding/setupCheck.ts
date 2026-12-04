@@ -22,7 +22,9 @@ const ORDER: Record<SetupSeverity, number> = { BLOCK: 0, WARN: 1, INFO: 2 };
 
 /** Avisos da tela, do mais grave para o mais leve. */
 export function issuesFor(result: SetupCheckResult, screen?: SetupScreen): SetupIssue[] {
-  return result.issues
+  // resposta fora do formato (API antiga, proxy, teste com resposta genérica): sem aviso, nunca erro na tela
+  const issues: SetupIssue[] = Array.isArray(result?.issues) ? result.issues : [];
+  return issues
     .filter((issue) => issue.id in SETUP_CHECKS && (!screen || (SETUP_CHECKS[issue.id].screens as readonly string[]).includes(screen)))
     .sort((a, b) => ORDER[SETUP_CHECKS[a.id].severity] - ORDER[SETUP_CHECKS[b.id].severity]);
 }
