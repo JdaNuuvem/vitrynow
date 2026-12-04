@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { groupRule } from "./groupRules";
 import { OptionGroupForm } from "./OptionGroupForm";
 import "../catalogo.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 export function OptionGroupsPage() {
   const { catalog } = usePanelServices();
@@ -77,6 +78,7 @@ export function OptionGroupsPage() {
         actions={<Button variant="primary" onClick={() => setEditing("new")}>Novo grupo</Button>}>
         <Link className="catalogo__link" href="/dashboard/catalogo">Voltar ao catálogo</Link>
       </PageHeading>
+      <SetupHints screen="opcoes" />
       {notice && <div className="catalogo__notice" role="status"><strong>{notice.title}</strong>
         {notice.warnings.length > 0 && <ul>{notice.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       </div>}

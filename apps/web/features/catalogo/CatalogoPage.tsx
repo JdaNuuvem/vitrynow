@@ -11,6 +11,7 @@ import { CategoryManagementDialog } from "./components/CategoryManagementDialog"
 import { CategorySection } from "./components/CategorySection";
 import { NewCategoryForm } from "./components/NewCategoryForm";
 import { CatalogOrderHint } from "@/features/onboarding/CatalogOrderHint";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 import { useCatalogo } from "./hooks/useCatalogo";
 import { ProductGroupsDialog } from "./groups/ProductGroupsDialog";
 import "./catalogo.css";
@@ -61,6 +62,7 @@ export function CatalogoPage() {
         </>} />
 
       <CatalogOrderHint />
+      <SetupHints screen="catalogo" />
 
       <div className="catalogo__tools">
         <label className="catalogo__search">

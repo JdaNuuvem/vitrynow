@@ -7,6 +7,7 @@ import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
 import { Icon } from "@/shared/icons/Icon";
 import "./domains.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 // Domínios e subdomínios da loja (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3l).
 // Fala direto com a API /api/store/domains (cookie de sessão do painel); não altera o serviço `useConta`.
@@ -157,6 +158,7 @@ export function DomainsPage() {
           Voltar a Minha loja
         </Link>
       )} />
+      <SetupHints screen="dominios" />
 
       {!payload ? <StateMessage title="Carregando domínios" busy /> : (
         <>

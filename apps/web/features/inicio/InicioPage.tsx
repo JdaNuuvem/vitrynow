@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 import { PlanStatusBanner } from "@/features/planos/PlanStatusBanner";
 import { useStore } from "@/features/shell/StoreProvider";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
@@ -62,6 +63,7 @@ export function InicioPage() {
     <main className="inicio">
       <PlanStatusBanner variant="desktop" plansHref="/dashboard/planos" />
       <PlanStatusBanner variant="mobile" plansHref="/dashboard/planos" />
+      <SetupHints screen="inicio" />
       <header className="inicio__heading">
         <div>
           <h1>Visão geral</h1>

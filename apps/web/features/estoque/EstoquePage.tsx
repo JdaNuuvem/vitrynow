@@ -17,6 +17,7 @@ import { RecipeEditor } from "./components/RecipeEditor";
 import { useEstoque } from "./hooks/useEstoque";
 import "./estoque.css";
 import { activeStoreTimezone, formatInStoreTimezone } from "@/shared/format/storeTime";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type Tab = "insumos" | "fichas" | "movimentos";
 const TABS = [{ id: "insumos", label: "Insumos" }, { id: "fichas", label: "Fichas técnicas" }, { id: "movimentos", label: "Movimentações" }] as const;
@@ -46,6 +47,7 @@ export function EstoquePage() {
         {data && ingredients.length > 0 && <Button onClick={() => setDishLoss(true)}>Perda de prato</Button>}
         {owner && tab === "insumos" && <Button variant="primary" icon="stock" onClick={() => setEditing("new")}>Novo insumo</Button>}
       </>} />
+    <SetupHints screen="estoque" />
     {error && <StateMessage title="Estoque indisponível" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
     {!data && !error && <StateMessage title="Carregando estoque" busy />}
     {data && ((data.alerts.expired ?? 0) > 0 || (data.alerts.expiringSoon ?? 0) > 0) && <StateMessage tone={(data.alerts.expired ?? 0) > 0 ? "danger" : "warning"} title="Validade">

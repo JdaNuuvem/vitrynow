@@ -11,6 +11,7 @@ import { PrintConfigurationPanel } from "./components/PrintConfigurationPanel";
 import { TokenRow, tokenName } from "./components/TokenRow";
 import { useImpressoras } from "./hooks/useImpressoras";
 import "./impressoras.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 export function ImpressorasPage() {
   const { tokens, forbidden, loading, loadError, reload, create, revoke } = useImpressoras();
@@ -42,6 +43,7 @@ export function ImpressorasPage() {
       <PageHeading title="Impressoras"
         description="Configure o print-client da loja, acompanhe alertas e gerencie as chaves dos dispositivos."
         actions={<Link className="ds-button ds-button--secondary" href="/dashboard/impressoras/fila">Abrir fila de impressão</Link>} />
+      <SetupHints screen="impressoras" />
       {forbidden && <StateMessage tone="danger" title="Essa ação é restrita ao dono da loja." />}
       {loading && !tokens && <StateMessage title="Consultando dispositivos…" busy />}
       {loadError && <StateMessage title="Falha ao consultar as chaves" tone="danger"

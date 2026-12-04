@@ -22,6 +22,7 @@ import { KANBAN_COLUMNS, groupOrders } from "./kanban";
 import "./pedidos.css";
 import "./pedidos-acoes.css";
 import "./pedidos-detalhe.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type CancelTarget = { order: Order; action: CardAction } | null;
 
@@ -106,6 +107,7 @@ export function PedidosPage() {
         </nav>
         <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary">Novo pedido</Link>
       </>} />
+      <SetupHints screen="pedidos" />
 
       {p.notice && (
         <div role="alert" className="pedidos__notice">
