@@ -130,3 +130,43 @@
   .mesas .operacao__summary label { flex-wrap: wrap; }
 }
 @media (pointer: coarse) { .mesas .mesas__filters button { min-height: 44px; } }
+
+/* Mesas: pedidos com itens e fechamento com divisão calculada (TableCloseForm), dentro do detalhe da mesa. Só tokens. */
+.mesas-conta__secao { margin: 6px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.mesas-pedidos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mesas-pedidos > li { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.mesas-pedidos__topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.mesas-pedidos__total { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.mesas-pedidos__itens { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 14px; color: var(--ink-soft); }
+.mesas-pedidos__itens li { display: flex; justify-content: space-between; gap: 8px; }
+.conta-fechar { display: grid; gap: 12px; }
+.conta-fechar__modos { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.conta-fechar__modos legend { font-weight: 700; font-size: 15px; padding: 0; margin-bottom: 8px; }
+.conta-fechar__opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.operacao .conta-fechar__opcao { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.operacao .conta-fechar__opcao[data-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-ten); }
+.conta-fechar__opcao input { accent-color: var(--color-primary); width: 18px; min-height: 18px; }
+.conta-fechar__pessoas-qtd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 650; }
+.conta-fechar__stepper { display: inline-flex; align-items: center; gap: 10px; }
+.conta-fechar__stepper .ds-button { min-width: 44px; font-size: 20px; }
+.conta-fechar__stepper strong { min-width: 2ch; text-align: center; font-size: 20px; }
+.conta-fechar__pessoas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.conta-fechar__pessoas > li { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.conta-fechar__pessoa { font-weight: 700; min-width: 72px; align-self: center; }
+.conta-fechar__valor { min-width: 110px; }
+.conta-fechar__valor input { width: 110px; }
+.conta-fechar__valor--auto { display: grid; align-self: center; }
+.conta-fechar__valor--auto strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.conta-fechar__valor--auto small { font-size: 12px; color: var(--ink-soft); }
+.conta-fechar__itens { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.conta-fechar__itens > li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.conta-fechar__itens > li[data-missing="true"] { border-color: var(--warn-line); }
+.conta-fechar__item-nome { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.conta-fechar__donos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.operacao .conta-fechar__dono { min-width: 40px; min-height: 40px; padding: 0; border-radius: 999px; font-weight: 700; }
+.operacao .conta-fechar__dono[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--on-primary); }
+.conta-fechar__ok { color: var(--ok); font-weight: 650; }
+.conta-fechar__receber { min-height: 52px; font-size: 16px; }
+@media (max-width: 800px) {
+  .conta-fechar__opcoes { grid-template-columns: minmax(0, 1fr); }
+}

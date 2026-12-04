@@ -308,3 +308,27 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - troco e gorjeta usam o `MoneyInput` (R$); o `decimalCents` saiu, entrou `digitsToCents`;
   - sem produtos, a tela mostra o link para cadastrar.
 
+## Mesas reorganizada + divisão da conta calculada (03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Por quê:** o dono achou a tela de Mesas "crua" e pediu algo mais organizado, com a divisão da conta calculada sozinha.
+- **O que mudou na tela (`features/operacao/MesasPage.tsx`):**
+  - **Resumo no topo:** mesas ocupadas, livres, total em aberto e pedidos para aceitar (com o link "Aceitar").
+  - **Mesas em blocos:** cada mesa é um bloco com a cor do status (vem de `status` em `GET /api/tables`): Livre, Ocupada, Pediu a conta, Chamou o garçom etc. O bloco mostra o valor em aberto, "aberta há…" e os pedidos para aceitar. Há filtro Todas / Ocupadas / Livres. Mesa juntada no salão (PR "juntar mesas", campo `joinedToId`) aparece como "Junta com 02". Sem esse campo, a tela funciona igual.
+  - **Conta da mesa:** os pedidos aparecem com os itens. O fechamento fica logo abaixo. "QR e ajustes da mesa" (QR, link, nome, desativar, trocar QR) foi para uma parte que abre e fecha.
+  - **Ordem:** no computador, lista e ajustes ficam à esquerda e a conta à direita. No celular a ordem é lista, conta e ajustes, e tocar na mesa rola até a conta.
+  - O aviso "Mesa X pediu a conta" ganhou o botão "Ver mesa". O resultado do recebimento ("Pagamento registrado… Troco de…") aparece junto da conta.
+- **Fechar a conta (`features/operacao/TableCloseForm.tsx`, novo):** a pergunta é "Como vão pagar?", com 4 opções.
+  - **Uma pessoa paga tudo:** igual ao de antes.
+  - **Dividir igual:** escolhe quantas pessoas (2 a 10) e a tela mostra o valor de cada uma. Por exemplo, R$ 141,57 dividido por 3 dá R$ 47,19 para cada.
+  - **Cada um paga um valor:** digita o valor de cada pessoa e a última paga "o resto". Valor demais trava o botão.
+  - **Pelo que cada um comeu:** toca no número da pessoa ao lado de cada item, ou em "Todos" para dividir o item. A taxa de serviço e o desconto entram na proporção do que cada um consumiu. Item sem dono trava o botão ("Falta marcar…").
+  - **Por pessoa:** cada pessoa escolhe a forma de pagamento e, se for dinheiro, o troco.
+- **Cálculo (`features/operacao/splitBill.ts`, novo, com teste):**
+  - `apportion` divide pelo método dos maiores restos e a soma fecha o total no centavo;
+  - também exporta `splitEqual`, `lastPaysRest` e `splitByItems`.
+  - O envio continua pelo `buildReceiveBody` de `tableClose.ts` (sem mudança). O servidor confere tudo como antes.
+  - Se só uma pessoa tiver valor, vai como pagamento único, sem precisar do plano PRO.
+- **Nada mudou na API.**
+- **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
+- **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
+
+
