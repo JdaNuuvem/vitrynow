@@ -9,7 +9,11 @@ const DIRS = ["app", "features", "shared", "core", "lib"];
 /** larguras de tela do app: celular estreito, celular, celular/desktop (troca do layout), tela larga */
 const BREAKPOINTS = { max: [340, 480, 800, 1099], min: [481, 801, 1100] } as const;
 /** exceções conhecidas: encaixe das abas do topo do painel no desktop (dependem do texto das abas, não do aparelho) */
-const BREAKPOINT_EXCEPTIONS: Record<string, number[]> = { "features/shell/shell.css": [950, 1080, 1120] };
+const BREAKPOINT_EXCEPTIONS: Record<string, number[]> = {
+  "features/shell/shell.css": [950, 1080, 1120],
+  // o "+" dos atalhos acompanha a troca do topo (claro, com barra lateral) que o shell.css faz em 1200px
+  "features/shell/components/topbar-shortcuts.css": [1200],
+};
 /** z-index numérico só para empilhar DENTRO de um componente; camadas da página usam var(--z-*) de tokens.css */
 const LOCAL_Z_MAX = 20;
 

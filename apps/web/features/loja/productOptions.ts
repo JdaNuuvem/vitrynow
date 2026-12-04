@@ -8,10 +8,16 @@ type PriceableProduct = {
   additionals: { id?: string; name: string; priceCents: number }[];
 };
 
-export function startingPrice(product: Pick<PriceableProduct, "priceCents" | "fromPriceCents">) {
-  return product.fromPriceCents == null
-    ? formatCents(product.priceCents)
-    : `A partir de ${formatCents(product.fromPriceCents)}`;
+type ProductPrice = Pick<PriceableProduct, "priceCents" | "fromPriceCents">;
+
+// O DTO público só informa promoCents durante a promoção. O catálogo interno também guarda promoções futuras.
+function basePrice(product: ProductPrice, activePromoCents?: number | null) {
+  return product.fromPriceCents ?? activePromoCents ?? product.priceCents;
+}
+
+export function startingPrice(product: ProductPrice, activePromoCents?: number | null) {
+  const price = formatCents(basePrice(product, activePromoCents));
+  return product.fromPriceCents == null ? price : `A partir de ${price}`;
 }
 
 export function selectedCount(group: PublicOptionGroup, selections: OptionSelection[]) {
@@ -63,8 +69,8 @@ export function optionChoicesValid(groups: PublicOptionGroup[], selections: Opti
   return quantities.size === 0;
 }
 
-export function unitPriceWithChoices(product: PriceableProduct, line: Pick<CartLine, "additionalIds" | "optionSelections">) {
-  let base = product.fromPriceCents ?? product.priceCents;
+export function unitPriceWithChoices(product: PriceableProduct, line: Pick<CartLine, "additionalIds" | "optionSelections">, activePromoCents?: number | null) {
+  let base = basePrice(product, activePromoCents);
   let extras = line.additionalIds.reduce((sum, id) => sum + (product.additionals.find((entry) => entry.id === id)?.priceCents ?? 0), 0);
   const selected = new Map((line.optionSelections ?? []).map(({ optionId, quantity }) => [optionId, quantity]));
   for (const group of product.optionGroups ?? []) {

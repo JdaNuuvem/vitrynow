@@ -6,7 +6,7 @@ export type ProductsById = Map<string, Product>;
 export function lineTotalCents(line: CartLine, productsById: ProductsById): number {
   const product = productsById.get(line.productId);
   if (!product) return 0;
-  return unitPriceWithChoices(product, line) * line.quantity;
+  return unitPriceWithChoices(product, line, product.promoCents) * line.quantity;
 }
 
 export function cartLineMustBeReviewed(line: CartLine, product?: Product) {
@@ -16,7 +16,7 @@ export function cartLineMustBeReviewed(line: CartLine, product?: Product) {
 export function quoteCart(cart: CartLine[], productsById: ProductsById) {
   return cart.map((line) => {
     const product = productsById.get(line.productId);
-    return product ? { ...line, expectedUnitPriceCents: unitPriceWithChoices(product, line) } : line;
+    return product ? { ...line, expectedUnitPriceCents: unitPriceWithChoices(product, line, product.promoCents) } : line;
   });
 }
 
@@ -35,8 +35,8 @@ export function quantityByProduct(cart: CartLine[]): Record<string, number> {
   }, {});
 }
 
-export function isBelowMinOrder(totalCents: number, minOrderCents: number | null): boolean {
-  return minOrderCents !== null && totalCents > 0 && totalCents < minOrderCents;
+export function isBelowMinOrder(subtotalCents: number, minOrderCents: number | null, hasItems: boolean): boolean {
+  return hasItems && minOrderCents !== null && subtotalCents < minOrderCents;
 }
 
 // Mesmas escolhas e observação somam uma linha até o limite aceito pela API.

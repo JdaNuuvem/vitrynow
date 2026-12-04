@@ -43,3 +43,8 @@
 }
 .shell-shortcuts :is(button):focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }
 @media (max-width: 800px) { .shell-shortcuts { display: none; } }
+/* tela larga (painel do sócio): o topo fica claro e as páginas vão para a barra lateral escura */
+@media (min-width: 1200px) {
+  .shell-shortcuts__add { border-color: var(--line-strong); color: var(--ink-soft); }
+  .shell-shortcuts__add:hover, .shell-shortcuts__add[aria-expanded="true"] { background: var(--surface-soft); color: var(--ink); }
+}

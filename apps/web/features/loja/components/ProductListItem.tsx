@@ -49,7 +49,7 @@ export function ProductListItem({ product, quantityInCart, closed = false, compa
         {product.description && <p className="loja__item-desc">{product.description}</p>}
         {hasOptions && !unavailable && (!photoCard || !product.description) && <p className="loja__item-options">Tem opções</p>}
       </div>
-      <p className="loja__item-price">{startingPrice(product)}</p>
+      <p className="loja__item-price">{startingPrice(product, product.promoCents)}</p>
       {unavailable && <span className="loja__sold-out-label">{product.unavailableByOptions ? "Indisponível" : "Esgotado"}</span>}
       {showAdd && (
         <div className="loja__item-add">
