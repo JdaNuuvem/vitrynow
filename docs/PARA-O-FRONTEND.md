@@ -237,6 +237,60 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
 
+## 3o. Cadastro da primeira entrada ("Começar", 03/12/2026): tela NOVA, mais 2 toques no existente, a pedido do dono
+- **Por quê:** o dono pediu um cadastro guiado na primeira vez que entra, para coletar endereço, CPF ou CNPJ, o Pix que a loja vai usar e a personalização (logo, banner, cor).
+- **Tela nova `/dashboard/comecar`** (`features/onboarding/comecar/`):
+  - abre em tela cheia, por cima do painel;
+  - tem 5 passos, e cada um tem "Fazer depois";
+  - o botão "Sair e terminar depois" fica no topo.
+- **Os passos:**
+  - **Sua loja:** nome, CPF ou CNPJ e WhatsApp. O documento é conferido na hora, inclusive o CNPJ com letras da Receita.
+  - **Endereço:** o dono digita o CEP e a rua, o bairro, a cidade e a UF se preenchem sozinhos (a busca é feita pela API); falta só o número. Se o CEP não for achado, dá para preencher à mão.
+  - **Como receber:** "Minha chave Pix" (tipo, chave, nome e cidade de quem recebe) ou "Mercado Pago", que leva para Pagamentos.
+  - **Aparência:** usa o `AppearanceEditor` que já existe, com a prévia.
+  - **Horários e entrega:** dias, abre e fecha (fechar depois da meia-noite funciona), entrega e retirada, taxa e pedido mínimo.
+  - **Tela final:** mostra o que falta, com "Fazer agora".
+- **Quando abre:**
+  - **Primeira vez:** abre sozinha na primeira entrada do DONO (`SetupWizardGate`). Funcionário não vê.
+  - **Depois de passar por ela:** o aviso "Faltam dados da loja para começar a vender" (`STORE_PROFILE_INCOMPLETE`, na faixa do topo) fica até o essencial estar feito: documento, endereço e Pix (chave ou Mercado Pago).
+  - **Lojas que já existiam:** a migração marca como "já viram", então a tela não abre sozinha para elas; só o aviso aparece.
+- **Toques no existente:**
+  - `features/shell/DashboardShell.tsx`: uma linha que monta o `<SetupWizardGate role={role} />`.
+  - `core/navigation/panelNavigation.ts`: item "Cadastro da loja" (só para o dono) em Minha loja.
+  - Também foi adicionado o texto da auditoria `store.profile_update` em `core/domain/auditLabels.ts`.
+- **API nova** (regras em `packages/shared-types/src/storeProfile.ts`):
+  - `GET` e `POST /api/store/profile` (documento, endereço, chave Pix; só o dono). O endereço salvo também atualiza o texto `Store.address` que o cardápio mostra.
+  - `POST /api/store/profile/wizard-seen`.
+  - `GET /api/cep/:cep`.
+  - O endereço editado como texto livre em Minha loja não atualiza os campos separados; o assistente é quem grava os dois.
+
+## 3p. Pix pela chave da loja no cardápio (03/12/2026): a pedido do dono, com 3 toques no existente
+- **Por quê:** no cadastro ("Começar"), o dono escolhe entre conectar o Mercado Pago (confirma sozinho) e cadastrar a chave Pix. Com a chave, o cliente paga pelo QR ou pelo "copia e cola" e a equipe confirma no pedido.
+- **Cliente (cardápio):**
+  - O checkout não mudou: o Pix aparece quando `store.payment.pixAvailable` é verdadeiro, e agora isso também vale com a chave.
+  - `store.payment.pixMode` diz qual é: `GATEWAY` (Mercado Pago) ou `KEY` (chave da loja).
+  - Depois do pedido com a chave, o recibo mostra o componente novo `PixKeyPayBox` (`features/loja/components/`):
+    - o valor e quem recebe;
+    - o botão "Copiar código Pix", com o código para copiar;
+    - o QR, desenhado no navegador;
+    - o aviso de que a loja confere o pagamento.
+  - Não há "aguardando pagamento" nem consulta automática: o pedido já foi para a loja e o acompanhamento segue normal.
+  - **Toques no existente:**
+    - `OrderResultScreen` ganhou a propriedade `pixKey`;
+    - `useOrderFlow` separa a resposta `payment.kind = "PIX_KEY"` em `placed.pixKey`, deixando o fluxo do Mercado Pago como estava;
+    - `LojaPage` repassa o valor;
+    - os tipos ficam em `core/domain/storefront.ts`.
+- **Painel (pedidos):**
+  - **No quadro:** o pedido Pix pela chave aparece na hora. O selo diz "Pix a conferir" e, depois da confirmação, "Pix recebido ✓" (`OrderCard.paymentBadges`).
+  - **No detalhe:** aparece o aviso "Confira o Pix no app do banco" com o botão **Pix recebido** (`detail/PixReceivedAction.tsx`, novo).
+  - **Texto do pagamento:** "Pix recebido (chave da loja)" (`detailFormat.paymentView`).
+- **API:**
+  - O pedido Pix pela chave sai com `paymentMethod = PIX`, sem cobrança no provedor e sem esperar pagamento. A resposta traz `payment: { kind: "PIX_KEY", pixQrCode }`, que é o BR Code com o valor e o código do pedido.
+  - `POST /api/orders/:id/pix-received` grava `paidAt`, que entra no caixa e nos relatórios.
+  - A lista e o detalhe do pedido agora mandam `paidAt`.
+  - Se o Mercado Pago estiver conectado, ele vence a chave.
+- **Ponto para decidir depois:** o tíquete da cozinha mostra "A COBRAR" para esse Pix até haver confirmação automática, pela mesma regra de hoje: só um pagamento APROVADO vira PAGO.
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
@@ -246,3 +300,118 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 ## Como conferir
 - `cd apps/web && pnpm exec tsc --noEmit -p tsconfig.json && NODE_OPTIONS=--no-experimental-webstorage pnpm exec vitest run`
 - Conhecido: `ResetPasswordPage › aceita a query legada` falha na máquina do backend (Node 26 vs. 24 do projeto); causa não confirmada.
+
+## Guia de uso em trilhas (ONB-GUIA, 03/12/2026) — mudança JÁ APLICADA no web, com aval do dono
+- **Por quê:** o cliente se perdia com tantas funções (ex.: criava produto antes dos insumos e o estoque não baixava).
+- **Primeiros passos** (`features/onboarding/OnboardingPage.tsx`): virou 5 trilhas em ordem (Comece por aqui → Monte o cardápio → Receba pedidos → Divulgue → Equipe). Cada passo tem uma frase de "para que serve", o botão da tela certa, "opcional" quando cabe, "Melhor fazer antes: …" quando um passo anterior está pendente e "Disponível no plano PRO" para recurso fora do plano. O resumo "x de 8 etapas essenciais" e o selo "pronto para divulgar" continuam.
+- **Catálogo** (`features/catalogo/CatalogoPage.tsx`): 1 linha nova, `<CatalogOrderHint />` (componente novo em `features/onboarding/`). Loja sem insumos e sem produtos ⇒ sugere cadastrar insumos primeiro ("Não controlo estoque" pula de vez). Com insumos ⇒ avisa quantos produtos estão sem ficha técnica. Nunca bloqueia.
+- **Textos:** fonte única em `packages/shared-types/src/onboardingGuide.ts` (`ONBOARDING_GUIDE`). Para mudar um texto ou a ordem, edite lá; não copie no web.
+- **API:** `GET /api/onboarding` ganhou `guide` (estado por trilha) e `catalogOrder`; o formato antigo (`steps`, `progress`) não mudou.
+- **Pendente (sugestão):** o widget do topo (`features/shell/onboarding.ts`) ainda usa a lista antiga de 6 itens com "Criar o primeiro produto" primeiro; dá para passar a ler `next` da API.
+- CSS novo só no fim de `features/onboarding/onboarding.css`, com tokens (sem #hex, sem breakpoint novo). Ajuste o visual como preferir.
+
+## Avisos de dependência + tela "Por que não aparece?" (ONB-AVISOS, 03/12/2026) — JÁ APLICADO no web, com aval do dono
+- **Por quê:** o público tem pouca familiaridade com sistemas; em vez de dar erro depois, avisamos antes o que falta para cada função funcionar.
+- **Tela nova** `/dashboard/por-que-nao-aparece` (`features/onboarding/WhyNotShowingPage.tsx`) + item "Por que não aparece?" no grupo "Minha loja" do `panelNavigation.ts`. Mostra o que impede o cliente de ver/pedir (vermelho), o que funciona errado (amarelo), dicas, e a lista de produtos escondidos com o motivo.
+- **Faixa de avisos** `<SetupHints screen="…" />` (1 linha + 1 import) logo abaixo do título de: Início, Catálogo, Grupos de opções, Estoque, Lucro, Pagamentos, Bairros de entrega, Mesas, Impressoras, Pratos 3D, Domínios, Caixa e Pedidos. Some sozinha quando está tudo certo ou se a consulta falhar.
+  - **Correção (03/12/2026):** no Início a faixa estava DENTRO de `.inicio__layout`, grade de 2 colunas que posiciona os filhos pela ordem. Isso empurrava tudo uma casa: aviso à direita, "Novo pedido" embaixo, números espremidos na coluna estreita. Agora ela fica ANTES de `.inicio__layout` (logo após os `PlanStatusBanner`). Nas outras telas, conferi no navegador (1920px): a faixa não cai em grade de várias colunas.
+- **Textos:** fonte única em `packages/shared-types/src/setupChecks.ts` (`SETUP_CHECKS`: título, explicação, botão, telas onde aparece). Linguagem simples: "receita" e "ingrediente" com a explicação do termo técnico.
+- **API:** `GET /api/setup-check` (só leitura) devolve `issues` (id + quantidade), `hiddenProducts` e `visibleProducts`.
+- CSS novo no fim de `features/onboarding/onboarding.css` (só tokens). Ajuste o visual como preferir.
+
+## Tutoriais passo a passo + "Como resolver" nos erros (ONB-TUTORIAL, 03/12/2026) — JÁ APLICADO no web, com aval do dono
+- **Por quê:** o público tem pouca escolaridade; as telas com várias etapas ou que dependem de outra tela precisam de um passo a passo, e nenhum bloqueio pode deixar o cliente sem saber o que fazer.
+- **`<HowTo id="…" />`** (`features/onboarding/HowTo.tsx`, 1 linha + 1 import) logo abaixo do título de: Estoque, Grupos de opções, Impressoras, Controle de caixa, Mesas, Pagamentos, Domínios, Pratos 3D, Robô de WhatsApp, Planos e Equipe. É um `<details>` que abre sozinho só na 1ª visita (`localStorage vitry.howto.<id>.seen`) e depois fica recolhido. Telas simples não ganharam tutorial.
+- **Textos:** fonte única em `packages/shared-types/src/tutorials.ts` (`TUTORIALS`). Os passos usam o nome exato dos botões da tela: **se renomear um botão, atualize o tutorial**.
+- **"Como resolver":** `ErrorFixToast` montado uma vez no `DashboardShell`. O `FetchHttpClient.toResult` chama `announceErrorFix(code, error)`. Quando o código do erro está em `packages/shared-types/src/errorFixes.ts` (`ERROR_FIXES`: caixa fechado, sem receita, e-mail não confirmado, plano vencido/limite, Mercado Pago, impressora…), aparece um cartão com o botão que leva à tela que resolve. O erro da tela continua aparecendo como antes. DomainsPage e WhatsAppBotPage usam `fetch` próprio e não passam por aqui.
+- **Faixa global:** `<SetupHints screen="global" />` abaixo da Topbar (plano vencido = só consulta). A faixa de avisos também entrou em Reels, Cupons, Pedidos agendados e Horários.
+- **Avisos novos** (`setupChecks.ts` + `GET /api/setup-check`): PLAN_READ_ONLY, EMAIL_NOT_VERIFIED, PRODUCTS_FREE (produto a R$ 0 fora de grupo de preço base), STOCK_NEGATIVE, REELS_READY_UNPUBLISHED, SCHEDULED_NO_PREP_TIME.
+- **Textos trocados (só rótulo, sem mudar lógica):**
+  - Caixa: "Colocar dinheiro na gaveta (suprimento)" / "Tirar dinheiro da gaveta (sangria)".
+  - Estoque: abas "Ingredientes" / "Receitas dos pratos" / "Histórico"; "Novo ingrediente"; colunas "Ingrediente" e "Tem agora".
+  - Opções do produto: "Escolher grupo para este produto" e "Salvar opções do produto".
+  - Tipo de pedido DELIVERY: "Entrega".
+  - Impressoras: "print-client" virou "programa da impressora".
+- **Teste-guarda** `features/onboarding/guidance.test.ts`: todo link de aviso, guia, tutorial e "como resolver" tem que abrir uma página que existe, e os textos não podem ter jargão (CMV, webhook, OAuth, slug, token…).
+
+## Funcionário orientado + telas mais simples (ONB-EQUIPE, 03/12/2026) — JÁ APLICADO no web, com aval do dono
+- **Aviso do funcionário:** `StaffLimitNote` (montado no `DashboardShell`, ao lado da faixa global) diz ao STAFF, antes de ele preencher algo, o que naquela tela é só com o dono. O dono não vê nada. Textos em `packages/shared-types/src/staffLimits.ts` (`STAFF_LIMITS`, por endereço da tela). O `guidance.test.ts` reprova endereço que não existe.
+- **Menu:** "Pratos 3D" ganhou `ownerOnly` no `panelNavigation.ts`; a API não deixa o funcionário nem abrir a lista.
+- **Pratos 3D:** a tela não fica mais em "Carregando…" para sempre quando a API recusa (ex.: fora do plano). Aparece o erro, e o "Como resolver" leva a Planos.
+- **Auditoria:** `core/domain/auditLabels.ts` traduz todas as ações que a API grava. O teste `auditLabels.test.ts` lê `apps/api/src` e reprova ação nova sem frase. Ação desconhecida aparece como "outra ação (código)".
+- **Domínios:**
+  - passo novo do CNAME, apontando para o endereço da plataforma da loja (sem ele, o domínio é verificado mas o cardápio não abre);
+  - textos sem "TXT no DNS" no topo; "Aguardando DNS" virou "Esperando confirmação".
+- **WhatsApp:** "Evolution API", "instância" e "DDI" saíram dos textos principais. A configuração manual virou "Configuração técnica (só para quem cuida do servidor)".
+- **Domínios e WhatsApp:** passam a avisar o `ErrorFixToast` (`announceErrorFix`), como o resto do painel.
+- **Caixa:** o painel do limite virou "Quanto a equipe pode tirar da gaveta", com a explicação do R$ 0,00. O erro `CASH_WITHDRAWAL_NEEDS_OWNER` agora diz quem resolve, sem revelar o valor do limite ao funcionário.
+- **Minha loja:** o campo de horário em texto livre explica que só aparece quando a grade de "Horários e preparo" não foi montada. O WhatsApp da loja ganhou exemplo simples.
+- **Aparência:** os dois botões dizem o que salvam ("Salvar modelo do cardápio" e "Salvar cor e imagens"); "Código HEX" virou "Código da cor".
+- **Importar produtos:** a ajuda do preço aceita "12,50" (o leitor já aceitava). Novo campo `panelHelp` em `IMPORT_COLUMNS`; o texto do guia da IA não mudou.
+
+## Estoque opcional + cadastro e venda mais fáceis (FACIL, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Estoque é opcional (decisão do dono):**
+  - o catálogo não sugere mais "ingredientes antes do primeiro produto" (`CatalogOrderHint` só avisa de produto sem receita para quem JÁ usa o estoque);
+  - no guia, INGREDIENTS e RECIPES foram para a trilha nova "Controle de estoque (opcional)" (`STOCK`);
+  - a API tirou `catalogOrder.suggestIngredientsFirst`.
+- **Estoque e Lucro:** textos da tela trocaram "insumo", "ficha técnica" e "CMV" por "ingrediente", "receita" e "custo (% do preço)". O botão "Salvar ficha" virou "Salvar receita"; o tutorial já usa o nome novo. Os ids das abas não mudaram.
+- **Cadastro de produto (`ProductForm`):**
+  - com algo digitado, fechar (toque fora, Esc ou Cancelar) pergunta "Sair sem salvar?";
+  - os campos têm rótulo visível ("Nome do produto", "Preço");
+  - preço abaixo de R$ 1,00 pede confirmação antes de salvar. R$ 0,00 continua possível para preço que vem das opções;
+  - a foto aparece em prévia, com "Trocar a foto" e "Tirar a foto"; o link da foto fica recolhido em "Tenho o link da foto na internet";
+  - "Ativo" virou "Aparece no cardápio".
+  - CSS em `features/catalogo/components/product-form-help.css`.
+- **Categoria:**
+  - nome vazio avisa "Escreva o nome da categoria";
+  - depois de criar, diz o próximo passo;
+  - "+ novo produto" virou o botão "+ Adicionar produto";
+  - salvar um produto mostra "salvo. Já aparece no cardápio".
+- **Início (`shell/components/StoreHeader`):**
+  - o link do cardápio aparece escrito, com "Copiar link" e "Enviar no WhatsApp", e avisa se não deu para copiar;
+  - o botão vira "Recebendo pedidos / Pedidos parados";
+  - desligar pede confirmação (`ConfirmDialog`), no lugar do `alert()`.
+- **Pedidos:** quadro vazio mostra "Nenhum pedido aberto agora", com "Lançar pedido do balcão" e "Mandar o link do cardápio".
+- **Minha loja:** WhatsApp "com DDD" no formato "(21) 99999-9999". O `toPayload` põe o 55 sozinho (`withBrazilCountryCode`), e a mensagem da API ficou simples.
+
+## Redes sociais, horários e pedido do balcão mais fáceis (FACIL-2, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Minha loja, redes sociais:**
+  - aceitam "@sualoja", "instagram.com/sualoja" e "www.sualoja.com.br"; `socialUrl()` em `contaForm.ts` monta o https que a API exige;
+  - o título virou "Redes sociais".
+- **Horários (`HorariosPage`):**
+  - a hora escrita como se fala ("9h", "18h30", "1130") vira "HH:MM" ao sair do campo (`timeInput.ts`);
+  - cada dia preenchido tem "Copiar … para todos os dias";
+  - o fuso aparece em palavras ("horário de Brasília");
+  - o checkbox virou "Abrir e fechar o cardápio sozinho nos horários abaixo";
+  - "Exceção" virou "Data especial".
+- **Novo pedido do balcão:**
+  - "Modalidade" virou "Como o cliente vai receber?" e "Canal de origem" virou "Por onde o cliente pediu?";
+  - produto sem opções nem adicionais entra com **um toque**, e tocar de novo soma 1 (`addSimpleLine`);
+  - o pagamento já vem aberto;
+  - troco e gorjeta usam o `MoneyInput` (R$); o `decimalCents` saiu, entrou `digitsToCents`;
+  - sem produtos, a tela mostra o link para cadastrar.
+
+## Mesas reorganizada + divisão da conta calculada (03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Por quê:** o dono achou a tela de Mesas "crua" e pediu algo mais organizado, com a divisão da conta calculada sozinha.
+- **O que mudou na tela (`features/operacao/MesasPage.tsx`):**
+  - **Resumo no topo:** mesas ocupadas, livres, total em aberto e pedidos para aceitar (com o link "Aceitar").
+  - **Mesas em blocos:** cada mesa é um bloco com a cor do status (vem de `status` em `GET /api/tables`): Livre, Ocupada, Pediu a conta, Chamou o garçom etc. O bloco mostra o valor em aberto, "aberta há…" e os pedidos para aceitar. Há filtro Todas / Ocupadas / Livres. Mesa juntada no salão (PR "juntar mesas", campo `joinedToId`) aparece como "Junta com 02". Sem esse campo, a tela funciona igual.
+  - **Conta da mesa:** os pedidos aparecem com os itens. O fechamento fica logo abaixo. "QR e ajustes da mesa" (QR, link, nome, desativar, trocar QR) foi para uma parte que abre e fecha.
+  - **Ordem:** no computador, lista e ajustes ficam à esquerda e a conta à direita. No celular a ordem é lista, conta e ajustes, e tocar na mesa rola até a conta.
+  - O aviso "Mesa X pediu a conta" ganhou o botão "Ver mesa". O resultado do recebimento ("Pagamento registrado… Troco de…") aparece junto da conta.
+- **Fechar a conta (`features/operacao/TableCloseForm.tsx`, novo):** a pergunta é "Como vão pagar?", com 4 opções.
+  - **Uma pessoa paga tudo:** igual ao de antes.
+  - **Dividir igual:** escolhe quantas pessoas (2 a 10) e a tela mostra o valor de cada uma. Por exemplo, R$ 141,57 dividido por 3 dá R$ 47,19 para cada.
+  - **Cada um paga um valor:** digita o valor de cada pessoa e a última paga "o resto". Valor demais trava o botão.
+  - **Pelo que cada um comeu:** toca no número da pessoa ao lado de cada item, ou em "Todos" para dividir o item. A taxa de serviço e o desconto entram na proporção do que cada um consumiu. Item sem dono trava o botão ("Falta marcar…").
+  - **Por pessoa:** cada pessoa escolhe a forma de pagamento e, se for dinheiro, o troco.
+- **Cálculo (`features/operacao/splitBill.ts`, novo, com teste):**
+  - `apportion` divide pelo método dos maiores restos e a soma fecha o total no centavo;
+  - também exporta `splitEqual`, `lastPaysRest` e `splitByItems`.
+  - O envio continua pelo `buildReceiveBody` de `tableClose.ts` (sem mudança). O servidor confere tudo como antes.
+  - Se só uma pessoa tiver valor, vai como pagamento único, sem precisar do plano PRO.
+- **Nada mudou na API.**
+- **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
+- **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
+
+

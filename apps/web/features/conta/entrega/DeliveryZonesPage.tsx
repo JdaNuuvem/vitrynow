@@ -12,6 +12,7 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ZoneEditor } from "./ZoneEditor";
 import { ZoneRules } from "./ZoneRules";
 import "./zones.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type Dialog = { kind: "edit"; zone?: DeliveryZone } | { kind: "delete"; zone: DeliveryZone };
 
@@ -88,6 +89,7 @@ export function DeliveryZonesPage() {
         actions={editable && list && <Button variant="primary" disabled={busy} onClick={() => open({ kind: "edit" })}>Adicionar bairro</Button>}>
         <Link className="ds-button ds-button--quiet" href="/dashboard/conta">Voltar a Minha loja</Link>
       </PageHeading>
+      <SetupHints screen="entrega" />
       {error && !dialog && <StateMessage title="Alteração indisponível" tone="danger"
         action={<Button disabled={busy} onClick={() => void reload()}>Atualizar lista</Button>}>{error}</StateMessage>}
       {message && <StateMessage title={message} tone="success" />}

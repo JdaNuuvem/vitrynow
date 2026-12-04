@@ -33,8 +33,9 @@ export function WithdrawalLimit({ currentCents, onSaved }: { currentCents: numbe
 
   return (
     <form className="cash-edit" onSubmit={submit}>
+      <p>Soma de tudo que os funcionários podem tirar da gaveta em cada caixa aberto. Com R$ 0,00, só você (o dono) pode tirar dinheiro.</p>
       <div className="cash-edit__money">
-        <label htmlFor={id}>Limite total da equipe por caixa aberto</label>
+        <label htmlFor={id}>Limite da equipe por caixa (sangria)</label>
         <MoneyInput id={id} name="staffWithdrawalLimit" value={value} onChange={setValue} />
       </div>
       {message && <StateMessage tone={message.ok ? "success" : "danger"} title={message.text} />}

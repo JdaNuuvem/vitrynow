@@ -10,6 +10,8 @@ import { CatalogOrderButtons, moveId } from "./components/CatalogOrderButtons";
 import { CategoryManagementDialog } from "./components/CategoryManagementDialog";
 import { CategorySection } from "./components/CategorySection";
 import { NewCategoryForm } from "./components/NewCategoryForm";
+import { CatalogOrderHint } from "@/features/onboarding/CatalogOrderHint";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 import { useCatalogo } from "./hooks/useCatalogo";
 import { ProductGroupsDialog } from "./groups/ProductGroupsDialog";
 import "./catalogo.css";
@@ -58,6 +60,9 @@ export function CatalogoPage() {
           {role === "OWNER" && <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/importar">Importar planilha</Link>}
           <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/opcoes"><Icon name="products" size={18} /> Grupos de opções</Link>
         </>} />
+
+      <SetupHints screen="catalogo" />
+      {catalogo.categories.length > 0 && <CatalogOrderHint />}
 
       <div className="catalogo__tools">
         <label className="catalogo__search">

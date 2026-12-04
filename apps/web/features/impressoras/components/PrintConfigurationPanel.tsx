@@ -60,8 +60,8 @@ export function PrintConfigurationPanel() {
           action={<Button onClick={() => void load()}>Tentar novamente</Button>}>{value.error}</StateMessage>
       ) : <>
         <p>{mode === "QUEUE"
-          ? "Os pedidos seguem para o print-client pela fila de impressão da loja."
-          : "O print-client consulta os pedidos disponíveis para imprimir diretamente."}</p>
+          ? "Os pedidos seguem para o programa da impressora pela fila de impressão da loja."
+          : "O programa da impressora consulta os pedidos disponíveis para imprimir diretamente."}</p>
         {Boolean(needsCheck) && <StateMessage tone="warning" title="Há pedidos que precisam de conciliação">
           Confira os alertas e a fila antes de trocar o modo.
         </StateMessage>}

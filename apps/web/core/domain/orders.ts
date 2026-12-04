@@ -57,6 +57,9 @@ export type Order = {
   items: OrderItem[];
   delivererId: string | null;
   payment: OrderPayment | null;
+  paymentMethod?: string | null;
+  /** Pix pela chave da loja: preenchido quando a equipe confirma "Pix recebido". */
+  paidAt?: string | null;
   awaitingPayment?: boolean;
   allowedTransitions?: AllowedTransition[];
   blocked?: BlockedTransition[];

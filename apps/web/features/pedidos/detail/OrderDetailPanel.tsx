@@ -7,6 +7,7 @@ import { OrderDetailView, type DetailHandlers } from "./OrderDetailView";
 import { useOrderDetail } from "./useOrderDetail";
 import { ManualRefundAction, ManualRefundRecord } from "./ManualRefundAction";
 import { OrderExtraActions } from "./OrderExtraActions";
+import { PixReceivedAction, needsPixCheck } from "./PixReceivedAction";
 import { orderLabel } from "@/shared/format/orderCode";
 
 type Props = {
@@ -88,6 +89,7 @@ export function OrderDetailPanel({ orderId, listOrder, refreshKey, deliverers, n
         {state.status === "ready" && canRetryRefund && detail.status !== "CONCLUIDO" && detail.paymentMethod === "PIX"
           && (detail.payment?.status === "APROVADO" || detail.payment?.status === "ESTORNO_PENDENTE")
           && <ManualRefundAction key={detail.id} order={detail} onRegistered={retry} />}
+        {state.status === "ready" && needsPixCheck(detail) && <PixReceivedAction key={`pix-${detail.id}`} order={detail} onConfirmed={retry} />}
         {state.status === "ready" && <OrderExtraActions key={`extra-${detail.id}`} order={detail} owner={canRetryRefund} onChanged={retry} />}
       </>}
     </>

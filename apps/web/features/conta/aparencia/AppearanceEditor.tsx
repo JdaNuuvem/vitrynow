@@ -144,7 +144,7 @@ export function AppearanceEditor({
             </div>
             <div className="appearance__color-controls">
               <div>
-                <label htmlFor="appearance-color-hex">Código HEX</label>
+                <label htmlFor="appearance-color-hex">Código da cor</label>
                 <div className="appearance__color-input">
                   <input aria-label="Escolher uma cor personalizada" type="color" value={accent}
                     onChange={(event) => update("primaryColor", event.target.value)} />
@@ -171,7 +171,7 @@ export function AppearanceEditor({
           {canEdit && <div className="appearance__actions">
             <button className="appearance__button" type="button" disabled={!dirty} onClick={discard}>Descartar</button>
             <button className="appearance__button appearance__button--primary" type="submit" disabled={!dirty}>
-              {busy ? "Salvando…" : "Salvar aparência"}
+              {busy ? "Salvando…" : "Salvar cor e imagens"}
             </button>
           </div>}
         </fieldset>

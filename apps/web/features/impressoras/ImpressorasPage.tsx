@@ -11,6 +11,8 @@ import { PrintConfigurationPanel } from "./components/PrintConfigurationPanel";
 import { TokenRow, tokenName } from "./components/TokenRow";
 import { useImpressoras } from "./hooks/useImpressoras";
 import "./impressoras.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 export function ImpressorasPage() {
   const { tokens, forbidden, loading, loadError, reload, create, revoke } = useImpressoras();
@@ -40,8 +42,10 @@ export function ImpressorasPage() {
   return (
     <main className="impressoras">
       <PageHeading title="Impressoras"
-        description="Configure o print-client da loja, acompanhe alertas e gerencie as chaves dos dispositivos."
+        description="Ligue a impressora da cozinha, veja os avisos e cuide das chaves de cada computador."
         actions={<Link className="ds-button ds-button--secondary" href="/dashboard/impressoras/fila">Abrir fila de impressão</Link>} />
+      <SetupHints screen="impressoras" />
+      <HowTo id="impressoras" />
       {forbidden && <StateMessage tone="danger" title="Essa ação é restrita ao dono da loja." />}
       {loading && !tokens && <StateMessage title="Consultando dispositivos…" busy />}
       {loadError && <StateMessage title="Falha ao consultar as chaves" tone="danger"
@@ -63,7 +67,7 @@ export function ImpressorasPage() {
       <ConfirmDialog
         open={toRevoke !== null}
         title={toRevoke ? `Revogar a chave "${tokenName(toRevoke)}"?` : ""}
-        message="O print-client que usa essa chave para de funcionar e deixa de imprimir os pedidos. Para imprimir de novo naquele PC, gere uma chave nova e cole nele. Não dá para desfazer."
+        message="O programa da impressora que usa essa chave para de funcionar e deixa de imprimir os pedidos. Para imprimir de novo naquele PC, gere uma chave nova e cole nele. Não dá para desfazer."
         confirmLabel={busy ? "Revogando…" : "Revogar chave"}
         tone="danger"
         busy={busy}

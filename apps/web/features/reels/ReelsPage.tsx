@@ -13,6 +13,7 @@ import { formatCents } from "@/shared/format/money";
 import { Icon } from "@/shared/icons/Icon";
 import { Modal } from "@/shared/ui/Modal";
 import "./reels-panel.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 // REELS (tela nova do painel): um vídeo vertical de até 30 s por produto. Envia → prepara (1–2 min) → o dono confere → publica.
 // No cardápio, os vídeos publicados aparecem como "Veja em vídeo" (estilo Reels).
@@ -139,6 +140,7 @@ export function ReelsPage() {
         description="Envie um vídeo do prato, confira a prévia e publique no cardápio."
         actions={published && store ? <Link className="ds-button" href={`/loja/${enc(store.slug)}?reels=1`}>Ver vídeos no cardápio <Icon name="chevronRight" size={16} /></Link> : undefined}
       />
+      <SetupHints screen="reels" />
       {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}
       <div className="reels-panel__guide">
         <div><strong>Vídeos verticais</strong><p>MP4 ou MOV · até 30 segundos · até 50 MB por envio</p>

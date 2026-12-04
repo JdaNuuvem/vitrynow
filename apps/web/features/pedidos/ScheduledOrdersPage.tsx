@@ -9,6 +9,7 @@ import { Button, DataTable, PageHeading, StateMessage, StatusBadge } from "@/sha
 import { formatCents } from "@/shared/format/money";
 import { localParts } from "@/features/loja/scheduleSlots";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 // API-40 — agenda da equipe: pedidos agendados que ainda NÃO entraram no kanban. Cada um entra sozinho no horário
 // escolhido menos o tempo de preparo (job schedule.release), já com o tíquete. Aceitar antes ou cancelar
@@ -58,6 +59,7 @@ export function ScheduledOrdersPage() {
   return <main className="pedidos">
     <PageHeading title="Pedidos agendados" description="Entram sozinhos no quadro de pedidos no horário escolhido, menos o tempo de preparo."
       actions={<Link href="/dashboard/pedidos" className="ds-button ds-button--secondary">Voltar aos pedidos</Link>} />
+    <SetupHints screen="agendados" />
     {error && <StateMessage tone="danger" title="Agenda indisponível" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
     {!orders && !error && <StateMessage title="Carregando agenda" busy />}
     {orders && orders.length === 0 && <StateMessage title="Nenhum pedido agendado">Quando um cliente agendar pelo cardápio, ele aparece aqui até a hora de preparar.</StateMessage>}

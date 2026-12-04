@@ -109,7 +109,7 @@ export function ProductGroupsDialog({ product, onClose, onChange }: {
             {!linked.length && <li>Nenhum grupo vinculado a este produto.</li>}
           </ul>
           {candidates.length > 0 && ids.length < 10 && <div className="catalogo-group__attach">
-            <label className="catalogo-field">Vincular grupo
+            <label className="catalogo-field">Escolher grupo para este produto
               <select value={next} disabled={busy} onChange={(event) => setNext(event.target.value)}>
                 <option value="">Selecione um grupo</option>
                 {candidates.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
@@ -122,7 +122,7 @@ export function ProductGroupsDialog({ product, onClose, onChange }: {
         {error && <p className="catalogo__error" role="alert">{error}</p>}
         <div className="catalogo-form__actions">
           <Button disabled={busy} onClick={onClose}>Fechar</Button>
-          {saved && <Button variant="primary" busy={busy} disabled={!changed} onClick={() => void save()}>Salvar vínculos</Button>}
+          {saved && <Button variant="primary" busy={busy} disabled={!changed} onClick={() => void save()}>Salvar opções do produto</Button>}
         </div>
       </div>
     </Modal>

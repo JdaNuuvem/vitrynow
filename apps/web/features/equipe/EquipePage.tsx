@@ -9,6 +9,7 @@ import { MemberRow } from "./components/MemberRow";
 import { DiscountLimitCard } from "./components/DiscountLimitCard";
 import "./equipe.css";
 import { useEquipe } from "./hooks/useEquipe";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 export function EquipePage() {
   const { users, forbidden, error, loadError, reload, invite, remove } = useEquipe();
@@ -34,6 +35,7 @@ export function EquipePage() {
 
   return <main className="equipe">
     <PageHeading title="Equipe" description="Cadastre funcionários e controle quem pode acessar a loja." />
+    <HowTo id="equipe" />
     {forbidden && <StateMessage title="Acesso do dono da loja" tone="warning">Peça ao dono para gerenciar a equipe.</StateMessage>}
     {loadError && <StateMessage title="Equipe indisponível" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{loadError}</StateMessage>}
     {!users && !forbidden && !loadError && <StateMessage title="Carregando equipe" busy />}

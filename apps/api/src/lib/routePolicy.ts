@@ -25,6 +25,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/orders/:id/cancel": "finish", // API-02: cancelar/recusar com motivo (e estorno em saga)
   "POST /api/orders/:id/refund/retry": "finish", // API-02: tentar o estorno de novo
   "POST /api/orders/:id/undo": "finish", // API-02: desfazer dentro da janela
+  "POST /api/orders/:id/pix-received": "finish", // Pix pela chave da loja: confirmar o dinheiro de pedido JÁ recebido
   "POST /api/orders/:id/status": "finish", // legado (alias deprecated até WEB-05)
   "POST /api/orders/:id/refund": "finish",
   "POST /api/orders/:id/payment/check": "finish", // conferir o pagamento de pedido JA recebido (PIX aguardando); nao cria pedido novo
@@ -56,6 +57,8 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/deliverers/:id": "blocked",
   "POST /api/deliverers/:id/delete": "blocked",
   "POST /api/store/settings": "blocked",
+  "POST /api/store/profile": "blocked", // assistente da 1a entrada: documento, endereço e chave PIX
+  "POST /api/store/profile/wizard-seen": "allowed", // só marca que o dono já viu o assistente (não muda dado de negócio)
   "POST /api/store/availability": "blocked",
   "POST /api/store/hours": "blocked",
   "POST /api/store/hours/suggest": "allowed", // PR-03/a2: só SUGERE (não grava nada)

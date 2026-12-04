@@ -7,11 +7,12 @@ import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useStore, useStoreActions, useStoreCatalog } from "@/features/shell/StoreProvider";
 import { formatCents } from "@/shared/format/money";
+import { MoneyInput } from "@/shared/ui/MoneyInput";
 import { maskPhoneInput, PHONE_INPUT_PROPS } from "@/shared/format/phone";
 import { Icon } from "@/shared/icons/Icon";
 import { choiceLabels, lineChoicesValid, orderNeedsUpdatedCatalog } from "@/features/loja/productOptions";
 import { ManualCatalog, ManualItemDialog } from "./ManualCatalog";
-import { clearOpening, initialFields, lineCents, openingKey, toManualInput, type DraftLine, type ManualFields } from "./manualOrder";
+import { addSimpleLine, clearOpening, initialFields, isSimpleProduct, lineCents, openingKey, toManualInput, type DraftLine, type ManualFields } from "./manualOrder";
 import "./manual-order.css";
 
 const reasonLabels = {
@@ -33,11 +34,11 @@ function OrderFields({ fields, set, owner }: {
   const delivery = fields.type === "DELIVERY";
   return <>
     <div className="manual-pair">
-      <label>Modalidade<select value={fields.type} onChange={e => set("type", e.target.value as ManualFields["type"])}>
-        <option value="BALCAO">Balcão</option><option value="DELIVERY">Entrega</option>
+      <label>Como o cliente vai receber?<select value={fields.type} onChange={e => set("type", e.target.value as ManualFields["type"])}>
+        <option value="BALCAO">Retira no balcão</option><option value="DELIVERY">Entrega</option>
       </select></label>
-      <label>Canal de origem<select value={fields.channel} onChange={e => set("channel", e.target.value as ManualFields["channel"])}>
-        <option value="BALCAO">Balcão</option><option value="TELEFONE">Telefone</option><option value="WHATSAPP">WhatsApp</option><option value="OUTRO">Outro</option>
+      <label>Por onde o cliente pediu?<select value={fields.channel} onChange={e => set("channel", e.target.value as ManualFields["channel"])}>
+        <option value="BALCAO">Na loja (balcão)</option><option value="TELEFONE">Telefone</option><option value="WHATSAPP">WhatsApp</option><option value="OUTRO">Outro</option>
       </select></label>
     </div>
     <label>Nome do cliente<input autoComplete="off" maxLength={150} value={fields.customerName} onChange={e => set("customerName", e.target.value)} placeholder="Opcional" /></label>
@@ -55,14 +56,14 @@ function OrderFields({ fields, set, owner }: {
         </select></label>}
       </div>
     </details>
-    <details><summary>Pagamento e gorjeta</summary>
+    <details open><summary>Pagamento e gorjeta</summary>
       <div className="manual-fields">
         <label>Forma de pagamento<select required={fields.paid} value={fields.method} onChange={e => set("method", e.target.value as ManualFields["method"])}>
           <option value="">A definir</option>{Object.entries(paymentLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
         </select></label>
-        {fields.method === "DINHEIRO" && <label>Troco para (R$)<input type="number" min="0.01" max="1000000" step="0.01" value={fields.change} onChange={e => set("change", e.target.value)} /></label>}
+        {fields.method === "DINHEIRO" && <label>Troco para quanto? (opcional)<MoneyInput name="manual-change" value={fields.change} onChange={value => set("change", value)} /></label>}
         <label className="manual-check"><input type="checkbox" checked={fields.paid} onChange={e => set("paid", e.target.checked)} />Pagamento já recebido</label>
-        <label>Gorjeta (R$)<input type="number" min="0" max="100000" step="0.01" value={fields.tip} onChange={e => set("tip", e.target.value)} /></label>
+        <label>Gorjeta (opcional)<MoneyInput name="manual-tip" value={fields.tip} onChange={value => set("tip", value)} /></label>
       </div>
     </details>
   </>;
@@ -165,9 +166,11 @@ export function ManualOrderPage() {
       <div className="manual-actions"><Link href={orderHref(created.orderId)}>Abrir pedido</Link>
         <button type="button" className="manual-primary" onClick={reset}>Novo pedido</button></div>
     </section> : <div className="manual-layout">
-      {categories ? <ManualCatalog categories={categories} disabled={locked || lines.length >= 100} configure={(product) => setItemDialog({
-        index: null, line: { product, quantity: 1, additionalIds: [], notes: "" },
-      })} />
+      {categories ? <ManualCatalog categories={categories} disabled={locked || lines.length >= 100} configure={(product) => {
+        // FACIL: produto simples entra direto (um toque); com opções ou adicionais abre a janela para escolher.
+        if (isSimpleProduct(product)) return setLines((current) => addSimpleLine(current, product));
+        setItemDialog({ index: null, line: { product, quantity: 1, additionalIds: [], notes: "" } });
+      }} />
         : <section className="manual-catalog" aria-live="polite"><h2>Cardápio</h2><p>{catalogError || "Carregando produtos…"}</p>
           {catalogError && <button type="button" onClick={() => void refreshCatalog()}>Tentar novamente</button>}</section>}
       <form className="manual-receipt" onSubmit={submit} onInvalid={e => {
