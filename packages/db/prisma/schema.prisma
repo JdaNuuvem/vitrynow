@@ -299,6 +299,12 @@ model Table {
   waiterUserId String?
   waiter       User?    @relation("TableWaiter", fields: [waiterUserId], references: [id], onDelete: SetNull)
   guests       Int?
+  // JUNTAR MESAS (dia a dia): mesa juntada aponta para a mesa principal do grupo (que fica com joinedToId nulo).
+  // Grupo = principal + as que apontam para ela: UMA conta (pedidos de todas) e se desfaz sozinho ao receber.
+  // Grupo é plano: quem está junta não tem outras juntas a ela (a API garante; a loja também).
+  joinedToId   String?
+  joinedTo     Table?   @relation("TableJoin", fields: [joinedToId], references: [id], onDelete: SetNull)
+  joined       Table[]  @relation("TableJoin")
   reservations Reservation[]
   createdAt DateTime @default(now())
   orders    Order[]
@@ -306,6 +312,7 @@ model Table {
 
   @@unique([storeId, label])
   @@unique([id, storeId]) // alvo da FK composta de Order: o banco recusa mesa de outra loja
+  @@index([joinedToId])
 }
 
 // Contador atômico por loja (hoje: sequência do código do pedido). Incrementado com

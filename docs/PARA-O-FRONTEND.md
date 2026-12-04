@@ -161,6 +161,25 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
   - **Arquivos:** `scene/geometry.ts` (formas; peças do mesmo material FUNDIDAS = poucas chamadas de desenho por mesa, reaproveitadas entre mesas iguais), `scene/textures.ts` e `scene/SalaoCanvas.tsx`. Clique, arraste, etiquetas e enquadramento não mudaram.
   - **Teste:** `scene/geometry.test.ts`. Teto de `#hex` de `palette.ts`: 8 → 19 (materiais novos).
 - **Mesa de 6 lugares (03/12/2026, corrigido):** as cadeiras da mesa quadrada com mais de 4 lugares e da retangular com número ímpar ficavam umas em cima das outras. Agora a mesa quadrada cresce com os lugares (`tableSize`) e a cadeira sobra vai para um lado inteiro (`chairSpots`). O teste "cadeiras não se encavalam" confere todo formato de 1 a 12 lugares (mínimo de 44 cm entre cadeiras).
+- **Arraste mais firme (03/12/2026, corrigido):** em "Organizar salão" a mesa soltava sozinha quando o ponteiro passava por cima do painel da mesa ou saía do piso. Agora o arraste segue o ponteiro na janela inteira até soltar (`DragFollower` em `SalaoCanvas.tsx`, ponto no chão pelo raio da câmera) e fica dentro do limite da planta (±`FLOOR_LIMIT_METERS`).
+- **Juntar mesas (03/12/2026, a pedido do dono): dia a dia, conta única.**
+  - **Na tela do salão:** no painel da mesa, "Juntar mesas" mostra as mesas livres para juntar, da mais perto para a mais longe. Antes de confirmar aparece o resultado, por exemplo "Ficam juntas: 02 + 03 · 6 lugares". Qualquer pessoa da equipe pode juntar.
+  - **No 3D:** as mesas juntas viram UMA mesa comprida no lugar da principal, com uma toalha só, uma cadeira em cada ponta, as outras nos lados compridos, um vasinho por mesa e a etiqueta "02 + 03". Em "Organizar salão" cada mesa volta a aparecer sozinha, para arrastar.
+  - **Lugares:** cada emenda perde as 2 cadeiras das pontas que se encostam: 2 mesas de 4 = 6 lugares, 3 mesas de 4 = 8 (`joinedSeats` no shared-types, fonte única).
+  - **Conta:** a conta é uma só. Os pedidos de qualquer mesa do grupo somam, "Atendido" limpa o aviso de todas e receber (por qualquer mesa do grupo) cobra tudo. A nota fica na mesa principal e as mesas se separam sozinhas. "Separar mesas" desfaz antes disso, e cada pedido volta para a mesa onde foi feito.
+  - **API:**
+    - `POST /api/tables/:id/join` com `{ tableIds }` (até 8 mesas por grupo); responde `{ group: { leaderId, tableIds, label } }`.
+    - `POST /api/tables/:id/separate`.
+    - `GET /api/tables` traz `joinedToId` (a principal; `null` = sozinha ou é a principal) e o MESMO `status` em todas as mesas do grupo.
+    - `GET /api/tables/:id/account` de qualquer mesa do grupo devolve a conta do grupo: `table.label` = "02 + 03" e `tables` lista cada mesa.
+    - `POST /api/tables/:id/receive` cobra o grupo.
+    - Erros novos no catálogo: `TABLE_ALREADY_JOINED` (409) e `TABLE_JOIN_INVALID`.
+    - Auditoria: `table.join` e `table.separate`.
+  - **Arquivos:**
+    - `features/salao/groups.ts` (+ teste): agrupa, soma a conta e lista as mesas que dá para juntar;
+    - `scene/geometry.ts`: `joinedTableGeometries`, `longTableSpots`, `joinedFootprint`;
+    - `SalaoCanvas.tsx`; `SalaoPage.tsx` (`JoinTables`); `useSalao.ts` (`joinTables`, `separateTables`); `salao.css` (`.salao-join*`, só tokens).
+  - **PROPOSTA para a sua tela de Mesas (`MesasPage.tsx`, NÃO alterada aqui):** a conta e o "Receber" já saem certos pela API. Abrir a 02 de um grupo mostra e recebe a conta do grupo. Mas a lista mostra cada mesa sozinha, por exemplo "02 Livre" e "03 R$ 77,80 em aberto". Sugestão: quando `joinedToId` vier preenchido, mostrar "junta com 02" e somar a conta na principal.
 
 ### 3e.1 Salão 3D — opcionais (26/11/2026)
 - No painel da mesa: garçom responsável (dono escolhe; garçom assume/larga a própria), pessoas na mesa (mesa com pessoas e sem pedido = Ocupada; zera ao receber), próxima reserva e **Adicionar pedido** (lança na conta da mesa pela MESMA rota do pedido do painel: `POST /api/orders` com `type: "MESA"` e `tableId`; sem pagamento, que fica para o fechamento).
