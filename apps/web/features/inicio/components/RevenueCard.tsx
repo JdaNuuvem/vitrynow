@@ -17,19 +17,18 @@ export function RevenueCard({ metrics, weekly, hidden, onToggleHidden, teamHref 
   return (
     <div className="inicio-revenue">
       <div className="inicio-revenue__total">
-        <p>{hasMoney ? "Faturamento" : "Vendas aceitas"} {weekly ? "nos últimos 7 dias" : "do mês"}</p>
         <div className="inicio-revenue__value">
           <strong>{metrics.revenueCents !== undefined ? money(metrics.revenueCents) : metrics.orderCount}</strong>
           {hasMoney && <button type="button" onClick={onToggleHidden} aria-pressed={hidden} aria-label={hidden ? "Mostrar valores do gráfico" : "Ocultar valores do gráfico"}><Icon name={hidden ? "eyeOff" : "eye"} size={19} /></button>}
         </div>
       </div>
+      <MonthChart series={metrics.monthSeries} hideMoney={!hasMoney || hidden} continuous={weekly} trend />
       <dl className="inicio-revenue__figures">
         {hasMoney && <div><dt>Vendas aceitas</dt><dd>{metrics.orderCount}</dd></div>}
         <div><dt>Clientes</dt><dd>{metrics.customerCount}</dd></div>
         {hasMoney && metrics.averageTicketCents !== undefined && <div><dt>Ticket médio</dt><dd>{money(metrics.averageTicketCents)}</dd></div>}
       </dl>
 
-      <MonthChart series={metrics.monthSeries} hideMoney={!hasMoney || hidden} continuous={weekly} />
       {hasMoney && !metrics.chartExact && !hidden && <p className="inicio-muted">O gráfico ainda inclui as gorjetas.</p>}
       {metrics.awaiting.count > 0 && (
         <p className="inicio-muted">Aguardando aceite: {metrics.awaiting.count} {metrics.awaiting.count === 1 ? "pedido" : "pedidos"}{hasMoney && metrics.awaiting.cents !== undefined && ` · ${money(metrics.awaiting.cents)}`} (ainda não contam)</p>

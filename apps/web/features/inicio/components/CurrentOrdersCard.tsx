@@ -54,9 +54,8 @@ export function CurrentOrdersCard(props: QueueProps) {
           <Link key={row.id} href={row.href} className="inicio-order">
             <span className="inicio-order__icon"><Icon name={row.icon} size={20} /></span>
             <div className="inicio-order__body">
-              <div className="inicio-order__top"><strong>#{row.code.replace(/^#/, "")}</strong><time dateTime={row.createdAt}>{row.when}</time></div>
-              <strong className="inicio-order__customer">{row.customerName?.trim() || "Cliente não informado"}</strong>
-              <div className="inicio-order__meta">{row.typeLabel} · {moneyOrHidden(row.totalCents, hidden)}</div>
+              <div className="inicio-order__top"><strong>#{row.code.replace(/^#/, "")} · {row.typeLabel}</strong><time dateTime={row.createdAt}>{row.when}</time></div>
+              <div className="inicio-order__main"><strong className="inicio-order__customer">{row.customerName?.trim() || "Cliente não informado"}</strong><span className="inicio-order__meta">{moneyOrHidden(row.totalCents, hidden)}</span></div>
               <span className={`inicio-order__status inicio-order__status--${row.tone}`}><Icon name={row.tone === "ready" ? "check" : "clock"} size={13} />{row.status}</span>
             </div>
           </Link>
