@@ -27,10 +27,16 @@ function setup(cat: Category, over: { del?: ReturnType<typeof vi.fn>; delCat?: R
   return { onDeleteProduct, onDeleteCategory, onSaveProduct };
 }
 
+async function deleteControl(kind: "produto" | "categoria") {
+  const product = kind === "produto";
+  await userEvent.click(screen.getByRole("button", { name: product ? "Mais ações de Refrigerante lata" : "Organizar categoria Bebidas" }));
+  return screen.getByRole("button", { name: product ? "excluir" : "excluir categoria" });
+}
+
 describe("excluir produto (UX-19): nunca no primeiro toque", () => {
   it("tocar em 'excluir' NÃO apaga: abre uma janela de confirmação", async () => {
     const { onDeleteProduct, onSaveProduct } = setup(category([product()]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     expect(onDeleteProduct).not.toHaveBeenCalled();
     expect(onSaveProduct).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: /Ocultar ou excluir Refrigerante lata\?/ })).toBeInTheDocument();
@@ -38,7 +44,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 
   it("o botão principal OCULTA (reversível) e mantém foto, adicionais e preço", async () => {
     const { onSaveProduct, onDeleteProduct } = setup(category([product()]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     await userEvent.click(screen.getByRole("button", { name: "Ocultar do cardápio" }));
     expect(onDeleteProduct).not.toHaveBeenCalled();
     expect(onSaveProduct).toHaveBeenCalledTimes(1);
@@ -51,7 +57,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 
   it("'Excluir de vez' é a segunda opção e só então apaga", async () => {
     const { onDeleteProduct } = setup(category([product()]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     expect(screen.getByRole("dialog")).toHaveTextContent("não dá para desfazer");
     await userEvent.click(screen.getByRole("button", { name: "Excluir de vez" }));
     expect(onDeleteProduct).toHaveBeenCalledWith("p1");
@@ -60,7 +66,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 
   it("'Excluir de vez' é só contorno e 'Ocultar' é o botão cheio (a irreversível não compete com a segura)", async () => {
     setup(category([product()]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     expect(screen.getByRole("button", { name: "Excluir de vez" })).toHaveClass("confirm-dialog__confirm--danger-outline");
     expect(screen.getByRole("button", { name: "Excluir de vez" })).not.toHaveClass("confirm-dialog__confirm--danger");
     expect(screen.getByRole("button", { name: "Ocultar do cardápio" })).toHaveClass("confirm-dialog__confirm--primary");
@@ -68,7 +74,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 
   it("'Voltar' fecha sem fazer nada", async () => {
     const { onDeleteProduct, onSaveProduct } = setup(category([product()]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     await userEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(onDeleteProduct).not.toHaveBeenCalled();
@@ -77,7 +83,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 
   it("Esc fecha sem apagar e o foco volta ao botão 'excluir'", async () => {
     const { onDeleteProduct } = setup(category([product()]));
-    const trigger = screen.getByRole("button", { name: "excluir" });
+    const trigger = await deleteControl("produto");
     await userEvent.click(trigger);
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -87,7 +93,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 
   it("produto já oculto: o principal é excluir, sem oferecer ocultar de novo", async () => {
     const { onDeleteProduct, onSaveProduct } = setup(category([product({ active: false })]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     expect(screen.getByRole("dialog", { name: "Excluir Refrigerante lata?" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ocultar do cardápio" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Excluir de vez" }));
@@ -99,7 +105,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
     const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
     const del = vi.fn().mockResolvedValue("Este produto está em um pedido em aberto.");
     setup(category([product()]), { del });
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     await userEvent.click(screen.getByRole("button", { name: "Excluir de vez" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Este produto está em um pedido em aberto.");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -110,7 +116,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
   it("falha ao ocultar também aparece dentro da janela", async () => {
     const save = vi.fn().mockResolvedValue("Não foi possível salvar.");
     setup(category([product()]), { save });
-    await userEvent.click(screen.getByRole("button", { name: "excluir" }));
+    await userEvent.click(await deleteControl("produto"));
     await userEvent.click(screen.getByRole("button", { name: "Ocultar do cardápio" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível salvar.");
   });
@@ -119,7 +125,7 @@ describe("excluir produto (UX-19): nunca no primeiro toque", () => {
 describe("excluir categoria (UX-19)", () => {
   it("categoria vazia: pede confirmação, escreve o efeito e só então exclui", async () => {
     const { onDeleteCategory } = setup(category([]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir categoria" }));
+    await userEvent.click(await deleteControl("categoria"));
     expect(onDeleteCategory).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Excluir a categoria Bebidas?" })).toHaveTextContent("não dá para desfazer");
     await userEvent.click(screen.getByRole("button", { name: "Excluir categoria" }));
@@ -128,7 +134,7 @@ describe("excluir categoria (UX-19)", () => {
 
   it("categoria com produtos: só explica, sem botão de excluir nem chamada à API", async () => {
     const { onDeleteCategory } = setup(category([product(), product({ id: "p2", name: "Suco" })]));
-    await userEvent.click(screen.getByRole("button", { name: "excluir categoria" }));
+    await userEvent.click(await deleteControl("categoria"));
     const dialog = screen.getByRole("dialog", { name: "Não dá para excluir Bebidas" });
     expect(dialog).toHaveTextContent("ainda tem 2 produtos");
     expect(screen.queryByRole("button", { name: "Excluir categoria" })).not.toBeInTheDocument();
@@ -141,7 +147,7 @@ describe("excluir categoria (UX-19)", () => {
   it("erro da API ao excluir categoria fica na janela", async () => {
     const delCat = vi.fn().mockResolvedValue("Categoria em uso.");
     setup(category([]), { delCat });
-    await userEvent.click(screen.getByRole("button", { name: "excluir categoria" }));
+    await userEvent.click(await deleteControl("categoria"));
     await userEvent.click(screen.getByRole("button", { name: "Excluir categoria" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Categoria em uso.");
   });
