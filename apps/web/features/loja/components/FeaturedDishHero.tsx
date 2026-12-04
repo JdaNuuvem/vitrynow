@@ -17,15 +17,16 @@ export function featuredDishes(categories: Category[]) {
 const useTitleLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function DishTitle({ name }: { name: string }) {
+  const title = useRef<HTMLHeadingElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
   useTitleLayoutEffect(() => {
     const sample = measure.current;
-    const heading = sample?.parentElement;
-    if (!sample || !heading) return;
+    const heading = title.current;
+    if (!sample?.parentElement || !heading) return;
     const fit = () => {
       const naturalWidth = sample.getBoundingClientRect().width;
       if (naturalWidth > 0) {
-        const scale = Math.min(1, (heading.clientWidth - 1) / naturalWidth);
+        const scale = Math.min(1, (heading.clientWidth - 4) / naturalWidth);
         heading.style.setProperty("--dish-name-fit", scale + "em");
       }
     };
@@ -33,12 +34,14 @@ function DishTitle({ name }: { name: string }) {
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(fit);
     observer.observe(sample); // A largura também muda quando a fonte termina de carregar.
-    observer.observe(heading);
+    observer.observe(sample.parentElement);
     return () => observer.disconnect();
   }, [name]);
   return (
-    <h2 className="dish-orbit__name">
-      <span ref={measure} aria-hidden="true" className="dish-orbit__name-measure">{name}</span>
+    <h2 ref={title} className="dish-orbit__name">
+      <span aria-hidden="true" className="dish-orbit__measure-window">
+        <span ref={measure} className="dish-orbit__name-measure">{name}</span>
+      </span>
       <span className="dish-orbit__name-text">{name}</span>
     </h2>
   );
@@ -233,15 +236,17 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
           </div>
         </div>
         <div className="dish-orbit__copy" aria-live="polite" aria-atomic="true">
-          <p className="dish-orbit__category">{category.name}</p>
-          <DishTitle key={product.id} name={product.name} />
-          {product.description && <p className="dish-orbit__description">{product.description}</p>}
-          <p className="dish-orbit__price">
-            {promo != null && <s>{formatCents(product.priceCents)}</s>}
-            {startingPrice({ priceCents: promo ?? product.priceCents, fromPriceCents: product.fromPriceCents })}
-            {(product.saleUnit === "KG" || product.saleUnit === "HG") && " / kg"}
-            {(product.soldOut || product.unavailableByOptions) && <span>{product.unavailableByOptions ? "Indisponível" : "Esgotado"}</span>}
-          </p>
+          <div className="dish-orbit__details">
+            <p className="dish-orbit__category">{category.name}</p>
+            <DishTitle key={product.id} name={product.name} />
+            {product.description && <p className="dish-orbit__description">{product.description}</p>}
+            <p className="dish-orbit__price">
+              {promo != null && <s>{formatCents(product.priceCents)}</s>}
+              {startingPrice({ priceCents: promo ?? product.priceCents, fromPriceCents: product.fromPriceCents })}
+              {(product.saleUnit === "KG" || product.saleUnit === "HG") && " / kg"}
+              {(product.soldOut || product.unavailableByOptions) && <span>{product.unavailableByOptions ? "Indisponível" : "Esgotado"}</span>}
+            </p>
+          </div>
         </div>
       </div>
       <div className="dish-orbit__footer">
