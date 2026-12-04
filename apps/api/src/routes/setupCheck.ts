@@ -97,7 +97,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   add("PRODUCTS_FREE", freeProducts > 0, freeProducts);
   add("REELS_READY_UNPUBLISHED", reelsReady > 0, reelsReady);
   add("PIX_NEEDS_RECONNECT", account?.status === "NEEDS_RECONNECT");
-  add("PIX_NOT_CONNECTED", !account);
+  add("PIX_NOT_CONNECTED", !account && !store.pixKey); // com a chave Pix da loja o cliente já vê o Pix (a equipe confirma)
   const refusesOutside = store.deliveryOutsideMode === "REFUSE";
   add("DELIVERY_ZONES_ALL_OFF", store.deliveryEnabled && zones > 0 && activeZones === 0 && refusesOutside);
   add("DELIVERY_ONLY_LISTED", store.deliveryEnabled && activeZones > 0 && refusesOutside, activeZones);

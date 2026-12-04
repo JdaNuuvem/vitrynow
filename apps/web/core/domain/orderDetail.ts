@@ -64,6 +64,8 @@ export type OrderDetail = Omit<Order, "items" | "payment"> & {
   deliveryFeeCents: number;
   tipCents: number;
   paymentMethod: OrderPaymentMethod | null;
+  /** Quando o dinheiro entrou (dinheiro concluído, mesa recebida, "Pix recebido" da chave da loja). */
+  paidAt?: string | null;
   changeForCents: number | null;
   deliverer: { id: string; name: string } | null;
   printedAt: string | null;

@@ -235,6 +235,33 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `GET /api/cep/:cep`.
   - O endereço editado como texto livre em Minha loja não atualiza os campos separados; o assistente é quem grava os dois.
 
+## 3p. Pix pela chave da loja no cardápio (03/12/2026): a pedido do dono, com 3 toques no existente
+- **Por quê:** no cadastro ("Começar"), o dono escolhe entre conectar o Mercado Pago (confirma sozinho) e cadastrar a chave Pix. Com a chave, o cliente paga pelo QR ou pelo "copia e cola" e a equipe confirma no pedido.
+- **Cliente (cardápio):**
+  - O checkout não mudou: o Pix aparece quando `store.payment.pixAvailable` é verdadeiro, e agora isso também vale com a chave.
+  - `store.payment.pixMode` diz qual é: `GATEWAY` (Mercado Pago) ou `KEY` (chave da loja).
+  - Depois do pedido com a chave, o recibo mostra o componente novo `PixKeyPayBox` (`features/loja/components/`):
+    - o valor e quem recebe;
+    - o botão "Copiar código Pix", com o código para copiar;
+    - o QR, desenhado no navegador;
+    - o aviso de que a loja confere o pagamento.
+  - Não há "aguardando pagamento" nem consulta automática: o pedido já foi para a loja e o acompanhamento segue normal.
+  - **Toques no existente:**
+    - `OrderResultScreen` ganhou a propriedade `pixKey`;
+    - `useOrderFlow` separa a resposta `payment.kind = "PIX_KEY"` em `placed.pixKey`, deixando o fluxo do Mercado Pago como estava;
+    - `LojaPage` repassa o valor;
+    - os tipos ficam em `core/domain/storefront.ts`.
+- **Painel (pedidos):**
+  - **No quadro:** o pedido Pix pela chave aparece na hora. O selo diz "Pix a conferir" e, depois da confirmação, "Pix recebido ✓" (`OrderCard.paymentBadges`).
+  - **No detalhe:** aparece o aviso "Confira o Pix no app do banco" com o botão **Pix recebido** (`detail/PixReceivedAction.tsx`, novo).
+  - **Texto do pagamento:** "Pix recebido (chave da loja)" (`detailFormat.paymentView`).
+- **API:**
+  - O pedido Pix pela chave sai com `paymentMethod = PIX`, sem cobrança no provedor e sem esperar pagamento. A resposta traz `payment: { kind: "PIX_KEY", pixQrCode }`, que é o BR Code com o valor e o código do pedido.
+  - `POST /api/orders/:id/pix-received` grava `paidAt`, que entra no caixa e nos relatórios.
+  - A lista e o detalhe do pedido agora mandam `paidAt`.
+  - Se o Mercado Pago estiver conectado, ele vence a chave.
+- **Ponto para decidir depois:** o tíquete da cozinha mostra "A COBRAR" para esse Pix até haver confirmação automática, pela mesma regra de hoje: só um pagamento APROVADO vira PAGO.
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.

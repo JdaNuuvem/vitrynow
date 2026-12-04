@@ -47,6 +47,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "order.cancel_closed_cash": "cancelou pedido de caixa já fechado",
   "order.undo": "desfez mudança em pedido",
   "order.internal_note": "escreveu observação interna em pedido",
+  "order.pix_received": "confirmou o Pix recebido (chave da loja)",
   "order.refund": "devolveu dinheiro de pedido",
   "order.refund_manual": "registrou devolução feita por fora",
   "order.refund_abandoned": "encerrou pedido sem devolver o dinheiro",
