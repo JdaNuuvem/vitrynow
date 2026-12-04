@@ -8,9 +8,18 @@ const DIRS = ["app", "features", "shared", "core", "lib"];
 
 /** larguras de tela do app: celular estreito, celular, celular/desktop (troca do layout), tela larga */
 const BREAKPOINTS = { max: [340, 480, 800, 1099], min: [481, 801, 1100] } as const;
-/** exceções conhecidas: encaixe das abas do topo do painel no desktop (dependem do texto das abas, não do aparelho) */
+/** exceções conhecidas (larguras de desenho, não de aparelho):
+ *  - shell: abas do topo (950/1080/1120); barra lateral escura a partir de 1200 (abaixo dela some o nome da loja); ícones das abas voltam de 1024 a 1199
+ *  - início: a partir de 1200 o nome da loja sai do título (já está no topo, com a barra lateral)
+ *  - cardápio: vitrine (índice de categorias até 575, pratos em grade a partir de 650, página larga a partir de 1024, celular muito estreito até 360)
+ *    e carrinho/finalização em celular muito estreito (355)
+ *  - relatórios: botões de período ocupam a largura toda até 520 */
 const BREAKPOINT_EXCEPTIONS: Record<string, number[]> = {
-  "features/shell/shell.css": [950, 1080, 1120],
+  "features/shell/shell.css": [950, 1024, 1080, 1120, 1199, 1200],
+  "features/inicio/inicio.css": [1200],
+  "features/loja/vitrine.css": [360, 575, 650, 1024],
+  "features/loja/purchase-flow.css": [355],
+  "features/relatorios/relatorios.css": [520],
   // o "+" dos atalhos acompanha a troca do topo (claro, com barra lateral) que o shell.css faz em 1200px
   "features/shell/components/topbar-shortcuts.css": [1200],
 };
