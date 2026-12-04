@@ -78,14 +78,25 @@ describe("CartDrawer", () => {
   });
 
   it("carrinho vazio avisa e desabilita Continuar", () => {
-    setup({ cart: [], totalCents: 0 });
+    setup({ cart: [], totalCents: 0, minOrderCents: 1500 });
     expect(screen.getByText("Carrinho vazio.")).toBeInTheDocument();
+    expect(screen.queryByText(/Faltam/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
   });
 
   it("abaixo do pedido mínimo mostra quanto falta e bloqueia", () => {
     setup({ minOrderCents: 5000 });
     expect(screen.getByText(/Faltam R\$ 12,00 para o pedido mínimo de R\$ 50,00/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
+  });
+
+  it("um item grátis conta para a comparação com o pedido mínimo", () => {
+    setup({
+      productsById: new Map([[burger.id, { ...burger, priceCents: 0 }]]),
+      cart: [{ productId: burger.id, quantity: 1, additionalIds: [] }],
+      totalCents: 0, minOrderCents: 1500, lineTotalCents: () => 0,
+    });
+    expect(screen.getByText(/Faltam R\$ 15,00 para o pedido mínimo/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
   });
 

@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { TABLE_STATUS_LABEL, type TableStatus } from "@meucardapio/shared-types";
 import type { PaymentMethod } from "@/core/domain/storefront";
 import { statusLabel } from "@/core/domain/orderLabels";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { formatCents } from "@/shared/format/money";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
-import { PageHeading, StatusBadge } from "@/shared/design/components";
+import { PageHeading } from "@/shared/design/components";
+import { Icon } from "@/shared/icons/Icon";
+import { STATUS_TOKEN_VAR } from "@/features/salao/scene/palette";
 import { operationRequest } from "./storeOperations";
 import { buildReceiveBody, closeTotals, parseMoney, remainingCents, type PaymentPart } from "./tableClose";
 import { TableQr } from "./TableQr";
@@ -16,7 +19,7 @@ import "./operacao.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 
-type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; pendingOrders: number; accountOrders: number; accountCents: number };
+type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; pendingOrders: number; accountOrders: number; accountCents: number };
 type Settings = { qrOrderingEnabled: boolean; qrOrdersNeedApproval: boolean; serviceFeePercent?: number };
 type Confirmation = { kind: "approval" } | { kind: "rotate"; table: Table };
 type Tables = { tables: Table[]; settings: Settings };
@@ -32,14 +35,33 @@ const PAYMENT_METHODS: { label: string; value: PaymentMethod }[] = [
   { label: "Vale-refeição", value: "VR" }, { label: "Vale-alimentação", value: "VA" },
 ];
 
+function statusOf(table: Table): TableStatus {
+  if (table.status) return table.status;
+  // Versões anteriores ao salão 3D enviavam somente disponibilidade e pedidos.
+  if (!table.active) return "INACTIVE";
+  if (table.pendingOrders) return "WAITING";
+  return table.free ? "FREE" : "OCCUPIED";
+}
+
+function TableState({ table }: { table: Table }) {
+  const status = statusOf(table);
+  return <span className="mesas__state"><i aria-hidden="true" style={{ backgroundColor: `var(${STATUS_TOKEN_VAR[status]})` }} />{TABLE_STATUS_LABEL[status]}</span>;
+}
+
 export function MesasPage() {
   const owner = useCurrentRole() === "OWNER";
   const { realtime } = usePanelServices();
   const [data, setData] = useState<Tables | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
+  const [accountError, setAccountError] = useState<string | null>(null);
   const [tableId, setTableId] = useState<string | null>(null);
   const [label, setLabel] = useState("");
-  const [rename, setRename] = useState("");
+  const [rename, setRename] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "open" | "free">("all");
+  const [showDetail, setShowDetail] = useState(false);
+  const [manage, setManage] = useState(false);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const selectionTrigger = useRef<HTMLButtonElement | null>(null);
   // Fechamento: 1 forma = pagamento único; 2 a 10 = conta dividida (PRO). Taxa de serviço opcional e desconto em R$ (todos os planos).
   const partSeq = useRef(0);
   const newPart = (method: PaymentMethod = "DINHEIRO"): PaymentPart => ({ key: ++partSeq.current, method, amount: "", changeFor: "" });
@@ -57,6 +79,7 @@ export function MesasPage() {
   const listRequest = useRef(0);
   const accountRequest = useRef(0);
   const selected = data?.tables.find(table => table.id === tableId);
+  const selectedId = selected?.id;
   const accountPath = tableId ? `/api/tables/${encodeURIComponent(tableId)}` : null;
 
   const reload = useCallback(async () => {
@@ -72,8 +95,8 @@ export function MesasPage() {
     const version = ++accountRequest.current;
     const result = await operationRequest<Account>(`${accountPath}/account`);
     if (version !== accountRequest.current) return;
+    setAccountError(result.ok ? null : result.error);
     if (result.ok) setAccount(result.data);
-    else setError(result.error);
   }, [accountPath]);
 
   useEffect(() => {
@@ -83,8 +106,14 @@ export function MesasPage() {
   // Salão 3D: "Fechar conta" abre esta tela já com a mesa escolhida (?mesa=<id>).
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get("mesa");
-    if (fromUrl) setTableId(fromUrl);
+    if (fromUrl) {
+      setTableId(fromUrl);
+      setShowDetail(true);
+    }
   }, []);
+  useEffect(() => {
+    if (showDetail && selectedId) detailHeading.current?.focus();
+  }, [showDetail, selectedId]);
   useEffect(() => {
     void loadAccount();
     return () => { accountRequest.current += 1; };
@@ -98,7 +127,7 @@ export function MesasPage() {
     if (!event?.type || event.type.startsWith("order.")) {
       void reload();
       void loadAccount();
-    }
+    } else if (event.type === "table.alert" || event.type === "table.updated") void reload();
   }), [realtime, reload, loadAccount]);
 
   async function mutate(path: string, method: string, body: unknown, message: string, inDialog = false) {
@@ -136,13 +165,28 @@ export function MesasPage() {
     if (ok) confirm(null);
   }
 
-  function select(table: Table) {
-    setAccount(null);
-    setTableId(table.id);
-    setRename(table.label);
-    resetClose();
-    setError("");
-    setNotice("");
+  function select(table: Table, trigger: HTMLButtonElement) {
+    selectionTrigger.current = trigger;
+    if (table.id !== tableId) {
+      setAccount(null);
+      setAccountError(null);
+      setTableId(table.id);
+      setRename(null);
+      resetClose();
+      setError("");
+      setNotice("");
+    }
+    setShowDetail(true);
+    if (table.id === tableId && showDetail) detailHeading.current?.focus();
+  }
+
+  function returnToBoard() {
+    setShowDetail(false);
+    requestAnimationFrame(() => {
+      const target = selectionTrigger.current?.offsetParent ? selectionTrigger.current
+        : document.querySelector<HTMLButtonElement>(".mesas__tile") ?? document.querySelector<HTMLButtonElement>(".mesas__filters [aria-pressed=true]");
+      target?.focus();
+    });
   }
 
   async function copyLink(path: string) {
@@ -197,8 +241,19 @@ export function MesasPage() {
     void mutate(`${accountPath}/receive`, "POST", built.body, "Pagamento registrado.").then(ok => { if (ok) resetClose(); });
   }
 
-  return <main className="operacao">
-    <PageHeading title="Mesas" description="Gerencie os links de mesa, acompanhe pedidos e receba a conta." />
+  const tables = data?.tables ?? [];
+  const openTables = tables.filter((table) => table.accountOrders > 0);
+  const freeTables = tables.filter((table) => statusOf(table) === "FREE");
+  const visibleTables = filter === "open" ? openTables : filter === "free" ? freeTables : tables;
+  const viewing = showDetail && Boolean(selected);
+  const newName = rename?.trim() ?? "";
+  return <main className="operacao mesas">
+    <div className="mesas__top">
+      <PageHeading title="Mesas e QR" />
+      {owner && data && <button className="ds-button" type="button" aria-expanded={manage} aria-controls="mesas-admin" onClick={() => setManage(!manage)}>
+        <Icon name="settings" size={16} /> Gerenciar mesas
+      </button>}
+    </div>
     <SetupHints screen="mesas" />
     <HowTo id="mesas" />
     {error && <p className="operacao__message" role="alert">{error}</p>}
@@ -207,30 +262,19 @@ export function MesasPage() {
       <span>{data?.tables.find(table => table.id === request.tableId)?.label ?? "Uma mesa"} {request.text}.</span>
       <button className="ds-button ds-button--quiet" type="button" onClick={() => setRequest(null)}>Dispensar</button>
     </div>}
-    {!data ? error ? <button className="ds-button" type="button" onClick={reload}>Tentar novamente</button> : <p role="status">Carregando mesas…</p> : <div className="operacao__grid">
-      <div>
-        {owner && <form className="operacao__card" onSubmit={event => {
+    {!data ? error ? <button className="ds-button" type="button" onClick={reload}>Tentar novamente</button> : <p role="status">Carregando mesas…</p> : <>
+      {owner && <section className="mesas__admin" id="mesas-admin" aria-label="Gerenciar mesas" hidden={!manage}>
+        <form className="mesas__admin-section" onSubmit={event => {
           event.preventDefault();
           void mutate("/api/tables", "POST", { label: label.trim() }, "Mesa cadastrada.").then(ok => { if (ok) setLabel(""); });
         }}>
           <h2>Adicionar mesa</h2>
           <div className="operacao__row">
-            <label>Nome da mesa<input required maxLength={40} value={label} placeholder="Ex. Mesa 01" onChange={event => setLabel(event.target.value)} /></label>
+            <label>Nome da mesa<input id="mesas-new-label" required disabled={busy} maxLength={40} value={label} placeholder="Ex. Mesa 01" onChange={event => setLabel(event.target.value)} /></label>
             <button type="submit" className="ds-button ds-button--primary" disabled={busy || !label.trim()}>Adicionar</button>
           </div>
-        </form>}
-        <section className="operacao__card">
-          <div className="operacao__row operacao__row--spread"><h2>Mesas cadastradas</h2><button className="ds-button" type="button" onClick={reload}>Atualizar</button></div>
-          {!data.tables.length ? <p className="operacao__muted">Nenhuma mesa cadastrada.</p> : <ul className="operacao__list">
-            {data.tables.map(table => <li key={table.id} className="operacao__row operacao__row--spread">
-              <div><strong>{table.label}</strong><br /><StatusBadge tone={!table.active ? "neutral" : table.free ? "success" : "warning"}>{!table.active ? "Inativa" : table.free ? "Livre" : `${table.pendingOrders} pendente(s) · ${formatCents(table.accountCents)} em aberto`}</StatusBadge></div>
-              <button className="ds-button" type="button" disabled={busy || table.id === tableId} onClick={() => select(table)}>Ver mesa</button>
-            </li>)}
-          </ul>}
-        </section>
-      </div>
-      <div>
-        {owner && <section className="operacao__card">
+        </form>
+        <section className="mesas__admin-section">
           <h2>Pedidos pelo QR</h2>
           <label className="operacao__check"><input type="checkbox" checked={data.settings.qrOrderingEnabled} disabled={busy} onChange={event => void mutate("/api/store/qr-settings", "POST", { qrOrderingEnabled: event.target.checked }, "Configuração salva.")} /> Aceitar pedidos pelo cardápio da mesa</label>
           <label className="operacao__check"><input type="checkbox" checked={data.settings.qrOrdersNeedApproval} disabled={busy} onChange={event => {
@@ -248,27 +292,52 @@ export function MesasPage() {
             <button className="ds-button ds-button--primary" type="submit" disabled={busy || feeInput === null || feeInput === String(feePercent)}>Salvar</button>
           </form>
           <p className="operacao__muted">Vem marcada no fechamento da mesa e pode ser tirada em cada conta. 0 = a loja não cobra.</p>
-        </section>}
-        {selected && accountPath && <section className="operacao__card">
-          <div className="operacao__row operacao__row--spread"><h2>{selected.label}</h2><button className="ds-button" type="button" disabled={busy} onClick={loadAccount}>Atualizar conta</button></div>
-          <div className="operacao__row">
-            {selected.active && <button className="ds-button" type="button" onClick={() => setPrintedQr({ label: selected.label, href: new URL(selected.qrPath, window.location.origin).href })}>Ver código QR</button>}
-            <button className="ds-button" type="button" onClick={() => copyLink(selected.qrPath)}>Copiar link</button>
-            {selected.active && <Link className="ds-button" href={selected.qrPath} target="_blank" rel="noreferrer">Abrir cardápio</Link>}
+        </section>
+      </section>}
+      <div className="mesas__workspace" data-viewing={viewing}>
+        <section className="mesas__board" aria-labelledby="mesas-board-title">
+          <div className="operacao__row operacao__row--spread">
+            <h2 id="mesas-board-title">Mesas do salão</h2>
+            <button className="ds-button ds-button--quiet" type="button" disabled={busy} onClick={reload}>Atualizar</button>
           </div>
-          {owner && <>
-            <form className="operacao__row" onSubmit={event => { event.preventDefault(); void mutate(accountPath, "PATCH", { label: rename.trim() }, "Nome da mesa atualizado."); }}>
-              <label>Nome<input required maxLength={40} value={rename} onChange={event => setRename(event.target.value)} /></label>
-              <button className="ds-button" type="submit" disabled={busy || !rename.trim() || rename.trim() === selected.label}>Renomear</button>
-            </form>
-            <div className="operacao__row">
-              <button className="ds-button" type="button" disabled={busy} onClick={() => mutate(accountPath, "PATCH", { active: !selected.active }, selected.active ? "Mesa desativada." : "Mesa ativada.")}>{selected.active ? "Desativar" : "Ativar"}</button>
-              <button className="ds-button" type="button" disabled={busy} onClick={() => confirm({ kind: "rotate", table: selected })}>Trocar QR</button>
+          {tables.length ? <>
+            <div className="mesas__filters" role="group" aria-label="Filtrar mesas">
+              <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>Todas <b>{tables.length}</b></button>
+              <button type="button" aria-pressed={filter === "open"} onClick={() => setFilter("open")}>Com conta <b>{openTables.length}</b></button>
+              <button type="button" aria-pressed={filter === "free"} onClick={() => setFilter("free")}>Livres <b>{freeTables.length}</b></button>
             </div>
-          </>}
+            {visibleTables.length ? <ul className="mesas__tiles">
+              {visibleTables.map((table) => (
+                <li key={table.id}>
+                  <button type="button" className="mesas__tile" disabled={busy} data-status={statusOf(table)} aria-pressed={viewing && table.id === tableId}
+                    onClick={(event) => select(table, event.currentTarget)}>
+                    <span className="mesas__tile-top"><Icon name="mesa" size={21} /><Icon name={viewing && table.id === tableId ? "check" : "chevronRight"} size={15} /></span>
+                    <strong>{table.label}</strong>
+                    <TableState table={table} />
+                    {table.layout?.area && <span className="mesas__area">{table.layout.area}</span>}
+                    {(table.accountOrders > 0 || table.pendingOrders > 0) && <span className="mesas__tile-meta">
+                      {table.accountOrders > 0 && <span>{formatCents(table.accountCents)} em aberto</span>}
+                      {table.pendingOrders > 0 && <span>{table.pendingOrders} {table.pendingOrders === 1 ? "pedido pendente" : "pedidos pendentes"}</span>}
+                    </span>}
+                  </button>
+                </li>
+              ))}
+            </ul> : <p className="mesas__empty" role="status">{filter === "free" ? "Nenhuma mesa livre no momento." : "Nenhuma mesa com conta aberta."}</p>}
+          </> : <p className="mesas__empty">Nenhuma mesa cadastrada.{owner && <> <button className="ds-button ds-button--quiet" type="button" onClick={() => { setManage(true); requestAnimationFrame(() => document.getElementById("mesas-new-label")?.focus()); }}>Adicionar mesa</button></>}</p>}
+        </section>
+        {selected && accountPath && <section className="operacao__card mesas__detail" aria-labelledby="mesas-detail-title" hidden={!viewing}>
+          <div className="operacao__row operacao__row--spread">
+            <button className="ds-button ds-button--quiet" type="button" onClick={returnToBoard}><Icon name="chevronLeft" size={16} /> Voltar às mesas</button>
+            <button className="ds-button ds-button--quiet" type="button" disabled={busy} onClick={loadAccount}>Atualizar conta</button>
+          </div>
+          <div className="mesas__detail-heading">
+            <span>Conta da mesa</span>
+            <h2 id="mesas-detail-title" tabIndex={-1} ref={detailHeading}>{selected.label}</h2>
+            <TableState table={selected} />
+          </div>
+          {accountError && <p className="operacao__message" role="alert">{accountError}</p>}
           {account?.table.id === tableId ? <>
-            <h2>Conta da mesa</h2>
-            {account.pendingOrders > 0 && <p className="operacao__muted">Aceite ou recuse os {account.pendingOrders} pedido(s) pendente(s) antes de receber.</p>}
+            {account.pendingOrders > 0 && <p className="operacao__muted">{account.pendingOrders === 1 ? "Aceite ou recuse o pedido pendente antes de receber." : `Aceite ou recuse os ${account.pendingOrders} pedidos pendentes antes de receber.`}</p>}
             {account.orders.length ? <ul className="operacao__list">{account.orders.map(order => <li key={order.id} className="operacao__row operacao__row--spread"><span>Pedido {order.code} · {statusLabel(order.status)}</span><strong>{formatCents(order.totalCents)}</strong></li>)}</ul> : <p className="operacao__muted">Nenhum pedido em aberto.</p>}
             {account.totalCents > 0 && totals ? <form className="operacao__stack" onSubmit={event => { event.preventDefault(); receive(); }}>
               <dl className="operacao__summary">
@@ -304,10 +373,33 @@ export function MesasPage() {
               {parts.length > 1 && <p className="operacao__muted">Dividir a conta é do plano PRO. Dinheiro em qualquer parte exige o caixa aberto.</p>}
               <button className="ds-button ds-button--primary" type="submit" disabled={busy || account.pendingOrders > 0 || totals.totalCents <= 0 || (parts.length > 1 && remainingCents(totals.totalCents, parts) !== 0)}>Receber {formatCents(totals.totalCents)}</button>
             </form> : <strong>Total {formatCents(account.totalCents)}</strong>}
-          </> : <p role="status">Carregando conta…</p>}
+          </> : !accountError && <p role="status">Carregando conta…</p>}
+          <details className="mesas__tools" key={selected.id}>
+            <summary>{owner ? "QR e ajustes da mesa" : "QR e cardápio da mesa"} <Icon name="chevronDown" size={16} /></summary>
+            <div className="mesas__tools-body">
+              <div className="operacao__row">
+                {selected.active && <button className="ds-button" type="button" onClick={() => setPrintedQr({ label: selected.label, href: new URL(selected.qrPath, window.location.origin).href })}>Ver código QR</button>}
+                <button className="ds-button" type="button" onClick={() => copyLink(selected.qrPath)}>Copiar link</button>
+                {selected.active && <Link className="ds-button" href={selected.qrPath} target="_blank" rel="noreferrer">Abrir cardápio</Link>}
+              </div>
+              {owner && <>
+                <form className="operacao__row" onSubmit={event => {
+                  event.preventDefault();
+                  if (newName && newName !== selected.label) void mutate(accountPath, "PATCH", { label: newName }, "Nome da mesa atualizado.").then(ok => { if (ok) setRename(null); });
+                }}>
+                  <label>Nome<input required disabled={busy} maxLength={40} value={rename ?? selected.label} onChange={event => setRename(event.target.value)} /></label>
+                  <button className="ds-button" type="submit" disabled={busy || !newName || newName === selected.label}>Renomear</button>
+                </form>
+                <div className="operacao__row">
+                  <button className="ds-button" type="button" disabled={busy} onClick={() => mutate(accountPath, "PATCH", { active: !selected.active }, selected.active ? "Mesa desativada." : "Mesa ativada.")}>{selected.active ? "Desativar" : "Ativar"}</button>
+                  <button className="ds-button" type="button" disabled={busy} onClick={() => confirm({ kind: "rotate", table: selected })}>Trocar QR</button>
+                </div>
+              </>}
+            </div>
+          </details>
         </section>}
       </div>
-    </div>}
+    </>}
     {printedQr && <TableQr {...printedQr} onClose={() => setPrintedQr(null)} />}
     <ConfirmDialog open={confirmation !== null} busy={busy} error={confirmationError}
       title={confirmation?.kind === "approval" ? "Desativar o aceite da equipe?" : "Gerar um novo código QR?"}

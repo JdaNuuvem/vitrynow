@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatCents, moneyOrHidden } from "@/shared/format/money";
+import { moneyOrHidden } from "@/shared/format/money";
 import { TYPE_LABELS } from "@/core/domain/orderLabels";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { MonthChart } from "@/features/inicio/components/MonthChart";
@@ -43,6 +43,7 @@ export function RelatoriosPage() {
   const financial = role === "OWNER" && typeof summary?.revenueCents === "number";
   const money = (cents: number) => moneyOrHidden(cents, hidden);
   const withAmount = (label: string, cents?: number) => financial && cents !== undefined ? label + " · " + money(cents) : label;
+  const topQuantity = Math.max(1, ...(summary?.topProducts ?? []).map((product) => product.quantity));
   const now = Date.now();
   const today = toDateInput(new Date(now), timeZone);
   const periods = [1, 7, 30].map((days) => ({
@@ -79,18 +80,17 @@ export function RelatoriosPage() {
 
   return (
     <main className="relatorios">
-      <PageHeading title="Relatórios" description="Acompanhe vendas, pagamentos e operação por período." actions={
+      <PageHeading title="Relatórios" actions={
         financial && <Button onClick={toggle} aria-pressed={hidden}>
           <Icon name={hidden ? "eyeOff" : "eye"} size={18} />
           {hidden ? "Mostrar valores" : "Ocultar valores"}
         </Button>} />
-      <Panel title="Período do relatório" className="relatorios__period">
-      <div className="relatorios__presets" role="group" aria-label="Período rápido">
-        {periods.map(({ days, from, to }) => <Button key={days} aria-pressed={range.from === from && range.to === to} onClick={() => setRange({ from, to })}>
-          {days === 1 ? "Hoje" : `Últimos ${days} dias`}
-        </Button>)}
-      </div>
-      <div className="relatorios__toolbar">
+      <section aria-label="Período do relatório" className="relatorios__period">
+        <div className="relatorios__presets" role="group" aria-label="Período rápido">
+          {periods.map(({ days, from, to }) => <Button key={days} aria-pressed={range.from === from && range.to === to} onClick={() => setRange({ from, to })}>
+            {days === 1 ? "Hoje" : `Últimos ${days} dias`}
+          </Button>)}
+        </div>
         <DateRangeFilter range={range} onChange={setRange} />
         <button type="button" className="relatorios__control" onClick={reload} disabled={loading}>
           {loading ? "Atualizando…" : "Atualizar"}
@@ -101,8 +101,7 @@ export function RelatoriosPage() {
           </select>
           <Button busy={exporting} disabled={loading || !summary} onClick={() => void exportCsv()}>{exporting ? "Baixando…" : "Baixar CSV"}</Button>
         </div>}
-      </div>
-      </Panel>
+      </section>
       {exportError && <StateMessage title="Exportação indisponível" tone="danger">{exportError}</StateMessage>}
       {error && <p className="relatorios__notice" role="alert">{error} {summary && updatedAt && (
         <>Exibindo os dados de {formatInStoreTimezone(updatedAt, timeZone, { timeStyle: "medium" })}.</>
@@ -111,10 +110,12 @@ export function RelatoriosPage() {
 
       {summary && (
         <>
-          <SummaryCards summary={summary} financial={financial} hidden={hidden} />
-          <Panel title="Evolução dos pedidos" className="relatorios__chart">
-            <MonthChart series={summary.byDay.map((day) => ({ ...day, revenueCents: financial ? day.revenueCents ?? null : null }))} hideMoney={hidden || !financial} />
-          </Panel>
+          <div className="relatorios__overview">
+            <SummaryCards summary={summary} financial={financial} hidden={hidden} />
+            <Panel title="Evolução dos pedidos" className="relatorios__chart">
+              <MonthChart series={summary.byDay.map((day) => ({ ...day, revenueCents: financial ? day.revenueCents ?? null : null }))} hideMoney={hidden || !financial} />
+            </Panel>
+          </div>
 
           <div className="relatorios__grid">
             <ReportSection
@@ -144,7 +145,8 @@ export function RelatoriosPage() {
               rows={summary.topProducts.map((product, index) => ({
                 key: product.productName + index,
                 label: product.productName,
-                value: withAmount(`${product.quantity}x`, product.revenueCents),
+                value: withAmount(`${product.quantity} ${product.quantity === 1 ? "unidade" : "unidades"}`, product.revenueCents),
+                share: product.quantity / topQuantity,
               }))}
             />
 
