@@ -1,5 +1,6 @@
 "use client";
 
+import { announceErrorFix } from "@/features/onboarding/ErrorFixToast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -7,6 +8,8 @@ import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
 import { Icon } from "@/shared/icons/Icon";
 import "./domains.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 // Domínios e subdomínios da loja (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3l).
 // Fala direto com a API /api/store/domains (cookie de sessão do painel); não altera o serviço `useConta`.
@@ -34,7 +37,12 @@ async function api<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
   } catch {
     payload = null; // corpo vazio (204/205) é sucesso sem dados
   }
-  if (!response.ok) return { ok: false, status: response.status, error: typeof payload?.error === "string" ? payload.error : "Não foi possível falar com o servidor. Tente de novo.", code: typeof payload?.code === "string" ? payload.code : undefined };
+  if (!response.ok) {
+    const error = typeof payload?.error === "string" ? payload.error : "Não foi possível falar com o servidor. Tente de novo.";
+    const code = typeof payload?.code === "string" ? payload.code : undefined;
+    announceErrorFix(code, error); // "Como resolver" (ex.: plano vencido), igual ao resto do painel
+    return { ok: false, status: response.status, error, code };
+  }
   return { ok: true, status: response.status, data: payload as T };
 }
 
@@ -149,14 +157,19 @@ export function DomainsPage() {
     );
   }
 
+  // Destino do apontamento: o endereço da plataforma desta loja (já chega no nosso servidor). Sem ele, não há o que mostrar.
+  const platformHost = payload?.platform ? hostOf(payload.platform.url) : null;
+
   return (
     <main className="domains">
-      <PageHeading title="Domínios e subdomínios" description="Seu cardápio já abre num endereço da plataforma. Se tiver um domínio seu, conecte aqui — verificação por registro TXT no DNS." actions={canEdit && (
+      <PageHeading title="Domínios e subdomínios" description="Seu cardápio já abre num endereço da plataforma. Se você comprou um domínio próprio, ligue ele aqui." actions={canEdit && (
         <Link className="ds-button ds-button--secondary" href="/dashboard/conta" aria-label="Voltar a Minha loja">
           <Icon name="chevronLeft" aria-hidden="true" />
           Voltar a Minha loja
         </Link>
       )} />
+      <SetupHints screen="dominios" />
+      <HowTo id="dominios" />
 
       {!payload ? <StateMessage title="Carregando domínios" busy /> : (
         <>
@@ -183,7 +196,7 @@ export function DomainsPage() {
                 className="domains__add"
                 onSubmit={(event) => { event.preventDefault(); void addDomain(); }}
               >
-                <Field id="domain-host" label="Domínio" hint="Somente o nome do domínio, ex. cardapio.sualoja.com.br (sem http://, porta ou caminho)." error={hostError ?? undefined}>
+                <Field id="domain-host" label="Domínio" hint="Só o endereço, sem http://. Ex.: cardapio.sualoja.com.br" error={hostError ?? undefined}>
                   <input id="domain-host" type="text" inputMode="url" autoComplete="off" spellCheck={false} placeholder="cardapio.sualoja.com.br" value={hostInput} aria-invalid={hostError ? true : undefined} onChange={(event) => { setHostInput(event.target.value); setHostError(null); setFormMessage(null); }} />
                 </Field>
                 <Button type="submit" variant="primary" icon="store" busy={busyAdd}>Adicionar domínio</Button>
@@ -201,7 +214,7 @@ export function DomainsPage() {
                   <li key={row.id} className={"domains__item" + (row.status === "VERIFIED" ? " domains__item--verified" : "")}>
                     <div className="domains__item-head">
                       <code className="domains__host">{row.host}</code>
-                      <StatusBadge tone={row.status === "VERIFIED" ? "success" : "warning"}>{row.status === "VERIFIED" ? "Verificado" : "Aguardando DNS"}</StatusBadge>
+                      <StatusBadge tone={row.status === "VERIFIED" ? "success" : "warning"}>{row.status === "VERIFIED" ? "Verificado" : "Esperando confirmação"}</StatusBadge>
                       {canEdit && (
                         <div className="domains__item-actions">
                           {row.status !== "VERIFIED" && (
@@ -231,9 +244,11 @@ export function DomainsPage() {
                             {copiedKey === `value-${row.id}` ? "Copiado" : "Copiar"}
                           </button>
                         </div>
-                        <p className="domains__txt-note">2. Publique e clique em “Verificar registro”. A propagação do DNS pode levar de minutos a algumas horas.</p>
+                        <p className="domains__txt-note">2. Salve lá e clique em “Verificar registro”. Pode levar de alguns minutos a algumas horas para funcionar.</p>
+                        {platformHost && <PointingStep host={row.host} target={platformHost} step={3} />}
                       </div>
                     )}
+                    {row.status === "VERIFIED" && platformHost && <PointingStep host={row.host} target={platformHost} />}
 
                     {verifyNotice && verifyNotice.id === row.id && (
                       <p className={"domains__notice domains__notice--" + verifyNotice.tone} role="status">{verifyNotice.text}</p>
@@ -246,5 +261,19 @@ export function DomainsPage() {
         </>
       )}
     </main>
+  );
+}
+
+function hostOf(url: string): string | null {
+  try { return new URL(url).host; } catch { return null; }
+}
+
+// ONB-TUTORIAL: sem este passo o domínio é verificado mas o cardápio não abre nele. O domínio precisa APONTAR para a
+// plataforma: um registro CNAME com o nome do domínio e, como destino, o endereço da plataforma desta loja.
+function PointingStep({ host, target, step }: { host: string; target: string; step?: number }) {
+  return (
+    <p className="domains__txt-note">
+      {step ? `${step}. ` : ""}Para o cardápio abrir em <strong>{host}</strong>, crie também no DNS um registro do tipo <strong>CNAME</strong> com o nome <code>{host}</code> apontando para <code>{target}</code>.
+    </p>
   );
 }

@@ -39,7 +39,7 @@ export function MenuLayoutSetting({ store, canEdit, onSave, onChange }: { store:
       </div>
       {canEdit ? (
         <button type="button" className="ds-button ds-button--primary" disabled={busy || value === saved} onClick={() => void save()}>
-          {busy ? "Salvando…" : "Salvar modelo"}
+          {busy ? "Salvando…" : "Salvar modelo do cardápio"}
         </button>
       ) : null}
       {message ? <p className="appearance__feedback" role={message.kind === "ok" ? "status" : "alert"}>{message.text}</p> : null}

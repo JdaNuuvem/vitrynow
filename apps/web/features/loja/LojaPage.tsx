@@ -279,6 +279,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
           code={order.placed.code}
           cancelled={order.placed.cancelled}
           pixData={order.placed.pixData}
+          pixKey={order.placed.pixKey ?? null}
           paymentConfirmed={order.placed.paymentConfirmed}
           paymentFailedMessage={order.placed.paymentFailedMessage}
           cancelError={order.placed.cancelError}

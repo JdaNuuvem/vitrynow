@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import type { Category, Product } from "@/core/domain/catalog";
 import { useBrokenImage } from "@/features/loja/hooks/useBrokenImage";
@@ -44,7 +45,8 @@ export function ManualCatalog({ categories, configure, disabled }: { categories:
     <fieldset className="manual-catalog__items" disabled={disabled} aria-label="Produtos">
       {products.map(p=><ProductTile key={p.id} product={p} onClick={() => configure(p)}/>)}
     </fieldset>
-    {!products.length && <p className="manual-muted">Nenhum produto encontrado.</p>}
+    {!eligible.length ? <p className="manual-muted">Você ainda não tem produtos no cardápio. <Link href="/dashboard/catalogo">Cadastrar produtos</Link></p>
+      : !products.length && <p className="manual-muted">Nenhum produto encontrado.</p>}
   </section>;
 }
 

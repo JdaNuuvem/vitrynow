@@ -22,6 +22,7 @@ import { KANBAN_COLUMNS, groupOrders } from "./kanban";
 import "./pedidos.css";
 import "./pedidos-acoes.css";
 import "./pedidos-detalhe.css";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 
 type CancelTarget = { order: Order; action: CardAction } | null;
 
@@ -106,6 +107,7 @@ export function PedidosPage() {
         </nav>
         <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary">Novo pedido</Link>
       </>} />
+      <SetupHints screen="pedidos" />
 
       {p.notice && (
         <div role="alert" className="pedidos__notice">
@@ -144,6 +146,20 @@ export function PedidosPage() {
             {hiddenOpenParts(p.openHidden).after}
           </p>
         </div>
+      )}
+
+      {/* FACIL: quadro vazio (1º dia) diz como o pedido chega e o que fazer, em vez de só "Nenhum pedido aqui." em cada coluna. */}
+      {p.loadState === "ready" && p.orders.length === 0 && p.openHidden === 0 && (
+        <aside className="order-hint" aria-label="Como os pedidos chegam">
+          <div>
+            <strong>Nenhum pedido aberto agora</strong>
+            <p>Quando um cliente pedir pelo seu cardápio, o pedido aparece aqui sozinho. Para vender, mande o link do cardápio para os clientes. Pedido feito no balcão ou por telefone? Lance aqui mesmo.</p>
+          </div>
+          <div className="setup__actions">
+            <Link className="ds-button ds-button--primary" href="/dashboard/pedidos/novo">Lançar pedido do balcão</Link>
+            <Link className="ds-button ds-button--secondary" href="/dashboard">Mandar o link do cardápio</Link>
+          </div>
+        </aside>
       )}
 
       {p.loadState === "ready" && (

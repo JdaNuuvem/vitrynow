@@ -41,10 +41,10 @@ export function DeviceAlertsPanel() {
       {!value && <StateMessage title="Carregando alertas…" busy />}
       {value && !value.ok && <StateMessage tone="danger" title="Falha ao consultar alertas">{value.error}</StateMessage>}
       {attention?.queueWithoutPrinter && <StateMessage tone="warning" title="A fila tem tíquetes e nenhuma impressora conectada">
-        Confira se o print-client está aberto no computador e conectado à loja.
+        Confira se o programa da impressora está aberto no computador e conectado à loja.
       </StateMessage>}
       {attention?.modeUnconfirmed && <StateMessage tone="warning" title="O dispositivo ainda precisa confirmar o modo de impressão">
-        Confira a conexão do print-client antes de imprimir.
+        Confira a conexão do programa da impressora antes de imprimir.
       </StateMessage>}
       {attention?.moneyAlert && <StateMessage tone="warning" title="Confira os valores dos tíquetes sinalizados">
         Os dispositivos registraram inconsistências em tíquetes nas últimas 24 horas.

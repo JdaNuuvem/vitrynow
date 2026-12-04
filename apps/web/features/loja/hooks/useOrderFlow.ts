@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { PixPayment, PlaceOrderInput } from "@/core/domain/storefront";
+import type { PixKeyPayment, PixPayment, PlaceOrderInput } from "@/core/domain/storefront";
 import type { ReadOrderTracking } from "@/core/gateways/StorefrontGateway";
 import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { STORE_CLOSED_MESSAGE, toPlaceOrderInput, type CheckoutForm, type OrderSummary } from "../checkoutForm";
@@ -11,6 +11,8 @@ export type PlacedOrderState = {
   orderId: string;
   code: string;
   pixData: PixPayment | null;
+  /** Pix pela chave da loja: só o "copia e cola" (sem acompanhar nem guardar para recarregar; a loja confirma). */
+  pixKey?: PixKeyPayment | null;
   paymentConfirmed: boolean;
   // Mensagem quando o PIX expirou/foi rejeitado ou a loja cancelou; null enquanto tudo certo.
   paymentFailedMessage: string | null;
@@ -223,6 +225,10 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     }
     onPlaced(receipt);
     tokenRef.current = token ?? null;
+    // Pix pela chave da loja: não é a cobrança do Mercado Pago (sem acompanhar, sem prazo); vai à parte, em `pixKey`.
+    const payment = result.data.payment;
+    const pixKey: PixKeyPayment | null = payment?.kind === "PIX_KEY" && payment.pixQrCode ? { pixQrCode: payment.pixQrCode, receiverName: payment.receiverName ?? "" } : null;
+    const gatewayPix = pixKey ? null : payment ?? null;
     // WEB-33b: guarda o que permite VOLTAR ao QR depois de recarregar (nunca token nem orderId).
     const parsedExpiry = result.data.payment?.expiresAt ? Date.parse(result.data.payment.expiresAt) : NaN;
     const placedAt = Date.now();
@@ -230,14 +236,15 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
       code: result.data.code,
       totalCents,
       placedAt,
-      pix: result.data.payment,
+      pix: gatewayPix,
       pixExpiresAt: Number.isFinite(parsedExpiry) ? parsedExpiry : null,
     });
     if (saved) setPendingPix({ code: result.data.code, expiresAt: Number.isFinite(parsedExpiry) ? parsedExpiry : placedAt + 30 * 60 * 1000 });
     setPlaced({
       orderId: result.data.orderId,
       code: result.data.code,
-      pixData: result.data.payment ?? null,
+      pixData: gatewayPix,
+      pixKey,
       paymentConfirmed: false,
       paymentFailedMessage: null,
       cancelled: false,

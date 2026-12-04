@@ -1,0 +1,44 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { StoreSettings } from "@/core/domain/store";
+
+const setAcceptingOrders = vi.fn();
+vi.mock("../StoreProvider", () => ({ useStoreActions: () => ({ setAcceptingOrders }) }));
+const { StoreHeader } = await import("./StoreHeader");
+
+const store = {
+  id: "s", name: "Lanchonete da Ana", slug: "ana", code: "ANA", logoUrl: null, coverImageUrl: null, primaryColor: null, customDomain: null,
+  address: null, whatsapp: null, instagramUrl: null, facebookUrl: null, tiktokUrl: null, websiteUrl: null, openingHours: null,
+  minOrderCents: null, deliveryEnabled: true, pickupEnabled: true, acceptingOrders: true, deliveryFeeCents: 0,
+} satisfies StoreSettings;
+
+describe("StoreHeader (Início): link do cardápio e parar pedidos (FACIL)", () => {
+  beforeEach(() => setAcceptingOrders.mockReset().mockResolvedValue(null));
+
+  it("mostra o link do cardápio e oferece mandar no WhatsApp", () => {
+    render(<StoreHeader store={store} collapsed={false} />);
+    expect(screen.getByText(/\/loja\/ana$/)).toBeInTheDocument();
+    const share = screen.getByRole("link", { name: /Enviar no WhatsApp/ });
+    expect(share.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=.*loja%2Fana/);
+  });
+
+  it("desligar 'Receber pedidos' pede confirmação; 'Continuar recebendo' não muda nada", async () => {
+    render(<StoreHeader store={store} collapsed={false} />);
+    await userEvent.click(screen.getByRole("switch", { name: "Receber pedidos" }));
+    expect(screen.getByText("Parar de receber pedidos?")).toBeInTheDocument();
+    expect(setAcceptingOrders).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Continuar recebendo" }));
+    expect(setAcceptingOrders).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("switch", { name: "Receber pedidos" }));
+    await userEvent.click(screen.getByRole("button", { name: "Parar pedidos" }));
+    expect(setAcceptingOrders).toHaveBeenCalledWith(false);
+  });
+
+  it("religar não pergunta nada", async () => {
+    render(<StoreHeader store={{ ...store, acceptingOrders: false }} collapsed={false} />);
+    expect(screen.getByText("Pedidos parados")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Receber pedidos" }));
+    expect(setAcceptingOrders).toHaveBeenCalledWith(true);
+  });
+});

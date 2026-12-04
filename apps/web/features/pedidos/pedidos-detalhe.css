@@ -340,3 +340,4 @@
 .pedido-extra__muted { color: var(--ink-soft); font-size: .8125rem; margin-inline-end: auto; }
 .pedido-extra__ok { color: var(--ok); font-size: .875rem; font-weight: 600; }
 .pedido-extra__error { color: var(--danger); font-size: .875rem; font-weight: 600; }
+.pedido-pixkey { display: grid; gap: 10px; justify-items: start; }
