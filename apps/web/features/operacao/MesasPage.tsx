@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { TABLE_STATUS_LABEL, type TableStatus } from "@meucardapio/shared-types";
-import type { PaymentMethod } from "@/core/domain/storefront";
 import { statusLabel } from "@/core/domain/orderLabels";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
@@ -13,27 +12,30 @@ import { PageHeading } from "@/shared/design/components";
 import { Icon } from "@/shared/icons/Icon";
 import { STATUS_TOKEN_VAR } from "@/features/salao/scene/palette";
 import { operationRequest } from "./storeOperations";
-import { buildReceiveBody, closeTotals, parseMoney, remainingCents, type PaymentPart } from "./tableClose";
+import type { ReceiveBody } from "./tableClose";
+import { TableCloseForm, type CloseAccount } from "./TableCloseForm";
 import { TableQr } from "./TableQr";
 import "./operacao.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 
-type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; pendingOrders: number; accountOrders: number; accountCents: number };
+type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; openedAt?: string | null; joinedToId?: string | null; pendingOrders: number; accountOrders: number; accountCents: number };
 type Settings = { qrOrderingEnabled: boolean; qrOrdersNeedApproval: boolean; serviceFeePercent?: number };
 type Confirmation = { kind: "approval" } | { kind: "rotate"; table: Table };
 type Tables = { tables: Table[]; settings: Settings };
-type Account = {
-  table: { id: string; label: string };
-  orders: { id: string; code: string; status: string; totalCents: number }[];
-  pendingOrders: number;
-  totalCents: number;
-};
-const PAYMENT_METHODS: { label: string; value: PaymentMethod }[] = [
-  { label: "Dinheiro", value: "DINHEIRO" }, { label: "Pix", value: "PIX" },
-  { label: "Crédito", value: "CREDITO" }, { label: "Débito", value: "DEBITO" },
-  { label: "Vale-refeição", value: "VR" }, { label: "Vale-alimentação", value: "VA" },
-];
+// Conta + fechamento com divisão calculada sozinha (TableCloseForm).
+type Account = CloseAccount;
+
+const busyStatus = (s: TableStatus) => s !== "FREE" && s !== "INACTIVE" && s !== "RESERVED";
+
+function since(iso: string | null | undefined) {
+  if (!iso) return null;
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h ${min % 60} min`;
+  const days = Math.floor(min / (24 * 60));
+  return `${days} ${days === 1 ? "dia" : "dias"}`;
+}
 
 function statusOf(table: Table): TableStatus {
   if (table.status) return table.status;
@@ -62,14 +64,10 @@ export function MesasPage() {
   const [manage, setManage] = useState(false);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const selectionTrigger = useRef<HTMLButtonElement | null>(null);
-  // Fechamento: 1 forma = pagamento único; 2 a 10 = conta dividida (PRO). Taxa de serviço opcional e desconto em R$ (todos os planos).
-  const partSeq = useRef(0);
-  const newPart = (method: PaymentMethod = "DINHEIRO"): PaymentPart => ({ key: ++partSeq.current, method, amount: "", changeFor: "" });
-  const [parts, setParts] = useState<PaymentPart[]>(() => [newPart()]);
-  const [includeFee, setIncludeFee] = useState(true);
-  const [discount, setDiscount] = useState("");
   const [feeInput, setFeeInput] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [receipts, setReceipts] = useState(0); // recomeça o formulário de fechamento depois de receber
+  const [closeNotice, setCloseNotice] = useState("");
   const [printedQr, setPrintedQr] = useState<{ label: string; href: string } | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
@@ -172,7 +170,7 @@ export function MesasPage() {
       setAccountError(null);
       setTableId(table.id);
       setRename(null);
-      resetClose();
+      setCloseNotice("");
       setError("");
       setNotice("");
     }
@@ -199,49 +197,33 @@ export function MesasPage() {
     }
   }
 
-  function resetClose() {
-    setParts([newPart()]);
-    setDiscount("");
-    setIncludeFee(true);
-  }
-
   const feePercent = data?.settings.serviceFeePercent ?? 0;
-  const feeOn = includeFee && feePercent > 0;
-  const discountCents = parseMoney(discount) ?? 0;
-  const totals = account ? closeTotals(account.totalCents, feePercent, feeOn, discountCents) : null;
-  const toInput = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
-  function updatePart(key: number, patch: Partial<PaymentPart>) {
-    setParts(current => current.map(part => (part.key === key ? { ...part, ...patch } : part)));
+  // Receber: o resultado aparece ali mesmo, junto da conta (não lá no topo da página).
+  async function receive(body: ReceiveBody) {
+    if (!accountPath || busy) return;
+    setBusy(true);
+    setCloseNotice("");
+    const result = await operationRequest<{ receipt?: { totalCents?: number; changeDueCents?: number | null; payments?: { changeDueCents: number | null }[] } }>(`${accountPath}/receive`, "POST", body);
+    if (result.ok) {
+      const receipt = result.data?.receipt;
+      const due = (receipt?.payments ?? []).reduce((sum, p) => sum + (p.changeDueCents ?? 0), 0) || receipt?.changeDueCents || 0;
+      setCloseNotice(`Pagamento registrado${receipt?.totalCents !== undefined ? `: ${formatCents(receipt.totalCents)}` : ""}.${due > 0 ? ` Troco de ${formatCents(due)}.` : ""}`);
+      setReceipts(n => n + 1);
+      setError("");
+    } else setError(result.error);
+    await Promise.all([reload(), loadAccount()]);
+    setBusy(false);
   }
 
-  // Ao dividir, a 1ª parte recebe o total e cada nova o que faltar: o atendente só ajusta os valores.
-  function addPart(totalCents: number) {
-    setParts(current => {
-      if (current.length === 1) return [{ ...current[0], amount: toInput(totalCents) }, newPart("PIX")];
-      const rest = remainingCents(totalCents, current);
-      return [...current, { ...newPart("PIX"), amount: rest > 0 ? toInput(rest) : "" }];
-    });
-  }
-
-  function removePart(key: number) {
-    setParts(current => {
-      const left = current.filter(part => part.key !== key);
-      return left.length === 1 ? [{ ...left[0], amount: "" }] : left; // voltou a pagamento único
-    });
-  }
-
-  function receive() {
-    if (!accountPath || !account || account.table.id !== tableId) return;
-    const built = buildReceiveBody({ subtotalCents: account.totalCents, serviceFeePercent: feePercent, includeFee: feeOn, discount, parts });
-    if (!built.ok) {
-      setError(built.error);
-      return;
-    }
-    void mutate(`${accountPath}/receive`, "POST", built.body, "Pagamento registrado.").then(ok => { if (ok) resetClose(); });
-  }
-
-  const tables = data?.tables ?? [];
+  const tables = useMemo(() => data?.tables ?? [], [data]);
+  const labelOf = (id: string | null | undefined) => tables.find(t => t.id === id)?.label ?? "";
+  // mesas juntas (salão 3D): a principal mostra a conta somada do grupo
+  const groupCents = useMemo(() => {
+    const sum = new Map<string, number>();
+    for (const t of tables) sum.set(t.joinedToId ?? t.id, (sum.get(t.joinedToId ?? t.id) ?? 0) + t.accountCents);
+    return sum;
+  }, [tables]);
   const openTables = tables.filter((table) => table.accountOrders > 0);
   const freeTables = tables.filter((table) => statusOf(table) === "FREE");
   const visibleTables = filter === "open" ? openTables : filter === "free" ? freeTables : tables;
@@ -260,7 +242,10 @@ export function MesasPage() {
     {notice && <p className="operacao__message" role="status">{notice}</p>}
     {request && <div className="operacao__message operacao__row operacao__row--spread" role="status">
       <span>{data?.tables.find(table => table.id === request.tableId)?.label ?? "Uma mesa"} {request.text}.</span>
-      <button className="ds-button ds-button--quiet" type="button" onClick={() => setRequest(null)}>Dispensar</button>
+      <span className="operacao__row">
+        {tables.some(t => t.id === request.tableId) && <button className="ds-button" type="button" onClick={(event) => { const t = tables.find(x => x.id === request.tableId); if (t) select(t, event.currentTarget); setRequest(null); }}>Ver mesa</button>}
+        <button className="ds-button ds-button--quiet" type="button" onClick={() => setRequest(null)}>Dispensar</button>
+      </span>
     </div>}
     {!data ? error ? <button className="ds-button" type="button" onClick={reload}>Tentar novamente</button> : <p role="status">Carregando mesas…</p> : <>
       {owner && <section className="mesas__admin" id="mesas-admin" aria-label="Gerenciar mesas" hidden={!manage}>
@@ -314,11 +299,17 @@ export function MesasPage() {
                     <span className="mesas__tile-top"><Icon name="mesa" size={21} /><Icon name={viewing && table.id === tableId ? "check" : "chevronRight"} size={15} /></span>
                     <strong>{table.label}</strong>
                     <TableState table={table} />
+                    {table.joinedToId && <span className="mesas__area">Junta com {labelOf(table.joinedToId)}</span>}
                     {table.layout?.area && <span className="mesas__area">{table.layout.area}</span>}
-                    {(table.accountOrders > 0 || table.pendingOrders > 0) && <span className="mesas__tile-meta">
-                      {table.accountOrders > 0 && <span>{formatCents(table.accountCents)} em aberto</span>}
-                      {table.pendingOrders > 0 && <span>{table.pendingOrders} {table.pendingOrders === 1 ? "pedido pendente" : "pedidos pendentes"}</span>}
-                    </span>}
+                    {(() => {
+                      const cents = table.joinedToId ? 0 : groupCents.get(table.id) ?? table.accountCents;
+                      const time = busyStatus(statusOf(table)) ? since(table.openedAt) : null;
+                      return (cents > 0 || table.pendingOrders > 0 || time) && <span className="mesas__tile-meta">
+                        {cents > 0 && <span>{formatCents(cents)} em aberto</span>}
+                        {time && <span>aberta há {time}</span>}
+                        {table.pendingOrders > 0 && <span>{table.pendingOrders} {table.pendingOrders === 1 ? "pedido pendente" : "pedidos pendentes"}</span>}
+                      </span>;
+                    })()}
                   </button>
                 </li>
               ))}
@@ -332,47 +323,30 @@ export function MesasPage() {
           </div>
           <div className="mesas__detail-heading">
             <span>Conta da mesa</span>
-            <h2 id="mesas-detail-title" tabIndex={-1} ref={detailHeading}>{selected.label}</h2>
+            <h2 id="mesas-detail-title" tabIndex={-1} ref={detailHeading}>{account?.table.id === tableId && account.table.label !== selected.label ? `Mesas ${account.table.label}` : selected.label}</h2>
             <TableState table={selected} />
+            {selected.joinedToId && <p className="operacao__muted">Junta com a mesa {labelOf(selected.joinedToId)}: a conta é uma só.</p>}
           </div>
+          {closeNotice && <p className="operacao__message" role="status">{closeNotice}</p>}
           {accountError && <p className="operacao__message" role="alert">{accountError}</p>}
           {account?.table.id === tableId ? <>
             {account.pendingOrders > 0 && <p className="operacao__muted">{account.pendingOrders === 1 ? "Aceite ou recuse o pedido pendente antes de receber." : `Aceite ou recuse os ${account.pendingOrders} pedidos pendentes antes de receber.`}</p>}
-            {account.orders.length ? <ul className="operacao__list">{account.orders.map(order => <li key={order.id} className="operacao__row operacao__row--spread"><span>Pedido {order.code} · {statusLabel(order.status)}</span><strong>{formatCents(order.totalCents)}</strong></li>)}</ul> : <p className="operacao__muted">Nenhum pedido em aberto.</p>}
-            {account.totalCents > 0 && totals ? <form className="operacao__stack" onSubmit={event => { event.preventDefault(); receive(); }}>
-              <dl className="operacao__summary">
-                <div><dt>Consumo</dt><dd>{formatCents(account.totalCents)}</dd></div>
-                {feePercent > 0 && <div>
-                  <dt><label className="operacao__check"><input type="checkbox" checked={includeFee} disabled={busy} onChange={event => setIncludeFee(event.target.checked)} /> Taxa de serviço ({feePercent}%)</label></dt>
-                  <dd>{feeOn ? formatCents(totals.serviceFeeCents) : "—"}</dd>
-                </div>}
-                <div>
-                  <dt><label>Desconto (R$)<input inputMode="decimal" placeholder="0,00" value={discount} disabled={busy} onChange={event => setDiscount(event.target.value)} /></label></dt>
-                  <dd>{discountCents > 0 ? `− ${formatCents(discountCents)}` : "—"}</dd>
+            {account.orders.length ? <ul className="mesas-pedidos">
+              {account.orders.map(order => <li key={order.id}>
+                <div className="mesas-pedidos__topo">
+                  <strong>Pedido {order.code}</strong>
+                  <span className="operacao__muted">{statusLabel(order.status)}{order.createdAt ? ` · ${new Date(order.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
+                  <strong className="mesas-pedidos__total">{formatCents(order.totalCents)}</strong>
                 </div>
-                <div className="operacao__summary-total"><dt>Total a receber</dt><dd>{formatCents(totals.totalCents)}</dd></div>
-              </dl>
-              {parts.map((part, index) => <fieldset key={part.key} className="operacao__payment">
-                <legend>{parts.length > 1 ? `Pagamento ${index + 1}` : "Pagamento"}</legend>
-                <div className="operacao__row">
-                  <label>Forma<select value={part.method} disabled={busy} onChange={event => updatePart(part.key, { method: event.target.value as PaymentMethod, changeFor: "" })}>
-                    {PAYMENT_METHODS.map(method => <option value={method.value} key={method.value}>{method.label}</option>)}
-                  </select></label>
-                  {parts.length > 1 && <label>Valor (R$)<input inputMode="decimal" placeholder="0,00" required value={part.amount} disabled={busy} onChange={event => updatePart(part.key, { amount: event.target.value })} /></label>}
-                  {part.method === "DINHEIRO" && <label>Troco para (opcional)<input inputMode="decimal" placeholder="0,00" value={part.changeFor} disabled={busy} onChange={event => updatePart(part.key, { changeFor: event.target.value })} /></label>}
-                  {parts.length > 1 && <button className="ds-button ds-button--quiet" type="button" disabled={busy} onClick={() => removePart(part.key)}>Remover</button>}
-                </div>
-              </fieldset>)}
-              <div className="operacao__row operacao__row--spread">
-                <button className="ds-button" type="button" disabled={busy || parts.length >= 10} onClick={() => addPart(totals.totalCents)}>{parts.length > 1 ? "Adicionar forma" : "Dividir a conta"}</button>
-                {parts.length > 1 && (() => {
-                  const rest = remainingCents(totals.totalCents, parts);
-                  return <span className={rest === 0 ? "operacao__muted" : "operacao__warning"} role="status">{rest === 0 ? "Divisão fechada" : rest > 0 ? `Faltam ${formatCents(rest)}` : `Sobram ${formatCents(-rest)}`}</span>;
-                })()}
-              </div>
-              {parts.length > 1 && <p className="operacao__muted">Dividir a conta é do plano PRO. Dinheiro em qualquer parte exige o caixa aberto.</p>}
-              <button className="ds-button ds-button--primary" type="submit" disabled={busy || account.pendingOrders > 0 || totals.totalCents <= 0 || (parts.length > 1 && remainingCents(totals.totalCents, parts) !== 0)}>Receber {formatCents(totals.totalCents)}</button>
-            </form> : <strong>Total {formatCents(account.totalCents)}</strong>}
+                {order.items?.length ? <ul className="mesas-pedidos__itens">
+                  {order.items.map((item, i) => <li key={i}><span>{item.quantity}× {item.productName}</span><span>{formatCents(item.unitPriceCents * item.quantity)}</span></li>)}
+                </ul> : null}
+              </li>)}
+            </ul> : <p className="operacao__muted">Nenhum pedido em aberto.</p>}
+            {account.totalCents > 0 && <>
+              <h3 className="mesas-conta__secao">Fechar a conta</h3>
+              <TableCloseForm key={`${account.table.id}:${receipts}`} account={account} feePercent={feePercent} busy={busy} onReceive={body => void receive(body)} />
+            </>}
           </> : !accountError && <p role="status">Carregando conta…</p>}
           <details className="mesas__tools" key={selected.id}>
             <summary>{owner ? "QR e ajustes da mesa" : "QR e cardápio da mesa"} <Icon name="chevronDown" size={16} /></summary>
