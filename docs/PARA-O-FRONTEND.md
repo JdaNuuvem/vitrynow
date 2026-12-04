@@ -272,6 +272,17 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - `cd apps/web && pnpm exec tsc --noEmit -p tsconfig.json && NODE_OPTIONS=--no-experimental-webstorage pnpm exec vitest run`
 - Conhecido: `ResetPasswordPage › aceita a query legada` falha na máquina do backend (Node 26 vs. 24 do projeto); causa não confirmada.
 
+## Atalhos do menu de cima (TOPO-ATALHOS, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **O quê:** botão "+" depois das seções fixas do `Topbar`. Abre a lista das páginas que o usuário pode abrir (agrupadas como no menu) para virarem atalho na barra, por exemplo Estoque. Até 4 extras, cada um com "Tirar". As 6 seções fixas não mudaram.
+- **Onde:**
+  - `features/shell/components/TopbarShortcuts.tsx` (hook + painel) e `topbar-shortcuts.css` (só tokens, camada `--z-nav`);
+  - `features/shell/topbarShortcuts.ts` (guarda a escolha).
+  - No `Topbar.tsx`: 1 import e o `<ShortcutPicker />` depois do `<nav>`; a lista virou `[...PRIMARY_ROUTES, ...shortcuts.extras]`.
+- **Lista por papel:** o `useSearch()` passou a expor `routes` (as páginas já filtradas pelo papel). O funcionário não vê páginas que são só do dono.
+- **Guardado no navegador** (`localStorage vitry.topbar.atalhos`): cada computador da loja tem os seus atalhos e não há rota nova na API.
+- A `.shell-tabs` ganhou rolagem horizontal escondida, para não quebrar a barra entre 801 e 1099 px. Abaixo de 800 px o "+" some, como as abas.
+- Ícone novo `plus` em `shared/icons/Icon.tsx`.
+
 ## Guia de uso em trilhas (ONB-GUIA, 03/12/2026) — mudança JÁ APLICADA no web, com aval do dono
 - **Por quê:** o cliente se perdia com tantas funções (ex.: criava produto antes dos insumos e o estoque não baixava).
 - **Primeiros passos** (`features/onboarding/OnboardingPage.tsx`): virou 5 trilhas em ordem (Comece por aqui → Monte o cardápio → Receba pedidos → Divulgue → Equipe). Cada passo tem uma frase de "para que serve", o botão da tela certa, "opcional" quando cabe, "Melhor fazer antes: …" quando um passo anterior está pendente e "Disponível no plano PRO" para recurso fora do plano. O resumo "x de 8 etapas essenciais" e o selo "pronto para divulgar" continuam.

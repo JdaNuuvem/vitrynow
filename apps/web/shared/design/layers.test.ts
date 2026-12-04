@@ -20,6 +20,8 @@ const BREAKPOINT_EXCEPTIONS: Record<string, number[]> = {
   "features/loja/vitrine.css": [360, 575, 650, 1024],
   "features/loja/purchase-flow.css": [355],
   "features/relatorios/relatorios.css": [520],
+  // o "+" dos atalhos acompanha a troca do topo (claro, com barra lateral) que o shell.css faz em 1200px
+  "features/shell/components/topbar-shortcuts.css": [1200],
 };
 /** z-index numérico só para empilhar DENTRO de um componente; camadas da página usam var(--z-*) de tokens.css */
 const LOCAL_Z_MAX = 20;

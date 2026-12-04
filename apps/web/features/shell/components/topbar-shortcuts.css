@@ -1,0 +1,50 @@
+/* Atalhos que o usuário põe no menu de cima (botão "+"). Só tokens; camadas via --z-*. */
+.shell-topbar .shell-tabs { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.shell-topbar .shell-tabs::-webkit-scrollbar { display: none; }
+.shell-shortcuts { position: relative; flex-shrink: 0; }
+.shell-shortcuts__add {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; min-height: 44px; padding: 0;
+  border: 1px dashed color-mix(in srgb, var(--brand-ivory) 45%, transparent);
+  border-radius: var(--ds-radius-sm);
+  background: transparent; color: var(--brand-ivory); cursor: pointer;
+}
+.shell-shortcuts__add:hover, .shell-shortcuts__add[aria-expanded="true"] { background: color-mix(in srgb, var(--brand-ivory) 12%, transparent); }
+.shell-shortcuts__panel {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: var(--z-nav);
+  display: grid; gap: 10px;
+  width: min(340px, calc(100vw - 32px)); max-height: min(70vh, 540px); overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--line); border-radius: var(--ds-radius-md);
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float);
+}
+.shell-shortcuts__title { font-size: 1rem; }
+.shell-shortcuts__hint { margin: 0; color: var(--ink-soft); font-size: .875rem; line-height: 1.4; }
+.shell-shortcuts__hint--full { color: var(--ink); font-weight: 600; }
+.shell-shortcuts__group { display: grid; gap: 4px; }
+.shell-shortcuts__group-title { color: var(--ink-soft); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.shell-shortcuts__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.shell-shortcuts__list li { display: flex; align-items: center; gap: 6px; }
+.shell-shortcuts__item {
+  display: flex; flex: 1; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 10px;
+  border: 0; border-radius: var(--ds-radius-sm);
+  background: transparent; color: inherit; font: inherit; font-size: .9375rem; text-align: left; cursor: pointer;
+}
+.shell-shortcuts__item:hover:not(:disabled) { background: var(--surface-soft); }
+.shell-shortcuts__item:disabled { opacity: .5; cursor: not-allowed; }
+.shell-shortcuts__item--on { cursor: default; font-weight: 600; }
+.shell-shortcuts__plus { display: inline-flex; margin-left: auto; color: var(--ink-soft); }
+.shell-shortcuts__remove {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--ds-radius-sm);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer;
+}
+.shell-shortcuts :is(button):focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }
+@media (max-width: 800px) { .shell-shortcuts { display: none; } }
+/* tela larga (painel do sócio): o topo fica claro e as páginas vão para a barra lateral escura */
+@media (min-width: 1200px) {
+  .shell-shortcuts__add { border-color: var(--line-strong); color: var(--ink-soft); }
+  .shell-shortcuts__add:hover, .shell-shortcuts__add[aria-expanded="true"] { background: var(--surface-soft); color: var(--ink); }
+}
