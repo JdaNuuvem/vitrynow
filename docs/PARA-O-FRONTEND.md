@@ -320,6 +320,30 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Tocado no web (só config):** `next.config.mjs` + `lib/securityHeaders.mjs` ganharam `httpsOnly`. Com `VITRY_LOCAL_HTTP=1` (ARG de build, só no modo rápido), o build de produção não manda `upgrade-insecure-requests` nem HSTS, que quebrariam o `http://127.0.0.1`. Em produção nada muda (teste em `securityHeaders.test.ts`).
 - **Também:** as rotas `app/media/stores/...` (proxy do S3Mock, só local) passam a abrir com `lib/localMediaProxy.ts`: `next dev` OU `VITRY_LOCAL_MEDIA_PROXY=1` (variável de execução que só o modo rápido define). Sem ela, no build de produção, fotos e vídeos davam 404. Em produção continuam fechadas (teste em `localMediaProxy.test.ts`).
 
+## 3q. Junção com `feat/vitry-painel-orbita` do sócio (04/12/2026, no teste local `teste/tudo-local`)
+- **Regra seguida:** nos conflitos ficou o visual do sócio, e as nossas funções foram encaixadas nele sem mudar o layout.
+- **Mesas (`features/operacao/MesasPage.tsx`):**
+  - O quadro de mesas, o detalhe e "Gerenciar mesas" são do sócio.
+  - No detalhe entram o fechamento com a divisão calculada sozinha (`TableCloseForm`, #208) e os pedidos com os itens.
+  - Nos cartões entram "Junta com X" e o total do grupo das mesas juntas (#207), mais o "aberta há".
+  - No aviso "a mesa chamou" entrou o botão "Ver mesa".
+  - Em `operacao.css` ficou o bloco do sócio, mais só as regras `.mesas-pedidos*` e `.conta-fechar*`.
+- **Topo (`features/shell/components/Topbar.tsx`):**
+  - Ficaram a aba Relatórios e o atalho "Minha loja" do sócio, junto com o botão "+" de atalhos.
+  - Em `topbar-shortcuts.css`, o "+" ganhou cor para o topo claro de 1200px (antes sumia). A largura 1200 foi registrada como exceção em `shared/design/layers.test.ts`, só para esse arquivo.
+- **Início:** a página é a do sócio, com o aviso `SetupHints` no topo.
+- **Catálogo:**
+  - O "+ novo produto" fica no cabeçalho da categoria (sócio). Saiu o nosso botão de baixo, que repetia o dele.
+  - Ficaram os avisos de categoria vazia e de "salvo".
+  - O texto depois de criar uma categoria agora aponta para "+ novo produto".
+  - O emoji da nova categoria usa o `aria-label` do sócio.
+  - Em `onboarding.css`, o aviso que vem logo depois do título ganhou 12px de respiro, porque o título com entrelinha justa encostava nele.
+- **Caixa:** o limite de sangria fica dentro do "details" do sócio, com o nosso texto explicativo.
+- **Recibo do cardápio:** a ordem é a do sócio, e a caixa do Pix pela chave da loja (#210) entra antes do acompanhamento.
+- **Para o sócio ver:**
+  - `shared/design/layers.test.ts` reprova 12 larguras de tela novas da branch dele (shell 1024/1199/1200, vitrine, purchase-flow, relatórios, Início).
+  - `MesaCardapioPage.test.tsx` falha neste Node pelo mesmo motivo de localStorage dos testes antigos.
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
