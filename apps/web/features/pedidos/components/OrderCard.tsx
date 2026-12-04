@@ -45,7 +45,7 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
   const age = ageText(minutes);
   const badges = paymentBadges(order);
   const itemsText = order.items.map((item) => `${item.quantity}× ${item.productName}`);
-  const shownItems = itemsText.slice(0, 2).join(" · ");
+  const shownItems = itemsText.slice(0, 2);
   const hiddenItems = itemsText.length - 2;
 
   return (
@@ -75,10 +75,10 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
         <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
       </div>
       <div className="pedidos-card__body">
-        {shownItems && <span>
-          {shownItems}
-          {hiddenItems > 0 && ` · +${hiddenItems} ${hiddenItems === 1 ? "item" : "itens"}`}
-        </span>}
+        {shownItems.length > 0 && <ul className="pedidos-card__items" aria-label="Itens do pedido">
+          {shownItems.map((item, index) => <li key={order.items[index].id}>{item}</li>)}
+          {hiddenItems > 0 && <li className="pedidos-card__remaining">+{hiddenItems} {hiddenItems === 1 ? "item" : "itens"}</li>}
+        </ul>}
         <span className="pedidos-card__total">
           {formatCents(order.totalCents)}
           {badges.map((badge) => (

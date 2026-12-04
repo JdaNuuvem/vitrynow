@@ -53,7 +53,7 @@ export function CatalogoPage() {
 
   return (
     <main className="catalogo">
-      <PageHeading title="Catálogo" description="Organize seus produtos, categorias e opções do cardápio."
+      <PageHeading title="Catálogo"
         actions={<>
           {role === "OWNER" && <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/importar">Importar planilha</Link>}
           <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/opcoes"><Icon name="products" size={18} /> Grupos de opções</Link>
@@ -64,7 +64,10 @@ export function CatalogoPage() {
           <Icon name="search" size={18} />
           <input type="search" aria-label="Buscar produto ou categoria" placeholder="Buscar produto ou categoria" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <NewCategoryForm onCreate={catalogo.createCategory} />
+        <details className="catalogo-create">
+          <summary className="catalogo__btn">Nova categoria <Icon name="chevronDown" size={16} /></summary>
+          <NewCategoryForm onCreate={catalogo.createCategory} />
+        </details>
       </div>
 
       {catalogo.loading && <p role="status">Carregando catálogo…</p>}

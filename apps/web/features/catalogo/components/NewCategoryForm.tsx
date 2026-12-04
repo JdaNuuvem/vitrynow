@@ -21,12 +21,13 @@ export function NewCategoryForm({ onCreate }: { onCreate: (name: string, icon: s
     <div className="catalogo-new">
       <input
         className="catalogo-new__icon"
+        aria-label="Emoji da nova categoria"
         placeholder="Emoji"
         value={icon}
         onChange={(event) => setIcon(event.target.value)}
         maxLength={4}
       />
-      <input placeholder="Nova categoria" maxLength={50} value={name} onChange={(event) => setName(event.target.value)} />
+      <input placeholder="Nome da categoria" aria-label="Nome da nova categoria" maxLength={50} value={name} onChange={(event) => setName(event.target.value)} />
       <button type="button" className="catalogo__btn catalogo__btn--primary" onClick={submit}>
         Adicionar categoria
       </button>

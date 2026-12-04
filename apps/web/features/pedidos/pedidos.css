@@ -18,12 +18,20 @@
 }
 .pedidos .ds-heading { margin-block-end: 16px; }
 .pedidos > .ds-state { margin-block-end: 10px; }
+.pedidos__views { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; max-width: 100%; }
+.pedidos__views .ds-button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 9px;
+  border: 0; border-radius: var(--ds-radius-md); background: transparent; color: var(--ink-soft);
+  box-shadow: none; font-size: .875rem; font-weight: 650; text-decoration: none;
+}
+.pedidos__views .ds-button:hover { color: var(--color-primary); background: var(--color-primary-ten); }
 
 .pedidos__board {
   display: grid;
   /* uma coluna por status conhecido, mais "Outros" quando houver (WEB-21) */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(238px, 1fr);
+  grid-auto-columns: minmax(220px, 1fr);
+  align-items: start;
   gap: 12px;
   overflow-x: auto;
   padding-block: 2px 12px;
@@ -31,6 +39,7 @@
 }
 
 .pedidos__column {
+  --stage-accent: var(--color-primary);
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--line);
@@ -39,8 +48,12 @@
 }
 
 .pedidos__column[data-occupied] {
-  background: color-mix(in srgb, var(--color-primary-ten) 40%, var(--surface-soft));
+  background: color-mix(in srgb, var(--stage-accent) 5%, var(--surface-soft));
 }
+.pedidos__column[data-stage="CONFIRMADO"], .pedidos__column[data-stage="SAIU_PARA_ENTREGA"] { --stage-accent: var(--info-ink); }
+.pedidos__column[data-stage="EM_PREPARO"] { --stage-accent: var(--warn); }
+.pedidos__column[data-stage="PRONTO"] { --stage-accent: var(--ok); }
+.pedidos__column[data-stage="CONCLUIDO"] { --stage-accent: var(--ink-soft); }
 .pedidos .pedidos__column h2 {
   display: flex;
   align-items: center;
@@ -51,12 +64,12 @@
 }
 .pedidos__column h2::before {
   content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 5px;
+  height: 16px;
+  border-radius: 4px;
   background: var(--line-strong);
 }
-.pedidos__column[data-occupied] h2::before { background: var(--color-primary); }
+.pedidos__column[data-occupied] h2::before { background: var(--stage-accent); }
 .pedidos__column h2 .pedidos__count { margin-inline-start: auto; }
 
 .pedidos__list {
@@ -84,6 +97,28 @@
 .pedidos-card__context { flex-wrap: wrap; justify-content: space-between; }
 .pedidos-card__channel { font-size: .8125rem; font-weight: 650; }
 .pedidos-card__channel svg { flex: none; color: var(--color-primary); }
+.pedidos-card .pedidos-card__head { justify-content: space-between; }
+.pedidos-card__items { display: grid; gap: 5px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.pedidos-card__items li { padding-inline-start: 9px; border-inline-start: 2px solid var(--color-primary-twenty-five); color: var(--ink); }
+.pedidos-card__items li.pedidos-card__remaining { border-color: transparent; color: var(--ink-soft); font-size: .75rem; }
+.pedidos__board-bar, .pedidos__empty-board { display: none; }
+@media (min-width: 801px) {
+  .pedidos__board-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 22px 8px; }
+  .pedidos__board-bar h2 { color: var(--ink); font: 720 1.125rem/1.25 var(--ds-font-display); }
+  .pedidos__empty-toggle {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px;
+    border: 0; border-radius: var(--ds-radius-md); background: transparent; color: var(--ink-soft); cursor: pointer;
+  }
+  .pedidos__empty-toggle:hover { background: var(--surface-soft); color: var(--ink); }
+  .pedidos__empty-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .pedidos__board[data-compact] .pedidos__column:not([data-occupied]) { display: none; }
+  .pedidos .pedidos__empty-board {
+    display: flex; align-items: center; gap: 12px; padding: 24px; border-radius: var(--ds-radius-lg);
+    border: 1px dashed var(--line-strong); background: var(--surface); color: var(--ink-soft);
+  }
+  .pedidos__board[data-single-lane] .pedidos__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); align-items: start; }
+  .pedidos__column:not(.pedidos__column--others) .pedidos-card__chip { display: none; }
+}
 
 .pedidos-card__main {
   display: flex;

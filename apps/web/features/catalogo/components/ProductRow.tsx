@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { Product, ProductAvailability } from "@/core/domain/catalog";
 import { useBrokenImage } from "@/features/loja/hooks/useBrokenImage";
 import { startingPrice } from "@/features/loja/productOptions";
@@ -20,6 +20,8 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
   const photo = useBrokenImage(product.imageUrl);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const moreId = useId();
   const soldOut = product.soldOut && (!product.soldOutUntil || Date.parse(product.soldOutUntil) > Date.now());
   const availability = soldOut ? (product.soldOutUntil ? "TODAY" : "MANUAL") : "AVAILABLE";
   const groups = product.optionGroups?.length ?? 0;
@@ -37,7 +39,7 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
   }
   return (
     <article className="catalogo-product" aria-label={product.name}>
-      <div className="catalogo-product__photo">
+      <div className="catalogo-product__photo" data-empty={!product.imageUrl || photo.failed || undefined}>
         {product.imageUrl && !photo.failed
           // eslint-disable-next-line @next/next/no-img-element -- As lojas podem usar hosts HTTPS arbitrários.
           ? <img src={product.imageUrl} ref={photo.ref} onError={photo.onError} alt="" width={400} height={210} loading="lazy" decoding="async" />
@@ -45,8 +47,11 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
         {product.featured && <span className="catalogo-product__featured"><span aria-hidden="true">★</span> Destaque</span>}
       </div>
       <div className="catalogo-product__info">
-        <h3>{product.name}</h3>
-        <strong className="catalogo-product__price">{startingPrice(product)}</strong>
+        <div className="catalogo-product__identity">
+          <h3>{product.name}</h3>
+          <strong className="catalogo-product__price">{startingPrice(product)}</strong>
+        </div>
+        {product.description && <p className="catalogo-product__description">{product.description}</p>}
         <div className="catalogo-product__tags">
           {!product.active && <StatusBadge>Inativo</StatusBadge>}
           {product.active && soldOut && !onAvailability && <StatusBadge tone="warning">Esgotado</StatusBadge>}
@@ -65,12 +70,17 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
             <option value="MANUAL">Esgotado até reativar</option>
           </select>
         )}
-        {orderActions}
-      </div>
-      <div className="catalogo-product__actions">
-        <button type="button" className="catalogo__btn" onClick={onEdit}>
+        <button type="button" className="catalogo__btn catalogo-product__edit" onClick={onEdit}>
           editar
         </button>
+        {(onGroups || orderActions || onDelete) && <button type="button" className="catalogo__btn catalogo-product__more"
+          aria-label={`Mais ações de ${product.name}`} title={`Mais ações de ${product.name}`} aria-expanded={more}
+          aria-controls={moreId} onClick={() => setMore((open) => !open)}>
+          <span aria-hidden="true">•••</span>
+        </button>}
+      </div>
+      <div id={moreId} className="catalogo-product__actions" hidden={!more}>
+        {orderActions}
         {onGroups && <button type="button" className="catalogo__btn" onClick={onGroups} aria-label={`Grupos de opções de ${product.name}`}>Opções</button>}
         {onDelete && <button type="button" className="catalogo__btn catalogo__btn--danger" onClick={onDelete}>
           excluir
