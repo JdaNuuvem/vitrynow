@@ -39,11 +39,40 @@ export function toForm(store: StoreSettings): ContaForm {
 
 // Pedido mínimo vazio = não mexe (a API não permite limpar); taxa de entrega vazia = sem taxa (0).
 // WhatsApp: o dono digita com DDD, como fala ("(21) 99999-9999"); o 55 do Brasil entra sozinho (SSOT D9).
-export function toPayload({ minOrder, deliveryFee, whatsapp, ...rest }: ContaForm): StoreSettingsInput {
+export function toPayload({ minOrder, deliveryFee, whatsapp, instagramUrl, facebookUrl, tiktokUrl, websiteUrl, ...rest }: ContaForm): StoreSettingsInput {
   return {
     ...rest,
     whatsapp: withBrazilCountryCode(phoneDigits(whatsapp)),
+    instagramUrl: socialUrl(instagramUrl, "instagram"),
+    facebookUrl: socialUrl(facebookUrl, "facebook"),
+    tiktokUrl: socialUrl(tiktokUrl, "tiktok"),
+    websiteUrl: socialUrl(websiteUrl, "site"),
     minOrderCents: minOrder.trim() ? digitsToCents(minOrder) : undefined,
     deliveryFeeCents: deliveryFee.trim() ? digitsToCents(deliveryFee) : 0,
   };
 }
+
+type SocialNetwork = "instagram" | "facebook" | "tiktok" | "site";
+const PROFILE_URL: Record<Exclude<SocialNetwork, "site">, (handle: string) => string> = {
+  instagram: (handle) => `https://instagram.com/${handle}`,
+  facebook: (handle) => `https://facebook.com/${handle}`,
+  tiktok: (handle) => `https://www.tiktok.com/@${handle}`,
+};
+
+/**
+ * FACIL: o dono escreve a rede social do jeito que conhece ("@sualoja", "instagram.com/sualoja", "www.sualoja.com.br")
+ * e aqui vira o endereço completo com https que a API exige. O que não der para entender vai como está (a API explica).
+ */
+export function socialUrl(raw: string, network: SocialNetwork): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (/^https:\/\//i.test(value)) return value;
+  if (/^http:\/\//i.test(value)) return `https://${value.slice(7)}`;
+  if (/\s/.test(value)) return value;
+  if (network !== "site") {
+    const handle = value.replace(/^@/, "");
+    if (/^[\w.]+$/.test(handle) && (value.startsWith("@") || !handle.includes("."))) return PROFILE_URL[network](handle);
+  }
+  return value.includes(".") ? `https://${value}` : value;
+}
+

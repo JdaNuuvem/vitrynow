@@ -291,6 +291,23 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Pedidos:** quadro vazio mostra "Nenhum pedido aberto agora", com "Lançar pedido do balcão" e "Mandar o link do cardápio".
 - **Minha loja:** WhatsApp "com DDD" no formato "(21) 99999-9999". O `toPayload` põe o 55 sozinho (`withBrazilCountryCode`), e a mensagem da API ficou simples.
 
+## Redes sociais, horários e pedido do balcão mais fáceis (FACIL-2, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Minha loja, redes sociais:**
+  - aceitam "@sualoja", "instagram.com/sualoja" e "www.sualoja.com.br"; `socialUrl()` em `contaForm.ts` monta o https que a API exige;
+  - o título virou "Redes sociais".
+- **Horários (`HorariosPage`):**
+  - a hora escrita como se fala ("9h", "18h30", "1130") vira "HH:MM" ao sair do campo (`timeInput.ts`);
+  - cada dia preenchido tem "Copiar … para todos os dias";
+  - o fuso aparece em palavras ("horário de Brasília");
+  - o checkbox virou "Abrir e fechar o cardápio sozinho nos horários abaixo";
+  - "Exceção" virou "Data especial".
+- **Novo pedido do balcão:**
+  - "Modalidade" virou "Como o cliente vai receber?" e "Canal de origem" virou "Por onde o cliente pediu?";
+  - produto sem opções nem adicionais entra com **um toque**, e tocar de novo soma 1 (`addSimpleLine`);
+  - o pagamento já vem aberto;
+  - troco e gorjeta usam o `MoneyInput` (R$); o `decimalCents` saiu, entrou `digitsToCents`;
+  - sem produtos, a tela mostra o link para cadastrar.
+
 ## Mesas reorganizada + divisão da conta calculada (03/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **Por quê:** o dono achou a tela de Mesas "crua" e pediu algo mais organizado, com a divisão da conta calculada sozinha.
 - **O que mudou na tela (`features/operacao/MesasPage.tsx`):**
@@ -313,4 +330,5 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Nada mudou na API.**
 - **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
 - **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
+
 
