@@ -179,7 +179,7 @@ describe("cardápio v2: estrutura e regras no fluxo completo (spec 12)", () => {
   it("'Mínimo · Entrega' e o status aparecem no cabeçalho", () => {
     open();
     expect(screen.getByText(/Mínimo R\$\s?20,00 · Entrega R\$\s?6,00 · Retirada/)).toBeInTheDocument();
-    expect(screen.getByText("Recebendo pedidos")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Disponibilidade da loja" })).toHaveTextContent("Estamos abertos");
   });
 
   it("'+' de produto sem adicionais adiciona 1, vira stepper e o '−' tira; o carrinho flutuante acompanha", async () => {
@@ -208,7 +208,7 @@ describe("cardápio v2: estrutura e regras no fluxo completo (spec 12)", () => {
     vi.stubGlobal("fetch", vi.fn());
     render(<LojaRoot slug="boa-massa" initialMenu={{ ...rich, store: { ...rich.store, acceptingOrders: false } } as unknown as Menu} />);
     expect(screen.queryByRole("button", { name: /^Adicionar / })).not.toBeInTheDocument();
-    expect(screen.getByText("Fechado agora")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Disponibilidade da loja" })).toHaveTextContent("Fechado agora");
     expect(screen.getByRole("button", { name: "X-Burger" })).toBeInTheDocument();
   });
 
