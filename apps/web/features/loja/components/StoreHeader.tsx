@@ -15,6 +15,8 @@ export function StoreHeader({
   onViewAllCategories,
   showCategoriesHead,
   searchField,
+  featuredHero,
+  compactCover = false,
   tableLabel,
   qrDisabled = false,
   preview = false,
@@ -25,6 +27,8 @@ export function StoreHeader({
   // Só há o que escolher com 2 categorias ou mais (mesma regra dos chips).
   showCategoriesHead: boolean;
   searchField?: ReactNode;
+  featuredHero?: ReactNode;
+  compactCover?: boolean;
   tableLabel?: string;
   qrDisabled?: boolean;
   preview?: boolean;
@@ -46,6 +50,12 @@ export function StoreHeader({
   const closedMessage = qrDisabled ? "Para fazer seu pedido, chame o atendente." : hours && hours.status !== "ABERTO" ? hours.message : `${STORE_CLOSED_MESSAGE}.`;
   const prepTimes = open && !tableLabel ? prepTimesLine(store) : "";
   const Title = preview ? "strong" : "h1";
+  const status = (
+    <span className={`loja__summary-state${open ? "" : " loja__summary-state--closed"}`}>
+      <span className={`loja__dot${open ? "" : " loja__dot--closed"}`} aria-hidden="true" />
+      {open ? openStatus : closedStatus}
+    </span>
+  );
 
   return (
     <header className="loja__store-header">
@@ -61,10 +71,7 @@ export function StoreHeader({
           <div className="loja__summary-title">
             {tableLabel && <p className="mesa-cardapio__label">{tableLabel}</p>}
             <Title className="loja__name">{store.name}</Title>
-            <span className={`loja__summary-state${open ? "" : " loja__summary-state--closed"}`}>
-              <span className={`loja__dot${open ? "" : " loja__dot--closed"}`} aria-hidden="true" />
-              {open ? openStatus : closedStatus}
-            </span>
+            {!featuredHero && status}
           </div>
           {!preview && (store.address || store.openingHours || conditions) && (
             <button
@@ -93,10 +100,16 @@ export function StoreHeader({
           {store.openingHours && <p><ClockIcon /><span>{store.openingHours}</span></p>}
         </div>}
       </section>
-      <div className={`loja__menu-hero${hasCover ? " loja__menu-hero--with-cover" : ""}`}>
-        <div className={`loja__cover${hasCover ? "" : " loja__cover--empty"}${store.coverImageUrl ? "" : " loja__cover--compact"}`}>
+      <div className={`loja__menu-hero${featuredHero ? " loja__menu-hero--featured" : hasCover ? " loja__menu-hero--with-cover" : ""}`}>
+        {featuredHero ? <div className="loja__orbit-stage" id={preview ? undefined : "loja-destaques"}>
+          <div className="loja__orbit-header">
+            <p>Destaques da casa</p>
+            {status}
+          </div>
+          {featuredHero}
+        </div> : <div className={`loja__cover${hasCover ? "" : " loja__cover--empty"}${compactCover || !store.coverImageUrl ? " loja__cover--compact" : ""}`}>
           {hasCover && <img ref={cover.ref} src={store.coverImageUrl as string} alt="" width={1408} height={768} loading="eager" onError={cover.onError} />}
-        </div>
+        </div>}
         <div className="loja__hero-actions">
           {searchField ?? (preview ? <p className="loja__search">Pesquisar no cardápio</p> : <button type="button" onClick={onOpenSearch} className="loja__search">
             <span className="loja__search-icon" aria-hidden="true"><SearchIcon size="md" /></span>

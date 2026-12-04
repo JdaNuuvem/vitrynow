@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { StoreSettings } from "@/core/domain/store";
 import { StoreHeader } from "@/features/loja/components/StoreHeader";
+import { FeaturedDishHero, featuredDishes } from "@/features/loja/components/FeaturedDishHero";
 import { ReelsMenu } from "@/features/loja/reels/ReelsMenu";
 import { lojaThemeStyle } from "@/features/loja/theme";
 import { useStoreCatalog } from "@/features/shell/StoreProvider";
@@ -42,6 +43,7 @@ export function StoreIdentityPreview({ store, primaryColor, logo, cover, layout 
     .map((c) => ({ ...c, products: c.products.filter((p) => p.active).map((p) => ({ ...p, additionals: [] })) }))
     .filter((c) => c.products.length > 0), [categories]);
   const visibleCategories = categories?.filter(({ products }) => products.length > 0).slice(0, 3) ?? [];
+  const highlights = featuredDishes(reelsCategories);
   const logoUrl = usePreviewUrl(logo, store.logoUrl);
   const coverUrl = usePreviewUrl(cover, store.coverImageUrl);
   const [imageFailure, setImageFailure] = useState<string[]>([]);
@@ -71,7 +73,8 @@ export function StoreIdentityPreview({ store, primaryColor, logo, cover, layout 
             </div>
           ) : (
             <>
-              <StoreHeader preview store={previewStore} showCategoriesHead={false} onOpenSearch={() => {}} onViewAllCategories={() => {}} />
+              <StoreHeader preview compactCover store={previewStore} showCategoriesHead={false} onOpenSearch={() => {}} onViewAllCategories={() => {}}
+                featuredHero={highlights.length > 0 && <FeaturedDishHero dishes={highlights} />} />
               <div className="appearance-preview__sample" aria-hidden="true">
                 <div className="appearance-preview__categories">
                   {visibleCategories.length > 0

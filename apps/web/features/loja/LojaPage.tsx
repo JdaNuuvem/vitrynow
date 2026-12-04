@@ -18,6 +18,7 @@ import { SearchResults } from "./components/SearchScreen";
 import { MenuBanner } from "./components/MenuBanner";
 import { MenuSkeleton } from "./components/Skeleton";
 import { StoreHeader } from "./components/StoreHeader";
+import { FeaturedDishHero, featuredDishes } from "./components/FeaturedDishHero";
 import { bannerForStore } from "./banners";
 import { cartLineMustBeReviewed, quoteCart } from "./cartPricing";
 import { orderNeedsUpdatedCatalog } from "./productOptions";
@@ -88,6 +89,8 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     return [{ ...reel, fromPriceCents: product.fromPriceCents, product: { ...reel.product, soldOut } }];
   }), [publishedReels, productsById]);
   const [reelsAt, setReelsAt] = useState<number | null>(null);
+  const lastFeaturedDish = useRef<string | null>(null);
+  const reelOpenedFromHero = useRef(false);
   // MODELO REELS: a loja escolheu o cardápio em feed; o cliente pode trocar para a lista nesta visita
   const [forceList, setForceList] = useState(false);
   const reelsIndex = useRef(0);
@@ -251,9 +254,8 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     const banner = store.campaign === undefined ? bannerForStore(slug) : store.campaign ?? undefined;
     // Categoria sem produto não aparece para o cliente (spec 09 §6).
     const visibleCategories = categories.filter((category) => category.products.length > 0);
-    const featuredProducts = visibleCategories.flatMap((category) =>
-      category.products.filter((product) => product.featured).map((product) => ({ product, category })),
-    );
+    const featuredProducts = featuredDishes(visibleCategories);
+    const showFeaturedHero = tab === "itens" && featuredProducts.length > 0;
     const hasProducts = visibleCategories.length > 0;
     // Destaque do chip (regras em activeCategoryId): leitura da rolagem, o chip tocado no fim e a última categoria no fim.
     const activeCategoryId = activeCategory({ ids: visibleCategories.map((category) => category.id), spy: spyId ? spyId.replace("categoria-", "") : null, pinned: pinnedId, atEnd });
@@ -337,9 +339,18 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
               }}>Ver em Reels</button>
             )}
             <StickyBar visible={identityGone} identity={identity} onOpenSearch={openSearch} />
-            <div className={tab === "itens" && banner && store.coverImageUrl ? "loja__intro--campaign" : undefined}>
+            <div className={tab === "itens" && banner && store.coverImageUrl && !showFeaturedHero ? "loja__intro--campaign" : undefined}>
               <StoreHeader
                 store={store}
+                compactCover
+                featuredHero={showFeaturedHero && <FeaturedDishHero dishes={featuredProducts} reels={reels}
+                  initialProductId={lastFeaturedDish.current}
+                  onSelect={(id) => { lastFeaturedDish.current = id; }}
+                  onOpenProduct={(product) => openProduct(product, undefined, true)}
+                  onOpenReel={(index) => {
+                    reelOpenedFromHero.current = true;
+                    setReelsAt(index);
+                  }} />}
                 onOpenSearch={openSearch}
                 onViewAllCategories={() => setShowCategories(true)}
                 showCategoriesHead={visibleCategories.length > 1}
@@ -371,7 +382,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
               onSelectAll={featuredProducts.length ? () => {
                 setTab("itens");
                 setPinnedId(null);
-                document.getElementById("cardapio-conteudo")?.scrollIntoView({ behavior: scrollBehavior() });
+                requestAnimationFrame(() => document.getElementById("loja-destaques")?.scrollIntoView({ behavior: scrollBehavior() }));
               } : undefined}
               onOpenSearch={openSearch}
             />
@@ -394,26 +405,6 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
                         </a>
                       )}
                     </div>
-                  )}
-                  {featuredProducts.length > 0 && (
-                    <section className="loja__section" aria-labelledby="loja-destaques">
-                      <h2 className="loja__section-title" id="loja-destaques">Destaques da casa</h2>
-                      <div className="loja__list loja__list--featured">
-                        {featuredProducts.map(({ product, category }) => (
-                          <ProductListItem
-                            key={product.id}
-                            product={product}
-                            photoCard
-                            categoryIcon={category.icon}
-                            closed={closed}
-                            quantityInCart={cart.quantityByProduct[product.id] ?? 0}
-                            onOpen={(item) => openProduct(item, undefined, true)}
-                            onQuickAdd={quickAdd}
-                            onRemoveOne={(item) => cart.removeOne(item.id)}
-                          />
-                        ))}
-                      </div>
-                    </section>
                   )}
                   {visibleCategories.map((category) => {
                     const compact = isCompactCategory(category);
@@ -494,12 +485,18 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
         )}
 
         {reelsAt !== null && reels.length > 0 && (
-          <ReelsViewer storeSlug={slug} reels={reels} startIndex={reelsAt} closed={closed} onClose={() => setReelsAt(null)}
+          <ReelsViewer storeSlug={slug} reels={reels} startIndex={reelsAt} closed={closed} onClose={() => {
+            reelOpenedFromHero.current = false;
+            setReelsAt(null);
+          }}
             onOrder={(productId) => {
               const product = productsById.get(productId);
               if (closed || !product || product.soldOut || product.unavailableByOptions) return;
+              const returnToHero = reelOpenedFromHero.current && product.featured;
+              if (returnToHero) lastFeaturedDish.current = product.id;
+              reelOpenedFromHero.current = false;
               setReelsAt(null);
-              openProduct(product);
+              openProduct(product, undefined, returnToHero);
             }} />
         )}
 
