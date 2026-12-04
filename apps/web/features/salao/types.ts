@@ -19,6 +19,8 @@ export type SalaoTable = {
   callWaiterAt: string | null;
   askBillAt: string | null;
   guests: number | null;
+  /** JUNTAR MESAS: id da mesa principal do grupo (null = sozinha ou é a principal). */
+  joinedToId: string | null;
   waiter: { id: string; name: string } | null;
   nextReservation: { id: string; customerName: string; partySize: number; startsAt: string } | null;
 };
@@ -33,7 +35,9 @@ export type TeamMember = { id: string; email: string; role: string };
 export type FloorElement = { id?: string; kind: FloorElementKind; posX: number; posZ: number; width: number; depth: number; rotation: number; area?: string | null };
 
 export type TableAccount = {
+  /** Mesas juntas: a principal com o nome do grupo ("01 + 02"); `tables` lista cada mesa do grupo. */
   table: { id: string; label: string };
+  tables?: { id: string; label: string }[];
   orders: { id: string; code: string; status: string; totalCents: number; createdAt: string; customerName: string | null; items: { productName: string; quantity: number; unitPriceCents: number }[] }[];
   pendingOrders: number;
   totalCents: number;

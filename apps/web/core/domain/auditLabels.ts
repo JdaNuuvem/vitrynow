@@ -80,6 +80,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "table.guests": "mudou o número de pessoas na mesa",
   "table.waiter": "mudou o garçom da mesa",
   "table.alert_clear": "atendeu chamado de mesa",
+  "table.join": "juntou mesas",
+  "table.separate": "separou mesas juntas",
   "store.qr_settings": "mudou as regras do pedido pela mesa",
   "floor.save": "alterou o mapa do salão",
   "reservation.create": "criou reserva",
