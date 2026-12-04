@@ -1,4 +1,4 @@
-// ONB-GUIA: guia de uso em trilhas e a sugestão de ordem "insumos antes dos produtos".
+// ONB-GUIA: guia de uso em trilhas. Estoque é OPCIONAL: trilha própria e nenhuma sugestão de "ingredientes antes do produto".
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { ONBOARDING_GUIDE } from "@meucardapio/shared-types";
@@ -37,21 +37,21 @@ describe("guia de uso (trilhas) e ordem do cardápio", () => {
     expect(body.steps).toHaveLength(8);
     expect((body.guide as Guide).map((t) => t.id)).toEqual(ONBOARDING_GUIDE.map((t) => t.id));
     const menu = (body.guide as Guide).find((t) => t.id === "MENU")!;
-    expect(menu.steps.map((s) => s.id)).toEqual(["INGREDIENTS", "FIRST_PRODUCT", "RECIPES", "OPTIONS"]);
+    expect(menu.steps.map((s) => s.id)).toEqual(["FIRST_PRODUCT", "OPTIONS"]);
+    const stock = (body.guide as Guide).find((t) => t.id === "STOCK")!;
+    expect(stock.steps.map((s) => [s.id, s.optional])).toEqual([["INGREDIENTS", true], ["RECIPES", true]]);
   });
 
-  it("loja nova: sugere cadastrar insumos antes do primeiro produto", async () => {
+  it("loja nova: nada sugere cadastrar ingredientes antes do primeiro produto (estoque é opcional)", async () => {
     const { cookie } = await setup("guia-novo");
-    expect((await get(cookie)).catalogOrder).toEqual({ ingredients: 0, products: 0, productsWithoutRecipe: 0, suggestIngredientsFirst: true });
+    expect((await get(cookie)).catalogOrder).toEqual({ ingredients: 0, products: 0, productsWithoutRecipe: 0 });
   });
 
-  it("pular os insumos tira a sugestão (quem não controla estoque não é incomodado)", async () => {
+  it("quem não usa estoque pode pular os passos dele", async () => {
     const { cookie } = await setup("guia-pula");
     const skip = await app.inject({ method: "POST", url: "/api/onboarding/steps/INGREDIENTS", headers: { cookie }, payload: { status: "SKIPPED" } });
     expect(skip.statusCode).toBe(200);
-    const body = await get(cookie);
-    expect(body.catalogOrder.suggestIngredientsFirst).toBe(false);
-    expect(stepOf(body.guide, "INGREDIENTS").status).toBe("SKIPPED");
+    expect(stepOf((await get(cookie)).guide, "INGREDIENTS").status).toBe("SKIPPED");
   });
 
   it("produto criado antes do estoque: conta os produtos sem ficha técnica e a ficha só conclui quando todos têm", async () => {
@@ -59,7 +59,7 @@ describe("guia de uso (trilhas) e ordem do cardápio", () => {
     const burger = await prisma.product.create({ data: { storeId, name: "X-Burger", priceCents: 2500 } });
     await prisma.product.create({ data: { storeId, name: "Refri", priceCents: 600 } });
     let body = await get(cookie);
-    expect(body.catalogOrder.suggestIngredientsFirst).toBe(false);
+    expect(body.catalogOrder.productsWithoutRecipe).toBe(0); // sem ingrediente = não usa estoque = nenhum aviso
     expect(stepOf(body.guide, "FIRST_PRODUCT").status).toBe("DONE");
     expect(stepOf(body.guide, "RECIPES").status).toBe("PENDING");
 

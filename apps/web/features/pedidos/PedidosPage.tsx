@@ -148,6 +148,20 @@ export function PedidosPage() {
         </div>
       )}
 
+      {/* FACIL: quadro vazio (1º dia) diz como o pedido chega e o que fazer, em vez de só "Nenhum pedido aqui." em cada coluna. */}
+      {p.loadState === "ready" && p.orders.length === 0 && p.openHidden === 0 && (
+        <aside className="order-hint" aria-label="Como os pedidos chegam">
+          <div>
+            <strong>Nenhum pedido aberto agora</strong>
+            <p>Quando um cliente pedir pelo seu cardápio, o pedido aparece aqui sozinho. Para vender, mande o link do cardápio para os clientes. Pedido feito no balcão ou por telefone? Lance aqui mesmo.</p>
+          </div>
+          <div className="setup__actions">
+            <Link className="ds-button ds-button--primary" href="/dashboard/pedidos/novo">Lançar pedido do balcão</Link>
+            <Link className="ds-button ds-button--secondary" href="/dashboard">Mandar o link do cardápio</Link>
+          </div>
+        </aside>
+      )}
+
       {p.loadState === "ready" && (
       <div className="pedidos__tabs" role="group" aria-label="Etapas do pedido">
         {KANBAN_COLUMNS.map((status) => (

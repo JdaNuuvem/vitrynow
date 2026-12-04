@@ -57,7 +57,7 @@ export function StoreSettingsCard({
         {/* Limites = updateStoreSettingsSchema (nome 150, endereço 300, WhatsApp 10-15 dígitos, horário 200). */}
         <Field label="Nome da loja" maxLength={150} {...bind("name")} />
         <Field label="Endereço (exibido no cardápio público)" maxLength={300} placeholder="Rua Exemplo, 123, Centro, Cidade - UF" {...bind("address")} />
-        <Field label="WhatsApp da loja (55 + DDD + número, só números. Ex.: 5521999999999)" placeholder="5521999999999" maxLength={15} inputMode="numeric"
+        <Field label="WhatsApp da loja (com DDD)" placeholder="(21) 99999-9999" maxLength={15} inputMode="tel"
           value={form.whatsapp} onChange={(value) => setForm((previous) => ({ ...previous, whatsapp: phoneDigits(value).slice(0, 15) }))} />
 
         <div className="conta__section">

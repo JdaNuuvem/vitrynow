@@ -580,7 +580,7 @@ export const updateStoreSettingsSchema = z.object({
   address: textField({ max: 300, multiline: true }).optional(), // API-49
   whatsapp: z
     .string()
-    .regex(/^[0-9]{10,15}$/, "use só números com DDI, ex. 5521999999999")
+    .regex(/^[0-9]{10,15}$/, "confira o WhatsApp: DDD e número, ex. (21) 99999-9999")
     .optional()
     .or(z.literal("")),
   instagramUrl: httpsUrl.optional().or(z.literal("")),

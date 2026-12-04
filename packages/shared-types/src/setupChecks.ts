@@ -41,8 +41,8 @@ export type SetupCheckDef = {
 export const SETUP_CHECKS = {
   NOT_ACCEPTING_ORDERS: {
     severity: "BLOCK",
-    title: "A loja está marcada como indisponível",
-    detail: "Com a loja indisponível, o cardápio abre, mas ninguém consegue fazer pedido. Ligue o botão \"Disponível\" no topo do painel.",
+    title: "A loja está com os pedidos parados",
+    detail: "Com os pedidos parados, o cardápio abre, mas ninguém consegue pedir. No Início, ligue o botão \"Receber pedidos\".",
     fixLabel: "Ir para o início",
     fixHref: "/dashboard",
     screens: ["inicio", "pedidos", "catalogo", "mesas"],

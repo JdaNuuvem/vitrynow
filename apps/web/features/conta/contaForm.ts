@@ -1,5 +1,6 @@
 import type { StoreSettings, StoreSettingsInput } from "@/core/domain/store";
 import { digitsToCents, maskMoneyInput } from "@/shared/format/money";
+import { phoneDigits, withBrazilCountryCode } from "@/shared/format/phone";
 
 // Campos como o formulário os edita: tudo texto (valores em R$ ficam mascarados, ex. "20,00").
 export type ContaForm = {
@@ -37,9 +38,11 @@ export function toForm(store: StoreSettings): ContaForm {
 }
 
 // Pedido mínimo vazio = não mexe (a API não permite limpar); taxa de entrega vazia = sem taxa (0).
-export function toPayload({ minOrder, deliveryFee, ...rest }: ContaForm): StoreSettingsInput {
+// WhatsApp: o dono digita com DDD, como fala ("(21) 99999-9999"); o 55 do Brasil entra sozinho (SSOT D9).
+export function toPayload({ minOrder, deliveryFee, whatsapp, ...rest }: ContaForm): StoreSettingsInput {
   return {
     ...rest,
+    whatsapp: withBrazilCountryCode(phoneDigits(whatsapp)),
     minOrderCents: minOrder.trim() ? digitsToCents(minOrder) : undefined,
     deliveryFeeCents: deliveryFee.trim() ? digitsToCents(deliveryFee) : 0,
   };

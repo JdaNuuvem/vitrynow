@@ -95,7 +95,7 @@ export function LucroPage() {
       {report.lossAlert && <LossAlertSetting current={report.lossAlert.thresholdPercent} onSaved={() => setVersion((v) => v + 1)} />}
       <section className="estoque__cards" aria-label="Resultado do período">
         <Card label="Faturamento" value={money(report.revenueCents)} note={`${report.orderCount} vendas`} />
-        <Card label="Custo dos pratos (CMV)" value={money(report.cogsCents)} note={`${pct(report.cogsPercent)} do faturamento`} />
+        <Card label="Custo dos ingredientes vendidos" value={money(report.cogsCents)} note={`${pct(report.cogsPercent)} do faturamento`} />
         <Card label="Lucro bruto" value={money(report.grossProfitCents)} note={`margem ${pct(report.grossMarginPercent)}`} tone={report.grossProfitCents < 0 ? "danger" : "success"} />
         <Card label="Perdas" value={money(losses.totalCents)} note={`${pct(losses.percentOfRevenue)} do faturamento`} tone={losses.totalCents > 0 ? "warning" : undefined} />
         <Card label="Resultado após perdas" value={money(report.resultAfterLossesCents)} tone={report.resultAfterLossesCents < 0 ? "danger" : "success"} strong />
@@ -110,15 +110,15 @@ export function LucroPage() {
           <tr><td>(−) Estragado ou vencido</td><td>{money(-losses.spoilageCents)}</td></tr>
           <tr><td>(−) Diferença de contagem</td><td>{money(-losses.adjustmentCents)}</td></tr>
           <tr><td><strong>= Resultado após perdas</strong></td><td><strong>{money(report.resultAfterLossesCents)}</strong></td></tr>
-          <tr><td className="estoque__muted">Compras de insumos no período (não entra no resultado: vira estoque)</td><td className="estoque__muted">{money(report.purchasesCents)}</td></tr>
+          <tr><td className="estoque__muted">Compras de ingredientes no período (não entra no resultado: vira estoque)</td><td className="estoque__muted">{money(report.purchasesCents)}</td></tr>
         </DataTable>
       </Panel>
 
       <Panel title="Margem real por prato vendido">
-        {report.products.length === 0 ? <StateMessage title="Nenhuma venda com baixa de estoque no período">Monte as fichas técnicas no estoque: a partir daí cada venda aceita registra o custo.</StateMessage>
+        {report.products.length === 0 ? <StateMessage title="Nenhuma venda com baixa de estoque no período">Monte as receitas dos pratos no Estoque: a partir daí cada venda aceita registra o custo.</StateMessage>
           : <DataTable label="Margem por prato" headers={["Prato", "Vendidos", "Faturamento", "Custo", "Lucro", "Margem"]}>
             {report.products.map((p) => <tr key={p.productName}>
-              <td>{p.productName}{!p.hasCost && <> <StatusBadge tone="warning">Sem ficha</StatusBadge></>}</td>
+              <td>{p.productName}{!p.hasCost && <> <StatusBadge tone="warning">Sem receita</StatusBadge></>}</td>
               <td>{p.quantity}</td><td>{money(p.revenueCents)}</td><td>{money(p.cogsCents)}</td>
               <td className={p.profitCents < 0 ? "estoque__negative" : undefined}>{money(p.profitCents)}</td><td>{pct(p.marginPercent)}</td>
             </tr>)}
@@ -133,8 +133,8 @@ export function LucroPage() {
             </tr>)}
           </DataTable>}
         </Panel>
-        <Panel title="Insumos mais perdidos">
-          {report.topWastedIngredients.length === 0 ? <StateMessage title="Nada perdido no período" /> : <DataTable label="Insumos mais perdidos" headers={["Insumo", "Quantidade", "Custo"]}>
+        <Panel title="Ingredientes mais perdidos">
+          {report.topWastedIngredients.length === 0 ? <StateMessage title="Nada perdido no período" /> : <DataTable label="Ingredientes mais perdidos" headers={["Ingrediente", "Quantidade", "Custo"]}>
             {report.topWastedIngredients.map((i) => <tr key={i.id}><td>{i.name}</td><td>{formatQty(i.quantity, i.unit as never)}</td><td>{money(i.costCents)}</td></tr>)}
           </DataTable>}
         </Panel>
@@ -146,10 +146,10 @@ export function LucroPage() {
       </div>
     </>}
 
-    {margins && <Panel title="Margem do cardápio hoje (pelo custo atual dos insumos)">
-      <DataTable label="Margem do cardápio" headers={["Prato", "Preço", "Custo da ficha", "CMV", "Margem"]}>
+    {margins && <Panel title="Margem do cardápio hoje (pelo custo atual dos ingredientes)">
+      <DataTable label="Margem do cardápio" headers={["Prato", "Preço", "Custo da receita", "Custo (% do preço)", "Margem"]}>
         {[...margins].sort((a, b) => (a.hasRecipe === b.hasRecipe ? (a.marginPercent ?? 0) - (b.marginPercent ?? 0) : a.hasRecipe ? -1 : 1)).map((m) => <tr key={m.id}>
-          <td>{m.name}{!m.hasRecipe && <> <StatusBadge tone="warning">Sem ficha</StatusBadge></>}{m.marginCents < 0 && <> <StatusBadge tone="danger">Prejuízo</StatusBadge></>}</td>
+          <td>{m.name}{!m.hasRecipe && <> <StatusBadge tone="warning">Sem receita</StatusBadge></>}{m.marginCents < 0 && <> <StatusBadge tone="danger">Prejuízo</StatusBadge></>}</td>
           <td>{money(m.priceCents)}{m.perKilo ? "/kg" : ""}</td>
           <td>{m.hasRecipe ? money(m.costCents) : "—"}</td>
           <td>{m.hasRecipe ? pct(m.costPercent) : "—"}</td>

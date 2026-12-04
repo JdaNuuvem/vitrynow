@@ -266,6 +266,31 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Aparência:** os dois botões dizem o que salvam ("Salvar modelo do cardápio" e "Salvar cor e imagens"); "Código HEX" virou "Código da cor".
 - **Importar produtos:** a ajuda do preço aceita "12,50" (o leitor já aceitava). Novo campo `panelHelp` em `IMPORT_COLUMNS`; o texto do guia da IA não mudou.
 
+## Estoque opcional + cadastro e venda mais fáceis (FACIL, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Estoque é opcional (decisão do dono):**
+  - o catálogo não sugere mais "ingredientes antes do primeiro produto" (`CatalogOrderHint` só avisa de produto sem receita para quem JÁ usa o estoque);
+  - no guia, INGREDIENTS e RECIPES foram para a trilha nova "Controle de estoque (opcional)" (`STOCK`);
+  - a API tirou `catalogOrder.suggestIngredientsFirst`.
+- **Estoque e Lucro:** textos da tela trocaram "insumo", "ficha técnica" e "CMV" por "ingrediente", "receita" e "custo (% do preço)". O botão "Salvar ficha" virou "Salvar receita"; o tutorial já usa o nome novo. Os ids das abas não mudaram.
+- **Cadastro de produto (`ProductForm`):**
+  - com algo digitado, fechar (toque fora, Esc ou Cancelar) pergunta "Sair sem salvar?";
+  - os campos têm rótulo visível ("Nome do produto", "Preço");
+  - preço abaixo de R$ 1,00 pede confirmação antes de salvar. R$ 0,00 continua possível para preço que vem das opções;
+  - a foto aparece em prévia, com "Trocar a foto" e "Tirar a foto"; o link da foto fica recolhido em "Tenho o link da foto na internet";
+  - "Ativo" virou "Aparece no cardápio".
+  - CSS em `features/catalogo/components/product-form-help.css`.
+- **Categoria:**
+  - nome vazio avisa "Escreva o nome da categoria";
+  - depois de criar, diz o próximo passo;
+  - "+ novo produto" virou o botão "+ Adicionar produto";
+  - salvar um produto mostra "salvo. Já aparece no cardápio".
+- **Início (`shell/components/StoreHeader`):**
+  - o link do cardápio aparece escrito, com "Copiar link" e "Enviar no WhatsApp", e avisa se não deu para copiar;
+  - o botão vira "Recebendo pedidos / Pedidos parados";
+  - desligar pede confirmação (`ConfirmDialog`), no lugar do `alert()`.
+- **Pedidos:** quadro vazio mostra "Nenhum pedido aberto agora", com "Lançar pedido do balcão" e "Mandar o link do cardápio".
+- **Minha loja:** WhatsApp "com DDD" no formato "(21) 99999-9999". O `toPayload` põe o 55 sozinho (`withBrazilCountryCode`), e a mensagem da API ficou simples.
+
 ## Mesas reorganizada + divisão da conta calculada (03/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **Por quê:** o dono achou a tela de Mesas "crua" e pediu algo mais organizado, com a divisão da conta calculada sozinha.
 - **O que mudou na tela (`features/operacao/MesasPage.tsx`):**
@@ -288,3 +313,4 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Nada mudou na API.**
 - **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
 - **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
+
