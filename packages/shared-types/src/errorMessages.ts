@@ -202,7 +202,7 @@ export const errorMessages = {
   CASH_REASON_REQUIRED: api("Informe o motivo.", "painel"),
   CASH_SESSION_CHANGED: ok("O caixa em atividade mudou. Confira antes de fechar.", "painel"),
   CASH_WITHDRAWAL_EXCEEDS_BALANCE: api("A sangria passa do dinheiro em caixa.", "painel"),
-  CASH_WITHDRAWAL_NEEDS_OWNER: ok("Peça ao dono para autorizar essa sangria.", "painel"),
+  CASH_WITHDRAWAL_NEEDS_OWNER: api("Para tirar esse valor da gaveta, peça ao dono: ele faz a retirada ou aumenta o seu limite.", "painel"),
   CATEGORY_LIMIT_REACHED: api("A loja atingiu o máximo de categorias.", "painel"),
   CATEGORY_NAME_TAKEN: ok("Já existe uma categoria com esse nome.", "painel"),
   CATEGORY_NOT_EMPTY: ok("A categoria ainda tem produtos. Mova ou exclua os produtos antes.", "painel"),

@@ -65,3 +65,6 @@
 .error-fix strong { font-size: 16px; }
 .error-fix p { color: var(--ink-soft); font-size: 15px; line-height: 1.45; }
 .error-fix__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ONB-EQUIPE: aviso do que é só com o dono (aparece só para o funcionário) */
+.staff-limit { display: block; margin: 0; font-size: 15px; line-height: 1.45; }
+.staff-limit .setup-hint__tag { margin-right: 6px; }
