@@ -19,6 +19,7 @@ import { MenuBanner } from "./components/MenuBanner";
 import { MenuSkeleton } from "./components/Skeleton";
 import { StoreHeader } from "./components/StoreHeader";
 import { FeaturedDishHero, featuredDishes } from "./components/FeaturedDishHero";
+import { localDishCutouts } from "./localDishArtwork";
 import { bannerForStore } from "./banners";
 import { cartLineMustBeReviewed, quoteCart } from "./cartPricing";
 import { orderNeedsUpdatedCatalog } from "./productOptions";
@@ -344,6 +345,8 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
                 store={store}
                 compactCover
                 featuredHero={showFeaturedHero && <FeaturedDishHero dishes={featuredProducts} reels={reels}
+                  cutoutsByImage={localDishCutouts(slug)}
+                  covered={cartOpen || checkoutOpen || reelsAt !== null}
                   initialProductId={lastFeaturedDish.current}
                   onSelect={(id) => { lastFeaturedDish.current = id; }}
                   onOpenProduct={(product) => openProduct(product, undefined, true)}

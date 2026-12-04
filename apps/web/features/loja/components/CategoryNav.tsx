@@ -4,6 +4,7 @@ import { scrollBehavior } from "@/lib/motion";
 import { SearchIcon } from "../icons";
 import { useBrokenImage } from "../hooks/useBrokenImage";
 import { Icon } from "@/shared/icons/Icon";
+import { StoreWordmark } from "./StoreWordmark";
 
 export function CategorySectionHeading({ category }: { category: { name: string; icon: string | null } }) {
   return (
@@ -64,8 +65,7 @@ export function CategoryChips({
   return (
     <nav className={`loja__chipsbox${stuck ? " loja__chipsbox--stuck" : ""}`} aria-label="Categorias">
       <div className="loja__stick-id" aria-hidden="true">
-        {identity.logoUrl ? <img src={identity.logoUrl} alt="" /> : <span className="loja__stick-logo">{identity.initials}</span>}
-        <span className="loja__stick-name">{identity.name}</span>
+        {stuck && <StoreWordmark name={identity.name} logoUrl={identity.logoUrl} compact />}
       </div>
       <div className="loja__chips" ref={rowRef}>
         {onSelectAll && (
@@ -102,8 +102,9 @@ export function StickyBar({ visible, identity, onOpenSearch }: { visible: boolea
   return (
     <header className={`loja__bar${visible ? " loja__bar--on" : ""}`} aria-hidden={visible ? undefined : "true"}>
       <div className="loja__bar-in">
-        {identity.logoUrl ? <img className="loja__bar-logo" src={identity.logoUrl} alt="" /> : <span className="loja__bar-logo loja__bar-logo--initials">{identity.initials}</span>}
-        <span className="loja__bar-name">{identity.name}</span>
+        <div className="store-masthead__bar-wordmark" role="img" aria-label={identity.name}>
+          {visible && <StoreWordmark name={identity.name} logoUrl={identity.logoUrl} compact />}
+        </div>
         <button type="button" className="loja__stick-search" onClick={onOpenSearch} aria-label="Pesquisar no cardápio" tabIndex={visible ? 0 : -1}>
           <SearchIcon size="md" />
         </button>
