@@ -1,3 +1,5 @@
+import { DEFAULT_STORE_TIMEZONE } from "@/shared/format/storeTime";
+
 // FACIL: o dono escreve a hora como fala ("11h", "9", "9:30", "11h30", "1130") e o campo vira "HH:MM" ao sair dele.
 // O que não der para entender fica como está (o próprio campo avisa o formato).
 export function normalizeTime(raw: string): string {
@@ -10,10 +12,10 @@ export function normalizeTime(raw: string): string {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
-/** Fuso em palavras: o dono conhece "horário de Brasília", não "America/Sao_Paulo". */
+/** Fuso em palavras: o dono conhece "horário de Brasília", não o nome técnico do fuso (IANA). */
 export function timezoneLabel(timezone: string): string {
   const known: Record<string, string> = {
-    "America/Sao_Paulo": "horário de Brasília",
+    [DEFAULT_STORE_TIMEZONE]: "horário de Brasília",
     "America/Manaus": "horário do Amazonas",
     "America/Cuiaba": "horário de Mato Grosso",
     "America/Campo_Grande": "horário de Mato Grosso do Sul",
