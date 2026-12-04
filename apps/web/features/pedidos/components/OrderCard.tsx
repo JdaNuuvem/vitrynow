@@ -3,8 +3,9 @@
 import { statusLabel, TYPE_LABELS } from "@/core/domain/orderLabels";
 import type { Deliverer, Order } from "@/core/domain/orders";
 import { formatCents } from "@/shared/format/money";
+import { Icon, type IconName } from "@/shared/icons/Icon";
 import { ageLevel, ageText, orderAgeMinutes } from "../orderAge";
-import { deriveCardActions, type CardAction } from "../orderActions";
+import type { CardAction } from "../orderActions";
 import { OrderActions } from "./OrderActions";
 
 type OrderCardProps = {
@@ -24,6 +25,8 @@ type OrderCardProps = {
   onRetryRefund: (order: Order) => void;
   onAssignDeliverer: (order: Order, delivererId: string) => void;
 };
+
+const channelIcon: Record<Order["type"], IconName> = { DELIVERY: "delivery", MESA: "mesa", BALCAO: "pickup" };
 
 // Selos de situação de pagamento (spec 02 §2): no máximo 2, o texto sempre diz o estado.
 export function paymentBadges(order: Order): { text: string; tone: "ok" | "warn" | "danger" }[] {
@@ -46,7 +49,7 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
   const hiddenItems = itemsText.length - 2;
 
   return (
-    <article className="pedidos-card" aria-label={`Pedido ${order.code}`} data-order-id={order.id}>
+    <article className="pedidos-card" aria-label={`Pedido ${order.code}`} data-order-id={order.id} data-urgency={level}>
       <div className="pedidos-card__head">
         {onOpen ? (
           <button type="button" className="pedidos-card__open" aria-label={`Abrir pedido ${order.code}`} onClick={() => onOpen(order)}>
@@ -55,23 +58,27 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
         ) : (
           <strong>#{order.code}</strong>
         )}
-        <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
         {age && (
           <span className={`pedidos-card__age pedidos-card__age--${level}`}>
+            {level === "ok" && <Icon name="clock" size={14} />}
             {level === "danger" && <span aria-hidden="true">⛔ </span>}
             {level === "warn" && <span aria-hidden="true">⚠ </span>}
             {age}
           </span>
         )}
       </div>
-      <div className="pedidos-card__body">
-        <span>
-          {TYPE_LABELS[order.type] ?? order.type} · {order.customerName ?? "Cliente não informado"}
+      <div className="pedidos-card__context">
+        <span className="pedidos-card__channel">
+          <Icon name={channelIcon[order.type] ?? "orders"} size={16} />
+          <span>{TYPE_LABELS[order.type] ?? order.type} · {order.customerName ?? "Cliente não informado"}</span>
         </span>
-        <span>
+        <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
+      </div>
+      <div className="pedidos-card__body">
+        {shownItems && <span>
           {shownItems}
           {hiddenItems > 0 && ` · +${hiddenItems} ${hiddenItems === 1 ? "item" : "itens"}`}
-        </span>
+        </span>}
         <span className="pedidos-card__total">
           {formatCents(order.totalCents)}
           {badges.map((badge) => (

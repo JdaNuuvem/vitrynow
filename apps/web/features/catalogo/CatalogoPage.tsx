@@ -60,8 +60,11 @@ export function CatalogoPage() {
         </>} />
 
       <div className="catalogo__tools">
+        <label className="catalogo__search">
+          <Icon name="search" size={18} />
+          <input type="search" aria-label="Buscar produto ou categoria" placeholder="Buscar produto ou categoria" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
         <NewCategoryForm onCreate={catalogo.createCategory} />
-        <input type="search" aria-label="Buscar produto ou categoria" placeholder="Buscar produto ou categoria" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
 
       {catalogo.loading && <p role="status">Carregando catálogo…</p>}

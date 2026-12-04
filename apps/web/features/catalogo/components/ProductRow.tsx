@@ -36,35 +36,38 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
     }
   }
   return (
-    <div className="catalogo-product">
-      <div className="catalogo-product__info">
-        <span className="catalogo-product__photo" aria-hidden="true">
-          {product.imageUrl && !photo.failed
-            // eslint-disable-next-line @next/next/no-img-element -- As lojas podem usar hosts HTTPS arbitrários.
-            ? <img src={product.imageUrl} ref={photo.ref} onError={photo.onError} alt="" width={52} height={52} loading="lazy" />
-            : <Icon name="products" size={22} />}
-        </span>
-        <span>
-          <strong>{product.name}</strong> <span className="catalogo-product__price">{startingPrice(product)}</span>
-          <span className="catalogo-product__tags">
-            {!product.active && <StatusBadge>Inativo</StatusBadge>}
-            {product.featured && <StatusBadge tone="info">Destaque</StatusBadge>}
-            {product.active && product.unavailableByOptions && <StatusBadge tone="warning">Opções obrigatórias indisponíveis</StatusBadge>}
-            {groups > 0 && <StatusBadge>{groups === 1 ? "1 grupo de opções" : `${groups} grupos de opções`}</StatusBadge>}
-            {groups === 0 && additionals > 0 && <StatusBadge>{additionals === 1 ? "1 adicional" : `${additionals} adicionais`}</StatusBadge>}
-          </span>
-        </span>
+    <article className="catalogo-product" aria-label={product.name}>
+      <div className="catalogo-product__photo">
+        {product.imageUrl && !photo.failed
+          // eslint-disable-next-line @next/next/no-img-element -- As lojas podem usar hosts HTTPS arbitrários.
+          ? <img src={product.imageUrl} ref={photo.ref} onError={photo.onError} alt="" width={400} height={210} loading="lazy" decoding="async" />
+          : <Icon name="products" size={36} />}
+        {product.featured && <span className="catalogo-product__featured"><span aria-hidden="true">★</span> Destaque</span>}
       </div>
-      <div className="catalogo-product__actions">
-        {orderActions}
+      <div className="catalogo-product__info">
+        <h3>{product.name}</h3>
+        <strong className="catalogo-product__price">{startingPrice(product)}</strong>
+        <div className="catalogo-product__tags">
+          {!product.active && <StatusBadge>Inativo</StatusBadge>}
+          {product.active && soldOut && !onAvailability && <StatusBadge tone="warning">Esgotado</StatusBadge>}
+          {product.active && product.unavailableByOptions && <StatusBadge tone="warning">Opções obrigatórias indisponíveis</StatusBadge>}
+          {groups > 0 && <StatusBadge>{groups === 1 ? "1 grupo de opções" : `${groups} grupos de opções`}</StatusBadge>}
+          {groups === 0 && additionals > 0 && <StatusBadge>{additionals === 1 ? "1 adicional" : `${additionals} adicionais`}</StatusBadge>}
+        </div>
+      </div>
+      <div className="catalogo-product__controls">
         {product.active && onAvailability && (
-          <select className="catalogo__btn" value={availability} disabled={saving} aria-label={`Disponibilidade de ${product.name}`}
+          <select className="catalogo__btn catalogo-product__availability" data-sold-out={soldOut || undefined}
+            value={availability} disabled={saving} aria-label={`Disponibilidade de ${product.name}`}
             onChange={(event) => void changeAvailability(event.target.value as ProductAvailability)}>
             <option value="AVAILABLE">Disponível</option>
             <option value="TODAY">Esgotado hoje</option>
             <option value="MANUAL">Esgotado até reativar</option>
           </select>
         )}
+        {orderActions}
+      </div>
+      <div className="catalogo-product__actions">
         <button type="button" className="catalogo__btn" onClick={onEdit}>
           editar
         </button>
@@ -74,6 +77,6 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
         </button>}
       </div>
       {error && <p role="alert" className="catalogo__error">{error}</p>}
-    </div>
+    </article>
   );
 }

@@ -81,8 +81,10 @@ export function CategorySection({ category, visibleProducts = category.products,
             }}
           />
           {category.name}
+          <span className="catalogo-category__count" aria-label={`${visibleProducts.length} produtos na categoria`}>{visibleProducts.length}</span>
         </h2>
         <div className="catalogo-category__actions">
+          <button type="button" className="catalogo__btn catalogo__btn--primary" onClick={() => setAdding(true)}>+ novo produto</button>
           {actions}
           {canDelete && <button type="button" className="catalogo__link catalogo__link--danger" onClick={() => setPending({ kind: "category" })}>
             excluir categoria
@@ -103,9 +105,6 @@ export function CategorySection({ category, visibleProducts = category.products,
               busy={ordering} onMove={(direction) => onMoveProduct(product.id, direction)} />}
           />
         ))}
-        <button type="button" className="catalogo__link" onClick={() => setAdding(true)}>
-          + novo produto
-        </button>
       </div>
 
       {editing && (

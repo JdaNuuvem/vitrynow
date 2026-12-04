@@ -97,7 +97,7 @@ export function PedidosPage() {
       <PageHeading title="Pedidos" actions={<>
         <Link href={HISTORY_HREF} className="ds-button ds-button--secondary">Histórico</Link>
         <Link href="/dashboard/pedidos/pix" className="ds-button ds-button--secondary">Pix pendentes</Link>
-      <Link href="/dashboard/pedidos/agendados" className="ds-button ds-button--secondary">Agendados</Link>
+        <Link href="/dashboard/pedidos/agendados" className="ds-button ds-button--secondary">Agendados</Link>
         <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary">Novo pedido</Link>
       </>} />
 
@@ -151,9 +151,9 @@ export function PedidosPage() {
       )}
 
       {p.loadState === "ready" && (
-      <div className="pedidos__board">
+      <div className="pedidos__board" role="region" aria-label="Quadro de pedidos por etapa" tabIndex={0}>
         {KANBAN_COLUMNS.map((status) => (
-          <section key={status} className={`pedidos__column${tab === status ? " is-active" : ""}`} aria-label={statusLabel(status)}>
+          <section key={status} className={`pedidos__column${tab === status ? " is-active" : ""}`} aria-label={statusLabel(status)} data-occupied={groups.byStatus[status].length > 0 || undefined}>
             <h2>
               {statusLabel(status)} <span className="pedidos__count">{groups.byStatus[status].length}</span>
             </h2>
