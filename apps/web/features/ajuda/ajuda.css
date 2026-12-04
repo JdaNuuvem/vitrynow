@@ -1,26 +1,8 @@
 .help-widget {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  top: 72px;
   z-index: 4;
-}
-
-.help-widget__fab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 8px;
-  border: 0.5px solid rgba(0, 0, 0, 0.08);
-  border-radius: 100px;
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.help-widget__fab:hover {
-  color: var(--color-primary);
 }
 
 .help-widget__panel {
@@ -30,7 +12,8 @@
   border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-float);
-  overflow: hidden;
+  overflow-y: auto;
+  max-height: calc(100dvh - 88px);
 }
 
 .help-widget__header {
@@ -161,13 +144,14 @@
 @media (max-width: 800px) {
   .help-widget {
     right: 16px;
-    bottom: 88px;
+    top: 66px;
+  }
+  .help-widget__panel {
+    max-height: calc(100dvh - 146px);
   }
 }
 
-.help-widget__fab {
-  position: relative;
-}
+.shell-tool--help { position: relative; }
 
 .help-widget__badge,
 .help-widget__count {
@@ -186,8 +170,8 @@
 
 .help-widget__badge {
   position: absolute;
-  top: -4px;
-  right: -4px;
+  top: 1px;
+  right: 0;
 }
 
 .help-notices {

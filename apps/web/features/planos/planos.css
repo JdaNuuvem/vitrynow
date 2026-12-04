@@ -1,92 +1,24 @@
 .plan-banner {
-  position: relative;
-  left: 50%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: calc(100% - 48px);
-  max-width: 1088px;
-  margin-top: 40px;
-  margin-bottom: -24px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--info-bg);
-  transform: translateX(-50%);
-}
-
-.plan-banner p {
-  color: var(--info-ink);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 32px;
-}
-
-.plan-banner a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 120px;
+  gap: clamp(8px, 2vw, 18px);
+  width: 100%;
   min-height: 44px;
-  border-radius: 8px;
-  border: 1px solid currentColor;
-  background: var(--surface);
-  color: var(--info-ink);
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 24px;
+  padding-inline: 12px;
+  border-block-end: 1px solid var(--line);
+  color: var(--ink-soft);
 }
-
-.plan-banner--warning {
-  background: var(--warn-bg);
-}
-
-.plan-banner--warning p {
-  color: var(--warn);
-}
-
-.plan-banner--warning a {
-  color: var(--warn);
-}
-
-.plan-banner--error {
-  background: var(--danger-bg);
-}
-
-.plan-banner--error p {
-  color: var(--danger);
-}
-
-.plan-banner--error a {
-  color: var(--danger);
-}
-
-.plan-banner--mobile {
-  display: none;
-}
-
+.plan-banner p, .plan-banner a { display: flex; align-items: center; gap: 8px; }
+.plan-banner p { font-size: .8125rem; line-height: 1.45; }
+.plan-banner svg { flex-shrink: 0; }
+.plan-banner a { margin-inline-start: auto; min-height: 44px; color: inherit; font-weight: 700; font-size: .8125rem; white-space: nowrap; }
+.plan-banner a:hover { text-decoration: underline; }
+.plan-banner--warning { background: var(--warn-bg); color: var(--warn); }
+.plan-banner--error { background: var(--danger-bg); color: var(--danger); }
+.plan-banner--mobile { display: none; }
 @media (max-width: 800px) {
-  .plan-banner--desktop {
-    display: none;
-  }
-
-  .plan-banner--mobile {
-    display: flex;
-    left: 0;
-    flex-direction: column;
-    width: 100%;
-    margin: 16px 0 24px;
-    transform: none;
-  }
-
-  .plan-banner p {
-    font-size: 16px;
-    line-height: 24px;
-  }
-
-  .plan-banner--mobile a {
-    width: 100%;
-  }
+  .plan-banner--desktop { display: none; }
+  .plan-banner--mobile { display: flex; padding-inline: 4px; }
 }
 
 .feature-upgrade {

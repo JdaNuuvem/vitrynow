@@ -6,6 +6,7 @@
   border: 0;
 }
 .product-choice legend { width: 100%; color: inherit; font-weight: 750; }
+.product-choice__requirement { display: none; }
 .product-choice__help { margin: .25rem 0 .625rem; color: var(--loja-ink-3, var(--ink-soft)); font-size: .875rem; }
 .product-choice__help > span { display: block; margin-top: .125rem; }
 .product-choice__list { display: grid; gap: .375rem; }
