@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import { extractErrorMessage } from "@/core/http/FetchHttpClient";
-import { Button, Panel, StateMessage } from "@/shared/design/components";
+import { Button, StateMessage } from "@/shared/design/components";
 import { digitsToCents, maskMoneyInput } from "@/shared/format/money";
 import { MoneyInput } from "@/shared/ui/MoneyInput";
 
@@ -32,15 +32,13 @@ export function WithdrawalLimit({ currentCents, onSaved }: { currentCents: numbe
   }
 
   return (
-    <Panel title="Limite de sangria">
-      <form className="cash-edit" onSubmit={submit}>
-        <div className="cash-edit__money">
-          <label htmlFor={id}>Limite total da equipe por caixa aberto</label>
-          <MoneyInput id={id} name="staffWithdrawalLimit" value={value} onChange={setValue} />
-        </div>
-        {message && <StateMessage tone={message.ok ? "success" : "danger"} title={message.text} />}
-        <Button variant="primary" type="submit" busy={busy} disabled={!value || cents === currentCents || cents > 100_000_000}>Salvar limite</Button>
-      </form>
-    </Panel>
+    <form className="cash-edit" onSubmit={submit}>
+      <div className="cash-edit__money">
+        <label htmlFor={id}>Limite total da equipe por caixa aberto</label>
+        <MoneyInput id={id} name="staffWithdrawalLimit" value={value} onChange={setValue} />
+      </div>
+      {message && <StateMessage tone={message.ok ? "success" : "danger"} title={message.text} />}
+      <Button variant="primary" type="submit" busy={busy} disabled={!value || cents === currentCents || cents > 100_000_000}>Salvar limite</Button>
+    </form>
   );
 }

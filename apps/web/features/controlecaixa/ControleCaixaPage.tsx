@@ -4,7 +4,8 @@ import "@/shared/ui/ui.css";
 import { useState } from "react";
 import Link from "next/link";
 import { formatCents } from "@/shared/format/money";
-import { Button, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
+import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
+import { Icon } from "@/shared/icons/Icon";
 import { Tabs } from "@/shared/design/Tabs";
 import { useCashier } from "@/features/caixa/hooks/useCashier";
 import { CashCloseEditor, CashMovementEditor } from "@/features/caixa/components/CashEditors";
@@ -21,6 +22,12 @@ export function ControleCaixaPage() {
   const { state, error, reload, open, close, addMovement, previewClose, lastClosing, dismissClosing, dismissRuleNotice } = useCashier();
   const [tab, setTab] = useState<"operacao" | "historico">("operacao");
   const [noticeError, setNoticeError] = useState<string | null>(null);
+  const withdrawalLimit = state?.staffWithdrawalLimitCents !== undefined && (
+    <details className="controlecaixa__disclosure controlecaixa__limit">
+      <summary>Limite de sangria<Icon name="chevronDown" size={18} /></summary>
+      <WithdrawalLimit currentCents={state.staffWithdrawalLimitCents} onSaved={reload} />
+    </details>
+  );
 
   return (
     <main className="controlecaixa">
@@ -39,18 +46,31 @@ export function ControleCaixaPage() {
               setNoticeError(await dismissRuleNotice(state.ruleChangeNotice!.id));
             }}>Dispensar</Button>} />}
             {noticeError && <StateMessage tone="danger" title={noticeError} />}
-            {state && (!state.session ? <OpenCashCard onOpen={open} /> : (
+            {state && (!state.session ? (
+              <div className="controlecaixa__opening">
+                <OpenCashCard onOpen={open} />
+                {withdrawalLimit}
+              </div>
+            ) : (
               <>
                 {state.stale && <StaleWarning />}
                 <SessionSummaryCard session={state.session} expectedBalanceCents={state.expectedBalanceCents} />
-                <div className="controlecaixa__forms">
-                  <Panel title="Nova movimentação"><CashMovementEditor key={state.session.id} onConfirm={addMovement} /></Panel>
-                  <Panel title="Fechamento"><CashCloseEditor key={state.session.id} onPreview={previewClose} onConfirm={close} /></Panel>
+                <div className="controlecaixa__desk">
+                  <div className="controlecaixa__actions" key={state.session.id}>
+                    <details className="controlecaixa__disclosure controlecaixa__movement-editor">
+                      <summary>Nova movimentação<Icon name="chevronDown" size={18} /></summary>
+                      <CashMovementEditor onConfirm={addMovement} />
+                    </details>
+                    <details className="controlecaixa__disclosure">
+                      <summary>Fechamento<Icon name="chevronDown" size={18} /></summary>
+                      <CashCloseEditor onPreview={previewClose} onConfirm={close} />
+                    </details>
+                    {withdrawalLimit}
+                  </div>
+                  <MovementsList movements={state.session.movements} />
                 </div>
-                <MovementsList movements={state.session.movements} />
               </>
             ))}
-            {state?.staffWithdrawalLimitCents !== undefined && <WithdrawalLimit currentCents={state.staffWithdrawalLimitCents} onSaved={reload} />}
           </div>
         )}
       </Tabs>

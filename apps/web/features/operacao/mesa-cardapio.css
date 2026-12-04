@@ -1,17 +1,31 @@
 .mesa-cardapio { min-height: 100dvh; }
 .mesa-cardapio__main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 .mesa-cardapio__content { scroll-margin-top: 16px; }
-.mesa-cardapio__label {
-  margin: 0 0 4px;
-  font-size: .75rem;
-  font-weight: 750;
-  color: var(--loja-accent-active-ink);
-}
+.mesa-cardapio .store-masthead__identity .mesa-cardapio__label { display: none; }
+.mesa-cardapio .loja__hero-actions .loja__search--editing { width: 100%; }
 .mesa-cardapio__actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-block: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 24px; margin-block: 16px; padding: 12px clamp(12px, 2.5vw, 24px);
+  border: 1px solid var(--loja-line); border-radius: 16px; background: var(--loja-glass-solid);
+}
+.mesa-cardapio__service-head, .mesa-cardapio__service-buttons { display: flex; align-items: center; gap: 8px; }
+.mesa-cardapio__service-head { min-width: 0; flex-wrap: wrap; gap: 4px clamp(12px, 2vw, 24px); }
+.mesa-cardapio__service-head h2 {
+  min-width: 0; color: var(--loja-ink); font: 750 clamp(1.4rem, 2.6vw, 2.1rem)/1.15 var(--loja-title);
+  letter-spacing: -.035em; overflow-wrap: anywhere;
+}
+.mesa-cardapio__actions button, .mesa-cardapio__categories a {
+  display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 44px;
+  padding: 6px 14px; border: 1px solid var(--loja-line); border-radius: 99px; background: var(--loja-surface);
+  color: var(--loja-ink); font-size: .875rem; font-weight: 650; line-height: 1.2; text-align: center; cursor: pointer;
+}
+.mesa-cardapio__actions button svg { flex: none; }
+.mesa-cardapio__service-head .mesa-cardapio__history-link { border-color: transparent; padding-inline: 6px; background: transparent; color: var(--loja-ink-3); }
+.mesa-cardapio__service-buttons > button:first-child { border-color: transparent; background: var(--loja-accent); color: var(--loja-accent-on); }
+.mesa-cardapio__service-buttons > button:disabled { opacity: .55; cursor: wait; }
+.mesa-cardapio__actions button:hover:not(:disabled), .mesa-cardapio__categories a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.mesa-cardapio__actions button:focus-visible, .mesa-cardapio__categories a:focus-visible {
+  outline: 2px solid var(--loja-accent-active-ink); outline-offset: 2px;
 }
 .mesa-cardapio__categories {
   display: flex;
@@ -21,31 +35,14 @@
   margin-block: 14px 0;
   padding: 3px 2px;
 }
-.mesa-cardapio__actions > button, .mesa-cardapio__categories > a {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--loja-line);
-  border-radius: 9px;
-  background: var(--loja-surface);
-  color: var(--loja-ink);
-  font-size: .8125rem;
-  font-weight: 650;
-  text-align: center;
-}
-.mesa-cardapio__actions > button { padding-inline: 4px; }
-.mesa-cardapio__actions > button svg { flex: none; color: var(--loja-accent-active-ink); }
-.mesa-cardapio__actions > button:last-child { background: var(--loja-accent-soft); }
-.mesa-cardapio__categories > a { flex: none; padding-inline: 12px; background: var(--loja-surface-2); font-size: .875rem; }
-.mesa-cardapio__actions > button:hover:not(:disabled), .mesa-cardapio__categories > a:hover {
-  border-color: var(--loja-accent-active-ink);
-  color: var(--loja-accent-active-ink);
-}
+.mesa-cardapio__categories > a { flex: none; background: var(--loja-glass-solid); }
+.mesa-cardapio__categories .loja__chip-photo { height: 26px; width: 26px; border-radius: 50%; object-fit: cover; }
+.mesa-cardapio__featured { margin-block: clamp(14px, 2vw, 24px); }
 @media (max-width: 480px) {
-  .mesa-cardapio__actions > button { flex-direction: column; min-height: 60px; gap: 3px; line-height: 1.2; }
+  .mesa-cardapio__actions { display: grid; gap: 6px; }
+  .mesa-cardapio__service-head { justify-content: space-between; }
+  .mesa-cardapio__service-buttons { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .mesa-cardapio__service-buttons button { padding-inline: 6px; }
 }
 .mesa-cardapio__content .loja__section { scroll-margin-top: 16px; }
 .mesa-cardapio__main .loja__cart-bar { bottom: calc(14px + env(safe-area-inset-bottom)); }

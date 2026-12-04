@@ -20,6 +20,7 @@ import {
   type CheckoutTotals,
 } from "../checkoutForm";
 import { Sheet } from "./Sheet";
+import "../purchase-flow.css";
 import { applyFreeShipping } from "@meucardapio/shared-types/quote";
 import { scheduleDays, scheduleLabel, scheduleTimes } from "../scheduleSlots";
 import { safeTimeZone } from "@/shared/format/storeTime";
@@ -188,270 +189,279 @@ export function CheckoutDrawer({
   return (
     <Sheet title="Finalizar pedido" onClose={onClose} tall purchase>
       <form
-        className="loja__form"
+        className="loja__form menu-checkout"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        {errorCount > 0 && (
-          <div role="alert" className="loja__error-summary">
-            {errorCount === 1 ? "Corrija 1 campo para continuar." : `Corrija ${errorCount} campos para continuar.`}
-          </div>
-        )}
-        {blocked && (
-          <div role="alert" className="loja__error-summary">
-            {STORE_CLOSED_MESSAGE}.
-          </div>
-        )}
-        {canSchedule && (
-          <fieldset className="loja__fieldset">
-            <legend>Quando você quer receber?</legend>
-            {closed && <p className="loja__hint">A loja está fechada agora, mas você pode agendar o seu pedido.</p>}
-            {!closed && <div className="loja__choices" role="radiogroup" aria-label="Quando">
-              <label><input type="radio" name="loja-quando" checked={when === "now"} onChange={() => setWhen("now")} /> Agora</label>
-              <label><input type="radio" name="loja-quando" checked={when === "later"} onChange={() => setWhen("later")} /> Agendar</label>
-            </div>}
-            {later && <div className="loja__schedule">
-              <label htmlFor="loja-agendar-dia">Dia
-                <select id="loja-agendar-dia" value={day} onChange={(event) => { setScheduleDay(event.target.value); setScheduleTime(""); }}>
-                  {days.map((d) => <option key={d.value} value={d.value} disabled={scheduleTimes(d.value, now, timeZone).length === 0}>{d.label}</option>)}
-                </select>
-              </label>
-              <label htmlFor="loja-agendar-hora">Horário
-                <select id="loja-agendar-hora" value={scheduledFor} aria-invalid={scheduleError && !scheduledFor ? true : undefined}
-                  aria-describedby={scheduleError && !scheduledFor ? "loja-agendar-erro" : undefined}
-                  onChange={(event) => { setScheduleTime(event.target.value); setScheduleError(false); }}>
-                  <option value="">Escolha</option>
-                  {times.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                </select>
-              </label>
-              {scheduleError && !scheduledFor && <p id="loja-agendar-erro" className="loja__error-text"><span aria-hidden="true">✕ </span>Escolha o horário do agendamento.</p>}
-              <p className="loja__hint">Horários no fuso da loja. Se a loja não atender no horário escolhido, avisamos antes de enviar.</p>
-            </div>}
-          </fieldset>
-        )}
-        {error && !blocked && !couponRejected && (
-          <div role="alert" className="loja__error-summary">
-            <p>{error}</p>
-            {errorCode === "CAPTCHA_REQUIRED" && !submitting && <TurnstileWidget onToken={(token) => submit(token)} />}
-            {!errorCode && <button type="button" className="loja__empty-menu-link" onClick={() => submit()} disabled={submitting}>
-              Tentar de novo
-            </button>}
-          </div>
-        )}
+        <div className="menu-checkout__fields">
+          {errorCount > 0 && (
+            <div role="alert" className="loja__error-summary">
+              {errorCount === 1 ? "Corrija 1 campo para continuar." : `Corrija ${errorCount} campos para continuar.`}
+            </div>
+          )}
+          {blocked && (
+            <div role="alert" className="loja__error-summary">
+              {STORE_CLOSED_MESSAGE}.
+            </div>
+          )}
+          {error && !blocked && !couponRejected && (
+            <div role="alert" className="loja__error-summary">
+              <p>{error}</p>
+              {errorCode === "CAPTCHA_REQUIRED" && !submitting && <TurnstileWidget onToken={(token) => submit(token)} />}
+              {!errorCode && <button type="button" className="loja__empty-menu-link" onClick={() => submit()} disabled={submitting}>
+                Tentar de novo
+              </button>}
+            </div>
+          )}
 
-        {showOptions && (
-          <fieldset className="loja__fieldset">
-            <legend className="loja__legend">Como você quer receber</legend>
-            <div className="loja__choice-grid">
-              {deliveryChoices.map((choice) => (
-                <label
-                  key={choice.value}
-                  className={`loja__radio-card loja__radio-card--inline${form.deliveryType === choice.value ? " loja__radio-card--checked" : ""}`}
+          <section className="menu-checkout__group" aria-labelledby="checkout-contato">
+            <h3 id="checkout-contato"><Icon name="team" size={19} /> Contato</h3>
+            <div className="menu-checkout__contact">
+              <div>
+                <label className="loja__label" htmlFor={FIELD_ID.customerName}>
+                  Nome <span className="loja__required">(obrigatório)</span>
+                </label>
+                <input
+                  {...fieldProps("customerName")}
+                  className="loja__field"
+                  autoComplete="name"
+                  maxLength={CHECKOUT_LIMITS.customerName}
+                  value={form.customerName}
+                  onChange={(e) => update("customerName", e.target.value)}
+                />
+                {fieldError("customerName")}
+              </div>
+
+              <div>
+                <label className="loja__label" htmlFor={FIELD_ID.customerPhone}>
+                  Telefone (com DDD) <span className="loja__required">(obrigatório)</span>
+                </label>
+                <input
+                  {...fieldProps("customerPhone")}
+                  className="loja__field"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={PHONE_INPUT_PROPS.maxLength}
+                  placeholder={PHONE_INPUT_PROPS.placeholder}
+                  value={form.customerPhone}
+                  onChange={(e) => update("customerPhone", maskPhoneInput(e.target.value))}
+                />
+                {fieldError("customerPhone")}
+              </div>
+            </div>
+          </section>
+          <section className="menu-checkout__group" aria-labelledby="checkout-recebimento">
+            <h3 id="checkout-recebimento"><Icon name={delivery ? "delivery" : "pickup"} size={20} />{showOptions ? "Entrega ou retirada" : store.deliveryEnabled ? "Entrega" : store.pickupEnabled ? "Retirada no local" : "Como receber"}</h3>
+            {!store.deliveryEnabled && !store.pickupEnabled && <p className="loja__hint">Entrega e retirada indisponíveis.</p>}
+            {showOptions && (
+              <fieldset className="loja__fieldset">
+                <legend className="sr-only">Como você quer receber</legend>
+                <div className="loja__choice-grid">
+                  {deliveryChoices.map((choice) => (
+                    <label
+                      key={choice.value}
+                      className={`loja__radio-card loja__radio-card--inline${form.deliveryType === choice.value ? " loja__radio-card--checked" : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name="deliveryType"
+                        value={choice.value}
+                        checked={form.deliveryType === choice.value}
+                        onChange={() => update("deliveryType", choice.value)}
+                      />
+                      <Icon name={choice.value === "DELIVERY" ? "delivery" : "pickup"} size={18} />{choice.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {delivery && (hasZoneChoice || zonesFailed || zonesLoading) && (
+              <div className="loja__zone">
+                <label className="loja__label" htmlFor="loja-bairro">Bairro da entrega</label>
+                {zonesLoading ? <p role="status">Consultando bairros…</p> : zonesFailed ? (
+                  <div role="alert">
+                    <p>Não foi possível consultar a taxa de entrega.</p>
+                    <button type="button" className="loja__empty-menu-link" onClick={reloadZones}>Consultar novamente</button>
+                  </div>
+                ) : (
+                  <>
+                    <select id="loja-bairro" className="loja__field" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)}>
+                      <option value="">Selecione o bairro</option>
+                      {config?.zones.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                      {config?.outsideMode === "DEFAULT_FEE" && <option value="outside">Outro bairro</option>}
+                    </select>
+                    {requiresNeighborhood && !config?.zones.length && config?.outsideMode !== "DEFAULT_FEE" && (
+                      <p className="loja__hint">Nenhum bairro está disponível para entrega no momento.</p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {form.deliveryType === "DELIVERY" && (
+              <div>
+                <label className="loja__label" htmlFor={FIELD_ID.address}>
+                  Endereço de entrega <span className="loja__required">(obrigatório)</span>
+                </label>
+                <input
+                  {...fieldProps("address")}
+                  className="loja__field"
+                  autoComplete="street-address"
+                  maxLength={CHECKOUT_LIMITS.address}
+                  value={form.address}
+                  onChange={(e) => update("address", e.target.value)}
+                />
+                {fieldError("address")}
+              </div>
+            )}
+            {canSchedule && (
+              <fieldset className="loja__fieldset">
+                <legend>Quando você quer receber?</legend>
+                {closed && <p className="loja__hint">A loja está fechada agora, mas você pode agendar o seu pedido.</p>}
+                {!closed && <div className="loja__choices" role="radiogroup" aria-label="Quando">
+                  <label><input type="radio" name="loja-quando" checked={when === "now"} onChange={() => setWhen("now")} /> Agora</label>
+                  <label><input type="radio" name="loja-quando" checked={when === "later"} onChange={() => setWhen("later")} /> Agendar</label>
+                </div>}
+                {later && <div className="loja__schedule">
+                  <label htmlFor="loja-agendar-dia">Dia
+                    <select id="loja-agendar-dia" value={day} onChange={(event) => { setScheduleDay(event.target.value); setScheduleTime(""); }}>
+                      {days.map((d) => <option key={d.value} value={d.value} disabled={scheduleTimes(d.value, now, timeZone).length === 0}>{d.label}</option>)}
+                    </select>
+                  </label>
+                  <label htmlFor="loja-agendar-hora">Horário
+                    <select id="loja-agendar-hora" value={scheduledFor} aria-invalid={scheduleError && !scheduledFor ? true : undefined}
+                      aria-describedby={scheduleError && !scheduledFor ? "loja-agendar-erro" : undefined}
+                      onChange={(event) => { setScheduleTime(event.target.value); setScheduleError(false); }}>
+                      <option value="">Escolha</option>
+                      {times.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
+                  </label>
+                  {scheduleError && !scheduledFor && <p id="loja-agendar-erro" className="loja__error-text"><span aria-hidden="true">✕ </span>Escolha o horário do agendamento.</p>}
+                  <p className="loja__hint">Horários no fuso da loja. Se a loja não atender no horário escolhido, avisamos antes de enviar.</p>
+                </div>}
+              </fieldset>
+            )}
+          </section>
+          <section className="menu-checkout__group" aria-labelledby="checkout-pagamento">
+            <h3 id="checkout-pagamento"><Icon name="wallet" size={19} />Pagamento</h3>
+            {PAYMENT_GROUPS.filter((group) => !group.online || pixEnabled).map((group) => (
+              <fieldset key={group.legend} className="loja__fieldset">
+                <legend className="loja__legend">{group.legend}</legend>
+                <div className="menu-checkout__methods">
+                  {group.options.map((option) => (
+                    <label
+                      key={option.value}
+                      className={`loja__radio-card${form.paymentMethod === option.value ? " loja__radio-card--checked" : ""}`}
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value={option.value}
+                        checked={form.paymentMethod === option.value}
+                        onChange={() => update("paymentMethod", option.value as PaymentMethod)}
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            {form.paymentMethod === "DINHEIRO" && (
+              <div>
+                <label className="loja__label" htmlFor={FIELD_ID.changeFor}>
+                  Troco para (opcional)
+                </label>
+                {/* A moldura inteira leva o foco ao campo (alvo de 44 px, não só o miolo do input). */}
+                <div
+                  className="loja__money"
+                  data-invalid={errors.changeFor ? "true" : undefined}
+                  onClick={() => document.getElementById(FIELD_ID.changeFor)?.focus()}
                 >
+                  <span aria-hidden="true">R$</span>
+                  <input
+                    {...fieldProps("changeFor")}
+                    inputMode="numeric"
+                    placeholder="0,00"
+                    value={form.changeFor}
+                    onChange={(e) => update("changeFor", maskMoneyInput(e.target.value))}
+                  />
+                </div>
+                {fieldError("changeFor")}
+              </div>
+            )}
+          </section>
+        </div>
+        <div className="menu-checkout__bill">
+          <div className="loja__coupon" data-invalid={couponError ? "true" : undefined}>
+            <label className="loja__label" htmlFor="loja-cupom">
+              <Icon name="coupons" size={19} />
+              Cupom de desconto (opcional)
+            </label>
+            <input
+              id="loja-cupom"
+              className="loja__field loja__field--upper"
+              autoComplete="off"
+              aria-invalid={couponError ? true : undefined}
+              aria-describedby={couponError ? "loja-cupom-erro" : undefined}
+              maxLength={CHECKOUT_LIMITS.couponCode}
+              value={form.couponCode}
+              onChange={(e) => update("couponCode", e.target.value)}
+            />
+            {couponError && <p id="loja-cupom-erro" className="loja__error-text" role="alert">{couponError}</p>}
+          </div>
+          <fieldset className="loja__fieldset">
+            <legend className="loja__legend">Gorjeta (opcional)</legend>
+            <div className="loja__tips">
+              {TIP_OPTIONS_CENTS.map((cents) => (
+                <label key={cents} className={`loja__tip${form.tipCents === cents ? " loja__tip--active" : ""}`}>
                   <input
                     type="radio"
-                    name="deliveryType"
-                    value={choice.value}
-                    checked={form.deliveryType === choice.value}
-                    onChange={() => update("deliveryType", choice.value)}
+                    name="tip"
+                    className="sr-only"
+                    value={cents}
+                    checked={form.tipCents === cents}
+                    onChange={() => update("tipCents", cents)}
                   />
-                  {choice.label}
+                  {cents === 0 ? "Sem gorjeta" : formatCents(cents)}
                 </label>
               ))}
             </div>
           </fieldset>
-        )}
-
-        {delivery && (hasZoneChoice || zonesFailed || zonesLoading) && (
-          <div className="loja__zone">
-            <label className="loja__label" htmlFor="loja-bairro">Bairro da entrega</label>
-            {zonesLoading ? <p role="status">Consultando bairros…</p> : zonesFailed ? (
-              <div role="alert">
-                <p>Não foi possível consultar a taxa de entrega.</p>
-                <button type="button" className="loja__empty-menu-link" onClick={reloadZones}>Consultar novamente</button>
+          <section className="loja__summary" aria-label="Resumo do pedido">
+            <h3 className="loja__summary-title">Resumo do pedido</h3>
+            <div className="loja__summary-row">
+              <span>Subtotal</span>
+              <span>{formatCents(totals.subtotalCents)}</span>
+            </div>
+            {delivery && (pendingZone || config || totals.deliveryFeeCents > 0) && (
+              <div className="loja__summary-row">
+                <span>Taxa de entrega</span>
+                <span>{pendingZone ? "A confirmar" : formatCents(totals.deliveryFeeCents)}</span>
               </div>
-            ) : (
-              <>
-                <select id="loja-bairro" className="loja__field" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)}>
-                  <option value="">Selecione o bairro</option>
-                  {config?.zones.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-                  {config?.outsideMode === "DEFAULT_FEE" && <option value="outside">Outro bairro</option>}
-                </select>
-                {requiresNeighborhood && !config?.zones.length && config?.outsideMode !== "DEFAULT_FEE" && (
-                  <p className="loja__hint">Nenhum bairro está disponível para entrega no momento.</p>
-                )}
-              </>
             )}
-          </div>
-        )}
-
-        <div>
-          <label className="loja__label" htmlFor={FIELD_ID.customerName}>
-            Nome <span className="loja__required">(obrigatório)</span>
-          </label>
-          <input
-            {...fieldProps("customerName")}
-            className="loja__field"
-            autoComplete="name"
-            maxLength={CHECKOUT_LIMITS.customerName}
-            value={form.customerName}
-            onChange={(e) => update("customerName", e.target.value)}
-          />
-          {fieldError("customerName")}
-        </div>
-
-        <div>
-          <label className="loja__label" htmlFor={FIELD_ID.customerPhone}>
-            Telefone (com DDD) <span className="loja__required">(obrigatório)</span>
-          </label>
-          <input
-            {...fieldProps("customerPhone")}
-            className="loja__field"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            maxLength={PHONE_INPUT_PROPS.maxLength}
-            placeholder={PHONE_INPUT_PROPS.placeholder}
-            value={form.customerPhone}
-            onChange={(e) => update("customerPhone", maskPhoneInput(e.target.value))}
-          />
-          {fieldError("customerPhone")}
-        </div>
-
-        {form.deliveryType === "DELIVERY" && (
-          <div>
-            <label className="loja__label" htmlFor={FIELD_ID.address}>
-              Endereço de entrega <span className="loja__required">(obrigatório)</span>
-            </label>
-            <input
-              {...fieldProps("address")}
-              className="loja__field"
-              autoComplete="street-address"
-              maxLength={CHECKOUT_LIMITS.address}
-              value={form.address}
-              onChange={(e) => update("address", e.target.value)}
-            />
-            {fieldError("address")}
-          </div>
-        )}
-
-        <div className="loja__coupon" data-invalid={couponError ? "true" : undefined}>
-          <label className="loja__label" htmlFor="loja-cupom">
-            <Icon name="coupons" size={19} />
-            Cupom de desconto (opcional)
-          </label>
-          <input
-            id="loja-cupom"
-            className="loja__field loja__field--upper"
-            autoComplete="off"
-            aria-invalid={couponError ? true : undefined}
-            aria-describedby={couponError ? "loja-cupom-erro" : undefined}
-            maxLength={CHECKOUT_LIMITS.couponCode}
-            value={form.couponCode}
-            onChange={(e) => update("couponCode", e.target.value)}
-          />
-          {couponError && <p id="loja-cupom-erro" className="loja__error-text" role="alert">{couponError}</p>}
-        </div>
-
-        {PAYMENT_GROUPS.filter((group) => !group.online || pixEnabled).map((group) => (
-          <fieldset key={group.legend} className="loja__fieldset">
-            <legend className="loja__legend">{group.legend}</legend>
-            {group.options.map((option) => (
-              <label
-                key={option.value}
-                className={`loja__radio-card${form.paymentMethod === option.value ? " loja__radio-card--checked" : ""}`}
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value={option.value}
-                  checked={form.paymentMethod === option.value}
-                  onChange={() => update("paymentMethod", option.value as PaymentMethod)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </fieldset>
-        ))}
-
-        {form.paymentMethod === "DINHEIRO" && (
-          <div>
-            <label className="loja__label" htmlFor={FIELD_ID.changeFor}>
-              Troco para (opcional)
-            </label>
-            {/* A moldura inteira leva o foco ao campo (alvo de 44 px, não só o miolo do input). */}
-            <div
-              className="loja__money"
-              data-invalid={errors.changeFor ? "true" : undefined}
-              onClick={() => document.getElementById(FIELD_ID.changeFor)?.focus()}
-            >
-              <span aria-hidden="true">R$</span>
-              <input
-                {...fieldProps("changeFor")}
-                inputMode="numeric"
-                placeholder="0,00"
-                value={form.changeFor}
-                onChange={(e) => update("changeFor", maskMoneyInput(e.target.value))}
-              />
+            {totals.tipCents > 0 && (
+              <div className="loja__summary-row">
+                <span>Gorjeta</span>
+                <span>{formatCents(totals.tipCents)}</span>
+              </div>
+            )}
+            {quotedDiscount > 0 && (
+              <div className="loja__summary-row"><span>Desconto do cupom</span><span>−{formatCents(quotedDiscount)}</span></div>
+            )}
+            <div className="loja__summary-row loja__summary-row--total">
+              <span>{coupon && !activeQuote ? "Total antes do desconto" : "Total"}</span>
+              <span>{pendingZone ? "A confirmar" : formatCents(totals.totalCents)}</span>
             </div>
-            {fieldError("changeFor")}
-          </div>
-        )}
-
-        <fieldset className="loja__fieldset">
-          <legend className="loja__legend">Gorjeta (opcional)</legend>
-          <div className="loja__tips">
-            {TIP_OPTIONS_CENTS.map((cents) => (
-              <label key={cents} className={`loja__tip${form.tipCents === cents ? " loja__tip--active" : ""}`}>
-                <input
-                  type="radio"
-                  name="tip"
-                  className="sr-only"
-                  value={cents}
-                  checked={form.tipCents === cents}
-                  onChange={() => update("tipCents", cents)}
-                />
-                {cents === 0 ? "Sem gorjeta" : formatCents(cents)}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <section className="loja__summary" aria-label="Resumo do pedido">
-          <h3 className="loja__summary-title">Resumo do pedido</h3>
-          <div className="loja__summary-row">
-            <span>Subtotal</span>
-            <span>{formatCents(totals.subtotalCents)}</span>
-          </div>
-          {delivery && (pendingZone || config || totals.deliveryFeeCents > 0) && (
-            <div className="loja__summary-row">
-              <span>Taxa de entrega</span>
-              <span>{pendingZone ? "A confirmar" : formatCents(totals.deliveryFeeCents)}</span>
-            </div>
-          )}
-          {totals.tipCents > 0 && (
-            <div className="loja__summary-row">
-              <span>Gorjeta</span>
-              <span>{formatCents(totals.tipCents)}</span>
-            </div>
-          )}
-          {quotedDiscount > 0 && (
-            <div className="loja__summary-row"><span>Desconto do cupom</span><span>−{formatCents(quotedDiscount)}</span></div>
-          )}
-          <div className="loja__summary-row loja__summary-row--total">
-            <span>{coupon && !activeQuote ? "Total antes do desconto" : "Total"}</span>
-            <span>{pendingZone ? "A confirmar" : formatCents(totals.totalCents)}</span>
-          </div>
-          {coupon && !activeQuote && <p className="loja__hint">A loja verifica o cupom ao receber o pedido.</p>}
-        </section>
-
-        <button type="submit" disabled={submitting || blocked || pendingZone || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)} className="loja__cta">
-          {submitting ? "Enviando…" : (activeQuote || errorCode === "ITEM_PRICE_CHANGED") ? (coupon && !activeQuote ? "Confirmar novo valor" : `Confirmar novo total · ${formatCents(totals.totalCents)}`) :
-            later && scheduledFor ? `Agendar para ${scheduleLabel(scheduledFor, timeZone)}` : coupon || pendingZone ? "Finalizar pedido" : `Finalizar pedido · ${formatCents(totals.totalCents)}`}
-        </button>
+            {coupon && !activeQuote && <p className="loja__hint">A loja verifica o cupom ao receber o pedido.</p>}
+          </section>
+          <button type="submit" disabled={submitting || blocked || pendingZone || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)} className="loja__cta">
+            {submitting ? "Enviando…" : (activeQuote || errorCode === "ITEM_PRICE_CHANGED") ? (coupon && !activeQuote ? "Confirmar novo valor" : `Confirmar novo total · ${formatCents(totals.totalCents)}`) :
+              later && scheduledFor ? `Agendar para ${scheduleLabel(scheduledFor, timeZone)}` : coupon || pendingZone ? "Finalizar pedido" : `Finalizar pedido · ${formatCents(totals.totalCents)}`}
+          </button>
+        </div>
       </form>
     </Sheet>
   );

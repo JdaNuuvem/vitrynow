@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { Icon } from "@/shared/icons/Icon";
 import { NoticesList } from "./components/NoticesList";
@@ -10,7 +10,7 @@ import "./ajuda.css";
 export type HelpTab = "avisos" | "suporte" | "feedback";
 type HelpView = HelpTab | "enviado";
 
-type HelpApi = { openHelp: (tab: HelpTab) => void };
+type HelpApi = { openHelp: (tab: HelpTab) => void; unreadCount: number; opened: boolean };
 
 const HelpContext = createContext<HelpApi | null>(null);
 
@@ -37,11 +37,20 @@ export function HelpProvider({ children }: { children: ReactNode }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const panelRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
   const openHelp = useCallback((tab: HelpTab) => {
+    triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setView(tab);
     setOpened(true);
+    panelRef.current?.focus();
   }, []);
-  const api = useMemo<HelpApi>(() => ({ openHelp }), [openHelp]);
+  const closeHelp = () => {
+    setOpened(false);
+    if (triggerRef.current?.isConnected) triggerRef.current.focus();
+  };
+  useEffect(() => { if (opened) panelRef.current?.focus(); }, [opened]);
+  const api = useMemo<HelpApi>(() => ({ openHelp, opened, unreadCount }), [openHelp, opened, unreadCount]);
 
   async function sendFeedback() {
     setSending(true);
@@ -61,7 +70,8 @@ export function HelpProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="help-widget">
         {opened && (
-          <section className="help-widget__panel" aria-label="Ajuda, avisos e feedback">
+          <section id="shell-help" ref={panelRef} tabIndex={-1} className="help-widget__panel" aria-label="Ajuda, avisos e feedback"
+            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeHelp(); } }}>
             <header className="help-widget__header">
               <div className="help-widget__tabs" role="tablist">
                 {TABS.map((tab) => (
@@ -79,7 +89,7 @@ export function HelpProvider({ children }: { children: ReactNode }) {
                   </button>
                 ))}
               </div>
-              <button type="button" className="help-widget__minimize" aria-label="Fechar ajuda" onClick={() => setOpened(false)}>
+              <button type="button" className="help-widget__minimize" aria-label="Fechar ajuda" onClick={closeHelp}>
                 <Icon name="chevronDown" size={20} />
               </button>
             </header>
@@ -124,7 +134,7 @@ export function HelpProvider({ children }: { children: ReactNode }) {
                 <Icon name="check" size={48} />
                 <h3>Mensagem enviada</h3>
                 <p className="help-widget__muted">Obrigado pelo feedback!</p>
-                <button type="button" className="help-widget__primary" onClick={() => setOpened(false)}>
+                <button type="button" className="help-widget__primary" onClick={closeHelp}>
                   Fechar
                 </button>
               </div>
@@ -132,12 +142,6 @@ export function HelpProvider({ children }: { children: ReactNode }) {
           </section>
         )}
 
-        {!opened && (
-          <button type="button" className="help-widget__fab" onClick={() => openHelp("avisos")} aria-label="Ajuda, avisos e feedback">
-            <Icon name="help" size={24} />
-            {unreadCount > 0 && <span className="help-widget__badge">{unreadCount}</span>}
-          </button>
-        )}
       </div>
     </HelpContext.Provider>
   );
