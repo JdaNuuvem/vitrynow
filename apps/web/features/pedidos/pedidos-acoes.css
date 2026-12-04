@@ -10,6 +10,10 @@
   font-size: 12px;
 }
 .pedidos__empty {
+  padding: 16px 10px;
+  border: 1px dashed var(--line);
+  border-radius: var(--ds-radius-md);
+  text-align: center;
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 20px;
@@ -109,23 +113,32 @@
   line-height: 20px;
 }
 .pedidos-card__age {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 99px;
+  padding: 3px 7px;
   margin-left: auto;
   color: var(--ink-soft);
   font-size: 12px;
 }
 .pedidos-card__age--warn {
+  background: var(--warn-bg);
   color: var(--warn);
   font-weight: 600;
 }
 .pedidos-card__age--danger {
+  background: var(--danger-bg);
   color: var(--danger);
   font-weight: 700;
 }
 .pedidos-card__body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  color: var(--ink);
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
   font-size: 14px;
   line-height: 20px;
 }
@@ -134,7 +147,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
+  justify-content: space-between;
+  color: var(--ink);
+  font-weight: 700;
 }
 .pedidos-card__badge {
   padding: 0 8px;
@@ -405,8 +420,8 @@
     cursor: pointer;
   }
   .pedidos__tabs button.is-active {
-    border-color: var(--ink);
-    background: var(--ink);
+    border-color: var(--color-primary);
+    background: var(--color-primary);
     color: var(--on-primary);
   }
   .pedidos__tabs .pedidos__count {
@@ -423,9 +438,12 @@
   }
   .pedidos__column.is-active {
     display: block;
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
   /* o título é redundante com a aba, EXCETO em "Outros", que não tem aba */
-  .pedidos__column:not(.pedidos__column--others) h2 {
+  .pedidos .pedidos__column:not(.pedidos__column--others) h2 {
     display: none;
   }
 }

@@ -1,137 +1,80 @@
 .controlecaixa {
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 40px 24px;
+  padding: 40px var(--ds-page-gutter);
   color: var(--ink);
 }
+.controlecaixa > .ds-heading { margin-bottom: var(--ds-space-5); }
+.controlecaixa .ds-tabs__list { justify-self: start; }
+.controlecaixa .ds-tabs > [role="tabpanel"] { min-width: 0; }
+.controlecaixa__stack { display: grid; container-type: inline-size; gap: var(--ds-space-4); max-width: 76rem; }
 
-.controlecaixa h1 {
-  margin-bottom: 24px;
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
+.controlecaixa__summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--ds-space-5) var(--ds-space-8); min-width: 0; padding: clamp(18px, 3cqi, 32px);
+  border: 1px solid var(--color-primary-twenty-five); border-radius: var(--ds-radius-lg);
+  background: var(--color-primary-ten); color: var(--ink);
 }
-
-.controlecaixa__stack {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 448px;
+.controlecaixa__summary h2 { margin: 0; font-size: var(--ds-text-sm); font-weight: 650; }
+.controlecaixa__summary strong {
+  display: block; margin-top: 5px; font: 760 clamp(2rem, 4.2cqi, 3.25rem)/1.13 var(--ds-font-display);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
+.controlecaixa__summary dl { display: flex; flex-wrap: wrap; gap: 9px var(--ds-space-6); margin: 0; }
+.controlecaixa__summary dt, .controlecaixa__movement small, .controlecaixa__empty { color: var(--ink-soft); }
+.controlecaixa__summary dt, .controlecaixa__movement small { font-size: var(--ds-text-xs); }
+.controlecaixa__summary dd { margin: 3px 0 0; font-size: var(--ds-text-sm); font-weight: 700; }
 
-.controlecaixa-card {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  font-size: 14px;
+.controlecaixa__desk, .controlecaixa__opening, .controlecaixa__actions { display: grid; gap: var(--ds-space-4); align-items: start; }
+.controlecaixa__opening-form { container: opening-form / inline-size; }
+.controlecaixa__actions { gap: var(--ds-space-2); min-width: 0; }
+.controlecaixa__disclosure { min-width: 0; border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface); }
+.controlecaixa__disclosure summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ds-control);
+  padding: 10px 16px; list-style: none; color: var(--ink); font-weight: 650; cursor: pointer;
 }
+.controlecaixa__disclosure summary::-webkit-details-marker { display: none; }
+.controlecaixa__disclosure summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: inherit; }
+.controlecaixa__disclosure[open] > summary svg { transform: rotate(180deg); }
+.controlecaixa__disclosure summary:hover { color: var(--color-primary); }
+.controlecaixa__movement-editor { border-color: var(--color-primary-fifty); }
+.controlecaixa__movement-editor summary { color: var(--color-primary); }
+.controlecaixa__limit summary { color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.controlecaixa__disclosure > form { padding: 16px; border-top: 1px solid var(--line); }
 
-.controlecaixa-card--narrow {
-  max-width: 384px;
+.controlecaixa__ledger .ds-panel__body { padding-block: 0; }
+.controlecaixa__ledger ul { padding: 0; margin: 0; list-style: none; }
+.controlecaixa__ledger .controlecaixa__empty { padding-block: 18px; font-size: var(--ds-text-sm); }
+.controlecaixa__movement { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 12px; }
+.controlecaixa__movement + .controlecaixa__movement { border-top: 1px solid var(--line); }
+.controlecaixa__movement > div { min-width: 0; overflow-wrap: anywhere; }
+.controlecaixa__movement small { display: block; margin-top: 3px; }
+.controlecaixa__kind {
+  display: inline-block; margin-right: 6px; padding: 2px 7px; border-radius: var(--ds-radius-sm);
+  background: var(--surface-soft); color: var(--ink-soft); font-size: var(--ds-text-xs); font-weight: 650;
 }
-
-.controlecaixa-card h2 {
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.controlecaixa-card > input,
-.controlecaixa-card select {
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-  font-size: 14px;
-}
-
-.controlecaixa-card > input {
-  width: 100%;
-}
-
-.controlecaixa__row {
-  display: flex;
-  gap: 8px;
-}
-
-.controlecaixa__row .money-input {
-  flex: 1;
-}
-
-.controlecaixa__label {
-  color: var(--ink-soft);
-  font-size: 12px;
-}
-
-.controlecaixa__muted {
-  color: var(--ink-soft);
-  font-size: 14px;
-}
-
-.controlecaixa__strong {
-  font-weight: 600;
-}
-
-.controlecaixa__error {
-  color: var(--danger);
-  font-size: 14px;
-}
-
+.controlecaixa__kind[data-incoming] { color: var(--ok); background: var(--ok-bg); }
+.controlecaixa__movement strong, .controlecaixa__amount { font-size: var(--ds-text-sm); }
+.controlecaixa__amount { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
 .controlecaixa__stale {
-  padding: 12px;
-  border: 1px solid var(--warn);
-  border-radius: 8px;
-  background: var(--warn-bg);
-  color: var(--warn);
-  font-size: 14px;
+  padding: 12px; border: 1px solid var(--warn); border-radius: var(--ds-radius-md);
+  background: var(--warn-bg); color: var(--warn); font-size: var(--ds-text-sm);
 }
-
-.controlecaixa__movement {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.controlecaixa__diff {
-  color: var(--ok);
-  font-weight: 600;
-}
-
-.controlecaixa__diff--off {
-  color: var(--warn);
-}
-
-.controlecaixa__button {
-  align-self: stretch;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 8px;
-  background: var(--color-primary);
-  color: var(--on-primary);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.controlecaixa__button--danger {
-  background: var(--danger);
-}
-
-@media (max-width: 800px) {
-  .controlecaixa {
-    padding: 24px 16px 120px;
-  }
-}
-.controlecaixa > .ds-heading { margin-bottom: 16px; }
-.controlecaixa__forms { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.controlecaixa__movement small { display: block; color: var(--ink-soft); overflow-wrap: anywhere; }
 .closed-cash { display: grid; gap: 14px; padding: 16px; }
 .closed-cash h2 { font-size: var(--ds-text-md); font-weight: 700; }
 .closed-cash > .ds-button { justify-self: start; }
-@media (max-width: 800px) { .controlecaixa__forms { grid-template-columns: minmax(0, 1fr); } }
+
+@container (min-width: 44rem) {
+  .controlecaixa__desk { grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); grid-template-areas: "ledger actions"; }
+  .controlecaixa__desk > .controlecaixa__ledger { grid-area: ledger; }
+  .controlecaixa__actions { grid-area: actions; }
+  .controlecaixa__opening { grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); }
+  .controlecaixa__opening-form:only-child { grid-column: 1 / -1; }
+}
+@container opening-form (min-width: 33rem) {
+  .controlecaixa__opening-form .cash-edit { grid-template-columns: minmax(12rem, .8fr) minmax(0, 1.2fr); align-items: start; }
+  .controlecaixa__opening-form .cash-edit > :is(.ds-button, .ds-state) { grid-column: 1 / -1; }
+}
+@media (max-width: 800px) {
+  .controlecaixa { padding: 24px 16px 120px; }
+}
