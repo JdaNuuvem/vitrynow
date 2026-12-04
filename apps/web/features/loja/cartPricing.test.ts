@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CartLine, Product } from "@/core/domain/storefront";
+import { startingPrice } from "./productOptions";
 import {
   addLine,
   cartItemCount,
@@ -8,6 +9,7 @@ import {
   isBelowMinOrder,
   lineTotalCents,
   quantityByProduct,
+  quoteCart,
   type ProductsById,
 } from "./cartPricing";
 
@@ -33,6 +35,34 @@ describe("cartPricing", () => {
     expect(lineTotalCents(line({ quantity: 2, additionalIds: ["a1", "a2"] }), products)).toBe((2500 + 400 + 300) * 2);
   });
 
+  it.each([
+    { promoCents: 1700, displayed: "R$ 17,00", unit: 2100 },
+    { promoCents: 0, displayed: "R$ 0,00", unit: 400 },
+    { promoCents: null, displayed: "R$ 25,00", unit: 2900 },
+  ])("usa a promoção pública $promoCents na vitrine, no carrinho e no preço esperado", ({ promoCents, displayed, unit }) => {
+    const product = { ...burger, promoCents };
+    const catalog = new Map([[product.id, product]]);
+    const item = line({ quantity: 2, additionalIds: ["a1"] });
+    expect(startingPrice(product, product.promoCents)).toBe(displayed);
+    expect(cartTotalCents([item], catalog)).toBe(unit * 2);
+    expect(quoteCart([item], catalog)[0]).toMatchObject({ expectedUnitPriceCents: unit });
+    expect(startingPrice(product)).toBe("R$ 25,00"); // o catálogo do painel não informa promoção vigente
+  });
+
+  it("a variação BASE escolhe o unitário e a opção SUM e o adicional somam uma vez", () => {
+    const product: Product = { ...burger, promoCents: 900, fromPriceCents: 0, optionGroups: [
+      { id: "size", name: "Tamanho", helpText: null, priceMode: "BASE", minSelect: 1, maxSelect: 1, maxPerOption: 1,
+        options: [{ id: "mini", name: "Mini", priceCents: 0 }, { id: "large", name: "Grande", priceCents: 3200 }] },
+      { id: "extra", name: "Extras", helpText: null, priceMode: "SUM", minSelect: 0, maxSelect: 2, maxPerOption: 2,
+        options: [{ id: "sauce", name: "Molho", priceCents: 150 }] },
+    ] };
+    const catalog = new Map([[product.id, product]]);
+    const item = line({ quantity: 2, additionalIds: ["a1"], optionSelections: [{ optionId: "large", quantity: 1 }, { optionId: "sauce", quantity: 2 }] });
+    expect(startingPrice(product, product.promoCents)).toBe("A partir de R$ 0,00");
+    expect(quoteCart([item], catalog)[0]).toMatchObject({ expectedUnitPriceCents: 3900 });
+    expect(lineTotalCents(item, catalog)).toBe(7800);
+  });
+
   it("produto que saiu do cardápio vale 0 e adicional desconhecido é ignorado", () => {
     expect(lineTotalCents(line({ productId: "x" }), products)).toBe(0);
     expect(lineTotalCents(line({ additionalIds: ["nao-existe"] }), products)).toBe(2500);
@@ -51,10 +81,12 @@ describe("cartPricing", () => {
   });
 
   it("pedido mínimo: só bloqueia se há itens e o total está abaixo", () => {
-    expect(isBelowMinOrder(1000, 2000)).toBe(true);
-    expect(isBelowMinOrder(2000, 2000)).toBe(false);
-    expect(isBelowMinOrder(0, 2000)).toBe(false);
-    expect(isBelowMinOrder(1000, null)).toBe(false);
+    expect(isBelowMinOrder(1000, 2000, true)).toBe(true);
+    expect(isBelowMinOrder(2000, 2000, true)).toBe(false);
+    expect(isBelowMinOrder(0, 2000, false)).toBe(false);
+    expect(isBelowMinOrder(0, 2000, true)).toBe(true);
+    expect(isBelowMinOrder(0, 0, true)).toBe(false);
+    expect(isBelowMinOrder(1000, null, true)).toBe(false);
   });
 
   it("mesma escolha soma a quantidade; adicionais em outra ordem contam como a mesma", () => {
