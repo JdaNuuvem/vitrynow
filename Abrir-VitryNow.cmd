@@ -5,6 +5,8 @@ if /i "%~1"=="--executar" goto :executar
 set "VITRY_LOG=%~dp0VitryNow-inicializacao.log"
 set "VITRY_ACAO=iniciar"
 if /i "%~1"=="parar" set "VITRY_ACAO=parar"
+rem "rapido": painel montado como na versao publicada (paginas abrem na hora; a subida demora alguns minutos a mais).
+if /i "%~1"=="rapido" set "VITRY_ACAO=rapido"
 echo Acompanhe o progresso nesta janela. O registro fica em "%VITRY_LOG%".
 powershell.exe -NoProfile -NonInteractive -Command "& '.\Abrir-VitryNow.cmd' --executar $env:VITRY_ACAO 2>&1 | ForEach-Object { $_.ToString() } | Tee-Object -FilePath $env:VITRY_LOG; exit $LASTEXITCODE"
 if errorlevel 1 goto :reportar_erro
@@ -13,6 +15,7 @@ exit /b 0
 :executar
 set "VITRY_ENV=infra\.env.vitry.local"
 set "COMPOSE_FILE=infra\docker-compose.local.yml"
+set "COMPOSE_RAPIDO=infra\docker-compose.local-rapido.yml"
 if not defined VITRY_LOCAL_PROJECT set "VITRY_LOCAL_PROJECT=vitry-local"
 if not defined VITRY_LOCAL_WEB_PORT set "VITRY_LOCAL_WEB_PORT=3000"
 if not defined VITRY_LOCAL_API_PORT set "VITRY_LOCAL_API_PORT=3001"
@@ -64,8 +67,21 @@ if errorlevel 1 (
   if errorlevel 1 goto :failed
 )
 echo [3/4] Iniciando PostgreSQL, armazenamento de imagens, API e painel.
+if /i "%~2"=="rapido" goto :up_rapido
 docker compose -p "%VITRY_LOCAL_PROJECT%" --env-file "%VITRY_ENV%" -f "%COMPOSE_FILE%" up -d --build
 if errorlevel 1 goto :logs
+goto :verificar
+
+:up_rapido
+if not exist "%COMPOSE_RAPIDO%" (
+  echo Falta %COMPOSE_RAPIDO%. Extraia o ZIP completo.
+  exit /b 1
+)
+echo Modo rapido: o painel e montado uma vez agora (alguns minutos) e depois as paginas abrem na hora.
+docker compose -p "%VITRY_LOCAL_PROJECT%" --env-file "%VITRY_ENV%" -f "%COMPOSE_FILE%" -f "%COMPOSE_RAPIDO%" up -d --build
+if errorlevel 1 goto :logs
+
+:verificar
 echo [4/4] Verificando API, banco e tela de login...
 powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $end=(Get-Date).AddMinutes(4); $api='http://127.0.0.1:'+$env:VITRY_LOCAL_API_PORT; $web='http://127.0.0.1:'+$env:VITRY_LOCAL_WEB_PORT; do {try {$health=Invoke-RestMethod ($api+'/health') -TimeoutSec 10; $login=Invoke-WebRequest -UseBasicParsing ($web+'/login') -TimeoutSec 45; if($health.status -eq 'ok' -and $login.StatusCode -eq 200){exit 0}} catch {$lastError=$_.Exception.Message}; Start-Sleep -Seconds 2} while((Get-Date) -lt $end); Write-Host $lastError; exit 1"
 if errorlevel 1 goto :logs

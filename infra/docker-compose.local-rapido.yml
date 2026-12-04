@@ -1,0 +1,19 @@
+# Modo RÁPIDO do ambiente local: `Abrir-VitryNow.cmd rapido` (ou Abrir-VitryNow-Rapido.cmd).
+# Soma-se ao docker-compose.local.yml e troca só o painel: em vez do `next dev` (monta cada página na 1ª visita),
+# usa o build de PRODUÇÃO (imagem final do apps/web/Dockerfile). Páginas abrem na hora; em troca, cada subida com
+# código novo leva alguns minutos a mais para montar, e o atalho de demonstração da página inicial (só em dev) some.
+services:
+  web:
+    build:
+      target: production
+      args:
+        NEXT_PUBLIC_API_URL: http://127.0.0.1:${VITRY_LOCAL_API_PORT:-3001}
+        NEXT_PUBLIC_LOCAL_RAMENKU: "1"
+        VITRY_LOCAL_HTTP: "1"
+    working_dir: /app
+    command: ["node", "apps/web/server.js"]
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      # Fotos e vídeos do S3Mock: sem isto as rotas /media (proxy só de desenvolvimento) respondem 404 no build de produção.
+      VITRY_LOCAL_MEDIA_PROXY: "1"
