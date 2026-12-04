@@ -27,18 +27,31 @@ export function monthRange(now: Date, timeZone?: string): ReportRange {
 }
 
 export function weekRange(now: Date, timeZone?: string): ReportRange {
-  return toReportRange({ from: toDateInput(new Date(now.getTime() - 6 * 86_400_000), timeZone), to: toDateInput(now, timeZone) }, timeZone);
+  const to = toDateInput(now, timeZone);
+  const first = new Date(to + "T00:00:00Z");
+  first.setUTCDate(first.getUTCDate() - 6);
+  return toReportRange({ from: first.toISOString().slice(0, 10), to }, timeZone);
+}
+
+export function buildPeriodSeries(byDay: ReportDay[], range: ReportRange, timeZone?: string): DayPoint[] {
+  const first = toDateInput(range.from, timeZone);
+  const last = toDateInput(range.to, timeZone);
+  const byDate = new Map(byDay.map((entry) => [entry.date, entry]));
+  const series: DayPoint[] = [];
+  // Percorre datas do calendário da loja, inclusive na virada do mês e do ano.
+  const cursor = new Date(first + "T00:00:00Z");
+  const end = new Date(last + "T00:00:00Z");
+  while (cursor <= end) {
+    const date = cursor.toISOString().slice(0, 10);
+    const entry = byDate.get(date);
+    series.push({ date, orderCount: entry?.orderCount ?? null, revenueCents: entry?.revenueCents ?? null });
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return series;
 }
 
 export function buildMonthSeries(byDay: ReportDay[], now: Date, timeZone?: string): DayPoint[] {
-  // A API agrupa pelo calendário da LOJA, independente do aparelho de quem olha.
-  const today = toDateInput(now, timeZone);
-  const points = new Map<string, DayPoint>(byDay.map((entry) => [entry.date, { ...entry, revenueCents: entry.revenueCents ?? null }]));
-  for (let day = 1; day <= Number(today.slice(8)); day += 1) {
-    const date = today.slice(0, 8) + String(day).padStart(2, "0");
-    if (!points.has(date)) points.set(date, { date, orderCount: null, revenueCents: null });
-  }
-  return [...points.values()].sort((a, b) => a.date.localeCompare(b.date));
+  return buildPeriodSeries(byDay, monthRange(now, timeZone), timeZone);
 }
 
 export function buildPeriodMetrics(summary: ReportSummary, range: ReportRange, orders: Order[] | null, timeZone?: string) {
