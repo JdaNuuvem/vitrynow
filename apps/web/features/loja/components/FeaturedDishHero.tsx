@@ -242,7 +242,7 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
             {product.description && <p className="dish-orbit__description">{product.description}</p>}
             <p className="dish-orbit__price">
               {promo != null && <s>{formatCents(product.priceCents)}</s>}
-              {startingPrice({ priceCents: promo ?? product.priceCents, fromPriceCents: product.fromPriceCents })}
+              {startingPrice(product, promo)}
               {(product.saleUnit === "KG" || product.saleUnit === "HG") && " / kg"}
               {(product.soldOut || product.unavailableByOptions) && <span>{product.unavailableByOptions ? "Indisponível" : "Esgotado"}</span>}
             </p>

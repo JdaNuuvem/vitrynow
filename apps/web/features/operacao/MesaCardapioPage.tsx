@@ -135,7 +135,7 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   const tableName = menu && (/^mesa\s/iu.test(menu.table.label) ? menu.table.label : `Mesa ${menu.table.label}`);
   const cart = useCart(products);
   const hasUnavailable = cart.cart.some((line) => cartLineMustBeReviewed(line, products.get(line.productId)));
-  const belowMinimum = isBelowMinOrder(cart.totalCents, menu?.store.minOrderCents ?? null);
+  const belowMinimum = isBelowMinOrder(cart.totalCents, menu?.store.minOrderCents ?? null, cart.cart.length > 0);
 
   useEffect(() => {
     if (detail) { window.scrollTo(0, 0); return; }

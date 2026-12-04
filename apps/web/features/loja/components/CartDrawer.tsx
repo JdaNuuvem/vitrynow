@@ -46,7 +46,7 @@ export function CartDrawer({
   onClose: () => void;
   onContinue: () => void;
 }) {
-  const belowMinOrder = isBelowMinOrder(totalCents, minOrderCents);
+  const belowMinOrder = isBelowMinOrder(totalCents, minOrderCents, cart.length > 0);
   const unavailable = cart.some((line) => cartLineMustBeReviewed(line, productsById.get(line.productId)));
   const itemCount = cart.reduce((count, line) => count + line.quantity, 0);
 
