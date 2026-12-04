@@ -112,7 +112,7 @@ export function ReelsViewer({ reels, startIndex, closed, storeSlug, onClose, onO
                 {product.description && <p>{product.description}</p>}
                 <strong className="reels-viewer__price">
                   {current.fromPriceCents == null && product.promoCents !== null && <s>{formatCents(product.priceCents)}</s>}
-                  {startingPrice({ priceCents: product.promoCents ?? product.priceCents, fromPriceCents: current.fromPriceCents })}
+                  {startingPrice({ priceCents: product.priceCents, fromPriceCents: current.fromPriceCents }, product.promoCents)}
                 </strong>
               </div>
               <div ref={social} className="reels-viewer__social">

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Menu, OrderOptionSnapshot, Product } from "@/core/domain/storefront";
 import { statusLabel } from "@/core/domain/orderLabels";
 import { CartDrawer } from "@/features/loja/components/CartDrawer";
-import { CategorySectionHeading } from "@/features/loja/components/CategoryNav";
+import { CategorySectionHeading, CategoryThumbnail } from "@/features/loja/components/CategoryNav";
+import { FeaturedDishHero, featuredDishes } from "@/features/loja/components/FeaturedDishHero";
 import { ProductDetailScreen } from "@/features/loja/components/ProductDetailScreen";
 import { ProductListItem } from "@/features/loja/components/ProductListItem";
 import { SearchResults } from "@/features/loja/components/SearchScreen";
@@ -16,6 +17,7 @@ import { restoreReturnPoint, type ReturnPoint } from "@/features/loja/focusRetur
 import { lojaTitleFont } from "@/features/loja/fonts";
 import { useCart } from "@/features/loja/hooks/useCart";
 import { CloseIcon, SearchIcon } from "@/features/loja/icons";
+import { localDishCutouts } from "@/features/loja/localDishArtwork";
 import { orderNeedsUpdatedCatalog } from "@/features/loja/productOptions";
 import { isCompactCategory, isStoreAcceptingOrders, quickAddMode } from "@/features/loja/storeInfo";
 import { lojaThemeStyle } from "@/features/loja/theme";
@@ -25,6 +27,7 @@ import { operationRequest } from "./storeOperations";
 import "@/features/loja/loja.css";
 import "@/features/loja/cardapio.css";
 import "@/features/loja/purchase.css";
+import "@/features/loja/vitrine.css";
 import "./mesa-cardapio.css";
 
 type TableMenu = Menu & {
@@ -102,6 +105,7 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   const [historyError, setHistoryError] = useState("");
   const [historyLoading, setHistoryLoading] = useState(false);
   const returnPoint = useRef<ReturnPoint | null>(null);
+  const lastFeaturedDish = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     try { setDevice(localStorage.getItem(deviceKey)); } catch { /* O pedido ainda pode ser acompanhado nesta aba. */ }
@@ -125,13 +129,13 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   const accepting = !!menu?.qr.orderingEnabled && isStoreAcceptingOrders(menu.store);
   const products = useMemo(() => new Map(menu?.categories.flatMap((category) => category.products.map((product) => [product.id, product] as const))), [menu]);
   const categories = menu?.categories.filter((category) => category.products.length > 0) ?? [];
-  const featured = categories.flatMap((category) => category.products
-    .filter((product) => product.featured)
-    .map((product) => ({ product, categoryIcon: category.icon })));
+  const featured = useMemo(() => featuredDishes(menu?.categories ?? []), [menu]);
+  const showFeatured = featured.length > 0 && !query.trim();
+  const hideCover = showFeatured || !!query.trim();
   const tableName = menu && (/^mesa\s/iu.test(menu.table.label) ? menu.table.label : `Mesa ${menu.table.label}`);
   const cart = useCart(products);
   const hasUnavailable = cart.cart.some((line) => cartLineMustBeReviewed(line, products.get(line.productId)));
-  const belowMinimum = isBelowMinOrder(cart.totalCents, menu?.store.minOrderCents ?? null);
+  const belowMinimum = isBelowMinOrder(cart.totalCents, menu?.store.minOrderCents ?? null, cart.cart.length > 0);
 
   useEffect(() => {
     if (detail) { window.scrollTo(0, 0); return; }
@@ -265,24 +269,34 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
               <button className="loja__retry" type="button" onClick={() => { setError(""); void loadMenu(); }}>Tentar novamente</button>
             </div>
           ) : <>
-            <StoreHeader
-              store={menu.store}
-              tableLabel={tableName ?? undefined}
-              qrDisabled={!menu.qr.orderingEnabled}
-              showCategoriesHead={false}
-              onOpenSearch={() => undefined}
-              onViewAllCategories={() => undefined}
-              searchField={<div className="loja__search loja__search--editing">
-                <SearchIcon size="md" />
-                <input type="search" aria-label="Pesquisar no cardápio" placeholder="Pesquisar no cardápio" value={query} onChange={(event) => setQuery(event.target.value)} />
-                {query && <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")}><CloseIcon /></button>}
-              </div>}
-            />
+            <div className={`menu-opening${hideCover ? " menu-opening--search" : ""}`}>
+              <StoreHeader
+                store={hideCover && menu.store.coverImageUrl ? { ...menu.store, coverImageUrl: null } : menu.store}
+                tableLabel={tableName ?? undefined}
+                qrDisabled={!menu.qr.orderingEnabled}
+                compactCover
+                showCategoriesHead={false}
+                onOpenSearch={() => undefined}
+                onViewAllCategories={() => undefined}
+                searchField={<div className="loja__search loja__search--editing">
+                  <SearchIcon size="md" />
+                  <input type="search" aria-label="Pesquisar no cardápio" placeholder="Pesquisar no cardápio" value={query} onChange={(event) => setQuery(event.target.value)} />
+                  {query && <button type="button" aria-label="Limpar busca" onClick={() => setQuery("")}><CloseIcon /></button>}
+                </div>}
+              />
+            </div>
             <div id="cardapio-conteudo" tabIndex={-1} className="loja__content mesa-cardapio__content">
               <nav className="mesa-cardapio__actions" aria-label="Serviços da mesa">
-                <button type="button" disabled={busy} onClick={() => void alertStaff("call-waiter")}><Icon name="bell" size={18} />Chamar atendente</button>
-                <button type="button" disabled={busy} onClick={() => void alertStaff("ask-bill")}><Icon name="wallet" size={18} />Pedir a conta</button>
-                <button type="button" onClick={() => { setDialog("history"); void loadOrders(); }}><Icon name="orders" size={18} />Meus pedidos</button>
+                <div className="mesa-cardapio__service-head">
+                  <h2>{tableName}</h2>
+                  <button type="button" className="mesa-cardapio__history-link" onClick={() => { setDialog("history"); void loadOrders(); }}>
+                    <Icon name="orders" size={17} />Meus pedidos
+                  </button>
+                </div>
+                <div className="mesa-cardapio__service-buttons">
+                  <button type="button" disabled={busy} onClick={() => void alertStaff("call-waiter")}><Icon name="bell" size={18} />Chamar atendente</button>
+                  <button type="button" disabled={busy} onClick={() => void alertStaff("ask-bill")}><Icon name="wallet" size={18} />Pedir a conta</button>
+                </div>
               </nav>
               {error && !dialog && <p className="loja__warning" role="alert">{error}</p>}
               {notice && !dialog && <p className="mesa-cardapio__notice" role="status">{notice}</p>}
@@ -291,31 +305,29 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
                   quantityByProduct={cart.quantityByProduct} onOpenProduct={openDetails} onQuickAdd={quickAdd}
                   onRemoveOne={(product) => cart.removeOne(product.id)} onClear={() => setQuery("")} />
               ) : <>
+                {showFeatured && <div id="mesa-destaques" className="loja__orbit-stage mesa-cardapio__featured">
+                  <FeaturedDishHero dishes={featured} cutoutsByImage={localDishCutouts(slug)}
+                    initialProductId={lastFeaturedDish.current} onSelect={(id) => { lastFeaturedDish.current = id; }}
+                    covered={dialog !== null} onOpenProduct={(picked) => openDetails(picked, null, true)} />
+                </div>}
                 {categories.length > 1 && <nav className="mesa-cardapio__categories" aria-label="Categorias">
                   {categories.map((category) => <a key={category.id} href={`#mesa-categoria-${encodeURIComponent(category.id)}`}>
-                    {category.icon && <span aria-hidden="true">{category.icon}</span>}{category.name}
+                    <CategoryThumbnail category={category} />{category.name}
                   </a>)}
                 </nav>}
                 {!products.size && <p className="loja__empty-menu" role="status">Nenhum produto disponível no cardápio.</p>}
-                {featured.length > 0 && <section className="loja__section" aria-labelledby="mesa-destaques">
-                  <h2 className="loja__section-title" id="mesa-destaques">Destaques da casa</h2>
-                  <div className="loja__list loja__list--featured">{featured.map(({ product, categoryIcon }) => (
-                    <ProductListItem key={product.id} product={product} categoryIcon={categoryIcon} photoCard
-                      quantityInCart={cart.quantityByProduct[product.id] ?? 0} closed={!accepting || busy}
-                      onOpen={(picked) => openDetails(picked, null, true)} onQuickAdd={quickAdd} onRemoveOne={(picked) => cart.removeOne(picked.id)} />
-                  ))}</div>
-                </section>}
-                {categories.map((category) => (
-                  <section className="loja__section" id={`mesa-categoria-${category.id}`} key={category.id}>
-                    <CategorySectionHeading category={category} />
-                    <div className="loja__list">{category.products.map((product) => (
+                {categories.map((category) => {
+                  const compact = isCompactCategory(category);
+                  return <section className="loja__section menu-section" tabIndex={-1} id={`mesa-categoria-${category.id}`} key={category.id}>
+                    <CategorySectionHeading category={category} count={category.products.length} />
+                    <div className={`loja__list menu-dishes${compact ? " loja__list--compact" : " menu-dishes--photographic"}`}>{category.products.map((product) => (
                       <ProductListItem key={product.id} product={product} quantityInCart={cart.quantityByProduct[product.id] ?? 0}
-                        compact={isCompactCategory(category)}
+                        compact={compact}
                         closed={!accepting || busy} categoryIcon={category.icon} onOpen={openDetails} onQuickAdd={quickAdd}
                         onRemoveOne={(product) => cart.removeOne(product.id)} />
                     ))}</div>
-                  </section>
-                ))}
+                  </section>;
+                })}
               </>}
             </div>
             {cart.itemCount > 0 && (

@@ -18,9 +18,13 @@ export function readThemePreference(): ThemePreference {
   }
 }
 
+export function isDarkTheme(preference = readThemePreference()): boolean {
+  if (preference !== "system") return preference === "dark";
+  return typeof window !== "undefined" && !!window.matchMedia?.(query).matches;
+}
+
 export function applyThemePreference(preference = readThemePreference()) {
-  const dark = preference === "dark" || (preference === "system" && window.matchMedia?.(query).matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.theme = isDarkTheme(preference) ? "dark" : "light";
 }
 
 export function setThemePreference(preference: ThemePreference) {
@@ -40,6 +44,17 @@ export function subscribeToTheme(notify: () => void) {
   return () => {
     window.removeEventListener(eventName, notify);
     window.removeEventListener("storage", notify);
+  };
+}
+
+// O switch reflete o tema efetivo mesmo quando a preferência salva é seguir o sistema.
+export function subscribeToEffectiveTheme(notify: () => void) {
+  const unsubscribe = subscribeToTheme(notify);
+  const media = window.matchMedia?.(query);
+  media?.addEventListener("change", notify);
+  return () => {
+    unsubscribe();
+    media?.removeEventListener("change", notify);
   };
 }
 
