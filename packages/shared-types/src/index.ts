@@ -877,6 +877,7 @@ export * from "./errorFixes"; // botão "onde resolver" para erros de pré-requi
 export * from "./tutorials"; // passo a passo das telas complexas
 export * from "./staffLimits"; // o que o funcionário não pode fazer em cada tela
 export * from "./storeProfile"; // documento, endereço com CEP, chave PIX e o "copia e cola" do PIX
+export * from "./deliveryArea"; // bairros ao redor: faixas de km, distância e taxa por distância
 // ── Reels (ADR-0021, REEL-1): vídeo vertical de até 30 s por produto ──
 export const REEL_STATUSES = ["PROCESSING", "READY", "FAILED", "PUBLISHED"] as const;
 export const reelStatusSchema = z.enum(REEL_STATUSES);

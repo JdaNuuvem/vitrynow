@@ -19,6 +19,9 @@ export const errorMessages = {
   CEP_INVALID: ok("O CEP tem 8 números.", "painel"),
   CEP_NOT_FOUND: ok("Não achamos esse CEP. Confira os números ou preencha o endereço à mão.", "painel"),
   CEP_UNAVAILABLE: ok("A busca de CEP não respondeu agora. Preencha o endereço à mão.", "painel"),
+  GEO_ADDRESS_MISSING: e("Cadastre o endereço da loja primeiro: a busca de bairros parte dele.", "painel"),
+  GEO_NOT_FOUND: e("Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão.", "painel"),
+  GEO_UNAVAILABLE: e("O mapa não respondeu agora. Tente de novo em alguns segundos.", "painel"),
   CAPTCHA_REQUIRED: ok("Confirme que você não é um robô.", "loja", "painel"),
   // Fechamento da mesa (taxa, desconto, divisão) — API-24/42/43
   DISCOUNT_TOO_HIGH: ok("O desconto precisa ser menor que o total da conta.", "painel"),

@@ -15,16 +15,17 @@ import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
 const SELECT = {
   taxId: true, addressCep: true, addressStreet: true, addressNumber: true, addressComplement: true, addressDistrict: true, addressCity: true, addressState: true,
   pixKeyType: true, pixKey: true, pixReceiverName: true, pixCity: true, setupWizardSeenAt: true,
-  logoUrl: true, coverImageUrl: true, primaryColor: true, schedule: true, openingHours: true,
+  logoUrl: true, coverImageUrl: true, primaryColor: true, schedule: true, openingHours: true, deliveryEnabled: true,
 } as const;
 
 const isState = (v: string | null): v is StoreAddress["state"] => v !== null && (BR_STATES as readonly string[]).includes(v);
 const isPixType = (v: string | null): v is PixKeyType => v !== null && (PIX_KEY_TYPES as readonly string[]).includes(v);
 
 export async function storeProfileView(storeId: string): Promise<StoreProfileView> {
-  const [store, account] = await Promise.all([
+  const [store, account, zoneCount] = await Promise.all([
     prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: SELECT }),
     prisma.paymentAccount.findFirst({ where: { storeId, status: "CONNECTED" }, select: { id: true } }),
+    prisma.deliveryZone.count({ where: { storeId } }),
   ]);
   const address: StoreAddress | null =
     store.addressCep && store.addressStreet && store.addressNumber && store.addressDistrict && store.addressCity && isState(store.addressState)
@@ -36,6 +37,7 @@ export async function storeProfileView(storeId: string): Promise<StoreProfileVie
   const steps: Record<StoreSetupStep, boolean> = {
     STORE: store.taxId !== null,
     ADDRESS: address !== null,
+    AREA: !store.deliveryEnabled || zoneCount > 0, // sem entrega não há bairro a cadastrar
     PAYMENT: pix !== null || account !== null,
     APPEARANCE: Boolean(store.logoUrl || store.coverImageUrl || store.primaryColor),
     HOURS: Boolean(parseStoredSchedule(store.schedule) || store.openingHours?.trim()),
@@ -65,6 +67,8 @@ const storeProfileRoutes: FastifyPluginAsync = async (app) => {
               addressCep: address.cep, addressStreet: address.street, addressNumber: address.number, addressComplement: address.complement || null,
               addressDistrict: address.district, addressCity: address.city, addressState: address.state,
               address: formatStoreAddress(address), // o texto que o cardápio e o recibo já mostram
+              // endereço novo = a loja pode estar em outro ponto do mapa: a próxima busca de bairros localiza de novo
+              latitude: null, longitude: null, geoLabel: null, geoApproximate: false,
             }
           : {}),
         ...(pix === null ? { pixKeyType: null, pixKey: null, pixReceiverName: null, pixCity: null } : {}),

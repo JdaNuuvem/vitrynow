@@ -7,17 +7,21 @@ import https from "node:https";
 const MAX_BODY_BYTES = 64 * 1024;
 const PER_ADDRESS_MS = 2000;
 
-export function getJson(url: string, timeoutMs: number): Promise<{ status: number; body: unknown }> {
+/** `headers`: o mapa aberto (OpenStreetMap) exige que o app se identifique no User-Agent. `maxBytes`: lista de bairros de cidade grande passa de 64 KB. */
+export type GetJsonOptions = { headers?: Record<string, string>; maxBytes?: number };
+
+export function getJson(url: string, timeoutMs: number, opts: GetJsonOptions = {}): Promise<{ status: number; body: unknown }> {
   const client = url.startsWith("https:") ? https : http;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => request.destroy(new Error("timeout")), timeoutMs);
-    const options = { headers: { accept: "application/json" }, autoSelectFamilyAttemptTimeout: PER_ADDRESS_MS } as http.RequestOptions;
+    const maxBytes = opts.maxBytes ?? MAX_BODY_BYTES;
+    const options = { headers: { accept: "application/json", ...opts.headers }, autoSelectFamilyAttemptTimeout: PER_ADDRESS_MS } as http.RequestOptions;
     const request = client.get(url, options, (response) => {
       const chunks: Buffer[] = [];
       let size = 0;
       response.on("data", (chunk: Buffer) => {
         size += chunk.length;
-        if (size > MAX_BODY_BYTES) request.destroy(new Error("resposta grande demais"));
+        if (size > maxBytes) request.destroy(new Error("resposta grande demais"));
         else chunks.push(chunk);
       });
       response.on("end", () => {
