@@ -33,7 +33,6 @@
   --orbit-angle: 32deg;
   --orbit-exit-angle: -32deg;
   --orbit-text-y: 105%;
-  --orbit-counter-y: -105%;
   --orbit-light: var(--brand-ivory);
   --orbit-subtle: color-mix(in srgb, var(--brand-ivory) 86%, transparent);
   color: var(--orbit-light);
@@ -44,7 +43,6 @@
   --orbit-angle: -32deg;
   --orbit-exit-angle: 32deg;
   --orbit-text-y: -105%;
-  --orbit-counter-y: 105%;
 }
 .dish-orbit__backdrop {
   position: absolute;
@@ -110,16 +108,22 @@
 .dish-orbit__copy { min-width: 0; position: relative; align-self: center; }
 .dish-orbit__category { margin: 4px 0 7px; color: var(--orbit-subtle); overflow-wrap: anywhere; }
 .dish-orbit__name {
-  margin: 0;
+  position: relative;
+  overflow: hidden;
+  padding-block: .05em;
+  margin: -.05em 0;
   font-family: var(--loja-title);
-  font-size: clamp(1.75rem, 7.9cqw, 4.4rem);
+  font-size: clamp(2rem, 18cqw, 4.4rem);
   font-weight: 800;
-  letter-spacing: -.047em;
   line-height: 1.01;
+}
+.dish-orbit__name > span { letter-spacing: -.047em; }
+.dish-orbit__name-measure { position: absolute; visibility: hidden; white-space: nowrap; width: max-content; }
+.dish-orbit__name-text {
+  display: block;
+  font-size: max(1.625rem, var(--dish-name-fit, .7em));
   overflow-wrap: anywhere;
 }
-.dish-orbit__mask { display: block; overflow: hidden; padding-block: .05em; margin-block: -.05em; }
-.dish-orbit__mask > span { display: block; }
 .dish-orbit__description {
   display: -webkit-box;
   overflow: hidden;
@@ -240,10 +244,9 @@
     display: block;
     animation: dish-orbit-exit var(--loja-dur-3) var(--loja-ease-in) both;
   }
-  .dish-orbit:not([data-direction="0"]) .dish-orbit__mask > span {
+  .dish-orbit:not([data-direction="0"]) .dish-orbit__name-text {
     animation: dish-title-enter var(--loja-dur-3) var(--loja-ease-out) both;
   }
-  .dish-orbit__mask:nth-child(even) { --orbit-text-y: var(--orbit-counter-y); }
   @keyframes dish-orbit-enter {
     from { opacity: 0; transform: rotate(var(--orbit-angle)) scale(.9); }
     60% { opacity: 1; }

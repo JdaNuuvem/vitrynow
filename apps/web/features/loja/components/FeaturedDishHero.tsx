@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { Category, Product } from "@/core/domain/storefront";
 import { Icon } from "@/shared/icons/Icon";
 import { formatCents } from "@/shared/format/money";
@@ -14,17 +14,34 @@ export function featuredDishes(categories: Category[]) {
   );
 }
 
-// Dois recortes de texto deslizam em sentidos opostos. Mantém palavras e o nome de catálogo inteiros.
-function titleLines(name: string) {
-  const words = name.trim().split(/\s+/);
-  if (words.length < 2) return words;
-  let first = words[0];
-  for (let i = 1; i < words.length - 1; i++) {
-    const longer = first + " " + words[i];
-    if (Math.abs(first.length - name.length / 2) < Math.abs(longer.length - name.length / 2)) break;
-    first = longer;
-  }
-  return [first, words.slice(first.split(" ").length).join(" ")];
+const useTitleLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+function DishTitle({ name }: { name: string }) {
+  const measure = useRef<HTMLSpanElement>(null);
+  useTitleLayoutEffect(() => {
+    const sample = measure.current;
+    const heading = sample?.parentElement;
+    if (!sample || !heading) return;
+    const fit = () => {
+      const naturalWidth = sample.getBoundingClientRect().width;
+      if (naturalWidth > 0) {
+        const scale = Math.min(1, (heading.clientWidth - 1) / naturalWidth);
+        heading.style.setProperty("--dish-name-fit", scale + "em");
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(sample); // A largura também muda quando a fonte termina de carregar.
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, [name]);
+  return (
+    <h2 className="dish-orbit__name">
+      <span ref={measure} aria-hidden="true" className="dish-orbit__name-measure">{name}</span>
+      <span className="dish-orbit__name-text">{name}</span>
+    </h2>
+  );
 }
 
 function DishPhoto({ product, category, cutout, poster, thumbnail = false, priority = false }: {
@@ -217,10 +234,7 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
         </div>
         <div className="dish-orbit__copy" aria-live="polite" aria-atomic="true">
           <p className="dish-orbit__category">{category.name}</p>
-          <h2 key={product.id} className="dish-orbit__name" aria-label={product.name}>
-            {titleLines(product.name).map((line, i) =>
-              <span className="dish-orbit__mask" key={i} aria-hidden="true"><span>{line}</span></span>)}
-          </h2>
+          <DishTitle key={product.id} name={product.name} />
           {product.description && <p className="dish-orbit__description">{product.description}</p>}
           <p className="dish-orbit__price">
             {promo != null && <s>{formatCents(product.priceCents)}</s>}
