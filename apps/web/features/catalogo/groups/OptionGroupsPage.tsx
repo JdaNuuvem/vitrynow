@@ -12,6 +12,7 @@ import { groupRule } from "./groupRules";
 import { OptionGroupForm } from "./OptionGroupForm";
 import "../catalogo.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 export function OptionGroupsPage() {
   const { catalog } = usePanelServices();
@@ -79,6 +80,7 @@ export function OptionGroupsPage() {
         <Link className="catalogo__link" href="/dashboard/catalogo">Voltar ao catálogo</Link>
       </PageHeading>
       <SetupHints screen="opcoes" />
+      <HowTo id="opcoes" />
       {notice && <div className="catalogo__notice" role="status"><strong>{notice.title}</strong>
         {notice.warnings.length > 0 && <ul>{notice.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
       </div>}

@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
 import type { HiddenProductReason, SetupCheckId } from "@meucardapio/shared-types";
+import { getEntitlements } from "../lib/subscription";
 
 // ONB-AVISOS: "Por que não aparece?" — confere a configuração da loja e diz o que impede o cliente de ver ou pedir.
 // Só leitura e só o estado: os textos (o que aconteceu, por que e como resolver) ficam em shared-types/setupChecks.
@@ -10,12 +11,12 @@ const HIDDEN_LIST_LIMIT = 100;
 export type SetupIssue = { id: SetupCheckId; count: number };
 export type HiddenProduct = { id: string; name: string; categoryName: string | null; reasons: HiddenProductReason[] };
 
-export async function runSetupCheck(storeId: string, now: Date = new Date()) {
+export async function runSetupCheck(storeId: string, userId: string | null = null, now: Date = new Date()) {
   const [store, categories, products, requiredGroups, unlinkedGroups, ingredients, ingredientsNoCost, productsNoRecipe, account, zones, activeZones, tables, deviceSeen, dish3dNoSize, domainsPending, cashTotal, cashOpen] =
     await Promise.all([
       prisma.store.findUniqueOrThrow({
         where: { id: storeId },
-        select: { acceptingOrders: true, deliveryEnabled: true, pickupEnabled: true, hideSoldOutProducts: true, deliveryOutsideMode: true, qrOrderingEnabled: true, printMode: true },
+        select: { acceptingOrders: true, deliveryEnabled: true, pickupEnabled: true, hideSoldOutProducts: true, deliveryOutsideMode: true, qrOrderingEnabled: true, printMode: true, prepMinutesDelivery: true, prepMinutesPickup: true },
       }),
       prisma.category.findMany({ where: { storeId }, select: { id: true, name: true } }),
       prisma.product.findMany({
@@ -41,6 +42,14 @@ export async function runSetupCheck(storeId: string, now: Date = new Date()) {
       prisma.cashSession.count({ where: { storeId } }),
       prisma.cashSession.count({ where: { storeId, closedAt: null } }),
     ]);
+  const [entitlements, user, freeProducts, negativeStock, reelsReady] = await Promise.all([
+    getEntitlements(storeId, now),
+    userId ? prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } }) : null,
+    // preço R$ 0 de propósito: produto com grupo de PREÇO-BASE (pizza P/M/G) tem o preço nas opções
+    prisma.product.count({ where: { storeId, active: true, sellAlone: true, priceCents: 0, optionGroups: { none: { group: { priceMode: "BASE" } } } } }),
+    prisma.ingredient.count({ where: { storeId, active: true, stockQty: { lt: 0 } } }),
+    prisma.reel.count({ where: { storeId, status: "READY" } }),
+  ]);
 
   const soldOutNow = (p: { soldOut: boolean; soldOutUntil: Date | null }) => p.soldOut && (!p.soldOutUntil || p.soldOutUntil > now);
   const blockedByOptions = new Set(requiredGroups.filter((g) => g.options.length === 0).flatMap((g) => g.products.map((link) => link.productId)));
@@ -68,6 +77,8 @@ export async function runSetupCheck(storeId: string, now: Date = new Date()) {
 
   const issues: SetupIssue[] = [];
   const add = (id: SetupCheckId, when: boolean, count = 1) => { if (when) issues.push({ id, count }); };
+  add("PLAN_READ_ONLY", entitlements.phase === "READ_ONLY");
+  add("EMAIL_NOT_VERIFIED", Boolean(user && !user.emailVerifiedAt));
   add("NOT_ACCEPTING_ORDERS", !store.acceptingOrders);
   add("NO_ORDER_TYPE", !store.deliveryEnabled && !store.pickupEnabled);
   add("NO_CATEGORY", categories.length === 0);
@@ -80,6 +91,9 @@ export async function runSetupCheck(storeId: string, now: Date = new Date()) {
   // receita e custo só importam para quem usa o estoque (tem ingrediente cadastrado)
   add("PRODUCTS_WITHOUT_RECIPE", ingredients > 0 && productsNoRecipe > 0, productsNoRecipe);
   add("INGREDIENTS_WITHOUT_COST", ingredientsNoCost > 0, ingredientsNoCost);
+  add("STOCK_NEGATIVE", negativeStock > 0, negativeStock);
+  add("PRODUCTS_FREE", freeProducts > 0, freeProducts);
+  add("REELS_READY_UNPUBLISHED", reelsReady > 0, reelsReady);
   add("PIX_NEEDS_RECONNECT", account?.status === "NEEDS_RECONNECT");
   add("PIX_NOT_CONNECTED", !account);
   const refusesOutside = store.deliveryOutsideMode === "REFUSE";
@@ -91,12 +105,14 @@ export async function runSetupCheck(storeId: string, now: Date = new Date()) {
   add("DOMAIN_PENDING", domainsPending > 0, domainsPending);
   // só avisa do caixa a quem já usa o caixa (abriu ao menos uma vez)
   add("CASH_NOT_OPEN", cashTotal > 0 && cashOpen === 0);
+  // agendado sai para a cozinha em (hora marcada − preparo): sem preparo, sai em cima da hora
+  add("SCHEDULED_NO_PREP_TIME", entitlements.features.includes("scheduled_orders") && store.prepMinutesDelivery == null && store.prepMinutesPickup == null);
 
   return { issues, hiddenProducts: hidden, visibleProducts: visible };
 }
 
 const setupCheckRoutes: FastifyPluginAsync = async (app) => {
-  app.get("/api/setup-check", { preHandler: app.requirePanelAuth }, async (request) => runSetupCheck(request.user.storeId));
+  app.get("/api/setup-check", { preHandler: app.requirePanelAuth }, async (request) => runSetupCheck(request.user.storeId, request.user.userId));
 };
 
 export default setupCheckRoutes;

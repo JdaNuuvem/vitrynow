@@ -12,6 +12,7 @@ import { useCheckout } from "./hooks/useCheckout";
 import { useRefreshPlanStatus } from "./usePlanStatus";
 import { useSubscription } from "./hooks/useSubscription";
 import "./planos.css";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 export function PlanosPage() {
   const role = useCurrentRole();
@@ -55,6 +56,7 @@ export function PlanosPage() {
   return (
     <main className="planos">
       <PageHeading title="Plano da loja" description="Acompanhe a assinatura, compare os planos e renove por Pix." />
+      <HowTo id="planos" />
       <div className="planos__messages">
         {loading && <StateMessage title="Consultando assinatura e planos" busy />}
         {loadError && <StateMessage title="Não foi possível consultar todos os dados" tone="danger" action={<Button onClick={reload}>Tentar novamente</Button>}>{loadError}</StateMessage>}

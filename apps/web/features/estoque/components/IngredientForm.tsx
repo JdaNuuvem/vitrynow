@@ -42,7 +42,7 @@ export function IngredientForm({ initial, onSave, onClose }: {
 
   return <Modal open labelledBy={title} width={480} sheetOnMobile fitContent onClose={() => { if (!inFlight.current) onClose(); }}>
     <form className="estoque__form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <h2 id={title}>{initial ? "Editar insumo" : "Novo insumo"}</h2>
+      <h2 id={title}>{initial ? "Editar ingrediente" : "Novo ingrediente"}</h2>
       <label>Nome<input required maxLength={80} value={name} disabled={busy} placeholder="Ex.: Carne moída, Pão brioche" onChange={(event) => setName(event.target.value)} /></label>
       <label>Unidade de controle
         <select value={unit} disabled={busy || !!initial} onChange={(event) => { const next = event.target.value as StockUnit; setUnit(next); setMinUnit(BIG_UNIT[next] ? "big" : "base"); }}>

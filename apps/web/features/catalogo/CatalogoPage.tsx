@@ -61,8 +61,8 @@ export function CatalogoPage() {
           <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/opcoes"><Icon name="products" size={18} /> Grupos de opções</Link>
         </>} />
 
-      <CatalogOrderHint />
       <SetupHints screen="catalogo" />
+      {catalogo.categories.length > 0 && <CatalogOrderHint />}
 
       <div className="catalogo__tools">
         <label className="catalogo__search">

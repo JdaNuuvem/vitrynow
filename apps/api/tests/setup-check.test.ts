@@ -21,8 +21,8 @@ describe("por que não aparece? (setup-check)", () => {
     await prisma.$disconnect();
   });
 
-  const setup = async (slug: string) => {
-    const r = await registerStore(app, { slug, code: slug.toUpperCase().slice(0, 8) });
+  const setup = async (slug: string, extra: { plan?: "BASICO" | "PRO"; unverified?: boolean } = {}) => {
+    const r = await registerStore(app, { slug, code: slug.toUpperCase().slice(0, 8), ...extra });
     return { cookie: r.cookie!, storeId: json(r.response).store.id as string };
   };
   const check = async (cookie: string): Promise<Result> => json(await app.inject({ method: "GET", url: "/api/setup-check", headers: { cookie } }));
@@ -103,5 +103,38 @@ describe("por que não aparece? (setup-check)", () => {
     await prisma.category.create({ data: { storeId: a.storeId, name: "Bebidas" } });
     expect(ids(await check(a.cookie))).not.toContain("NO_CATEGORY");
     expect(ids(await check(b.cookie))).toContain("NO_CATEGORY");
+  });
+
+  it("preço R$ 0 é avisado, menos em produto com grupo de preço-base (pizza P/M/G)", async () => {
+    const { cookie, storeId } = await setup("chk-preco");
+    const cat = await prisma.category.create({ data: { storeId, name: "Pizzas" } });
+    await prisma.product.create({ data: { storeId, name: "Esquecido", priceCents: 0, categoryId: cat.id } });
+    const pizza = await prisma.product.create({ data: { storeId, name: "Pizza", priceCents: 0, categoryId: cat.id } });
+    const tamanho = await prisma.optionGroup.create({ data: { storeId, name: "Tamanho", minSelect: 1, maxSelect: 1, priceMode: "BASE" } });
+    await prisma.option.create({ data: { storeId, groupId: tamanho.id, name: "G", priceCents: 6000 } });
+    await prisma.productOptionGroup.create({ data: { storeId, productId: pizza.id, groupId: tamanho.id } });
+    expect(countOf(await check(cookie), "PRODUCTS_FREE")).toBe(1);
+  });
+
+  it("estoque negativo é avisado", async () => {
+    const { cookie, storeId } = await setup("chk-negativo");
+    await prisma.ingredient.create({ data: { storeId, name: "Pão", unit: "UN", stockQty: -3 } });
+    expect(countOf(await check(cookie), "STOCK_NEGATIVE")).toBe(1);
+  });
+
+  it("e-mail não confirmado e plano vencido (só consulta) viram aviso", async () => {
+    const { cookie, storeId } = await setup("chk-plano", { plan: "BASICO", unverified: true });
+    expect(ids(await check(cookie))).toContain("EMAIL_NOT_VERIFIED");
+    expect(ids(await check(cookie))).not.toContain("PLAN_READ_ONLY");
+    await prisma.subscription.updateMany({ where: { storeId }, data: { trialEndsAt: new Date(Date.now() - 24 * 3600 * 1000) } });
+    expect(ids(await check(cookie))).toContain("PLAN_READ_ONLY");
+  });
+
+  it("pedido agendado (PRO) sem tempo de preparo é avisado; com o tempo, some", async () => {
+    const { cookie, storeId } = await setup("chk-agenda");
+    await prisma.store.update({ where: { id: storeId }, data: { prepMinutesDelivery: null, prepMinutesPickup: null } });
+    expect(ids(await check(cookie))).toContain("SCHEDULED_NO_PREP_TIME");
+    await prisma.store.update({ where: { id: storeId }, data: { prepMinutesDelivery: 30 } });
+    expect(ids(await check(cookie))).not.toContain("SCHEDULED_NO_PREP_TIME");
   });
 });

@@ -17,6 +17,7 @@ import { buildReceiveBody, closeTotals, parseMoney, remainingCents, type Payment
 import { TableQr } from "./TableQr";
 import "./operacao.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
+import { HowTo } from "@/features/onboarding/HowTo";
 
 type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; pendingOrders: number; accountOrders: number; accountCents: number };
 type Settings = { qrOrderingEnabled: boolean; qrOrdersNeedApproval: boolean; serviceFeePercent?: number };
@@ -254,6 +255,7 @@ export function MesasPage() {
       </button>}
     </div>
     <SetupHints screen="mesas" />
+    <HowTo id="mesas" />
     {error && <p className="operacao__message" role="alert">{error}</p>}
     {notice && <p className="operacao__message" role="status">{notice}</p>}
     {request && <div className="operacao__message operacao__row operacao__row--spread" role="status">

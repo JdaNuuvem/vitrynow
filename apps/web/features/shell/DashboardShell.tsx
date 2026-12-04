@@ -17,6 +17,8 @@ import { Bottombar } from "./components/Bottombar";
 import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { StoreProvider } from "./StoreProvider";
+import { ErrorFixToast } from "@/features/onboarding/ErrorFixToast";
+import { SetupHints } from "@/features/onboarding/SetupHints";
 import "@/shared/styles/panel-tokens.css";
 import "./shell.css";
 
@@ -42,7 +44,9 @@ function ShellLayout({ children, routes }: { children: ReactNode; routes: readon
       <Sidebar open={menuOpen} onClose={closeMenu} triggerRef={menuTrigger} routes={routes} />
       <div className="shell-content" ref={contentRef}>
         <Topbar onOpenMenu={openMenu} menuOpen={menuOpen} />
+        <div className="shell-global-hints"><SetupHints screen="global" /></div>
         {children}
+        <ErrorFixToast />
         <Bottombar onOpenMenu={openMenu} onNavigate={closeMenu} menuOpen={menuOpen} />
       </div>
     </>
