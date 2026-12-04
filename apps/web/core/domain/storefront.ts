@@ -35,6 +35,8 @@ export type Product = {
   description: string | null;
   imageUrl: string | null;
   priceCents: number;
+  promoCents?: number | null; // promoção ativa já resolvida pelo servidor
+  saleUnit?: "UN" | "KG" | "HG"; // priceCents é o preço do quilo nas duas unidades de peso
   featured?: boolean;
   soldOut?: boolean;
   model3dUrl?: string | null; // PRATO 3D: GLB publicado pelo dono (null/ausente = sem 3D)

@@ -15,7 +15,7 @@ export function SidebarFooter({ onNavigate }: { onNavigate: () => void }) {
   }
 
   return (
-    <nav className="shell-footer">
+    <nav className="shell-footer" aria-label="Conta e suporte">
       <button type="button" onClick={() => { onNavigate(); openHelp("feedback"); }}>
         Enviar sugestões
       </button>

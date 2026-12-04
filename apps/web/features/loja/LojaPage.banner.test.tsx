@@ -59,7 +59,7 @@ describe("campanha no fluxo do cardápio", () => {
   it("campanha não esconde a disponibilidade real da loja fechada", () => {
     vi.mocked(bannerForStore).mockReturnValue(banner);
     render(<LojaRoot slug="teste" initialMenu={{ ...menu, store: { ...menu.store, acceptingOrders: false } }} />);
-    expect(screen.getByText("Fechado agora")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Disponibilidade da loja" })).toHaveTextContent("Fechado agora");
     expect(screen.getByRole("button", { name: "Ver prato" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Adicionar Prato de teste/ })).not.toBeInTheDocument();
   });
