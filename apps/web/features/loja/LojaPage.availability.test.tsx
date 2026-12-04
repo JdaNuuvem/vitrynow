@@ -26,17 +26,18 @@ it.each(["STORE_CLOSED", "SUBSCRIPTION_INACTIVE"])("bloqueio %s prevalece sobre 
   const services = { storefront: { getMenu } as unknown as StorefrontGateway };
   const page = () => <StorefrontServicesProvider services={services}><LojaPage slug="teste" initialMenu={menu} /></StorefrontServicesProvider>;
   const { rerender } = render(page());
-  expect(screen.getByText("Recebendo pedidos")).toBeInTheDocument();
+  const status = () => screen.getByRole("status", { name: "Disponibilidade da loja" });
+  expect(status()).toHaveTextContent("Estamos abertos para pedidos");
 
   orderState.errorCode = code;
   rerender(page());
   await waitFor(() => expect(getMenu).toHaveBeenCalledTimes(1));
-  expect(await screen.findByText("Fechado agora")).toBeInTheDocument();
+  await waitFor(() => expect(status()).toHaveTextContent("Fechado agora"));
   expect(screen.queryByText("Recebendo pedidos")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Adicionar Prato de teste" })).not.toBeInTheDocument();
   expect(screen.getByText("Prato de teste")).toBeInTheDocument();
 
   orderState.errorCode = null;
   rerender(page());
-  expect(screen.getByText("Fechado agora")).toBeInTheDocument();
+  expect(status()).toHaveTextContent("Fechado agora");
 });

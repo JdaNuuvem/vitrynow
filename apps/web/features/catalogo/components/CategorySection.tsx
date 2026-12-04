@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { Icon } from "@/shared/icons/Icon";
 import type { Category, Product, ProductAvailability, ProductInput } from "@/core/domain/catalog";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { categoryDeleteCopy, productDeleteCopy, productToInput } from "../deleteFlow";
@@ -34,6 +35,8 @@ export function CategorySection({ category, visibleProducts = category.products,
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [managing, setManaging] = useState(false);
+  const managementId = useId();
 
   const copy = pending ? (pending.kind === "product" ? productDeleteCopy(pending.product) : categoryDeleteCopy(category)) : null;
 
@@ -71,7 +74,22 @@ export function CategorySection({ category, visibleProducts = category.products,
     <section className="catalogo-category">
       <header className="catalogo-category__header">
         <h2>
+          <span className="catalogo-category__icon" aria-hidden="true">{category.icon || <Icon name="grid" size={18} />}</span>
+          {category.name}
+          <span className="catalogo-category__count" aria-label={`${visibleProducts.length} produtos na categoria`}>{visibleProducts.length}</span>
+        </h2>
+        <div className="catalogo-category__actions">
+          <button type="button" className="catalogo__btn catalogo__btn--primary" onClick={() => setAdding(true)}>+ novo produto</button>
+          <button type="button" className="catalogo__btn catalogo-category__manage" aria-label={`Organizar categoria ${category.name}`}
+            aria-expanded={managing} aria-controls={managementId} onClick={() => setManaging((open) => !open)}>
+            <Icon name="settings" size={16} />Organizar
+          </button>
+        </div>
+      </header>
+      <div id={managementId} className="catalogo-category__management" hidden={!managing}>
+        <label>Ícone
           <input
+            key={category.icon ?? ""}
             defaultValue={category.icon ?? ""}
             placeholder="emoji"
             maxLength={4}
@@ -80,15 +98,12 @@ export function CategorySection({ category, visibleProducts = category.products,
               if (event.target.value !== (category.icon ?? "")) onUpdateIcon(category.id, event.target.value);
             }}
           />
-          {category.name}
-        </h2>
-        <div className="catalogo-category__actions">
-          {actions}
-          {canDelete && <button type="button" className="catalogo__link catalogo__link--danger" onClick={() => setPending({ kind: "category" })}>
-            excluir categoria
-          </button>}
-        </div>
-      </header>
+        </label>
+        {actions}
+        {canDelete && <button type="button" className="catalogo__link catalogo__link--danger" onClick={() => setPending({ kind: "category" })}>
+          excluir categoria
+        </button>}
+      </div>
 
       <div className="catalogo-category__products">
         {visibleProducts.map((product, index) => (
@@ -99,13 +114,10 @@ export function CategorySection({ category, visibleProducts = category.products,
             onAvailability={onAvailability}
             onDelete={canDelete ? () => setPending({ kind: "product", product }) : undefined}
             onGroups={onProductGroups ? () => onProductGroups(product) : undefined}
-            orderActions={onMoveProduct && <CatalogOrderButtons label={product.name} first={index === 0} last={index === visibleProducts.length - 1}
+            orderActions={onMoveProduct && visibleProducts.length > 1 && <CatalogOrderButtons label={product.name} first={index === 0} last={index === visibleProducts.length - 1}
               busy={ordering} onMove={(direction) => onMoveProduct(product.id, direction)} />}
           />
         ))}
-        <button type="button" className="catalogo__link" onClick={() => setAdding(true)}>
-          + novo produto
-        </button>
       </div>
 
       {editing && (

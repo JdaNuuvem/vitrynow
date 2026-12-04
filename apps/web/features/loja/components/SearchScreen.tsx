@@ -19,12 +19,15 @@ export function SearchResults({
   const results = query ? searchProducts(categories, query) : categories.flatMap((category) => category.products);
 
   return (
-    <section className="loja__section" aria-label="Busca no cardápio">
-      <h2 className="loja__section-title">{query ? `Resultados para “${query}”` : "Itens do cardápio"}</h2>
+    <section className="loja__section menu-section menu-search-results" aria-label="Busca no cardápio">
+      <header className="menu-section-heading">
+        <h2 className="loja__section-title">{query ? `Resultados para “${query}”` : "Itens do cardápio"}</h2>
+        {results.length > 0 && <span role="status">{results.length} {results.length === 1 ? "item" : "itens"}</span>}
+      </header>
       {results.length ? (
-        <div className="loja__list">
+        <div className="loja__list menu-dishes">
           {results.map((product) => (
-            <ProductListItem key={product.id} product={product} closed={closed}
+            <ProductListItem key={product.id} product={product} compact={!product.imageUrl} closed={closed}
               quantityInCart={quantityByProduct[product.id] ?? 0} onOpen={onOpenProduct}
               onQuickAdd={onQuickAdd} onRemoveOne={onRemoveOne} />
           ))}
