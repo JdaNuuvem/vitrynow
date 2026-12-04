@@ -4,7 +4,7 @@ import type { PendingPixList } from "@/core/gateways/OrdersGateway";
 import { formatWhen, statusChip, typeLabel } from "@/features/pedidos/historico/historyFormat";
 import { Icon, type IconName } from "@/shared/icons/Icon";
 import { Shine } from "@/shared/ui/Shine";
-import { formatCents, moneyOrHidden } from "@/shared/format/money";
+import { moneyOrHidden } from "@/shared/format/money";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
 
 const PIX_HREF = "/dashboard/pedidos/pix";
@@ -41,13 +41,9 @@ export function CurrentOrdersCard(props: QueueProps) {
   }));
 
   return (
-    <section className="inicio-card inicio-queue">
-      <div className="inicio-queue__head">
-        <h2>{title}</h2>
-        {total !== undefined && <span className="inicio-queue__count">{waiting && total === 200 ? "200+" : total}</span>}
-      </div>
+    <div className="inicio-queue__content" role="region" aria-label={title}>
       <div className="inicio-queue__list" aria-busy={!data && !error}>
-        {!data && (error ? <p className="inicio-muted">Dados indisponíveis.</p> : <Shine height={120} />)}
+        {!data && !error && <Shine height={120} />}
         {total === 0 && (
           <div className="inicio-queue__empty">
             <span><Icon name={waiting ? "payments" : "orders"} size={26} /></span>
@@ -56,17 +52,12 @@ export function CurrentOrdersCard(props: QueueProps) {
         )}
         {rows?.map((row) => (
           <Link key={row.id} href={row.href} className="inicio-order">
-            <div className="inicio-order__top">
-              <span>Pedido <strong>#{row.code.replace(/^#/, "")}</strong> / {row.typeLabel}</span>
-              <time dateTime={row.createdAt}>{row.when}</time>
-            </div>
-            <div className="inicio-order__customer">
-              <span className="inicio-order__icon"><Icon name={row.icon} size={21} /></span>
-              <div><strong>{row.customerName?.trim() || "Cliente não informado"}</strong></div>
-            </div>
-            <div className={`inicio-order__bottom inicio-order__bottom--${row.tone}`}>
-              <span><Icon name={row.tone === "ready" ? "check" : "clock"} size={14} />{row.status}</span>
-              <strong>{moneyOrHidden(row.totalCents, hidden)}<Icon name="chevronRight" size={14} /></strong>
+            <span className="inicio-order__icon"><Icon name={row.icon} size={20} /></span>
+            <div className="inicio-order__body">
+              <div className="inicio-order__top"><strong>#{row.code.replace(/^#/, "")}</strong><time dateTime={row.createdAt}>{row.when}</time></div>
+              <strong className="inicio-order__customer">{row.customerName?.trim() || "Cliente não informado"}</strong>
+              <div className="inicio-order__meta">{row.typeLabel} · {moneyOrHidden(row.totalCents, hidden)}</div>
+              <span className={`inicio-order__status inicio-order__status--${row.tone}`}><Icon name={row.tone === "ready" ? "check" : "clock"} size={13} />{row.status}</span>
             </div>
           </Link>
         ))}
@@ -74,6 +65,6 @@ export function CurrentOrdersCard(props: QueueProps) {
       <Link className="inicio-queue__foot" href={waiting ? PIX_HREF : OPEN_HREF}>
         {waiting ? "Ver Pix pendentes" : "Ver pedidos em aberto"} <Icon name="chevronRight" size={16} />
       </Link>
-    </section>
+    </div>
   );
 }

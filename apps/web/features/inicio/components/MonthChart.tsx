@@ -30,7 +30,7 @@ function monthDays(entries: DayPoint[]): DayPoint[] {
   });
 }
 
-export function MonthChart({ series, hideMoney = false }: { series: DayPoint[]; hideMoney?: boolean }) {
+export function MonthChart({ series, hideMoney = false, continuous = false }: { series: DayPoint[]; hideMoney?: boolean; continuous?: boolean }) {
   const id = useId();
   const [selectedUnit, setUnit] = useState<Unit>("revenueCents");
   const [selectedMonth, setMonth] = useState("");
@@ -48,7 +48,10 @@ export function MonthChart({ series, hideMoney = false }: { series: DayPoint[]; 
   }, [series]);
   const months = [...groups.keys()];
   const month = groups.has(selectedMonth) ? selectedMonth : months[months.length - 1];
-  const days = monthDays(groups.get(month) ?? []);
+  const days = continuous ? series : monthDays(groups.get(month) ?? []);
+  const periodLabel = continuous && days.length
+    ? `${shortDate(days[0].date)} – ${shortDate(days[days.length - 1].date)}`
+    : month ? monthLabel(month) : "";
   const unit = hideMoney ? "orderCount" : selectedUnit;
   const observed = days.filter((day) => day[unit] !== null);
   const selected = days.find((day) => day.date === selectedDate) ?? observed[observed.length - 1];
@@ -58,11 +61,11 @@ export function MonthChart({ series, hideMoney = false }: { series: DayPoint[]; 
   return (
     <section className="daily-chart" aria-label="Evolução diária dos pedidos">
       <div className="daily-chart__tools">
-        {months.length > 1 ? (
+        {!continuous && months.length > 1 ? (
           <select aria-label="Mês do gráfico" value={month} onChange={(event) => setMonth(event.target.value)}>
             {months.map((key) => <option key={key} value={key}>{monthLabel(key)}</option>)}
           </select>
-        ) : month ? <span className="daily-chart__month">{monthLabel(month)}</span> : null}
+        ) : periodLabel ? <span className="daily-chart__month">{periodLabel}</span> : null}
         {!hideMoney && (
           <div className="daily-chart__units" role="group" aria-label="Indicador do gráfico">
             {(["revenueCents", "orderCount"] as const).map((key) => (
@@ -105,7 +108,7 @@ export function MonthChart({ series, hideMoney = false }: { series: DayPoint[]; 
           <details className="daily-chart__data">
             <summary>Ver valores por dia</summary>
             <table>
-              <caption>{monthLabel(month)}</caption>
+              <caption>{periodLabel}</caption>
               <thead><tr><th scope="col">Data</th><th scope="col">Pedidos</th>{!hideMoney && <th scope="col">Valor dos pedidos</th>}</tr></thead>
               <tbody>{days.map((point) => (
                 <tr key={point.date}>
