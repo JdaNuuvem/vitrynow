@@ -2,18 +2,28 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
 import {
   DELIVERY_ZONE_LIMIT,
+  addNearbyZonesSchema,
   createDeliveryZoneSchema,
   deliveryZonesConfigSchema,
+  errorMessages,
+  feeForDistance,
   importDeliveryZonesSchema,
+  nearbyRadiusKm,
+  nearbySearchSchema,
   updateDeliveryZoneSchema,
+  type AddNearbyZonesView,
+  type GeoPoint,
+  type NearbyZonesView,
 } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { parseZonePaste, zoneNameKey } from "../lib/deliveryZones";
+import { findNearbyPlaces, geocodeStore } from "../lib/geoMap";
 
 const zoneSelect = { id: true, name: true, feeCents: true, etaMinMinutes: true, etaMaxMinutes: true, freeFromCents: true, active: true } as const;
 const isUniqueViolation = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
 const DUPLICATE = { error: "Já existe um bairro com esse nome.", code: "ZONE_DUPLICATE" };
 const LIMIT = { error: `Limite de ${DELIVERY_ZONE_LIMIT} bairros por loja.`, code: "ZONE_LIMIT" };
+const geoError = (code: "GEO_ADDRESS_MISSING" | "GEO_NOT_FOUND" | "GEO_UNAVAILABLE") => ({ error: errorMessages[code].message, code });
 
 // Taxa de entrega por bairro (B9). Leitura: painel (OWNER e STAFF). Escrita: só OWNER, sempre auditada (RN-B9-11).
 const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
@@ -108,6 +118,71 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     });
     logAudit({ storeId, userId, action: "delivery_zone.config", targetType: "Store", targetId: storeId, metadata: parsed.data });
     return { config: { outsideMode: store.deliveryOutsideMode, freeShippingFromCents: store.freeShippingFromCents, defaultFeeCents: store.deliveryFeeCents } };
+  });
+
+  // BAIRROS AO REDOR: acha os bairros em volta da loja (mapa aberto) e diz a taxa de cada um pelas faixas de km do dono.
+  // Não grava bairro nenhum (o dono confere a lista e escolhe); só guarda onde o mapa achou a loja, para a próxima busca.
+  app.post("/api/delivery-zones/nearby", { ...write, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const { storeId } = request.user;
+    const parsed = nearbySearchSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const { bands } = parsed.data;
+    const store = await prisma.store.findUniqueOrThrow({
+      where: { id: storeId },
+      select: {
+        latitude: true, longitude: true, geoLabel: true, geoApproximate: true,
+        addressStreet: true, addressNumber: true, addressDistrict: true, addressCity: true, addressState: true, addressCep: true,
+      },
+    });
+    let origin: GeoPoint;
+    let label = store.geoLabel ?? "";
+    let approximate = store.geoApproximate;
+    if (store.latitude !== null && store.longitude !== null) {
+      origin = { lat: store.latitude, lng: store.longitude };
+    } else {
+      if (!store.addressCity || !store.addressState) return reply.code(409).send(geoError("GEO_ADDRESS_MISSING"));
+      const geo = await geocodeStore({
+        street: store.addressStreet, number: store.addressNumber, district: store.addressDistrict,
+        city: store.addressCity, state: store.addressState, cep: store.addressCep,
+      });
+      if (!geo.ok) return reply.code(geo.reason === "NOT_FOUND" ? 404 : 503).send(geoError(geo.reason === "NOT_FOUND" ? "GEO_NOT_FOUND" : "GEO_UNAVAILABLE"));
+      origin = geo.point;
+      label = geo.label;
+      approximate = geo.approximate;
+      await prisma.store.update({ where: { id: storeId }, data: { latitude: geo.point.lat, longitude: geo.point.lng, geoLabel: geo.label, geoApproximate: geo.approximate } });
+    }
+    const radiusKm = nearbyRadiusKm(bands);
+    const found = await findNearbyPlaces(origin, radiusKm);
+    if (!found.ok) return reply.code(503).send(geoError("GEO_UNAVAILABLE"));
+    const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId }, select: { nameKey: true } })).map((z) => z.nameKey));
+    const view: NearbyZonesView = {
+      origin: { label, approximate },
+      radiusKm,
+      places: found.places.map((place) => ({ ...place, feeCents: feeForDistance(bands, place.distanceKm) ?? 0, exists: existing.has(zoneNameKey(place.name)) })),
+    };
+    return view;
+  });
+
+  // Os bairros que o dono marcou na busca acima entram de uma vez (nome repetido fica de fora; respeita o limite).
+  app.post("/api/delivery-zones/bulk", write, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const parsed = addNearbyZonesSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId }, select: { nameKey: true } })).map((z) => z.nameKey));
+    const fresh = new Map<string, { name: string; feeCents: number }>();
+    for (const zone of parsed.data.zones) {
+      const key = zoneNameKey(zone.name);
+      if (!existing.has(key) && !fresh.has(key)) fresh.set(key, zone);
+    }
+    const room = Math.max(DELIVERY_ZONE_LIMIT - existing.size, 0);
+    if (fresh.size > 0 && room === 0) return reply.code(409).send(LIMIT);
+    const accepted = [...fresh.entries()].slice(0, room);
+    if (accepted.length > 0) {
+      await prisma.deliveryZone.createMany({ data: accepted.map(([nameKey, zone]) => ({ storeId, name: zone.name, nameKey, feeCents: zone.feeCents })), skipDuplicates: true });
+      logAudit({ storeId, userId, action: "delivery_zone.import", targetType: "Store", targetId: storeId, metadata: { imported: accepted.length, source: "nearby" } });
+    }
+    const view: AddNearbyZonesView = { created: accepted.length, skipped: parsed.data.zones.length - accepted.length };
+    return reply.code(201).send(view);
   });
 
   // Público: bairros ativos para o cliente escolher (só campos de exibição, só desta loja).

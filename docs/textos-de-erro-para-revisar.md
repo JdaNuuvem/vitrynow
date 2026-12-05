@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **309 códigos: 246 aprovados, 57 com o texto da API (decidido), 6 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **314 códigos: 248 aprovados, 57 com o texto da API (decidido), 9 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -10,6 +10,9 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 
 | Código | Onde aparece | Texto atual (rascunho) | Texto final |
 |---|---|---|---|
+| `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
+| `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
+| `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
 | `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |
 | `TWO_FACTOR_TICKET_EXPIRED` | painel | O tempo para digitar o código acabou. Entre de novo com e-mail e senha. | |
 | `TWO_FACTOR_LOCKED` | painel | Muitos códigos errados. Espere 15 minutos e entre de novo. | |
@@ -320,7 +323,9 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `SKU_TAKEN` | painel | Este código de produto já está em uso. |
 | `STORE_BUSY` | loja | A loja está cheia de pedidos agora. Tente de novo daqui a pouco. |
 | `STORE_NOT_FOUND` | painel | Não encontramos esta loja. |
+| `TABLE_ALREADY_JOINED` | painel | Uma das mesas já está junta com outra. Separe antes de juntar de novo. |
 | `TABLE_HAS_ORDERS` | painel | Esta mesa tem pedidos. Desative a mesa em vez de apagar. |
+| `TABLE_JOIN_INVALID` | painel | Escolha outras mesas ativas para juntar com esta. |
 | `TABLE_LABEL_TAKEN` | painel | Já existe uma mesa com esse nome. |
 | `TARGET_REQUIRED` | painel | Informe o telefone ou o código do pedido. |
 | `TEXT_TOO_LONG` | loja, painel | O texto passou do limite de caracteres. Encurte um pouco. |

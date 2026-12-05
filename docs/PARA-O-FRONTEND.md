@@ -320,6 +320,25 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - novos: boas-vindas ao criar a loja, código de entrada e avisos da verificação;
   - configuração em `docs/RUNBOOK-infra.md` §6b.
 
+## 3r. Bairros ao redor por km (04/12/2026): telas NOVAS, mais 3 toques no existente, a pedido do dono
+- **Por quê:** cadastrar os bairros em volta da loja era uma das maiores dificuldades dos clientes. Agora o dono diz quanto cobra por distância ("até 2 km R$ 5, até 4 km R$ 8") e o sistema lista os bairros em volta do endereço da loja, já com a taxa. Ele confere, desmarca o que não atende e adiciona de uma vez.
+- **Mapa:** OpenStreetMap, gratuito e sem chave (Nominatim acha a loja; Overpass lista os bairros). A localização da loja fica guardada e é apagada quando o endereço muda.
+- **Componente novo `NearbyZones`** (`features/conta/entrega/NearbyZones.tsx`, CSS `nearby.css`, cliente `nearbyApi.ts`):
+  - editor de faixas (até 6, até 15 km), que já vem com uma sugestão;
+  - lista com distância e taxa de cada bairro; "Já cadastrado" e "Fora das faixas" ficam desmarcados e travados;
+  - mexer nas faixas depois da busca recalcula as taxas na hora (`feeForDistance`, em shared-types), sem buscar de novo;
+  - aviso quando o mapa achou só a rua ou o bairro (distâncias aproximadas).
+- **Toques no existente:**
+  - `DeliveryZonesPage`: 1 linha, o painel recolhível `NearbyZonesPanel` acima da lista (aberto quando a loja não tem bairro);
+  - assistente "Começar": passo novo **Bairros de entrega** depois do endereço (`STEP_TITLE`, `STEP_HELP` e o passo em `SetupWizardPage`). Sem endereço, o passo manda de volta para ele;
+  - boas-vindas do assistente: "São N passos" agora sai da lista de passos (eram 5 fixos, agora são 6).
+- **API:**
+  - `POST /api/delivery-zones/nearby` `{ bands }`: só busca, não grava bairro. Erros: `GEO_ADDRESS_MISSING` (409), `GEO_NOT_FOUND` (404), `GEO_UNAVAILABLE` (503);
+  - `POST /api/delivery-zones/bulk` `{ zones: [{ name, feeCents }] }`: grava os marcados, pula repetidos, respeita o limite;
+  - `wizard.steps.AREA`: feito quando há bairro cadastrado ou a loja não entrega.
+- **Produção:** coloque em `GEO_USER_AGENT` um contato da empresa (regra de uso do OpenStreetMap). `GEOCODE_URL` e `OVERPASS_URL` permitem usar um servidor próprio; `OVERPASS_URL` aceita uma lista separada por vírgula, e se um servidor estiver lotado a busca passa para o próximo.
+
+
 
 
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
@@ -457,3 +476,10 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
 
 
+
+## Salão 3D: mesa solta perto de outra junta sozinha (alteração no existente)
+- **Problema:** no "Organizar salão" dava para soltar uma mesa em cima da outra (ficavam sobrepostas).
+- **Agora:** ao soltar, `features/salao/dropTable.ts` (`resolveDrop`) olha se a mesa encostou (bordas a ≤ 30 cm) ou caiu por cima de outra:
+  - pode juntar → gruda do lado e chama `POST /api/tables/:id/join` na hora (marca `joinedToId` localmente, sem recarregar, para não perder posições ainda não salvas);
+  - não pode (inativa, já junta com outra, grupo com 8) → é afastada 60 cm e aparece o motivo.
+- **Arquivos mexidos:** `SalaoCanvas.tsx` (nova prop opcional `onDropTable`, chamada ao soltar) e `SalaoPage.tsx` (`dropTable`). Testes em `dropTable.test.ts`.

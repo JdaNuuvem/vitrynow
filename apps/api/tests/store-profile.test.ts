@@ -84,7 +84,7 @@ describe("perfil da loja: rotas", () => {
     const view = json(await get(cookie));
     expect(view.wizard.seenAt).toBeNull();
     expect(view.wizard.essentialsDone).toBe(false);
-    expect(view.wizard.steps).toEqual({ STORE: false, ADDRESS: false, PAYMENT: false, APPEARANCE: false, HOURS: false });
+    expect(view.wizard.steps).toEqual({ STORE: false, ADDRESS: false, AREA: false, PAYMENT: false, APPEARANCE: false, HOURS: false });
     expect(view.profile).toEqual({ taxId: null, address: null, pix: null, mercadoPagoConnected: false });
     const check = json(await app.inject({ method: "GET", url: "/api/setup-check", headers: { cookie } }));
     expect(check.issues.map((i: { id: string }) => i.id)).toContain("STORE_PROFILE_INCOMPLETE");

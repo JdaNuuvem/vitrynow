@@ -9,6 +9,7 @@ export const WIZARD_STEPS: readonly WizardStep[] = ["WELCOME", ...STORE_SETUP_ST
 export const STEP_TITLE: Record<StoreSetupStep, string> = {
   STORE: "Sua loja",
   ADDRESS: "Endereço",
+  AREA: "Bairros de entrega",
   PAYMENT: "Como receber",
   APPEARANCE: "Aparência",
   HOURS: "Horários e entrega",

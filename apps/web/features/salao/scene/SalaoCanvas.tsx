@@ -31,6 +31,8 @@ type Props = {
   editing: boolean;
   onSelect: (selection: Selection) => void;
   onMoveTable: (id: string, posX: number, posZ: number) => void;
+  /** Soltou a mesa arrastada: a página decide se ela junta com a vizinha ou é afastada. */
+  onDropTable?: (id: string) => void;
   onMoveElement: (index: number, posX: number, posZ: number) => void;
 };
 
@@ -294,7 +296,7 @@ function bounds(tables: SalaoTable[], elements: FloorElement[]) {
   return { cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, size: Math.max(8, maxX - minX + 4, maxZ - minZ + 4) };
 }
 
-export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onMoveElement }: Props) {
+export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement }: Props) {
   const [drag, setDrag] = useState<{ kind: "table"; id: string } | { kind: "element"; index: number } | null>(null);
   // enquadramento calculado UMA vez por carga (mexer numa mesa não pula a câmera)
   const frame = useMemo(() => bounds(tables, elements), [tables.length, elements.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -377,7 +379,10 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
           if (drag?.kind === "table") onMoveTable(drag.id, x, z);
           else if (drag) onMoveElement(drag.index, x, z);
         }}
-        onEnd={() => setDrag(null)}
+        onEnd={() => {
+          if (drag?.kind === "table") onDropTable?.(drag.id);
+          setDrag(null);
+        }}
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[frame.cx, 0, frame.cz]} receiveShadow>
         <planeGeometry args={[floorSize, floorSize]} />
