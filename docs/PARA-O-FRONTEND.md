@@ -452,3 +452,10 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
 
 
+
+## Salão 3D: mesa solta perto de outra junta sozinha (alteração no existente)
+- **Problema:** no "Organizar salão" dava para soltar uma mesa em cima da outra (ficavam sobrepostas).
+- **Agora:** ao soltar, `features/salao/dropTable.ts` (`resolveDrop`) olha se a mesa encostou (bordas a ≤ 30 cm) ou caiu por cima de outra:
+  - pode juntar → gruda do lado e chama `POST /api/tables/:id/join` na hora (marca `joinedToId` localmente, sem recarregar, para não perder posições ainda não salvas);
+  - não pode (inativa, já junta com outra, grupo com 8) → é afastada 60 cm e aparece o motivo.
+- **Arquivos mexidos:** `SalaoCanvas.tsx` (nova prop opcional `onDropTable`, chamada ao soltar) e `SalaoPage.tsx` (`dropTable`). Testes em `dropTable.test.ts`.

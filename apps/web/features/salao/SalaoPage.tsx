@@ -9,6 +9,7 @@ import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/
 import { formatCents } from "@/shared/format/money";
 import { STATUS_TOKEN_VAR } from "./scene/palette";
 import type { FloorElement, FloorElementKind, SalaoTable, Selection, TableAccount, TableShape } from "./types";
+import { resolveDrop } from "./dropTable";
 import { clearAlert, joinTables, loadAccount, saveFloor, separateTables, useSalao } from "./useSalao";
 import { groupOf, groupTables, joinCandidates, type TableGroup } from "./groups";
 import { AddOrderDialog, ReservationsDrawer, TableCrew, timeOf } from "./SalaoExtras";
@@ -79,6 +80,27 @@ export function SalaoPage() {
   function updateElement(index: number, patch: Partial<FloorElement>) {
     setElements((all) => all.map((e, i) => (i === index ? { ...e, ...patch } : e)));
     setDirty(true);
+  }
+
+  /** Mesa solta perto de outra: gruda do lado e junta (na hora, sem esperar o Salvar); se não pode juntar, é afastada. */
+  async function dropTable(id: string) {
+    if (!tables) return;
+    const drop = resolveDrop(tables, id);
+    if (drop.kind === "none") return;
+    updateTable(id, { posX: drop.posX, posZ: drop.posZ });
+    if (drop.kind === "push") {
+      if (drop.reason) setMessage(drop.reason);
+      return;
+    }
+    const result = await joinTables(drop.leaderId, [id]);
+    if (!result.ok) {
+      setMessage(result.error);
+      return;
+    }
+    // só marca a junção aqui: recarregar as mesas perderia as posições ainda não salvas
+    const members = new Set(result.data.group.tableIds);
+    setTables((all) => (all ?? []).map((t) => (members.has(t.id) && t.id !== result.data.group.leaderId ? { ...t, joinedToId: result.data.group.leaderId } : t)));
+    setMessage(`Mesas juntadas: ${result.data.group.label}.`);
   }
 
   async function save() {
@@ -184,6 +206,7 @@ export function SalaoPage() {
             editing={editing}
             onSelect={(s) => { if (s) setShowReservations(false); setSelection(s?.kind === "element" ? { kind: "element", index: visibleElements[s.index]?.i ?? -1 } : s); }}
             onMoveTable={(id, posX, posZ) => updateTable(id, { posX, posZ })}
+            onDropTable={(id) => void dropTable(id)}
             onMoveElement={(index, posX, posZ) => {
               const real = visibleElements[index]?.i;
               if (real !== undefined) updateElement(real, { posX, posZ });
