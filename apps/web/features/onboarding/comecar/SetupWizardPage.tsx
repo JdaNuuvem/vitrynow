@@ -11,12 +11,14 @@ import { Icon } from "@/shared/icons/Icon";
 import { profileApi } from "./profileApi";
 import { STEP_TITLE, WIZARD_STEPS, firstPendingStep, type WizardStep } from "./setupWizard";
 import { AddressStep, HoursStep, PaymentStep, StoreStep, StepActions } from "./steps";
+import { NearbyZones } from "@/features/conta/entrega/NearbyZones";
 import "@/features/conta/aparencia/appearance.css";
 import "./comecar.css";
 
 const STEP_HELP: Record<StoreSetupStep, string> = {
   STORE: "Como a loja aparece para o cliente e o documento de quem vende.",
   ADDRESS: "Digite o CEP e a gente completa o resto. Só falta o número.",
+  AREA: "Diga quanto cobra por distância e a gente acha os bairros em volta da loja, já com a taxa.",
   PAYMENT: "Escolha como o dinheiro do Pix chega até você.",
   APPEARANCE: "Logo, banner e a cor dos botões. A prévia ao lado mostra como fica.",
   HOURS: "Quando a loja abre e como o pedido chega ao cliente.",
@@ -114,7 +116,7 @@ export function SetupWizardPage() {
         {step === "WELCOME" && (
           <section className="comecar__boasvindas">
             <h1 id="comecar-titulo" ref={heading} tabIndex={-1}>Vamos deixar a {store.name} pronta para vender</h1>
-            <p>São 5 passos rápidos (uns 3 minutos). Você pode pular qualquer um e voltar depois: o aviso no topo do painel lembra o que falta.</p>
+            <p>São {STORE_SETUP_STEPS.length} passos rápidos (uns 3 minutos). Você pode pular qualquer um e voltar depois: o aviso no topo do painel lembra o que falta.</p>
             <ul className="comecar__lista">
               {STORE_SETUP_STEPS.map((id) => (
                 <li key={id} data-done={done[id] || undefined}>
@@ -137,6 +139,18 @@ export function SetupWizardPage() {
             <p className="comecar__ajuda">{STEP_HELP[step as StoreSetupStep]}</p>
             {step === "STORE" && <StoreStep store={store} profile={view.profile} saveSettings={save} onSaved={onSaved} onSkip={next} />}
             {step === "ADDRESS" && <AddressStep profile={view.profile} onSaved={onSaved} onSkip={next} />}
+            {step === "AREA" && (
+              view.profile.address
+                ? <>
+                    <NearbyZones intro={false} onAdded={refresh} />
+                    <StepActions primaryLabel="Continuar" onPrimary={next} onSkip={next} skipLabel="Fazer depois"
+                      hint="Depois dá para mudar a taxa, o prazo ou adicionar bairros em Minha loja, na tela de Entrega." />
+                  </>
+                : <>
+                    <StateMessage tone="info" title="Falta o endereço da loja">A busca de bairros parte do endereço. Preencha o passo anterior e volte aqui.</StateMessage>
+                    <StepActions primaryLabel="Preencher o endereço" onPrimary={() => go("ADDRESS")} onSkip={next} />
+                  </>
+            )}
             {step === "PAYMENT" && <PaymentStep store={store} profile={view.profile} onSaved={onSaved} onSkip={next} onLeaveTo={(href) => { void profileApi.markSeen().then(() => window.location.assign(href)); }} />}
             {step === "APPEARANCE" && (
               <>

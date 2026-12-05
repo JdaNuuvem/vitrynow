@@ -163,6 +163,12 @@ model Store {
   pixReceiverName   String? // nome de quem recebe, como o PIX exige (sem acento, até 25)
   pixCity           String? // cidade de quem recebe (até 15)
   setupWizardSeenAt DateTime? // o dono já passou pelo assistente (terminou ou deixou para depois); null = abre sozinho
+  // BAIRROS AO REDOR: onde o mapa (OpenStreetMap) achou a loja. Guardado para não consultar o mapa a cada busca;
+  // volta a null quando o endereço muda (POST /api/store/profile).
+  latitude          Float?
+  longitude         Float?
+  geoLabel          String? // o endereço que o mapa achou, em palavras (o dono confere se é a loja)
+  geoApproximate    Boolean @default(false) // achou só a rua/bairro, não o número
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

@@ -88,6 +88,8 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/delivery-zones/:id/delete": "blocked", // API-16: bairro/taxa de entrega é cadastro
   "POST /api/delivery-zones/import": "blocked", // API-16: bairro/taxa de entrega é cadastro
   "POST /api/delivery-zones/config": "blocked", // API-16: bairro/taxa de entrega é cadastro
+  "POST /api/delivery-zones/nearby": "blocked", // bairros ao redor: consulta o mapa e guarda a localização da loja
+  "POST /api/delivery-zones/bulk": "blocked", // bairros ao redor: cadastro de bairros em lote
   "PUT /api/store/manual-discount-limit": "blocked", // API-13: configuração do limite do desconto manual
   "POST /api/catalog/products/:id/sold-out": "blocked", // API-17: cadastro do catálogo
   "PUT /api/store/print-mode": "blocked", // API-12b: modo de impressão é configuração

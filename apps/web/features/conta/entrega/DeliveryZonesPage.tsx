@@ -11,6 +11,7 @@ import { formatCents } from "@/shared/format/money";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ZoneEditor } from "./ZoneEditor";
 import { ZoneRules } from "./ZoneRules";
+import { NearbyZonesPanel } from "./NearbyZones";
 import "./zones.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 
@@ -94,6 +95,7 @@ export function DeliveryZonesPage() {
         action={<Button disabled={busy} onClick={() => void reload()}>Atualizar lista</Button>}>{error}</StateMessage>}
       {message && <StateMessage title={message} tone="success" />}
       {!list && !error && <StateMessage title="Carregando área de entrega" busy />}
+      {editable && list && <NearbyZonesPanel startOpen={list.zones.length === 0} onAdded={reload} />}
       {list && <div className="zones-grid">
         <section className="zones-panel">
           <h2>Bairros cadastrados <span>{list.zones.length}</span></h2>
