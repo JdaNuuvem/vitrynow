@@ -17,7 +17,8 @@ const HELPERS = new Set(["fail", "invalid", "err", "bad", "deny"]);
 const NOT_AN_ERROR_CODE = new Set(
   [
     "jobs/errorTag.ts|code", "lib/logging.ts|code",
-    "lib/mfa.ts|code", "routes/mfa.ts|code", "routes/platform.ts|code",
+    "lib/mfa.ts|code", "routes/mfa.ts|code", "routes/twoFactor.ts|code", // código do e-mail de verificação
+    "routes/platform.ts|code",
     "lib/printable.ts|order.code", "lib/storeCode.ts|code", "routes/auth.ts|code", "routes/platform.ts|store.code",
     "lib/subscription.ts|input.planCode", "routes/subscription.ts|parsed.data.planCode",
     "modules/coupons/coupons.repository.ts|code", "modules/coupons/coupons.service.ts|coupon.code", "modules/coupons/coupons.service.ts|c.code",
