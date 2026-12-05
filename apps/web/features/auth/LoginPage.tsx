@@ -3,16 +3,26 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { AuthCard } from "./components/AuthCard";
+import { TwoFactorLoginStep } from "./components/TwoFactorLoginStep";
 import { useLogin } from "./hooks/useLogin";
 
 export function LoginPage() {
-  const { submit, loading, error } = useLogin();
+  const { submit, submitCode, requestEmail, cancel, pending, loading, error, info } = useLogin();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     submit(email, password);
+  }
+
+  if (pending) {
+    return (
+      <AuthCard title="Confirme que é você">
+        <TwoFactorLoginStep pending={pending} loading={loading} error={error} info={info} onCode={(code, kind) => void submitCode(code, kind)}
+          onEmail={() => void requestEmail()} onBack={() => { setPassword(""); cancel(); }} />
+      </AuthCard>
+    );
   }
 
   return (

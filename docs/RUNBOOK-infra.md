@@ -59,6 +59,16 @@ Sintoma: o `migrate` sai com erro e novos deploys dizem *"found failed migration
   - **O que fazer:** o lojista reconecta em *Minha loja → Pagamentos*. Enquanto isso o PIX da loja fica indisponível (`PIX_UNAVAILABLE`); os outros meios continuam. Para achar as lojas afetadas: `SELECT "storeId", "refreshFailures", "lastError", "lastRefreshAttemptAt" FROM "PaymentAccount" WHERE status = 'NEEDS_RECONNECT';`. Muitas contas ao mesmo tempo indicam problema do lado do MP ou de credencial (`MP_CLIENT_ID`/`MP_CLIENT_SECRET`), não do lojista.
 - **Ambiente:** `NODE_ENV` ausente na API conta como **produção** (fake e `http` recusados). O compose fixa `NODE_ENV=production`; em dev o `pnpm dev` define `development`.
 
+## 6b. E-mail (Resend) — o que sai e como ligar
+- **O que sai:** confirmação do e-mail, boas-vindas, redefinição de senha, código de entrada e avisos da verificação em duas etapas, código de ações sensíveis (MFA), tentativas de login, Mercado Pago a reconectar, assinatura e créditos. Todos com a moldura Vitry (`apps/api/src/lib/emailLayout.ts`).
+- **Ligar em produção:**
+  1. No Resend, crie a API key (permissão "Sending access") e adicione o domínio (ex.: `vitry.com.br`).
+  2. Publique no DNS os registros que o Resend mostrar (SPF, DKIM e, de preferência, DMARC) e espere ficar "Verified".
+  3. Em `infra/.env`: `RESEND_API_KEY=re_...` e `EMAIL_FROM=Vitry <nao-responda@vitry.com.br>` (o endereço TEM de ser do domínio verificado).
+  4. Suba a API e crie uma loja de teste: chegam "Sua loja foi criada" e "Confirme o seu e-mail".
+- **Sem a chave:** em dev/teste os e-mails ficam na caixa falsa (nada sai); em produção não sai nenhum e o `check-env.sh --prod` acusa.
+- **Verificação em duas etapas:** o segredo do app autenticador é cifrado com a mesma `PAYMENT_ENC_KEY` (contexto próprio por usuário). Perder essa chave obriga quem usa o app a entrar com um código de recuperação e ligar de novo.
+
 ## 7. Segredo de serviço web→API (SEC-24)
 `API_INTERNAL_SECRET` igual nos dois serviços, só em tempo de execução (nunca `NEXT_PUBLIC_*`). **Provado:** mesmo hash nos dois containers, ausente da config da imagem e dos arquivos que o navegador baixa, e o web não recebe nenhum outro segredo (smoke 6d/6f). O Caddy **remove** `x-internal-service-secret` e `x-visitor-ip` vindos da internet (smoke 6e, com controle). Rotação: novo em `API_INTERNAL_SECRET`, antigo em `API_INTERNAL_SECRET_PREVIOUS` por um deploy, depois esvazie.
 

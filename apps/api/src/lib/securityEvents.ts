@@ -15,6 +15,8 @@ export const SECURITY_EVENTS = [
   "login_ok",
   "login_failed",
   "login_locked",
+  "login_2fa_required",
+  "login_2fa_failed",
   "origin_mismatch",
   "session_rejected",
   "device_token_refused",
@@ -32,6 +34,7 @@ export type SecurityEvent = (typeof SECURITY_EVENTS)[number];
 
 const WARN_EVENTS = new Set<SecurityEvent>([
   "login_failed",
+  "login_2fa_failed",
   "login_locked",
   "origin_mismatch",
   "session_rejected",

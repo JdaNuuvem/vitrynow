@@ -297,6 +297,29 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - Se o Mercado Pago estiver conectado, ele vence a chave.
 - **Ponto para decidir depois:** o tíquete da cozinha mostra "A COBRAR" para esse Pix até haver confirmação automática, pela mesma regra de hoje: só um pagamento APROVADO vira PAGO.
 
+## 3s. Verificação em duas etapas na entrada + e-mails pelo Resend (04/12/2026): telas NOVAS, mais 3 toques no existente, a pedido do dono
+- **Por quê:** segurança das contas dos lojistas. Opcional: cada pessoa (dono ou equipe) liga a sua em Minha loja. O dono sem a verificação vê um convite no Início (`TWO_FACTOR_OFF`, aviso INFO).
+- **Jeitos:** app autenticador (Google Authenticator, Authy...; QR + chave para digitar) ou código no e-mail. Quem usa o app pode pedir o código por e-mail na hora de entrar. Sempre há 10 códigos de recuperação, que aparecem uma vez só.
+- **Telas novas:**
+  - `features/conta/seguranca/TwoFactorCard.tsx` (+ `twoFactorApi.ts`, `two-factor.css`): ligar, trocar de jeito, gerar códigos novos e desligar. Tudo pede a senha de novo;
+  - `features/auth/components/TwoFactorLoginStep.tsx`: a segunda etapa da entrada (código de 6 números, código de recuperação, "receber por e-mail");
+  - `shared/ui/QrSvg.tsx`: o QR em SVG, mesmo desenho do `PixKeyPayBox` e do `TableQr`, que não foram mexidos.
+- **Toques no existente:**
+  - `LoginPage` + `useLogin`: com `twoFactorRequired` na resposta, mostra a segunda etapa em vez de ir ao painel. O formulário de senha não mudou;
+  - `AuthGateway`/`HttpAuthGateway`: `login` passa a tipar a resposta (`LoginResult`) e ganha `loginSecondStep` e `loginEmailCode`;
+  - `ContaPage`: 1 linha, o `<TwoFactorCard />` depois da troca de senha. `auditLabels.ts`: 4 ações novas.
+- **API:**
+  - `POST /auth/login` devolve `{ twoFactorRequired, ticket, method, maskedEmail, emailSent }` sem cookie quando a verificação está ligada;
+  - `POST /auth/login/2fa` `{ kind: "code" | "recovery", ticket, code }` abre a sessão. Ticket de 10 min e 5 erros; 10 erros na conta em 15 min trancam;
+  - `POST /auth/login/2fa/email`: manda o código, com 1 minuto entre pedidos;
+  - `GET /api/account/2fa` e `POST /api/account/2fa/{app/start, app/confirm, email/start, email/confirm, disable, recovery-codes}`;
+  - ligar derruba as sessões dos outros aparelhos; toda mudança avisa por e-mail.
+- **E-mails (Resend):**
+  - todos com a moldura e o nome Vitry (antes "MeuCardapio");
+  - a confirmação do e-mail agora SAI pelo Resend (antes só existia o envio falso);
+  - novos: boas-vindas ao criar a loja, código de entrada e avisos da verificação;
+  - configuração em `docs/RUNBOOK-infra.md` §6b.
+
 ## 3r. Bairros ao redor por km (04/12/2026): telas NOVAS, mais 3 toques no existente, a pedido do dono
 - **Por quê:** cadastrar os bairros em volta da loja era uma das maiores dificuldades dos clientes. Agora o dono diz quanto cobra por distância ("até 2 km R$ 5, até 4 km R$ 8") e o sistema lista os bairros em volta do endereço da loja, já com a taxa. Ele confere, desmarca o que não atende e adiciona de uma vez.
 - **Mapa:** OpenStreetMap, gratuito e sem chave (Nominatim acha a loja; Overpass lista os bairros). A localização da loja fica guardada e é apagada quando o endereço muda.
@@ -314,6 +337,7 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `POST /api/delivery-zones/bulk` `{ zones: [{ name, feeCents }] }`: grava os marcados, pula repetidos, respeita o limite;
   - `wizard.steps.AREA`: feito quando há bairro cadastrado ou a loja não entrega.
 - **Produção:** coloque em `GEO_USER_AGENT` um contato da empresa (regra de uso do OpenStreetMap). `GEOCODE_URL` e `OVERPASS_URL` permitem usar um servidor próprio; `OVERPASS_URL` aceita uma lista separada por vírgula, e se um servidor estiver lotado a busca passa para o próximo.
+
 
 
 

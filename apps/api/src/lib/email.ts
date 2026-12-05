@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { brandSubject, emailFrom, emailLayout, escapeHtml } from "./emailLayout";
 
 // Sem RESEND_API_KEY configurado, cai no modo dev: loga o link no console em vez de
 // mandar e-mail de verdade. Isso é intencional (não quer gastar quota do Resend em dev
@@ -26,7 +27,6 @@ function mayLogEmailSecrets(): boolean {
   return env === "development" || env === "test" || process.env.EMAIL_LOG_LINKS === "true";
 }
 
-const FROM = process.env.EMAIL_FROM ?? "MeuCardapio <onboarding@resend.dev>";
 
 // SEC-28b (ST-66): quem pede duas vezes (o 1º e-mail demorou, a caixa de spam) recebe dois e-mails e o primeiro link morre quando o segundo é
 // emitido; o texto diz isso para a pessoa não clicar no link velho e achar que o sistema quebrou.
@@ -53,10 +53,10 @@ export async function sendPasswordResetEmail(input: { to: string; resetUrl: stri
   }
 
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: emailFrom(),
     to: input.to,
-    subject: "Recuperação de senha — MeuCardapio",
-    html: passwordResetEmailHtml(input.resetUrl),
+    subject: brandSubject("Recuperação de senha"),
+    html: emailLayout(passwordResetEmailHtml(input.resetUrl)),
   });
 
   if (error) {
@@ -77,14 +77,14 @@ export async function sendMfaCodeEmail(input: { to: string; code: string; purpos
   }
 
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: emailFrom(),
     to: input.to,
-    subject: "Código de confirmação — MeuCardapio",
-    html: `
+    subject: brandSubject("Código de confirmação"),
+    html: emailLayout(`
       <p>Seu código para confirmar a ação <b>${input.purposeLabel}</b>:</p>
       <p style="font-size:24px;letter-spacing:4px"><b>${input.code}</b></p>
       <p>Ele vale por 10 minutos. Se não foi você, ignore este e-mail.</p>
-    `,
+    `),
   });
   if (error) console.error(`[email] falha ao enviar código de confirmação para ${maskEmail(input.to)}:`, error);
 }
@@ -98,14 +98,14 @@ export async function sendLoginAlertEmail(input: { to: string }) {
     return;
   }
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: emailFrom(),
     to: input.to,
-    subject: "Tentativas de entrada na sua conta — MeuCardapio",
-    html: `
+    subject: brandSubject("Tentativas de entrada na sua conta"),
+    html: emailLayout(`
       <p>Detectamos várias tentativas de entrada na sua conta com senha incorreta.</p>
       <p>Se foi você, pode ignorar. Se não foi, use "Esqueci a senha" para trocar a sua senha agora e,
       depois de entrar, escolha "Sair de todos os dispositivos".</p>
-    `,
+    `),
   });
   if (error) console.error(`[email] falha ao enviar aviso de tentativas de login para ${maskEmail(input.to)}:`, error);
 }
@@ -119,13 +119,13 @@ export async function sendPaymentReconnectEmail(input: { to: string }) {
     return;
   }
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: emailFrom(),
     to: input.to,
-    subject: "Reconecte seu Mercado Pago — MeuCardapio",
-    html: `
+    subject: brandSubject("Reconecte seu Mercado Pago"),
+    html: emailLayout(`
       <p>O PIX da sua loja foi desligado porque a conexão com o seu Mercado Pago precisa ser refeita.</p>
       <p>Entre no painel, abra <b>Pagamentos</b> e conecte de novo. Pedidos já pagos continuam sendo conciliados.</p>
-    `,
+    `),
   });
   if (error) console.error(`[email] falha ao enviar aviso de reconexão para ${input.to}:`, error);
 }
@@ -144,10 +144,10 @@ export async function sendSubscriptionNoticeEmail(input: { to: string; subject: 
     return true;
   }
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: emailFrom(),
     to: input.to,
-    subject: input.subject,
-    html: input.lines.map((line) => `<p>${line}</p>`).join(""),
+    subject: brandSubject(input.subject),
+    html: emailLayout(input.lines.map((line) => `<p>${line}</p>`).join("")),
   });
   if (error) {
     console.error(`[email] falha ao enviar aviso de assinatura para ${maskEmail(input.to)}:`, error);
@@ -158,9 +158,6 @@ export async function sendSubscriptionNoticeEmail(input: { to: string; subject: 
 
 // API-25 (ADR-0015 §3D): aviso de concessão/ajuste de créditos. Vai ao OWNER da loja e, se PLATFORM_ALERT_EMAIL estiver definido, ao responsável
 // da plataforma. Texto escapado; sem dado de pagamento além da referência curta já sanitizada.
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 
 export async function sendCreditChangeEmail(input: {
   to: string;
@@ -179,16 +176,16 @@ export async function sendCreditChangeEmail(input: {
   }
   const signal = input.credits > 0 ? "+" : "";
   const { error } = await resend.emails.send({
-    from: FROM,
+    from: emailFrom(),
     to: input.to,
-    subject: `Créditos de IA da loja ${escapeHtml(input.storeName)} — MeuCardapio`,
-    html: `
+    subject: brandSubject(`Créditos de IA da loja ${input.storeName}`),
+    html: emailLayout(`
       <p>Loja: <b>${escapeHtml(input.storeName)}</b></p>
       <p>Alteração: <b>${signal}${input.credits}</b> crédito(s) (${escapeHtml(input.reason)})</p>
       <p>Motivo: ${escapeHtml(input.note)}</p>
       ${input.externalRef ? `<p>Referência: ${escapeHtml(input.externalRef)}</p>` : ""}
       <p>Registrado por: ${escapeHtml(input.actor)}</p>
-    `,
+    `),
   });
   if (error) console.error(`[email] falha ao enviar aviso de créditos para ${maskEmail(input.to)}:`, error);
 }

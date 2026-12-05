@@ -105,6 +105,12 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
 
   // — Conta, segurança e pagamento: liberados também na Suspensão (RN-A-03, matriz §2 "Conta e assinatura") —
   "POST /auth/change-password": "billing",
+  "POST /api/account/2fa/app/start": "billing", // verificação em duas etapas: segurança, sempre permitido
+  "POST /api/account/2fa/app/confirm": "billing",
+  "POST /api/account/2fa/email/start": "billing",
+  "POST /api/account/2fa/email/confirm": "billing",
+  "POST /api/account/2fa/disable": "billing",
+  "POST /api/account/2fa/recovery-codes": "billing",
   "POST /auth/logout-all": "billing", // "sair de todos os dispositivos" (B03): segurança, sempre permitido
   "POST /api/mfa/challenge": "billing",
   "POST /api/mfa/verify": "billing",
@@ -112,6 +118,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/store/subscription/checkout": "billing",
   "POST /api/store/subscription/cancel": "billing",
   "GET /auth/me": "billing",
+  "GET /api/account/2fa": "billing",
   "GET /api/plans": "billing",
   "GET /api/store/plan": "billing",
   "GET /api/store/subscription": "billing",
@@ -183,6 +190,8 @@ export type PublicPolicy = "exempt" | "public-order" | "public-menu" | "public-a
 export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /auth/register": "exempt",
   "POST /auth/login": "exempt",
+  "POST /auth/login/2fa": "exempt", // segunda etapa da entrada (código do app, do e-mail ou de recuperação)
+  "POST /auth/login/2fa/email": "exempt",
   "POST /auth/logout": "exempt", // sair é sempre permitido, inclusive suspenso (RN-A-03)
   "POST /auth/forgot-password": "exempt",
   "POST /auth/reset-password": "exempt",

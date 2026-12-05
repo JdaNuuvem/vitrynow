@@ -19,6 +19,8 @@ import { RESET_FAIL_MIN_DURATION_MS, RESET_MAX_EMAIL_FAILURES, constantTimeEqual
 import { NOW_UTC as NOW } from "../lib/sqlTime";
 import { clientIpOf } from "../lib/clientIp";
 import { securityEvent } from "../lib/securityEvents";
+import { sendWelcomeEmail } from "../lib/accountEmails";
+import { startTwoFactorLogin } from "./twoFactor";
 
 // Sentinela interno (não vira resposta): desfaz a transação da redefinição quando o claim passou sem hash pronto (ver o comentário no uso).
 class ResetHashNotReady extends Error {}
@@ -87,6 +89,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     reply.setCookie(SESSION_COOKIE, signSession(app, user), sessionCookieOptions());
     // RN-ONB-03: o cardápio já pode ser montado sem verificar; o e-mail de confirmação sai em segundo plano (falha não derruba o cadastro).
     void sendVerificationEmail({ id: user.id, email: user.email }).catch((error) => request.log.warn({ err: error }, "falha ao enviar o e-mail de verificação"));
+    void sendWelcomeEmail({ to: user.email, storeName: store.name, slug: store.slug }).catch((error) => request.log.warn({ err: error }, "falha ao enviar as boas-vindas"));
     return reply.code(201).send({ store: { id: store.id, name: store.name, slug: store.slug } });
   });
 
@@ -128,6 +131,11 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(401).send({ error: "credenciais inválidas" });
     }
     throttle.succeed(email, clientIpOf(request));
+    // Verificação em duas etapas ligada: a senha conferiu, mas a sessão só sai depois do código (POST /auth/login/2fa).
+    if (user.twoFactorMethod) {
+      securityEvent(request, "login_2fa_required", { email, userId: user.id });
+      return startTwoFactorLogin({ id: user.id, email: user.email, twoFactorMethod: user.twoFactorMethod });
+    }
     securityEvent(request, "login_ok", { email, userId: user.id });
 
     reply.setCookie(SESSION_COOKIE, signSession(app, user), sessionCookieOptions());

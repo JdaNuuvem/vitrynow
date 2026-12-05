@@ -15,7 +15,9 @@ function staticPages(folder: string, href: string): string[] {
     return staticPages(join(folder, entry.name), entry.name.startsWith("(") ? href : `${href}/${entry.name}`);
   });
 }
-const pages = new Set(staticPages(fileURLToPath(new URL("../../app/dashboard/", import.meta.url)), "/dashboard"));
+const files = new Set(staticPages(fileURLToPath(new URL("../../app/dashboard/", import.meta.url)), "/dashboard"));
+// "#seção" leva a um ponto da tela (ex.: /dashboard/conta#seguranca): o que precisa existir é a tela
+const pages = { has: (href: string) => files.has(href.split("#")[0]) };
 
 describe("orientação ao usuário: links e códigos válidos", () => {
   it("todo botão dos avisos ('Por que não aparece?') abre uma tela que existe", () => {

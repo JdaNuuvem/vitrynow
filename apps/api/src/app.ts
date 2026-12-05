@@ -43,6 +43,7 @@ import noticeRoutes from "./routes/notices";
 import platformAuthPlugin from "./plugins/platformAuth";
 import platformRoutes from "./routes/platform";
 import mfaRoutes from "./routes/mfa";
+import twoFactorRoutes from "./routes/twoFactor";
 import deliveryZoneRoutes from "./routes/deliveryZones";
 import onboardingRoutes from "./routes/onboarding";
 import setupCheckRoutes from "./routes/setupCheck";
@@ -202,6 +203,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(noticeRoutes);
   app.register(platformRoutes);
   app.register(mfaRoutes);
+  app.register(twoFactorRoutes);
   app.register(deliveryZoneRoutes);
   app.register(onboardingRoutes);
   app.register(setupCheckRoutes);

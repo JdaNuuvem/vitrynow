@@ -179,3 +179,10 @@
   align-items: center;
   min-height: 44px;
 }
+
+/* Segunda etapa da entrada (verificação em duas etapas). Só tokens. */
+.auth__input--code { font-size: 22px; letter-spacing: .2em; text-align: center; font-variant-numeric: tabular-nums; }
+.auth__two-factor-links { display: grid; gap: 4px; justify-items: start; }
+.auth__link-button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: left; }
+.auth__link-button:hover { color: var(--ink-soft); }
+.auth__link-button:focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }

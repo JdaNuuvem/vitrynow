@@ -1,3 +1,4 @@
+import type { LoginResult, LoginTwoFactorInput } from "@meucardapio/shared-types";
 import type { HttpClient, RequestOptions } from "../../http/HttpClient";
 import type { AuthGateway, CurrentUser } from "../AuthGateway";
 
@@ -9,7 +10,15 @@ export class HttpAuthGateway implements AuthGateway {
   }
 
   login(email: string, password: string) {
-    return this.http.post("/auth/login", { email, password });
+    return this.http.post<LoginResult>("/auth/login", { email, password });
+  }
+
+  loginSecondStep(input: LoginTwoFactorInput) {
+    return this.http.post<LoginResult>("/auth/login/2fa", input);
+  }
+
+  loginEmailCode(ticket: string) {
+    return this.http.post<{ sent: boolean; maskedEmail: string }>("/auth/login/2fa/email", { ticket });
   }
 
   logout() {
