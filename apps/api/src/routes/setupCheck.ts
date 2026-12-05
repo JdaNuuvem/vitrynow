@@ -44,7 +44,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
     ]);
   const [entitlements, user, freeProducts, negativeStock, reelsReady] = await Promise.all([
     getEntitlements(storeId, now),
-    userId ? prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, role: true } }) : null,
+    userId ? prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, role: true, twoFactorMethod: true } }) : null,
     // preço R$ 0 de propósito: produto com grupo de PREÇO-BASE (pizza P/M/G) tem o preço nas opções
     prisma.product.count({ where: { storeId, active: true, sellAlone: true, priceCents: 0, optionGroups: { none: { group: { priceMode: "BASE" } } } } }),
     prisma.ingredient.count({ where: { storeId, active: true, stockQty: { lt: 0 } } }),
@@ -79,6 +79,8 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   const add = (id: SetupCheckId, when: boolean, count = 1) => { if (when) issues.push({ id, count }); };
   add("PLAN_READ_ONLY", entitlements.phase === "READ_ONLY");
   add("EMAIL_NOT_VERIFIED", Boolean(user && !user.emailVerifiedAt));
+  // convite (opcional): só o dono, que é quem perde a loja se a senha vazar
+  add("TWO_FACTOR_OFF", user?.role === panelRoleSchema.enum.OWNER && !user.twoFactorMethod);
   // assistente da 1a entrada: o essencial para vender (documento, endereço e como recebe o Pix). Só o dono consegue resolver.
   add("STORE_PROFILE_INCOMPLETE", user?.role === panelRoleSchema.enum.OWNER && !(store.taxId && store.addressCep && (store.pixKey || account?.status === "CONNECTED")));
   add("NOT_ACCEPTING_ORDERS", !store.acceptingOrders);

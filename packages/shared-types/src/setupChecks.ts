@@ -215,6 +215,14 @@ export const SETUP_CHECKS = {
     fixHref: "/dashboard/planos",
     screens: ["global"],
   },
+  TWO_FACTOR_OFF: {
+    severity: "INFO",
+    title: "Proteja sua conta com a verificação em duas etapas",
+    detail: "Além da senha, o painel pede um código do celular (app autenticador) ou do e-mail. Se alguém descobrir a sua senha, ainda assim não entra. Leva 2 minutos.",
+    fixLabel: "Ligar a verificação",
+    fixHref: "/dashboard/conta#seguranca",
+    screens: ["inicio"],
+  },
   EMAIL_NOT_VERIFIED: {
     severity: "WARN",
     title: "Confirme o seu e-mail",

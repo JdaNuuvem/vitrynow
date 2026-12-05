@@ -104,7 +104,7 @@ services:
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      EMAIL_FROM: ${EMAIL_FROM:-MeuCardapio <onboarding@resend.dev>}
+      EMAIL_FROM: ${EMAIL_FROM:-Vitry <onboarding@resend.dev>}
       # Zona de subdomínio padrão da loja (fase 2): <slug>.PLATFORM_SUBDOMAIN_BASE (ex.: loja.sualoja.com.br). A MESMA variável vale
       # no Caddy (emissão on-demand por host) e no ask GET /api/internal/tls-ask; sem ela a zona não existe nos dois lados.
       PLATFORM_SUBDOMAIN_BASE: ${PLATFORM_SUBDOMAIN_BASE:?defina PLATFORM_SUBDOMAIN_BASE no .env}

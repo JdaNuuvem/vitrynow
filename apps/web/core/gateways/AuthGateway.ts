@@ -1,3 +1,4 @@
+import type { LoginResult, LoginTwoFactorInput } from "@meucardapio/shared-types";
 import type { HttpResult, RequestOptions } from "../http/HttpClient";
 
 // Quem está logado (GET /auth/me). O papel só serve para esconder o que o servidor já recusaria (WEB-24);
@@ -9,7 +10,12 @@ export type CurrentUser = { userId: string; storeId: string; role: PanelRole };
 
 export interface AuthGateway {
   me(): Promise<HttpResult<{ user: CurrentUser }>>;
-  login(email: string, password: string): Promise<HttpResult<unknown>>;
+  /** Com a verificação em duas etapas ligada, a resposta traz `twoFactorRequired` e o ticket da segunda etapa (sem sessão ainda). */
+  login(email: string, password: string): Promise<HttpResult<LoginResult>>;
+  /** Segunda etapa: código do app, do e-mail ou de recuperação. Certo = sessão aberta. */
+  loginSecondStep(input: LoginTwoFactorInput): Promise<HttpResult<LoginResult>>;
+  /** "Receber o código por e-mail" na segunda etapa. */
+  loginEmailCode(ticket: string): Promise<HttpResult<{ sent: boolean; maskedEmail: string }>>;
   logout(): Promise<HttpResult<unknown>>;
   /** Encerra a sessão em TODOS os aparelhos (sobe a versão da sessão); este aparelho recebe uma sessão nova e segue logado. */
   logoutAll(): Promise<HttpResult<{ ok: true }>>;

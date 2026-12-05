@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **299 códigos: 242 aprovados, 57 com o texto da API (decidido), 0 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **314 códigos: 248 aprovados, 57 com o texto da API (decidido), 9 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -10,7 +10,15 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 
 | Código | Onde aparece | Texto atual (rascunho) | Texto final |
 |---|---|---|---|
-| — | | Nenhum rascunho pendente. | |
+| `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
+| `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
+| `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
+| `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |
+| `TWO_FACTOR_TICKET_EXPIRED` | painel | O tempo para digitar o código acabou. Entre de novo com e-mail e senha. | |
+| `TWO_FACTOR_LOCKED` | painel | Muitos códigos errados. Espere 15 minutos e entre de novo. | |
+| `TWO_FACTOR_EMAIL_WAIT` | painel | Espere um minuto para pedir outro código por e-mail. | |
+| `TWO_FACTOR_SETUP_MISSING` | painel | Comece de novo: peça um QR novo para ligar a verificação. | |
+| `TWO_FACTOR_OFF` | painel | A verificação em duas etapas não está ligada. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 
@@ -84,6 +92,9 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `ALREADY_SUSPENDED` | painel | A loja já está suspensa. |
 | `BASE_PRICE_ZERO` | painel | Informe um preço base maior que zero. |
 | `BUSY_DURATION_INVALID` | painel | Escolha por quanto tempo a loja fica no modo ocupado. |
+| `CEP_INVALID` | painel | O CEP tem 8 números. |
+| `CEP_NOT_FOUND` | painel | Não achamos esse CEP. Confira os números ou preencha o endereço à mão. |
+| `CEP_UNAVAILABLE` | painel | A busca de CEP não respondeu agora. Preencha o endereço à mão. |
 | `CAPTCHA_REQUIRED` | loja, painel | Confirme que você não é um robô. |
 | `DISCOUNT_TOO_HIGH` | painel | O desconto precisa ser menor que o total da conta. |
 | `PAYMENTS_MISMATCH` | painel | A soma das formas de pagamento precisa dar o total da conta. |
@@ -187,6 +198,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `PASSWORD_INVALID` | painel | Senha incorreta. |
 | `PHONE_REQUIRED` | loja | Informe seu telefone com DDD. |
 | `PICKUP_DISABLED` | loja | Esta loja não está aceitando retirada agora. Escolha entrega. |
+| `PIX_CONFIRM_INVALID` | painel | Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado). |
 | `PIX_UNAVAILABLE` | loja | O Pix está indisponível agora. Escolha outra forma de pagamento. |
 | `PLATFORM_ROLE_REQUIRED` | painel | Só a equipe da plataforma pode fazer isso. |
 | `PRODUCT_NOT_FOUND` | loja, painel | Este produto não existe mais. Atualize a página. |
@@ -311,7 +323,9 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `SKU_TAKEN` | painel | Este código de produto já está em uso. |
 | `STORE_BUSY` | loja | A loja está cheia de pedidos agora. Tente de novo daqui a pouco. |
 | `STORE_NOT_FOUND` | painel | Não encontramos esta loja. |
+| `TABLE_ALREADY_JOINED` | painel | Uma das mesas já está junta com outra. Separe antes de juntar de novo. |
 | `TABLE_HAS_ORDERS` | painel | Esta mesa tem pedidos. Desative a mesa em vez de apagar. |
+| `TABLE_JOIN_INVALID` | painel | Escolha outras mesas ativas para juntar com esta. |
 | `TABLE_LABEL_TAKEN` | painel | Já existe uma mesa com esse nome. |
 | `TARGET_REQUIRED` | painel | Informe o telefone ou o código do pedido. |
 | `TEXT_TOO_LONG` | loja, painel | O texto passou do limite de caracteres. Encurte um pouco. |

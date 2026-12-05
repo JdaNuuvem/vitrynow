@@ -238,6 +238,12 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `DELETE /api/store/domains/:id` → `{ deleted: true }` (o host pode ser cadastrado de novo depois, com token novo)
 - O campo antigo `customDomain` ("Domínio personalizado" em Dados da loja) continua existindo como estava (transição); a tabela nova `StoreDomain` (migração `20261129080000_store_domains`, host único global — mesma convenção SEC-14) é a fonte dos domínios daqui em diante.
 
+
+## 3m. Modo rápido do ambiente local (03/12/2026, infra)
+- `Abrir-VitryNow-Rapido.cmd` / `Abrir-VitryNow.cmd rapido` sobe o painel com o build de PRODUÇÃO (estágio final do `apps/web/Dockerfile`, agora com o nome `production`; o build sem target continua igual). O modo comum (`next dev`) não mudou.
+- **Tocado no web (só config):** `next.config.mjs` + `lib/securityHeaders.mjs` ganharam `httpsOnly`. Com `VITRY_LOCAL_HTTP=1` (ARG de build, só no modo rápido), o build de produção não manda `upgrade-insecure-requests` nem HSTS, que quebrariam o `http://127.0.0.1`. Em produção nada muda (teste em `securityHeaders.test.ts`).
+- **Também:** as rotas `app/media/stores/...` (proxy do S3Mock, só local) passam a abrir com `lib/localMediaProxy.ts`: `next dev` OU `VITRY_LOCAL_MEDIA_PROXY=1` (variável de execução que só o modo rápido define). Sem ela, no build de produção, fotos e vídeos davam 404. Em produção continuam fechadas (teste em `localMediaProxy.test.ts`).
+
 ## 3o. Cadastro da primeira entrada ("Começar", 03/12/2026): tela NOVA, mais 2 toques no existente, a pedido do dono
 - **Por quê:** o dono pediu um cadastro guiado na primeira vez que entra, para coletar endereço, CPF ou CNPJ, o Pix que a loja vai usar e a personalização (logo, banner, cor).
 - **Tela nova `/dashboard/comecar`** (`features/onboarding/comecar/`):
@@ -315,11 +321,6 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
 - **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
 
-## 3m. Modo rápido do ambiente local (03/12/2026, infra)
-- `Abrir-VitryNow-Rapido.cmd` / `Abrir-VitryNow.cmd rapido` sobe o painel com o build de PRODUÇÃO (estágio final do `apps/web/Dockerfile`, agora com o nome `production`; o build sem target continua igual). O modo comum (`next dev`) não mudou.
-- **Tocado no web (só config):** `next.config.mjs` + `lib/securityHeaders.mjs` ganharam `httpsOnly`. Com `VITRY_LOCAL_HTTP=1` (ARG de build, só no modo rápido), o build de produção não manda `upgrade-insecure-requests` nem HSTS, que quebrariam o `http://127.0.0.1`. Em produção nada muda (teste em `securityHeaders.test.ts`).
-- **Também:** as rotas `app/media/stores/...` (proxy do S3Mock, só local) passam a abrir com `lib/localMediaProxy.ts`: `next dev` OU `VITRY_LOCAL_MEDIA_PROXY=1` (variável de execução que só o modo rápido define). Sem ela, no build de produção, fotos e vídeos davam 404. Em produção continuam fechadas (teste em `localMediaProxy.test.ts`).
-
 ## 3q. Junção com `feat/vitry-painel-orbita` do sócio (04/12/2026, no teste local `teste/tudo-local`)
 - **Regra seguida:** nos conflitos ficou o visual do sócio, e as nossas funções foram encaixadas nele sem mudar o layout.
 - **Mesas (`features/operacao/MesasPage.tsx`):**
@@ -344,6 +345,48 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `shared/design/layers.test.ts` reprova 12 larguras de tela novas da branch dele (shell 1024/1199/1200, vitrine, purchase-flow, relatórios, Início).
   - `MesaCardapioPage.test.tsx` falha neste Node pelo mesmo motivo de localStorage dos testes antigos.
 
+## 3s. Verificação em duas etapas na entrada + e-mails pelo Resend (04/12/2026): telas NOVAS, mais 3 toques no existente, a pedido do dono
+- **Por quê:** segurança das contas dos lojistas. Opcional: cada pessoa (dono ou equipe) liga a sua em Minha loja. O dono sem a verificação vê um convite no Início (`TWO_FACTOR_OFF`, aviso INFO).
+- **Jeitos:** app autenticador (Google Authenticator, Authy...; QR + chave para digitar) ou código no e-mail. Quem usa o app pode pedir o código por e-mail na hora de entrar. Sempre há 10 códigos de recuperação, que aparecem uma vez só.
+- **Telas novas:**
+  - `features/conta/seguranca/TwoFactorCard.tsx` (+ `twoFactorApi.ts`, `two-factor.css`): ligar, trocar de jeito, gerar códigos novos e desligar. Tudo pede a senha de novo;
+  - `features/auth/components/TwoFactorLoginStep.tsx`: a segunda etapa da entrada (código de 6 números, código de recuperação, "receber por e-mail");
+  - `shared/ui/QrSvg.tsx`: o QR em SVG, mesmo desenho do `PixKeyPayBox` e do `TableQr`, que não foram mexidos.
+- **Toques no existente:**
+  - `LoginPage` + `useLogin`: com `twoFactorRequired` na resposta, mostra a segunda etapa em vez de ir ao painel. O formulário de senha não mudou;
+  - `AuthGateway`/`HttpAuthGateway`: `login` passa a tipar a resposta (`LoginResult`) e ganha `loginSecondStep` e `loginEmailCode`;
+  - `ContaPage`: 1 linha, o `<TwoFactorCard />` depois da troca de senha. `auditLabels.ts`: 4 ações novas.
+- **API:**
+  - `POST /auth/login` devolve `{ twoFactorRequired, ticket, method, maskedEmail, emailSent }` sem cookie quando a verificação está ligada;
+  - `POST /auth/login/2fa` `{ kind: "code" | "recovery", ticket, code }` abre a sessão. Ticket de 10 min e 5 erros; 10 erros na conta em 15 min trancam;
+  - `POST /auth/login/2fa/email`: manda o código, com 1 minuto entre pedidos;
+  - `GET /api/account/2fa` e `POST /api/account/2fa/{app/start, app/confirm, email/start, email/confirm, disable, recovery-codes}`;
+  - ligar derruba as sessões dos outros aparelhos; toda mudança avisa por e-mail.
+- **E-mails (Resend):**
+  - todos com a moldura e o nome Vitry (antes "MeuCardapio");
+  - a confirmação do e-mail agora SAI pelo Resend (antes só existia o envio falso);
+  - novos: boas-vindas ao criar a loja, código de entrada e avisos da verificação;
+  - configuração em `docs/RUNBOOK-infra.md` §6b.
+
+## 3r. Bairros ao redor por km (04/12/2026): telas NOVAS, mais 3 toques no existente, a pedido do dono
+- **Por quê:** cadastrar os bairros em volta da loja era uma das maiores dificuldades dos clientes. Agora o dono diz quanto cobra por distância ("até 2 km R$ 5, até 4 km R$ 8") e o sistema lista os bairros em volta do endereço da loja, já com a taxa. Ele confere, desmarca o que não atende e adiciona de uma vez.
+- **Mapa:** OpenStreetMap, gratuito e sem chave (Nominatim acha a loja; Overpass lista os bairros). A localização da loja fica guardada e é apagada quando o endereço muda.
+- **Componente novo `NearbyZones`** (`features/conta/entrega/NearbyZones.tsx`, CSS `nearby.css`, cliente `nearbyApi.ts`):
+  - editor de faixas (até 6, até 15 km), que já vem com uma sugestão;
+  - lista com distância e taxa de cada bairro; "Já cadastrado" e "Fora das faixas" ficam desmarcados e travados;
+  - mexer nas faixas depois da busca recalcula as taxas na hora (`feeForDistance`, em shared-types), sem buscar de novo;
+  - aviso quando o mapa achou só a rua ou o bairro (distâncias aproximadas).
+- **Toques no existente:**
+  - `DeliveryZonesPage`: 1 linha, o painel recolhível `NearbyZonesPanel` acima da lista (aberto quando a loja não tem bairro);
+  - assistente "Começar": passo novo **Bairros de entrega** depois do endereço (`STEP_TITLE`, `STEP_HELP` e o passo em `SetupWizardPage`). Sem endereço, o passo manda de volta para ele;
+  - boas-vindas do assistente: "São N passos" agora sai da lista de passos (eram 5 fixos, agora são 6).
+- **API:**
+  - `POST /api/delivery-zones/nearby` `{ bands }`: só busca, não grava bairro. Erros: `GEO_ADDRESS_MISSING` (409), `GEO_NOT_FOUND` (404), `GEO_UNAVAILABLE` (503);
+  - `POST /api/delivery-zones/bulk` `{ zones: [{ name, feeCents }] }`: grava os marcados, pula repetidos, respeita o limite;
+  - `wizard.steps.AREA`: feito quando há bairro cadastrado ou a loja não entrega.
+- **Produção:** coloque em `GEO_USER_AGENT` um contato da empresa (regra de uso do OpenStreetMap). `GEOCODE_URL` e `OVERPASS_URL` permitem usar um servidor próprio; `OVERPASS_URL` aceita uma lista separada por vírgula, e se um servidor estiver lotado a busca passa para o próximo.
+
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
@@ -353,6 +396,18 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 ## Como conferir
 - `cd apps/web && pnpm exec tsc --noEmit -p tsconfig.json && NODE_OPTIONS=--no-experimental-webstorage pnpm exec vitest run`
 - Conhecido: `ResetPasswordPage › aceita a query legada` falha na máquina do backend (Node 26 vs. 24 do projeto); causa não confirmada.
+
+
+## Atalhos do menu de cima (TOPO-ATALHOS, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **O quê:** botão "+" depois das seções fixas do `Topbar`. Abre a lista das páginas que o usuário pode abrir (agrupadas como no menu) para virarem atalho na barra, por exemplo Estoque. Até 4 extras, cada um com "Tirar". As 6 seções fixas não mudaram.
+- **Onde:**
+  - `features/shell/components/TopbarShortcuts.tsx` (hook + painel) e `topbar-shortcuts.css` (só tokens, camada `--z-nav`);
+  - `features/shell/topbarShortcuts.ts` (guarda a escolha).
+  - No `Topbar.tsx`: 1 import e o `<ShortcutPicker />` depois do `<nav>`; a lista virou `[...PRIMARY_ROUTES, ...shortcuts.extras]`.
+- **Lista por papel:** o `useSearch()` passou a expor `routes` (as páginas já filtradas pelo papel). O funcionário não vê páginas que são só do dono.
+- **Guardado no navegador** (`localStorage vitry.topbar.atalhos`): cada computador da loja tem os seus atalhos e não há rota nova na API.
+- A `.shell-tabs` ganhou rolagem horizontal escondida, para não quebrar a barra entre 801 e 1099 px. Abaixo de 800 px o "+" some, como as abas.
+- Ícone novo `plus` em `shared/icons/Icon.tsx`.
 
 ## Guia de uso em trilhas (ONB-GUIA, 03/12/2026) — mudança JÁ APLICADA no web, com aval do dono
 - **Por quê:** o cliente se perdia com tantas funções (ex.: criava produto antes dos insumos e o estoque não baixava).
@@ -444,14 +499,35 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - troco e gorjeta usam o `MoneyInput` (R$); o `decimalCents` saiu, entrou `digitsToCents`;
   - sem produtos, a tela mostra o link para cadastrar.
 
-## Atalhos do menu de cima (TOPO-ATALHOS, 03/12/2026) — JÁ APLICADO no web, a pedido do dono
-- **O quê:** botão "+" depois das seções fixas do `Topbar`. Abre a lista das páginas que o usuário pode abrir (agrupadas como no menu) para virarem atalho na barra, por exemplo Estoque. Até 4 extras, cada um com "Tirar". As 6 seções fixas não mudaram.
-- **Onde:**
-  - `features/shell/components/TopbarShortcuts.tsx` (hook + painel) e `topbar-shortcuts.css` (só tokens, camada `--z-nav`);
-  - `features/shell/topbarShortcuts.ts` (guarda a escolha).
-  - No `Topbar.tsx`: 1 import e o `<ShortcutPicker />` depois do `<nav>`; a lista virou `[...PRIMARY_ROUTES, ...shortcuts.extras]`.
-- **Lista por papel:** o `useSearch()` passou a expor `routes` (as páginas já filtradas pelo papel). O funcionário não vê páginas que são só do dono.
-- **Guardado no navegador** (`localStorage vitry.topbar.atalhos`): cada computador da loja tem os seus atalhos e não há rota nova na API.
-- A `.shell-tabs` ganhou rolagem horizontal escondida, para não quebrar a barra entre 801 e 1099 px. Abaixo de 800 px o "+" some, como as abas.
-- Ícone novo `plus` em `shared/icons/Icon.tsx`.
+## Mesas reorganizada + divisão da conta calculada (03/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Por quê:** o dono achou a tela de Mesas "crua" e pediu algo mais organizado, com a divisão da conta calculada sozinha.
+- **O que mudou na tela (`features/operacao/MesasPage.tsx`):**
+  - **Resumo no topo:** mesas ocupadas, livres, total em aberto e pedidos para aceitar (com o link "Aceitar").
+  - **Mesas em blocos:** cada mesa é um bloco com a cor do status (vem de `status` em `GET /api/tables`): Livre, Ocupada, Pediu a conta, Chamou o garçom etc. O bloco mostra o valor em aberto, "aberta há…" e os pedidos para aceitar. Há filtro Todas / Ocupadas / Livres. Mesa juntada no salão (PR "juntar mesas", campo `joinedToId`) aparece como "Junta com 02". Sem esse campo, a tela funciona igual.
+  - **Conta da mesa:** os pedidos aparecem com os itens. O fechamento fica logo abaixo. "QR e ajustes da mesa" (QR, link, nome, desativar, trocar QR) foi para uma parte que abre e fecha.
+  - **Ordem:** no computador, lista e ajustes ficam à esquerda e a conta à direita. No celular a ordem é lista, conta e ajustes, e tocar na mesa rola até a conta.
+  - O aviso "Mesa X pediu a conta" ganhou o botão "Ver mesa". O resultado do recebimento ("Pagamento registrado… Troco de…") aparece junto da conta.
+- **Fechar a conta (`features/operacao/TableCloseForm.tsx`, novo):** a pergunta é "Como vão pagar?", com 4 opções.
+  - **Uma pessoa paga tudo:** igual ao de antes.
+  - **Dividir igual:** escolhe quantas pessoas (2 a 10) e a tela mostra o valor de cada uma. Por exemplo, R$ 141,57 dividido por 3 dá R$ 47,19 para cada.
+  - **Cada um paga um valor:** digita o valor de cada pessoa e a última paga "o resto". Valor demais trava o botão.
+  - **Pelo que cada um comeu:** toca no número da pessoa ao lado de cada item, ou em "Todos" para dividir o item. A taxa de serviço e o desconto entram na proporção do que cada um consumiu. Item sem dono trava o botão ("Falta marcar…").
+  - **Por pessoa:** cada pessoa escolhe a forma de pagamento e, se for dinheiro, o troco.
+- **Cálculo (`features/operacao/splitBill.ts`, novo, com teste):**
+  - `apportion` divide pelo método dos maiores restos e a soma fecha o total no centavo;
+  - também exporta `splitEqual`, `lastPaysRest` e `splitByItems`.
+  - O envio continua pelo `buildReceiveBody` de `tableClose.ts` (sem mudança). O servidor confere tudo como antes.
+  - Se só uma pessoa tiver valor, vai como pagamento único, sem precisar do plano PRO.
+- **Nada mudou na API.**
+- **CSS (`operacao.css`):** só blocos novos (`.mesas-*`, `.conta-fechar*`), só tokens. As classes antigas ficaram.
+- **Testes:** `splitBill.test.ts` e `TableCloseForm.test.tsx` (os 4 jeitos de pagar). O `tableClose.test.ts` continua passando.
+
+
+
+## Salão 3D: mesa solta perto de outra junta sozinha (alteração no existente)
+- **Problema:** no "Organizar salão" dava para soltar uma mesa em cima da outra (ficavam sobrepostas).
+- **Agora:** ao soltar, `features/salao/dropTable.ts` (`resolveDrop`) olha se a mesa encostou (bordas a ≤ 30 cm) ou caiu por cima de outra:
+  - pode juntar → gruda do lado e chama `POST /api/tables/:id/join` na hora (marca `joinedToId` localmente, sem recarregar, para não perder posições ainda não salvas);
+  - não pode (inativa, já junta com outra, grupo com 8) → é afastada 60 cm e aparece o motivo.
+- **Arquivos mexidos:** `SalaoCanvas.tsx` (nova prop opcional `onDropTable`, chamada ao soltar) e `SalaoPage.tsx` (`dropTable`). Testes em `dropTable.test.ts`.
 

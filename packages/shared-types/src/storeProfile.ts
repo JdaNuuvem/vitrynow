@@ -186,7 +186,8 @@ export function pixBrCode(input: { key: string; receiverName: string; city: stri
 
 // ---------- Assistente da primeira entrada ----------
 /** Passos do assistente, na ordem da tela. Os ESSENCIAIS deixam o lembrete aceso até serem feitos. */
-export const STORE_SETUP_STEPS = ["STORE", "ADDRESS", "PAYMENT", "APPEARANCE", "HOURS"] as const;
+/** AREA = bairros de entrega (logo depois do endereço: a busca de bairros ao redor parte dele). */
+export const STORE_SETUP_STEPS = ["STORE", "ADDRESS", "AREA", "PAYMENT", "APPEARANCE", "HOURS"] as const;
 export type StoreSetupStep = (typeof STORE_SETUP_STEPS)[number];
 export const STORE_SETUP_ESSENTIAL: readonly StoreSetupStep[] = ["STORE", "ADDRESS", "PAYMENT"];
 

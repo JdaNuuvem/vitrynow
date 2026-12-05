@@ -163,6 +163,12 @@ model Store {
   pixReceiverName   String? // nome de quem recebe, como o PIX exige (sem acento, até 25)
   pixCity           String? // cidade de quem recebe (até 15)
   setupWizardSeenAt DateTime? // o dono já passou pelo assistente (terminou ou deixou para depois); null = abre sozinho
+  // BAIRROS AO REDOR: onde o mapa (OpenStreetMap) achou a loja. Guardado para não consultar o mapa a cada busca;
+  // volta a null quando o endereço muda (POST /api/store/profile).
+  latitude          Float?
+  longitude         Float?
+  geoLabel          String? // o endereço que o mapa achou, em palavras (o dono confere se é a loja)
+  geoApproximate    Boolean @default(false) // achou só a rua/bairro, não o número
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -339,8 +345,50 @@ model User {
   emailVerifiedAt DateTime? // API-26: e-mail confirmado (RN-ONB-03); nulo = ainda não verificado
   emailVerificationTokens EmailVerificationToken[]
   waiterTables Table[] @relation("TableWaiter")
+  // VERIFICAÇÃO EM DUAS ETAPAS (shared-types/twoFactor): nulo = desligada. O segredo do app fica cifrado (lib/paymentCrypto, AAD própria).
+  twoFactorMethod      TwoFactorMethod?
+  twoFactorEnabledAt   DateTime?
+  totpSecret           String? // cifrado; só com twoFactorMethod = APP
+  totpPendingSecret    String? // cifrado; QR mostrado e ainda não confirmado com um código
+  totpLastStep         Int? // último intervalo de 30 s aceito: o mesmo código não entra duas vezes
+  recoveryCodes        TwoFactorRecoveryCode[]
+  loginTickets         LoginTicket[]
 
   @@index([storeId])
+}
+
+enum TwoFactorMethod {
+  APP
+  EMAIL
+}
+
+// Códigos de recuperação (10 por vez, uso único). Só o resumo (HMAC) fica no banco; o código aparece uma vez para a pessoa.
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Entrada pela metade: a senha conferiu e falta o código. Vale 10 min, 5 tentativas; o ticket só existe na resposta do login.
+model LoginTicket {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash        String    @unique
+  expiresAt        DateTime
+  attempts         Int       @default(0)
+  emailChallengeId String? // código mandado por e-mail para esta entrada (MfaChallenge, purpose "login")
+  emailSentAt      DateTime?
+  usedAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
 }
 
 // Avisos de mudança de regra que o usuário já dispensou (RN-MIG-04b): uma linha por (usuário, aviso); dispensar de novo não muda nada.

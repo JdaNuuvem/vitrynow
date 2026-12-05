@@ -1,0 +1,42 @@
+/* Bairros ao redor (faixas de km + mapa). Só tokens (no-loose-colors). */
+.nearby { display: grid; gap: 14px; min-width: 0; }
+.nearby__intro, .nearby__dica, .nearby__origem { margin: 0; color: var(--ink-soft); font-size: 14px; line-height: 1.45; }
+.nearby__origem strong { color: var(--ink); font-weight: 600; }
+.nearby__aviso { margin: 0; color: var(--danger); font-size: 13px; }
+.nearby__faixas { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.nearby__faixas legend { margin-bottom: 8px; font-size: 14px; font-weight: 650; }
+.nearby__faixa { display: grid; grid-template-columns: minmax(96px, 130px) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.nearby__faixa label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
+.nearby__km { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-weight: 400; }
+.nearby__km input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.nearby .money-input { display: flex; gap: 8px; align-items: center; width: 100%; }
+.nearby .money-input span { flex: none; color: var(--ink-soft); }
+.nearby .money-input input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.nearby button:not(.ds-button) { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.nearby button.nearby__mais { justify-self: start; border-style: dashed; }
+.nearby button:disabled { opacity: .55; cursor: default; }
+.nearby > .ds-button { justify-self: start; }
+.nearby__resultado { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nearby__resultado > .ds-button { justify-self: start; }
+.nearby__topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.nearby__lista { display: grid; max-height: 420px; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; }
+.nearby__lista li + li { border-top: 1px solid var(--line); }
+.nearby__lista label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.nearby__lista input { width: 20px; height: 20px; accent-color: var(--color-primary); }
+.nearby__nome { overflow-wrap: anywhere; }
+.nearby__lista small { color: var(--ink-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.nearby__lista b { font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.nearby__lista li[data-off] label { color: var(--ink-soft); cursor: default; }
+.nearby__lista li[data-off] b { font-weight: 500; }
+.nearby :is(button, input):focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .nearby__faixa { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .nearby__faixa .nearby__tirar { grid-column: 1 / -1; justify-self: start; }
+  .nearby__lista label { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .nearby__lista small { grid-column: 2; grid-row: 2; }
+  .nearby__lista b { grid-row: 1 / span 2; grid-column: 3; }
+}
+.nearby-panel { margin-bottom: 16px; }
+.nearby-panel summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 16px; font-weight: 650; }
+.nearby-panel summary span { padding: 2px 8px; border-radius: 8px; background: var(--surface-soft); color: var(--ink-soft); font-size: 12px; font-weight: 600; }
+.nearby-panel[open] summary { margin-bottom: 12px; }

@@ -5,8 +5,9 @@ const ALL = [true, true, true, true, true, true, true];
 
 describe("assistente da primeira entrada", () => {
   it("continua do primeiro passo que falta", () => {
-    expect(firstPendingStep({ STORE: true, ADDRESS: false, PAYMENT: false, APPEARANCE: true, HOURS: false })).toBe("ADDRESS");
-    expect(firstPendingStep({ STORE: true, ADDRESS: true, PAYMENT: true, APPEARANCE: true, HOURS: true })).toBe("DONE");
+    expect(firstPendingStep({ STORE: true, ADDRESS: false, AREA: false, PAYMENT: false, APPEARANCE: true, HOURS: false })).toBe("ADDRESS");
+    expect(firstPendingStep({ STORE: true, ADDRESS: true, AREA: false, PAYMENT: true, APPEARANCE: true, HOURS: true })).toBe("AREA");
+    expect(firstPendingStep({ STORE: true, ADDRESS: true, AREA: true, PAYMENT: true, APPEARANCE: true, HOURS: true })).toBe("DONE");
   });
 
   it("entende a hora do jeito que o dono escreve", () => {

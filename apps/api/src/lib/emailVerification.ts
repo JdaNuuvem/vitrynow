@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "@meucardapio/db";
 import { getEmailSender } from "./emailSender";
+import { brandSubject } from "./emailLayout";
 import { hashToken, newSecretToken } from "./tokenHash";
 
 // API-26 (RN-ONB-03): verificação de e-mail do usuário. Token de uso único, só o hash no banco, um ativo por usuário.
@@ -45,7 +46,7 @@ export async function sendVerificationEmail(user: { id: string; email: string },
   if ("limited" in issued) return issued;
   const url = verificationUrl(issued.token);
   const sent = await getEmailSender()
-    .send({ to: user.email, subject: "Confirme o seu e-mail — MeuCardapio", html: verificationEmailHtml(url), link: url })
+    .send({ to: user.email, subject: brandSubject("Confirme o seu e-mail"), html: verificationEmailHtml(url), link: url })
     .catch(() => false);
   if (!sent) await prisma.emailVerificationToken.deleteMany({ where: { tokenHash: hashToken(issued.token) } });
   return { sent };
