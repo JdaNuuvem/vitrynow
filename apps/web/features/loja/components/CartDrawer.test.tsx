@@ -42,6 +42,16 @@ describe("CartDrawer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remover Item removido do cardápio" }));
     expect(onChangeQuantity).toHaveBeenCalledWith(1, -2);
   });
+  it("item que saiu do cardápio: avisa que o pedido não foi enviado e remove todos os indisponíveis de uma vez", async () => {
+    const { onChangeQuantity } = setup({
+      productsById: new Map([["p1", { ...burger, soldOut: true }]]),
+      cart: [{ ...line, productId: "ausente" }, { ...line, quantity: 3 }],
+    });
+    expect(screen.getByText("Não está mais disponível")).toBeInTheDocument();
+    expect(screen.getByText(/o pedido ainda não foi enviado/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Remover indisponíveis" }));
+    expect(onChangeQuantity.mock.calls).toEqual([[1, -3], [0, -2]]);
+  });
   it("é um diálogo 'Seu carrinho' com a lista de itens", () => {
     setup();
     expect(screen.getByRole("dialog", { name: "Seu carrinho" })).toBeInTheDocument();

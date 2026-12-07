@@ -44,7 +44,8 @@ describe("NG-08: pedido público — teto por telefone e por loja", () => {
     for (let i = 0; i < MAX_PENDING_PER_PHONE; i += 1) expect((await pedir(l, "11987654321")).statusCode, `pedido ${i + 1}`).toBe(201);
     const blocked = await pedir(l, "11987654321");
     expect(blocked.statusCode).toBe(429);
-    expect(json(blocked).code).toBe("RATE_LIMITED"); // o MESMO 429 do sistema: não diz qual teto
+    expect(json(blocked).code).toBe("PENDING_ORDERS_LIMIT"); // mensagem própria: "aguarde um minuto" não resolveria
+    expect(json(blocked).error).not.toMatch(/minuto/);
     expect(await prisma.order.count({ where: { storeId: l.store.id } })).toBe(MAX_PENDING_PER_PHONE); // a recusa não gravou nada
 
     expect((await pedir(l, "11911112222")).statusCode, "outro telefone").toBe(201);

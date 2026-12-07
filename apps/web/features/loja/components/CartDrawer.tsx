@@ -48,6 +48,14 @@ export function CartDrawer({
 }) {
   const belowMinOrder = isBelowMinOrder(totalCents, minOrderCents, cart.length > 0);
   const unavailable = cart.some((line) => cartLineMustBeReviewed(line, productsById.get(line.productId)));
+  // Itens que não dá para editar (saíram do cardápio, esgotaram ou ficaram sem opções): só resta remover.
+  const removable = cart.flatMap((line, index) => {
+    const item = productsById.get(line.productId);
+    return !item || item.soldOut || item.unavailableByOptions ? [index] : [];
+  });
+  function removeUnavailable() {
+    for (const index of [...removable].reverse()) onChangeQuantity(index, -cart[index].quantity);
+  }
   const itemCount = cart.reduce((count, line) => count + line.quantity, 0);
 
   return (
@@ -73,7 +81,7 @@ export function CartDrawer({
                     <CartThumbnail product={product} />
                     <div className="loja__cart-info">
                       <h3 className="loja__cart-name">{name}</h3>
-                      {product?.unavailableByOptions ? <p className="loja__cart-unavailable">Opções indisponíveis</p> : product?.soldOut && <p className="loja__cart-unavailable">Esgotado</p>}
+                      {!product ? <p className="loja__cart-unavailable">Não está mais disponível</p> : product.unavailableByOptions ? <p className="loja__cart-unavailable">Opções indisponíveis</p> : product.soldOut && <p className="loja__cart-unavailable">Esgotado</p>}
                       {choices.length > 0 && <ul aria-label={`Opções de ${name}`} className="menu-cart__choices">{choices.map((choice, index) => <li key={index}>{choice}</li>)}</ul>}
                       {line.notes && <div className="loja__cart-sub loja__cart-sub--notes">&quot;{line.notes}&quot;</div>}
                       {needsEdit && <p className="loja__cart-unavailable">As opções mudaram. Edite este item para continuar.</p>}
@@ -122,7 +130,8 @@ export function CartDrawer({
           {unavailable && <p className="loja__warning" role="status">
             {cart.some(line => { const item = productsById.get(line.productId); return item && !item.soldOut && !item.unavailableByOptions && !lineChoicesValid(item, line); })
               ? "Revise as opções ou remova os itens indisponíveis para continuar."
-              : "Remova os itens indisponíveis para continuar."}
+              : "Alguns itens deixaram de estar disponíveis e o pedido ainda não foi enviado. Remova-os para continuar."}
+            {removable.length > 0 && <> <button type="button" className="loja__empty-menu-link" onClick={removeUnavailable}>Remover indisponíveis</button></>}
           </p>}
 
         </div>
