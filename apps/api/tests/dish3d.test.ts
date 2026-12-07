@@ -12,7 +12,8 @@ import { resetLimits } from "../src/lib/slidingLimit";
 import { login, makeApp, registerStore, resetDb } from "./helpers";
 
 const BOUNDARY = "----vitry3d";
-function multipart(files: Buffer[]) {
+function multipart(files: Buffer[], fields: Record<string, string> = {}) {
+  const fieldParts = Object.entries(fields).map(([name, value]) => Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`));
   const parts = files.map((f, i) =>
     Buffer.concat([
       Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="photos"; filename="p${i}.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
@@ -20,7 +21,7 @@ function multipart(files: Buffer[]) {
       Buffer.from("\r\n"),
     ]),
   );
-  return { payload: Buffer.concat([...parts, Buffer.from(`--${BOUNDARY}--\r\n`)]), headers: { "content-type": `multipart/form-data; boundary=${BOUNDARY}` } };
+  return { payload: Buffer.concat([...fieldParts, ...parts, Buffer.from(`--${BOUNDARY}--\r\n`)]), headers: { "content-type": `multipart/form-data; boundary=${BOUNDARY}` } };
 }
 
 const photo = () => sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 200, g: 80, b: 40 } } }).jpeg().toBuffer();
@@ -41,23 +42,29 @@ describe("prato 3D — regras puras", () => {
     await expect(new FalRodinProvider("k", locked).submit([photo])).rejects.toMatchObject({ code: "PROVIDER_NO_BALANCE" });
     await expect(new FalRodinProvider("k", denied).submit([photo])).rejects.toMatchObject({ code: "PROVIDER_AUTH" });
   });
-  it("Rodin: qualidade alta por padrão; HighPack só quando ligado; fotos vão como data URI em modo concat", async () => {
-    expect(rodinOptions({})).toEqual({ quality: "high", highPack: false });
-    expect(rodinOptions({ DISH3D_QUALITY: "medium", DISH3D_HIGHPACK: "true" })).toEqual({ quality: "medium", highPack: true });
-    expect(rodinOptions({ DISH3D_QUALITY: "ultra" }).quality).toBe("high"); // valor inválido não passa
+  it("Rodin: Gen-2 por padrão (malha 150K), Gen-1 por configuração; valor inválido não passa", () => {
+    expect(rodinOptions({})).toEqual({ model: "gen2", quality: "high", mesh: "150K Triangle", highPack: false });
+    expect(rodinOptions({ DISH3D_MODEL: "gen1", DISH3D_QUALITY: "medium", DISH3D_MESH: "50K Quad", DISH3D_HIGHPACK: "true" }))
+      .toEqual({ model: "gen1", quality: "medium", mesh: "50K Quad", highPack: true });
+    expect(rodinOptions({ DISH3D_MODEL: "gen9", DISH3D_QUALITY: "ultra", DISH3D_MESH: "1M" })).toEqual({ model: "gen2", quality: "high", mesh: "150K Triangle", highPack: false });
+  });
+  it("Rodin: cada geração vai para o endpoint certo com os parâmetros dela; fotos como data URI", async () => {
     const sent: { url: string; body: Record<string, unknown> }[] = [];
     const fakeFetch = (async (url: string, init?: RequestInit) => {
       sent.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       return new Response(JSON.stringify({ request_id: "req-123" }), { status: 200 });
     }) as unknown as typeof fetch;
     const photo = { bytes: Buffer.from([1, 2, 3]), mime: "image/jpeg" as const };
-    await new FalRodinProvider("k", fakeFetch, { quality: "high", highPack: false }).submit([photo, photo]);
-    expect(sent[0].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin");
-    expect(sent[0].body).toMatchObject({ quality: "high", condition_mode: "concat", geometry_file_format: "glb", material: "PBR" });
+    await new FalRodinProvider("k", fakeFetch, rodinOptions({})).submit([photo, photo]);
+    expect(sent[0].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin/v2");
+    expect(sent[0].body).toMatchObject({ quality_mesh_option: "150K Triangle", geometry_file_format: "glb", material: "PBR", prompt: expect.stringContaining("food") });
     expect(sent[0].body).not.toHaveProperty("addons");
+    expect(sent[0].body).not.toHaveProperty("quality"); // parâmetro só do Gen-1
     expect((sent[0].body.input_image_urls as string[])[0]).toMatch(/^data:image\/jpeg;base64,/);
-    await new FalRodinProvider("k", fakeFetch, { quality: "medium", highPack: true }).submit([photo]);
-    expect(sent[1].body).toMatchObject({ quality: "medium", addons: "HighPack" });
+    await new FalRodinProvider("k", fakeFetch, rodinOptions({ DISH3D_MODEL: "gen1", DISH3D_QUALITY: "medium", DISH3D_HIGHPACK: "true" })).submit([photo]);
+    expect(sent[1].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin");
+    expect(sent[1].body).toMatchObject({ quality: "medium", condition_mode: "concat", tier: "Regular", addons: "HighPack" });
+    expect(sent[1].body).not.toHaveProperty("quality_mesh_option");
   });
   it("TAMANHO REAL: o modelo vira a largura informada em metros, mantém a proporção, apoia na mesa e não empilha escala", () => {
     const box = fakeBoxGlb(); // escala arbitrária: 2 x 0,8 x 1,6 unidades
@@ -117,8 +124,8 @@ describe("prato 3D — integração", () => {
     return { cookie: cookie!, storeId, slug, productId: product.id };
   }
 
-  const start = async (cookie: string, productId: string, files: Buffer[]) => {
-    const body = multipart(files);
+  const start = async (cookie: string, productId: string, files: Buffer[], fields: Record<string, string> = {}) => {
+    const body = multipart(files, fields);
     return app.inject({ method: "POST", url: `/api/products/${productId}/3d`, headers: { cookie, ...body.headers }, payload: body.payload });
   };
   const balance = async (storeId: string) => (await prisma.aiCreditLedger.aggregate({ where: { storeId }, _sum: { delta: true } }))._sum.delta ?? 0;
@@ -128,6 +135,26 @@ describe("prato 3D — integração", () => {
     const menu = JSON.parse(res.body) as { categories: { products: { name: string; model3dUrl: string | null; model3dWidthMm: number | null }[] }[] };
     return menu.categories.flatMap((c) => c.products).find((p) => p.name === "Ramen")!;
   };
+
+  it("TAMANHO NO ENVIO: a largura vai junto das fotos e o modelo pronto já sai na medida real; medida inválida é recusada sem cobrar", async () => {
+    const { cookie, storeId, productId } = await setup();
+    for (const bad of ["2", "81", "18,3", "abc"]) {
+      const res = await start(cookie, productId, [await photo()], { widthCm: bad });
+      expect([bad, res.statusCode, JSON.parse(res.body).code]).toEqual([bad, 400, "VALIDATION_ERROR"]);
+    }
+    expect(await balance(storeId)).toBe(1000); // recusado antes de reservar créditos
+    const outro = await start(cookie, productId, [await photo()], { cor: "azul" });
+    expect(outro.statusCode).toBe(400); // só o campo widthCm é aceito
+
+    const res = await start(cookie, productId, [await photo()], { widthCm: "18,5" });
+    expect(res.statusCode).toBe(202);
+    expect((await prisma.dish3dJob.findFirstOrThrow({ where: { productId } })).widthMm).toBe(185);
+    expect(await pollDish3dJobs(later(), 10)).toBe(1);
+    const model = JSON.parse((await app.inject({ method: "GET", url: `/api/products/${productId}/3d`, headers: { cookie } })).body).model;
+    expect(model).toMatchObject({ widthMm: 185, heightMm: 74, published: false });
+    // já tem medida: publica direto, sem passar pelo "Informar tamanho"
+    expect((await app.inject({ method: "POST", url: `/api/products/${productId}/3d/publish`, headers: { cookie } })).statusCode).toBe(200);
+  });
 
   it("gera, guarda o GLB como rascunho e só vai ao cardápio depois de publicar", async () => {
     const { cookie, storeId, slug, productId } = await setup();

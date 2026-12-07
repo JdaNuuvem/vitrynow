@@ -7,8 +7,10 @@ const enc = encodeURIComponent;
 
 export const dish3dApi = {
   list: () => http.get<Dish3dList>("/api/dish3d"),
-  generate(productId: string, photos: File[]) {
+  /** Fotos do prato + TAMANHO REAL (largura em cm): o modelo pronto já sai nessa medida. */
+  generate(productId: string, photos: File[], widthCm: number) {
     const form = new FormData();
+    form.append("widthCm", String(widthCm)); // antes das fotos: o servidor lê o campo antes dos arquivos
     for (const photo of photos) form.append("photos", photo);
     return http.post<Dish3dDetail>(`/api/products/${enc(productId)}/3d`, form);
   },
