@@ -63,13 +63,16 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
 
     // NG-08 (B19): anti-abuso do pedido público. Cada pedido pode imprimir um tíquete (papel físico) assim que chega, então o limite por IP (acima) não basta:
     // quem troca de IP (rede móvel, VPN) inundaria a cozinha. Dois tetos a mais, ANTES de qualquer escrita: (1) por LOJA, somando todos os IPs; (2) por TELEFONE,
-    // pedidos ainda PENDENTES (não aceitos) na última meia hora. Cliente real raramente tem 3 pedidos não aceitos de uma vez. A recusa é o 429 padrão (sem dizer qual teto).
+    // pedidos ainda PENDENTES (não aceitos) na última meia hora. Cliente real raramente tem 3 pedidos não aceitos de uma vez. Por loja: 429 padrão; por telefone: 429 PENDING_ORDERS_LIMIT (o cliente precisa saber que esperar 1 min não resolve).
     if (limited(`public-order-store:${store.id}`, PUBLIC_ORDERS_PER_STORE_PER_MINUTE)) return tooMany(reply);
     if (input.customerPhone) {
       const pendingOfPhone = await prisma.order.count({
         where: { storeId: store.id, customerPhone: input.customerPhone, status: "PENDENTE", source: "CLIENTE", createdAt: { gte: new Date(Date.now() - PENDING_WINDOW_MS) } },
       });
-      if (pendingOfPhone >= MAX_PENDING_PER_PHONE) return tooMany(reply);
+      // Mensagem própria: "aguarde um minuto" enganava (esperar não libera; só a loja aceitar). Não diz quantos pedidos há nem o teto.
+      if (pendingOfPhone >= MAX_PENDING_PER_PHONE) {
+        return reply.code(429).send({ error: "Este telefone já tem pedidos aguardando a confirmação da loja. Aguarde a loja aceitar antes de fazer outro pedido.", code: "PENDING_ORDERS_LIMIT" });
+      }
       // Captcha SÓ com risco (NG-08): o 2º pedido pendente do mesmo telefone já pede a prova; cliente normal nunca vê. Provedor desligado (`off`) = nada muda.
       const captcha = captchaVerifier();
       if (captcha.mode !== "off" && pendingOfPhone >= CAPTCHA_AT_PENDING) {

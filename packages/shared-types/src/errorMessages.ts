@@ -154,6 +154,7 @@ export const errorMessages = {
   PAGAMENTO_NAO_APROVADO: ok("O pagamento não foi aprovado.", "loja", "painel", "whatsapp"),
   PASSWORD_INVALID: ok("Senha incorreta.", "painel"),
   PAYMENT_METHOD_REQUIRED: api("Escolha a forma de pagamento.", "loja"),
+  PENDING_ORDERS_LIMIT: ok("Este telefone já tem pedidos aguardando a confirmação da loja. Aguarde a loja aceitar antes de fazer outro pedido.", "loja"),
   PHONE_REQUIRED: ok("Informe seu telefone com DDD.", "loja"),
   PICKUP_DISABLED: ok("Esta loja não está aceitando retirada agora. Escolha entrega.", "loja"),
   PIX_CONFIRM_INVALID: ok("Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado).", "painel"),
