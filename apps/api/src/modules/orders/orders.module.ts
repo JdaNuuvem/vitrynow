@@ -88,6 +88,8 @@ const orderRoutes: FastifyPluginAsync = async (app) => {
     const body = (request.body ?? {}) as { reason?: CancelReason; acknowledgeClosedCash?: unknown; stockWasted?: unknown };
     if (!(await guardRefund(request, reply, id))) return reply; // SEC-40: o helper ja enviou o 403: devolver `reply` (nao `undefined`)
     const result = await orderService.cancelByPanel(actorOf(request), id, body.reason, body.acknowledgeClosedCash === true, body.stockWasted === true);
+    // iFood: o cancelamento foi PEDIDO lá (o pedido segue aberto até o iFood confirmar); o painel avisa em vez de mostrar "cancelado".
+    if ("ifoodCancelRequested" in result) return reply.code(202).send({ order: result.order, ifoodCancelRequested: true });
     return reply.code(result.refund === "PENDING" ? 202 : 200).send(result.refund === "NONE" ? { order: result.order } : result);
   });
 

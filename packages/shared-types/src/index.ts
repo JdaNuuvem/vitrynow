@@ -916,3 +916,7 @@ export const reelSchema = z
   .strict();
 export type ReelView = z.infer<typeof reelSchema>;
 export const reelUploadResultSchema = z.object({ reelId: z.string(), status: z.literal("PROCESSING") }).strict();
+
+// iFood (modules/ifood): ligar a loja (ID da loja no iFood) e pausar/retomar o recebimento de pedidos de lá.
+export const ifoodLinkSchema = z.object({ merchantId: z.string().trim().uuid("Informe o ID da loja no iFood (formato 00000000-0000-0000-0000-000000000000).") });
+export const ifoodActiveSchema = z.object({ active: z.boolean() });

@@ -32,7 +32,7 @@ type InputItem = {
 };
 
 export type OrderLine = {
-  productId: string;
+  productId: string | null; // null = item sem produto da loja (pedido do iFood sem código PDV que bata com um SKU)
   productName: string;
   quantity: number;
   unitPriceCents: number;

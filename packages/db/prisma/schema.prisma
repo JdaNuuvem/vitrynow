@@ -91,6 +91,7 @@ enum OrderSource {
   CLIENTE
   PAINEL
   QR_MESA // API-22: pedido feito pelo celular do cliente no QR da mesa
+  IFOOD // pedido recebido do iFood (modules/ifood); o status volta para lá pela fila IfoodOutbox
 }
 
 enum HistoryKind {
@@ -215,6 +216,7 @@ model Store {
   platformSuspendedReason String?
   aiCreditLedger AiCreditLedger[]
   dish3dJobs     Dish3dJob[]
+  ifoodMerchant  IfoodMerchant?
   floorElements  FloorElement[]
   reservations   Reservation[]
   domains        StoreDomain[] // vários domínios/subdomínios do cliente por loja (verificação TXT no DNS); o subdomínio padrão da plataforma é derivado do slug, não gravado
@@ -572,6 +574,10 @@ model Order {
   receiptId         String?
   receipt           Receipt?    @relation(fields: [receiptId, storeId], references: [id, storeId], onDelete: NoAction) // API-48
   deviceTokenHash   String?
+  // iFood: id do pedido lá (único), número que o cliente vê no app e a cópia do que o painel precisa mostrar (pagamento, cupons, código de coleta)
+  externalId        String?     @unique
+  externalDisplayId String?
+  externalData      Json?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
@@ -1647,4 +1653,58 @@ model StoreDomain {
   store      Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@index([storeId])
+}
+
+// ---- iFood (modules/ifood): app CENTRALIZADO da Vitry. A loja autoriza o app no Portal do Parceiro e informa o merchantId aqui. ----
+
+// Vínculo loja ↔ loja no iFood. O job ifood.poll consulta os eventos de todas as lojas ativas a cada 30 s (isso também as mantém online lá).
+model IfoodMerchant {
+  id          String    @id @default(cuid())
+  storeId     String    @unique
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  merchantId  String    @unique
+  name        String?
+  active      Boolean   @default(true)
+  lastPollAt  DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Evento recebido do iFood. Gravado ANTES do ACK (id do iFood = chave: duplicado é descartado); o job ifood.sync processa em ordem de createdAt.
+model IfoodEvent {
+  id           String    @id
+  merchantId   String
+  orderId      String
+  code         String
+  fullCode     String
+  createdAt    DateTime
+  receivedAt   DateTime  @default(now())
+  processedAt  DateTime?
+  attempts     Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  lastError    String?
+  payload      Json
+
+  @@index([processedAt, nextTryAt])
+  @@index([orderId])
+}
+
+// Ação a enviar ao iFood (confirmar, iniciar preparo, pronto, despachar, cancelar). Criada na MESMA transação da mudança de status.
+model IfoodOutbox {
+  id           String    @id @default(cuid())
+  storeId      String
+  orderId      String
+  externalId   String
+  action       String
+  body         Json?
+  status       String    @default("PENDING") // PENDING | DONE | FAILED
+  attempts     Int       @default(0)
+  nextTryAt    DateTime  @default(now())
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  doneAt       DateTime?
+
+  @@index([status, nextTryAt])
+  @@index([orderId])
 }
