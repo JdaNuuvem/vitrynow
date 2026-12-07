@@ -483,3 +483,9 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - pode juntar → gruda do lado e chama `POST /api/tables/:id/join` na hora (marca `joinedToId` localmente, sem recarregar, para não perder posições ainda não salvas);
   - não pode (inativa, já junta com outra, grupo com 8) → é afastada 60 cm e aparece o motivo.
 - **Arquivos mexidos:** `SalaoCanvas.tsx` (nova prop opcional `onDropTable`, chamada ao soltar) e `SalaoPage.tsx` (`dropTable`). Testes em `dropTable.test.ts`.
+
+## Prato 3D: tamanho real pedido junto das fotos (07/12/2026) — tela do backend, sem tocar no existente do sócio
+- **Por quê:** o tamanho real só era pedido depois que o 3D ficava pronto, escondido no "Ver 3D"/"Informar tamanho"; o lojista não achava.
+- **Agora:** o diálogo "Gerar 3D" (`features/pratos3d/Pratos3dPage.tsx`) tem o campo **Largura real do prato (cm)**, obrigatório (3 a 80, meio cm), já preenchido se o prato tinha medida. O 3D pronto já sai nessa medida e pode ser publicado direto.
+- **API:** `POST /api/products/:id/3d` aceita o campo `widthCm` no multipart (antes das fotos; opcional para quem não manda). Medida inválida = 400 `VALIDATION_ERROR`, sem cobrar créditos. A medida fica na geração (`Dish3dJob.widthMm`, migração `20261207120000_prato_3d_tamanho_no_envio`).
+- O "Informar tamanho" continua existindo para corrigir a medida depois.

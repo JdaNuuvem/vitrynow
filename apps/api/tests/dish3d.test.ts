@@ -12,7 +12,8 @@ import { resetLimits } from "../src/lib/slidingLimit";
 import { login, makeApp, registerStore, resetDb } from "./helpers";
 
 const BOUNDARY = "----vitry3d";
-function multipart(files: Buffer[]) {
+function multipart(files: Buffer[], fields: Record<string, string> = {}) {
+  const fieldParts = Object.entries(fields).map(([name, value]) => Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`));
   const parts = files.map((f, i) =>
     Buffer.concat([
       Buffer.from(`--${BOUNDARY}\r\nContent-Disposition: form-data; name="photos"; filename="p${i}.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`),
@@ -20,7 +21,7 @@ function multipart(files: Buffer[]) {
       Buffer.from("\r\n"),
     ]),
   );
-  return { payload: Buffer.concat([...parts, Buffer.from(`--${BOUNDARY}--\r\n`)]), headers: { "content-type": `multipart/form-data; boundary=${BOUNDARY}` } };
+  return { payload: Buffer.concat([...fieldParts, ...parts, Buffer.from(`--${BOUNDARY}--\r\n`)]), headers: { "content-type": `multipart/form-data; boundary=${BOUNDARY}` } };
 }
 
 const photo = () => sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 200, g: 80, b: 40 } } }).jpeg().toBuffer();
@@ -123,8 +124,8 @@ describe("prato 3D — integração", () => {
     return { cookie: cookie!, storeId, slug, productId: product.id };
   }
 
-  const start = async (cookie: string, productId: string, files: Buffer[]) => {
-    const body = multipart(files);
+  const start = async (cookie: string, productId: string, files: Buffer[], fields: Record<string, string> = {}) => {
+    const body = multipart(files, fields);
     return app.inject({ method: "POST", url: `/api/products/${productId}/3d`, headers: { cookie, ...body.headers }, payload: body.payload });
   };
   const balance = async (storeId: string) => (await prisma.aiCreditLedger.aggregate({ where: { storeId }, _sum: { delta: true } }))._sum.delta ?? 0;
@@ -134,6 +135,26 @@ describe("prato 3D — integração", () => {
     const menu = JSON.parse(res.body) as { categories: { products: { name: string; model3dUrl: string | null; model3dWidthMm: number | null }[] }[] };
     return menu.categories.flatMap((c) => c.products).find((p) => p.name === "Ramen")!;
   };
+
+  it("TAMANHO NO ENVIO: a largura vai junto das fotos e o modelo pronto já sai na medida real; medida inválida é recusada sem cobrar", async () => {
+    const { cookie, storeId, productId } = await setup();
+    for (const bad of ["2", "81", "18,3", "abc"]) {
+      const res = await start(cookie, productId, [await photo()], { widthCm: bad });
+      expect([bad, res.statusCode, JSON.parse(res.body).code]).toEqual([bad, 400, "VALIDATION_ERROR"]);
+    }
+    expect(await balance(storeId)).toBe(1000); // recusado antes de reservar créditos
+    const outro = await start(cookie, productId, [await photo()], { cor: "azul" });
+    expect(outro.statusCode).toBe(400); // só o campo widthCm é aceito
+
+    const res = await start(cookie, productId, [await photo()], { widthCm: "18,5" });
+    expect(res.statusCode).toBe(202);
+    expect((await prisma.dish3dJob.findFirstOrThrow({ where: { productId } })).widthMm).toBe(185);
+    expect(await pollDish3dJobs(later(), 10)).toBe(1);
+    const model = JSON.parse((await app.inject({ method: "GET", url: `/api/products/${productId}/3d`, headers: { cookie } })).body).model;
+    expect(model).toMatchObject({ widthMm: 185, heightMm: 74, published: false });
+    // já tem medida: publica direto, sem passar pelo "Informar tamanho"
+    expect((await app.inject({ method: "POST", url: `/api/products/${productId}/3d/publish`, headers: { cookie } })).statusCode).toBe(200);
+  });
 
   it("gera, guarda o GLB como rascunho e só vai ao cardápio depois de publicar", async () => {
     const { cookie, storeId, slug, productId } = await setup();
