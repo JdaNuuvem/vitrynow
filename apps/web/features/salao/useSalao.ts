@@ -14,6 +14,10 @@ export function useSalao() {
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const version = useRef(0);
+  // ORGANIZANDO O SALÃO: as posições ainda não salvas valem mais que as do servidor. A recarga (aviso em tempo real,
+  // a de 60 s, a da junção de mesas) continua trazendo status, conta e junções, mas mantém o `layout` da tela.
+  const holdLayout = useRef(false);
+  const setHoldLayout = useCallback((hold: boolean) => { holdLayout.current = hold; }, []);
 
   const reloadTables = useCallback(async () => {
     const current = ++version.current;
@@ -22,13 +26,7 @@ export function useSalao() {
     if (!result.ok) return setError(result.error);
     setError(null);
     // mantém a MESMA referência das mesas que não mudaram (o memo do 3D evita redesenhá-las)
-    setTables((prev) => {
-      const old = new Map((prev ?? []).map((t) => [t.id, t]));
-      return result.data.tables.map((t) => {
-        const before = old.get(t.id);
-        return before && JSON.stringify(before) === JSON.stringify(t) ? before : t;
-      });
-    });
+    setTables((prev) => mergeTables(prev, result.data.tables, holdLayout.current));
   }, []);
 
   const reloadFloor = useCallback(async () => {
@@ -58,7 +56,7 @@ export function useSalao() {
     };
   }, [realtime, reloadTables, reloadFloor]);
 
-  return { tables, setTables, elements, setElements, error, locked, reloadTables, reloadFloor };
+  return { tables, setTables, elements, setElements, error, locked, reloadTables, reloadFloor, setHoldLayout };
 }
 
 export async function loadAccount(tableId: string) {
@@ -84,4 +82,18 @@ export async function joinTables(tableId: string, tableIds: string[]) {
 /** Separa o grupo da mesa: cada pedido volta para a mesa onde foi feito. */
 export async function separateTables(tableId: string) {
   return operationRequest<{ ok: true }>(`/api/tables/${encodeURIComponent(tableId)}/separate`, "POST", {});
+}
+
+/**
+ * Junta a lista nova do servidor com a da tela. Mesa que não mudou mantém a MESMA referência (o memo do 3D evita
+ * redesenhá-la). Com `holdLayout` (organizando o salão), cada mesa fica com o `layout` da tela: posição e formato ainda
+ * não salvos não podem ser desfeitos por uma recarga.
+ */
+export function mergeTables(prev: readonly SalaoTable[] | null, fresh: readonly SalaoTable[], holdLayout: boolean): SalaoTable[] {
+  const old = new Map((prev ?? []).map((t) => [t.id, t]));
+  return fresh.map((incoming) => {
+    const before = old.get(incoming.id);
+    const t = holdLayout && before ? { ...incoming, layout: before.layout } : incoming;
+    return before && JSON.stringify(before) === JSON.stringify(t) ? before : t;
+  });
 }
