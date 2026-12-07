@@ -198,7 +198,7 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 - **Lucro:** campo "Avisar quando as perdas passarem de X%" (`LucroPage.tsx` tocado + `components/LossAlertSetting.tsx`); API `PUT /api/stock/settings`.
 - **Estoque — Perda de prato:** pede o peso (g) quando o prato é vendido por peso (`ProductLossForm.tsx` tocado).
 - **Importação:** aceita Excel .xlsx (lido no navegador com `read-excel-file@5.8.6` e enviado como CSV).
-- **Prato 3D:** qualidade do Rodin configurável no servidor (`DISH3D_QUALITY`, padrão high; `DISH3D_HIGHPACK`).
+- **Prato 3D:** gera com o **Rodin Gen-2** por padrão (`DISH3D_MODEL=gen2`, malha `DISH3D_MESH=150K Triangle`; mesmo preço). O Gen-1 segue disponível (`DISH3D_MODEL=gen1`, `DISH3D_QUALITY`). `DISH3D_HIGHPACK` = texturas 4K (3x). Só servidor: nada muda na tela.
 
 ## 3h. Cardápio modelo Reels (27/11/2026, autorizado)
 - **Novo:** `features/loja/reels/ReelsMenu.tsx` (+ `reels-menu.css`): com `store.menuLayout === "REELS"` a aba Cardápio vira feed vertical em tela cheia (um prato por tela; vídeo quando há Reel, foto com movimento suave quando não; abas de categoria; Detalhes/Adicionar usam o MESMO carrinho/detalhe; "Ver em lista" volta ao clássico na visita).
