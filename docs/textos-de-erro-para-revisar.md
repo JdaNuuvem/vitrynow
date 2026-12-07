@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **314 códigos: 248 aprovados, 57 com o texto da API (decidido), 9 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **315 códigos: 249 aprovados, 57 com o texto da API (decidido), 9 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -196,6 +196,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `PAGAMENTO_APOS_CANCELAMENTO` | loja, painel | O pagamento chegou depois do cancelamento do pedido. |
 | `PAGAMENTO_NAO_APROVADO` | loja, painel, whatsapp | O pagamento não foi aprovado. |
 | `PASSWORD_INVALID` | painel | Senha incorreta. |
+| `PENDING_ORDERS_LIMIT` | loja | Este telefone já tem pedidos aguardando a confirmação da loja. Aguarde a loja aceitar antes de fazer outro pedido. |
 | `PHONE_REQUIRED` | loja | Informe seu telefone com DDD. |
 | `PICKUP_DISABLED` | loja | Esta loja não está aceitando retirada agora. Escolha entrega. |
 | `PIX_CONFIRM_INVALID` | painel | Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado). |
