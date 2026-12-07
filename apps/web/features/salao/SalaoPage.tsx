@@ -41,9 +41,10 @@ function since(iso: string | null) {
 
 export function SalaoPage() {
   const owner = useCurrentRole() === "OWNER";
-  const { tables, setTables, elements, setElements, error, locked, reloadTables, reloadFloor } = useSalao();
+  const { tables, setTables, elements, setElements, error, locked, reloadTables, reloadFloor, setHoldLayout } = useSalao();
   const [selection, setSelection] = useState<Selection>(null);
   const [editing, setEditing] = useState(false);
+  useEffect(() => setHoldLayout(editing), [editing, setHoldLayout]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -111,11 +112,13 @@ export function SalaoPage() {
     if (!result.ok) return setMessage(result.error);
     setDirty(false);
     setEditing(false);
+    setHoldLayout(false); // já: a recarga abaixo precisa trazer as posições salvas
     setMessage("Salão salvo.");
     await Promise.all([reloadTables(), reloadFloor()]);
   }
   async function cancelEdit() {
     setEditing(false);
+    setHoldLayout(false); // já: a recarga abaixo desfaz as posições não salvas
     setDirty(false);
     setSelection(null);
     await Promise.all([reloadTables(), reloadFloor()]);
