@@ -9,7 +9,8 @@
 2. **Ligar o catálogo de erros** (§2) — **textos revisados em 27/11/2026**: 240 aprovados (`ok`), 55 ficam com a frase da API (`api`, mais específica), 0 rascunhos (`docs/textos-de-erro-para-revisar.md`). **LIGADO em 27/11/2026 (autorizado):** `shared/errors/catalogMessage.ts` (+ teste) e `extractErrorMessage` em `core/http/FetchHttpClient.ts` consulta o catálogo pelo `code` antes de usar o texto da API. Ficou em `extractErrorMessage` (e não só em `toResult`) para valer também nos 5 lugares que a chamam direto (campanha, sangria, lucro, operação, relatórios). O 5xx genérico do Fastify continua com a frase padrão. Teste ajustado em `FetchHttpClient.test.ts` (STORE_UNAVAILABLE agora tem texto aprovado). Conferido no navegador: cadastro com e-mail já usado mostra "Este e-mail já tem cadastro. Entre com ele ou use outro." no lugar de "este e-mail já está cadastrado".
 3. **z-index e breakpoints** (§3) — **APLICADO em 27/11/2026 (autorizado)**: revisar.
 4. **Revisar o que foi aplicado nas suas telas**: §1 (cores), §3b (máscaras/limites e 3 telas).
-5. ~~Conferir se as telas criadas pelo backend seguem o seu padrão~~ — **CONFERIDO em 27/11/2026**: estoque/lucro, relatórios, salão, prato 3D, Reels, importação, equipe e caixa já usam `PageHeading`, `StateMessage` e `ds-button`. A exceção era `operacao/` (Mesas, Horários, QR da mesa), com um estilo de botão próprio (`.operacao button`, `operacao__primary`, `operacao__button`): **trocado** por `ds-button` / `--primary` / `--quiet` em `MesasPage.tsx`, `HorariosPage.tsx` e `TableQr.tsx`; `operacao.css` agora só estiliza botão SEM `ds-button`. `MesaCardapioPage` (tela do cliente, estilo da loja) não mudou. Espaçamento em px é o mesmo padrão das suas telas (catálogo, início), então ficou.
+5. **iFood (§3t):** tela nova `/dashboard/conta/ifood` e 5 propostas para o card/detalhe do pedido e Minha loja.
+6. ~~Conferir se as telas criadas pelo backend seguem o seu padrão~~ — **CONFERIDO em 27/11/2026**: estoque/lucro, relatórios, salão, prato 3D, Reels, importação, equipe e caixa já usam `PageHeading`, `StateMessage` e `ds-button`. A exceção era `operacao/` (Mesas, Horários, QR da mesa), com um estilo de botão próprio (`.operacao button`, `operacao__primary`, `operacao__button`): **trocado** por `ds-button` / `--primary` / `--quiet` em `MesasPage.tsx`, `HorariosPage.tsx` e `TableQr.tsx`; `operacao.css` agora só estiliza botão SEM `ds-button`. `MesaCardapioPage` (tela do cliente, estilo da loja) não mudou. Espaçamento em px é o mesmo padrão das suas telas (catálogo, início), então ficou.
 
 ---
 
@@ -387,6 +388,26 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Produção:** coloque em `GEO_USER_AGENT` um contato da empresa (regra de uso do OpenStreetMap). `GEOCODE_URL` e `OVERPASS_URL` permitem usar um servidor próprio; `OVERPASS_URL` aceita uma lista separada por vírgula, e se um servidor estiver lotado a busca passa para o próximo.
 
 
+
+
+## 3t. iFood (07/12/2026): tela NOVA, 1 toque no índice de páginas e PROPOSTAS para o existente
+- **O que é:** a loja liga a conta do iFood e os pedidos de lá entram no Kanban como os outros. O app é **centralizado** (credenciais da Vitry no servidor, `IFOOD_CLIENT_ID`/`IFOOD_CLIENT_SECRET`); sem elas o recurso aparece como "indisponível".
+- **Tela NOVA:** `/dashboard/conta/ifood` (`features/conta/ifood/IfoodPage.tsx`, CSS `ifood.css`). Mostra a situação, o passo a passo do Portal do Parceiro e o campo do ID da loja no iFood (merchantId); pausar, retomar e desligar ficam só com o dono.
+- **Único toque no existente:** 1 entrada `ifood` em `core/navigation/panelNavigation.ts` (grupo Minha loja); o teste do índice de páginas exige toda página listada.
+- **API:**
+  - `GET /api/store/ifood` → `{ available, link: { merchantId, name, active, lastPollAt, lastError, linkedAt } | null, failedActions }`;
+  - `PUT /api/store/ifood` `{ merchantId }` (dono): confere no iFood se o app tem acesso à loja. Erros: `IFOOD_UNAVAILABLE` (503), `IFOOD_MERCHANT_NOT_AUTHORIZED` (409), `IFOOD_MERCHANT_IN_USE` (409), `IFOOD_UPSTREAM_ERROR` (502);
+  - `PATCH /api/store/ifood` `{ active }` (dono) e `DELETE /api/store/ifood` (dono). `IFOOD_NOT_LINKED` (404).
+- **Pedido do iFood na API do painel:** `source: "IFOOD"` e `external: { provider: "IFOOD", displayId }`. No detalhe, `external.data` traz `payments` (método, ONLINE/OFFLINE, bandeira, troco), `benefits` (cupom e quem paga), `pickupCode`, `deliveredBy`, `localizer`, `isTest`. O CPF/CNPJ da nota vai em `internalNote` (nunca no tíquete).
+- **Cancelar pedido do iFood:** `POST /api/orders/:id/cancel` responde **202** `{ order, ifoodCancelRequested: true }`. O pedido continua aberto até o iFood confirmar (o evento CANCELLED cancela aqui sozinho).
+- **PROPOSTAS para as suas telas (critérios de homologação do iFood):**
+  1. Card e detalhe do pedido: selo "iFood" e o número `external.displayId` quando `source === "IFOOD"`.
+  2. Detalhe: mostrar `external.data.payments` (bandeira do cartão, "cobrar na entrega", troco) e `external.data.benefits` (valor do cupom e quem paga: iFood ou Loja). Hoje isso já vai em texto nas observações do pedido, que o tíquete imprime.
+  3. Cancelar pedido do iFood: com 202 + `ifoodCancelRequested`, mostrar "Cancelamento pedido ao iFood" em vez de "Pedido cancelado".
+  4. Minha loja (`ContaPage`): um link para `/dashboard/conta/ifood`, como o do WhatsApp.
+  5. Aceitar em até 8 minutos: destaque de tempo nos pedidos `IFOOD` pendentes (o iFood cancela depois disso).
+
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.
@@ -549,3 +570,7 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Agora:** `useSalao` ganhou `setHoldLayout`; com o salão em edição, `mergeTables` mantém o `layout` da tela e traz o resto (status, conta, junção). Salvar e Cancelar desligam a trava antes de recarregar.
 - **Arquivos:** `features/salao/useSalao.ts`, `SalaoPage.tsx` (2 linhas + liga a trava conforme `editing`). Testes em `useSalao.test.ts`.
 
+## Carrinho: item que saiu do cardápio não fica mais "a R$ 0,00" sem explicação (07/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Problema:** ao finalizar, se um item tinha sido pausado/removido, o servidor recusava (`ITEM_UNAVAILABLE`/`PRODUCT_NOT_FOUND`), o cardápio era recarregado e o cliente voltava ao carrinho com "Item removido do cardápio", total R$ 0,00 e sem saber que o pedido **não** foi enviado.
+- **Mudança em `features/loja/components/CartDrawer.tsx`:** a linha mostra "Não está mais disponível"; o aviso diz "Alguns itens deixaram de estar disponíveis e o pedido ainda não foi enviado. Remova-os para continuar."; novo botão **"Remover indisponíveis"** (remove de uma vez os itens que saíram do cardápio, esgotaram ou ficaram sem opções). Teste em `CartDrawer.test.tsx`.
+- **Backend:** o 4º pedido pendente do mesmo telefone (30 min) agora volta `429 PENDING_ORDERS_LIMIT` com "Este telefone já tem pedidos aguardando a confirmação da loja…" em vez do genérico "Aguarde um minuto" (esperar não resolvia). O web já mostra o `error` da API; nada a fazer.

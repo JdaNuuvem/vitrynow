@@ -30,6 +30,7 @@ import { closedTodayIds, KANBAN_OLD_OPEN_CAP, KANBAN_TODAY_OPEN_HARD_CAP } from 
 import { safeTimeZone, startOfStoreDay } from "../../lib/storeTime";
 import { deductStockForOrder, reverseStockForOrder, type StockAlert } from "../../lib/stock";
 import { notifyOrderStatus } from "../whatsapp/notifications";
+import { enqueueIfoodCancel, enqueueIfoodStatus, isIfoodOrder } from "../ifood/ifood.outbox";
 
 type Db = typeof prismaClient;
 type Tx = Prisma.TransactionClient;
@@ -90,6 +91,8 @@ type HistoryRow = {
 };
 
 const err = (status: number, code: string, message: string) => new CodedError(status, code, message);
+// Ordem "para frente" do pedido (sincronização com o iFood: evento atrasado nunca faz o status voltar).
+const STATUS_RANK: Record<OrderStatus, number> = { PENDENTE: 0, CONFIRMADO: 1, EM_PREPARO: 2, PRONTO: 3, SAIU_PARA_ENTREGA: 4, CONCLUIDO: 5, CANCELADO: 6 };
 const STATE_CHANGED = () => err(409, "ORDER_STATE_CHANGED", "O pedido mudou enquanto você agia. Atualize a tela.");
 
 // Regras do pedido (ADR-0007 + contrato b3). O servidor é a única fonte das transições: toda
@@ -333,6 +336,8 @@ export class OrderService {
       await tx.orderStatusHistory.create({ data: { orderId: order.id, storeId: actor.storeId, status: to, userId: actor.userId, source: "PANEL", kind: "ADVANCE" } });
       // ESTOQUE: aceitar (sair de PENDENTE) dá baixa da ficha técnica na mesma transação.
       if (order.status === "PENDENTE") stockAlerts = (await deductStockForOrder(tx, { id: order.id, storeId: actor.storeId }, this.now()))?.alerts ?? [];
+      // iFood: o status volta para lá pela fila (mesma transação: ou muda aqui E avisa o iFood, ou nada muda).
+      if (isIfoodOrder(order)) await enqueueIfoodStatus(tx, order, to);
     });
     this.publish(actor.storeId, { type: "order.updated", orderId: order.id });
     // API-41: aviso de WhatsApp ao cliente (fire-and-forget; nunca lança e não atrasa a resposta).
@@ -405,6 +410,13 @@ export class OrderService {
     const order = await this.load(actor.storeId, orderId);
     if (FINAL_STATUSES.includes(order.status)) throw err(409, "INVALID_TRANSITION", "Este pedido já foi finalizado ou cancelado.");
     if (order.payment?.status === "ESTORNO_PENDENTE") throw err(409, "REFUND_PENDING", "Há um estorno em andamento neste pedido.");
+    // iFood: quem cancela é o iFood. Pedimos lá (fila) e o pedido só vira CANCELADO aqui quando o evento CANCELLED chegar.
+    if (isIfoodOrder(order)) {
+      if (!canCancel(order, actor.role)) throw err(403, "FORBIDDEN_ROLE", "Só o dono da loja pode cancelar este pedido.");
+      await enqueueIfoodCancel(this.db, order, valid.code);
+      this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "ifood.cancel_requested", targetType: "Order", targetId: order.id, metadata: { reason: valid.code } });
+      return { order: await this.get(actor, orderId), refund: "NONE" as RefundOutcome, ifoodCancelRequested: true };
+    }
     if (await this.closedCashSessionOf(order)) {
       if (actor.role !== panelRoleSchema.enum.OWNER) throw err(403, "CASH_CLOSED_OWNER_ONLY", "Esse pedido é de um caixa já fechado. Só o dono pode cancelar.");
       if (!acknowledgeClosedCash) throw err(409, "CASH_CLOSED_ACK_REQUIRED", "Confirme que entende que isso afeta o caixa já fechado.");
@@ -856,6 +868,33 @@ export class OrderService {
     if (done) await this.afterCancelCommitted(first, origin, sink.noticeQueued);
     if (done !== null) this.publish(actor.storeId, { type: "payment.refund_done", orderId });
     return { order: await this.get(actor, orderId) };
+  }
+
+  // ───────────── iFood: status que mudou LÁ (Gestor de Pedidos, entregador, conclusão automática) ─────────────
+  // Só para a frente e sem voltar ao iFood (o evento veio de lá). Cancelamento usa o mesmo caminho do sistema.
+  async syncFromIfood(storeId: string, orderId: string, to: OrderStatus): Promise<boolean> {
+    const order = await this.load(storeId, orderId);
+    if (FINAL_STATUSES.includes(order.status)) return false;
+    if (to === "CANCELADO") {
+      await this.cancelOrder(order, { source: "WEBHOOK", userId: null, actor: "SYSTEM", reason: { code: "CANCELADO_NO_IFOOD" } });
+      return true;
+    }
+    if (STATUS_RANK[to] <= STATUS_RANK[order.status]) return false;
+    let stockAlerts: StockAlert[] = [];
+    const moved = await this.runTx(async (tx) => {
+      const updated = await tx.order.updateMany({
+        where: { id: order.id, storeId, status: order.status },
+        data: { status: to, ...(to === "CONCLUIDO" && order.paymentMethod === "DINHEIRO" && !order.paidAt && order.totalCents > 0 ? { paidAt: this.now() } : {}) },
+      });
+      if (updated.count !== 1) return false;
+      await tx.orderStatusHistory.create({ data: { orderId: order.id, storeId, status: to, userId: null, source: "WEBHOOK", kind: "SYSTEM" } });
+      if (order.status === "PENDENTE") stockAlerts = (await deductStockForOrder(tx, { id: order.id, storeId }, this.now()))?.alerts ?? [];
+      return true;
+    });
+    if (!moved) return false;
+    this.publish(storeId, { type: "order.updated", orderId: order.id });
+    for (const alert of stockAlerts) this.publish(storeId, { type: "stock.low", ...alert });
+    return true;
   }
 
   private async load(storeId: string, orderId: string): Promise<OrderWithPayment> {

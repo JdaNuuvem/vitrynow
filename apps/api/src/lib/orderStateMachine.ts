@@ -24,6 +24,7 @@ export const SYSTEM_REASON_CODES = [
   "PAGAMENTO_APOS_CANCELAMENTO",
   "PAGAMENTO_ESTORNADO_NO_PROVEDOR",
   "LOJA_INDISPONIVEL", // entrada em Suspensão (API-09)
+  "CANCELADO_NO_IFOOD", // o iFood cancelou (cliente, plataforma ou a própria loja por lá)
 ] as const;
 
 export type AdvanceTarget = Exclude<OrderStatus, "PENDENTE" | "CANCELADO">;

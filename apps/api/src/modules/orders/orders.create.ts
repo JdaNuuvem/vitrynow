@@ -7,9 +7,9 @@ import { deductStockForOrder, type StockAlert } from "../../lib/stock";
 
 // D12: UMA criação de pedido para vitrine, mesa e balcão. As rotas só validam e traduzem HTTP; aqui ficam a transação
 // (cupom, número, pedido, itens, tíquete) e os eventos depois do commit.
-export type OrderOrigin = "STOREFRONT" | "TABLE" | "MANUAL"; // WHATSAPP entra junto da migração do enum OrderSource
+export type OrderOrigin = "STOREFRONT" | "TABLE" | "MANUAL" | "IFOOD"; // WHATSAPP entra junto da migração do enum OrderSource
 
-const SOURCE_BY_ORIGIN: Record<OrderOrigin, OrderSource> = { STOREFRONT: "CLIENTE", TABLE: "QR_MESA", MANUAL: "PAINEL" };
+const SOURCE_BY_ORIGIN: Record<OrderOrigin, OrderSource> = { STOREFRONT: "CLIENTE", TABLE: "QR_MESA", MANUAL: "PAINEL", IFOOD: "IFOOD" };
 
 export type OrderFields = Omit<Prisma.OrderUncheckedCreateInput, "id" | "storeId" | "code" | "source" | "items">;
 

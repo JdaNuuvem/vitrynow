@@ -48,6 +48,7 @@ import deliveryZoneRoutes from "./routes/deliveryZones";
 import onboardingRoutes from "./routes/onboarding";
 import setupCheckRoutes from "./routes/setupCheck";
 import whatsappRoutes from "./modules/whatsapp/whatsapp.module";
+import ifoodRoutes from "./modules/ifood/ifood.routes";
 import storeDomainRoutes from "./modules/storeDomains/storeDomains.module";
 import { clientKey } from "./lib/clientKey";
 import { captchaMode } from "./lib/captcha";
@@ -208,6 +209,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(onboardingRoutes);
   app.register(setupCheckRoutes);
   app.register(whatsappRoutes);
+  app.register(ifoodRoutes);
   app.register(storeDomainRoutes);
 
   return app;

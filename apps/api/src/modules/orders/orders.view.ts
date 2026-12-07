@@ -69,7 +69,11 @@ export function toPanelOrder(
     id: order.id,
     code: order.code,
     type: order.type,
-    source: order.source, // API-22: QR_MESA, PAINEL ou CLIENTE (o painel mostra a origem do pedido da mesa, RN-MB-08)
+    source: order.source, // API-22: QR_MESA, PAINEL ou CLIENTE (o painel mostra a origem do pedido da mesa, RN-MB-08); IFOOD = veio do iFood
+    // iFood: número que o cliente vê no app de lá; no detalhe, também pagamento, cupons e quem paga, código de coleta (homologação).
+    ...(order.source === "IFOOD"
+      ? { external: { provider: "IFOOD" as const, displayId: order.externalDisplayId, ...(opts.detail ? { data: order.externalData ?? null } : {}) } }
+      : {}),
     tableId: order.tableId,
     status: order.status,
     awaitingPayment: order.awaitingPayment,

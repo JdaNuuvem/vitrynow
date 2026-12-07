@@ -127,6 +127,9 @@ services:
       DISH3D_MESH: ${DISH3D_MESH:-150K Triangle}
       DISH3D_QUALITY: ${DISH3D_QUALITY:-high}
       DISH3D_HIGHPACK: ${DISH3D_HIGHPACK:-false}
+      IFOOD_CLIENT_ID: ${IFOOD_CLIENT_ID:-}
+      IFOOD_CLIENT_SECRET: ${IFOOD_CLIENT_SECRET:-}
+      IFOOD_API_URL: ${IFOOD_API_URL:-https://merchant-api.ifood.com.br}
       # Reels (ADR-0021): desligado por padrão; true liga (além do recurso `reels` no plano)
       REELS_ENABLED: ${REELS_ENABLED:-false}
       STORAGE_LOCAL_DIR: /uploads

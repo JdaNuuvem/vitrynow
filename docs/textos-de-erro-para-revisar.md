@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **314 códigos: 248 aprovados, 57 com o texto da API (decidido), 9 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **321 códigos: 249 aprovados, 57 com o texto da API (decidido), 15 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -13,12 +13,18 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
 | `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
 | `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
+| `IFOOD_UNAVAILABLE` | painel | A integração com o iFood ainda não está disponível. | |
+| `IFOOD_MERCHANT_IN_USE` | painel | Esta loja do iFood já está ligada a outra loja da Vitry. | |
+| `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
+| `IFOOD_UPSTREAM_ERROR` | painel | Não foi possível falar com o iFood agora. Tente de novo em instantes. | |
+| `IFOOD_NOT_LINKED` | painel | A loja não está ligada ao iFood. | |
 | `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |
 | `TWO_FACTOR_TICKET_EXPIRED` | painel | O tempo para digitar o código acabou. Entre de novo com e-mail e senha. | |
 | `TWO_FACTOR_LOCKED` | painel | Muitos códigos errados. Espere 15 minutos e entre de novo. | |
 | `TWO_FACTOR_EMAIL_WAIT` | painel | Espere um minuto para pedir outro código por e-mail. | |
 | `TWO_FACTOR_SETUP_MISSING` | painel | Comece de novo: peça um QR novo para ligar a verificação. | |
 | `TWO_FACTOR_OFF` | painel | A verificação em duas etapas não está ligada. | |
+| `CANCELADO_NO_IFOOD` | painel | O pedido foi cancelado no iFood. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 
@@ -196,6 +202,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `PAGAMENTO_APOS_CANCELAMENTO` | loja, painel | O pagamento chegou depois do cancelamento do pedido. |
 | `PAGAMENTO_NAO_APROVADO` | loja, painel, whatsapp | O pagamento não foi aprovado. |
 | `PASSWORD_INVALID` | painel | Senha incorreta. |
+| `PENDING_ORDERS_LIMIT` | loja | Este telefone já tem pedidos aguardando a confirmação da loja. Aguarde a loja aceitar antes de fazer outro pedido. |
 | `PHONE_REQUIRED` | loja | Informe seu telefone com DDD. |
 | `PICKUP_DISABLED` | loja | Esta loja não está aceitando retirada agora. Escolha entrega. |
 | `PIX_CONFIRM_INVALID` | painel | Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado). |
