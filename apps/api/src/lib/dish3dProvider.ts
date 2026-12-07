@@ -111,26 +111,44 @@ export class FakeDish3dProvider implements Dish3dProvider {
   }
 }
 
-// Qualidade do Rodin por configuração: DISH3D_QUALITY (padrão high) e DISH3D_HIGHPACK=true (4K, custa 3x).
+// Qualidade do Rodin por configuração (todas as opções custam o mesmo, US$ 0,40; só o HighPack custa 3x):
+// - DISH3D_MODEL: gen2 (padrão: Rodin Gen-2, geometria e textura mais fiéis) | gen1 (o Rodin anterior);
+// - DISH3D_MESH (Gen-2): tamanho da malha. Padrão "150K Triangle": detalhe de sobra para um prato e leve no celular/AR
+//   (o "500K Triangle" do fal gera arquivo pesado demais para abrir na câmera em 4G);
+// - DISH3D_QUALITY (Gen-1): high (padrão) | medium | low | extra-low;
+// - DISH3D_HIGHPACK=true: texturas 4K.
+export const RODIN_MODELS = ["gen2", "gen1"] as const;
+export type RodinModel = (typeof RODIN_MODELS)[number];
 export const RODIN_QUALITIES = ["high", "medium", "low", "extra-low"] as const;
 export type RodinQuality = (typeof RODIN_QUALITIES)[number];
-export function rodinOptions(env: NodeJS.ProcessEnv = process.env): { quality: RodinQuality; highPack: boolean } {
-  const q = env.DISH3D_QUALITY as RodinQuality | undefined;
-  return { quality: q && RODIN_QUALITIES.includes(q) ? q : "high", highPack: env.DISH3D_HIGHPACK === "true" };
+export const RODIN_MESHES = ["4K Quad", "8K Quad", "18K Quad", "50K Quad", "2K Triangle", "20K Triangle", "150K Triangle", "500K Triangle"] as const;
+export type RodinMesh = (typeof RODIN_MESHES)[number];
+export type RodinOptions = { model: RodinModel; quality: RodinQuality; mesh: RodinMesh; highPack: boolean };
+const pick = <T extends string>(list: readonly T[], value: string | undefined, fallback: T): T => (value && (list as readonly string[]).includes(value) ? (value as T) : fallback);
+export function rodinOptions(env: NodeJS.ProcessEnv = process.env): RodinOptions {
+  return {
+    model: pick(RODIN_MODELS, env.DISH3D_MODEL, "gen2"),
+    quality: pick(RODIN_QUALITIES, env.DISH3D_QUALITY, "high"),
+    mesh: pick(RODIN_MESHES, env.DISH3D_MESH, "150K Triangle"),
+    highPack: env.DISH3D_HIGHPACK === "true",
+  };
 }
 
 const FAL_QUEUE = "https://queue.fal.run";
-const FAL_MODEL = "fal-ai/hyper3d/rodin";
-const FAL_APP = "fal-ai/hyper3d"; // as URLs de status/resultado usam só dono/app
+const FAL_ENDPOINT: Record<RodinModel, string> = { gen2: "fal-ai/hyper3d/rodin/v2", gen1: "fal-ai/hyper3d/rodin" };
+const FAL_APP = "fal-ai/hyper3d"; // as URLs de status/resultado usam só dono/app (vale para as duas gerações)
 const TIMEOUT_MS = 30_000;
+// Gen-2 aceita uma descrição junto das fotos (sem ela, a IA inventa uma). Dizer que é comida servida num prato evita
+// que ela "feche" o prato como objeto sólido ou troque a comida por plástico.
+const GEN2_PROMPT = "A real plate of food as served in a restaurant, photorealistic, accurate food textures and colors, the dish and its contents only, no table, no background.";
 
-/** Rodin (Hyper3D) pela fila HTTP do fal.ai. Várias fotos do MESMO prato: condition_mode "concat". */
+/** Rodin (Hyper3D) pela fila HTTP do fal.ai. Várias fotos do MESMO prato viram um modelo só. */
 export class FalRodinProvider implements Dish3dProvider {
   readonly name = "fal-rodin";
   constructor(
     private readonly key: string,
     private readonly fetchImpl: typeof fetch = fetch,
-    private readonly options: { quality: RodinQuality; highPack: boolean } = rodinOptions(),
+    private readonly options: RodinOptions = rodinOptions(),
   ) {}
 
   private async call(url: string, init: RequestInit = {}) {
@@ -150,19 +168,22 @@ export class FalRodinProvider implements Dish3dProvider {
     return res.json() as Promise<Record<string, unknown>>;
   }
 
-  async submit(photos: Dish3dPhoto[]) {
-    const body = {
+  /** Corpo do pedido de cada geração do Rodin (os parâmetros são diferentes entre elas). */
+  requestBody(photos: Dish3dPhoto[]): Record<string, unknown> {
+    const common = {
       input_image_urls: photos.map((p) => `data:${p.mime};base64,${p.bytes.toString("base64")}`),
-      condition_mode: "concat",
       geometry_file_format: "glb",
-      material: "PBR",
-      quality: this.options.quality, // high/medium/low/extra-low: mesmo preço (US$ 0,40)
-      tier: "Regular",
-      ...(this.options.highPack ? { addons: "HighPack" } : {}), // texturas 4K + malha densa: 3x o preço (US$ 1,20)
+      material: "PBR", // o visualizador e o AR usam PBR; "All" do Gen-2 mandaria arquivos a mais
+      ...(this.options.highPack ? { addons: "HighPack" } : {}), // texturas 4K: 3x o preço
     };
-    const data = await this.call(`${FAL_QUEUE}/${FAL_MODEL}`, {
+    if (this.options.model === "gen1") return { ...common, condition_mode: "concat", quality: this.options.quality, tier: "Regular" };
+    return { ...common, prompt: GEN2_PROMPT, quality_mesh_option: this.options.mesh };
+  }
+
+  async submit(photos: Dish3dPhoto[]) {
+    const data = await this.call(`${FAL_QUEUE}/${FAL_ENDPOINT[this.options.model]}`, {
       method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify(this.requestBody(photos)),
       // o arquivo gerado fica 7 dias no CDN do fal; nós copiamos para o nosso armazenamento antes disso
       headers: { "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: 7 * 24 * 3600 }) },
     });

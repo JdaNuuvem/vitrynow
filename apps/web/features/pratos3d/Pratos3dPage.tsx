@@ -245,8 +245,11 @@ function RealSizeForm({ product, onSaved }: { product: Dish3dProductRow; onSaved
 
 function GenerateDialog({ product, cost, onClose, onDone }: { product: Dish3dProductRow; cost: number; onClose: () => void; onDone: () => Promise<void> }) {
   const [files, setFiles] = useState<File[]>([]);
+  const [width, setWidth] = useState(product.widthMm ? String(product.widthMm / 10).replace(".", ",") : "");
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const cm = Number(width.replace(",", "."));
+  const widthOk = width.trim() !== "" && Number.isFinite(cm) && cm >= DISH3D_SIZE_MIN_CM && cm <= DISH3D_SIZE_MAX_CM;
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
@@ -260,8 +263,9 @@ function GenerateDialog({ product, cost, onClose, onDone }: { product: Dish3dPro
 
   async function send() {
     if (files.length === 0) return setError("Escolha pelo menos 1 foto.");
+    if (!widthOk) return setError(`Informe a largura do prato, de ${DISH3D_SIZE_MIN_CM} a ${DISH3D_SIZE_MAX_CM} cm.`);
     setSending(true);
-    const result = await dish3dApi.generate(product.id, files);
+    const result = await dish3dApi.generate(product.id, files, cm);
     setSending(false);
     if (!result.ok) return setError(result.error);
     await onDone();
@@ -290,10 +294,17 @@ function GenerateDialog({ product, cost, onClose, onDone }: { product: Dish3dPro
             ))}
           </div>
         ) : null}
+        <label className="pratos3d__file">
+          Largura real do prato (cm)
+          <input inputMode="decimal" value={width} onChange={(e) => { setWidth(e.target.value); setError(null); }} placeholder="Ex.: 18" aria-describedby="pratos3d-gen-size-help" disabled={sending} required />
+        </label>
+        <p id="pratos3d-gen-size-help" className="pratos3d__muted">
+          Meça com uma régua a <strong>maior medida do prato visto de cima</strong>, já servido. É com ela que o cliente vê o prato do tamanho de verdade em cima da mesa, pela câmera do celular.
+        </p>
         {error ? <StateMessage tone="danger" title="Não foi possível enviar">{error}</StateMessage> : null}
         <div className="pratos3d__dialog-actions">
           <span className="pratos3d__muted">Custa {cost} créditos. Se falhar, os créditos voltam.</span>
-          <Button variant="primary" busy={sending} disabled={files.length === 0} onClick={() => void send()}>Gerar 3D</Button>
+          <Button variant="primary" busy={sending} disabled={files.length === 0 || !widthOk} onClick={() => void send()}>Gerar 3D</Button>
         </div>
       </div>
     </div>

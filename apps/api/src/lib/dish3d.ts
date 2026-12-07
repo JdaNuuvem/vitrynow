@@ -53,7 +53,7 @@ async function releaseCredits(tx: Prisma.TransactionClient, job: { id: string; s
 }
 
 /** Começa uma geração: reserva os créditos, cria a tarefa e envia as fotos ao provedor. */
-export async function startDish3d(actor: Actor, productId: string, files: Buffer[]) {
+export async function startDish3d(actor: Actor, productId: string, files: Buffer[], widthMm?: number) {
   const provider = getDish3dProvider();
   if (!provider) throw new CodedError(503, "DISH3D_UNAVAILABLE", "O prato 3D ainda não está disponível.");
   const product = await prisma.product.findFirst({ where: { id: productId, storeId: actor.storeId }, select: { id: true, name: true } });
@@ -69,7 +69,7 @@ export async function startDish3d(actor: Actor, productId: string, files: Buffer
       const balance = await creditBalance(actor.storeId, tx);
       if (balance < credits) throw new CodedError(402, "AI_CREDITS_INSUFFICIENT", "Créditos insuficientes para gerar o prato 3D.", { balance, credits });
       await tx.dish3dJob.create({
-        data: { id: jobId, storeId: actor.storeId, productId, provider: provider.name, providerRequestId: "", credits, photoCount: photos.length, createdByUserId: actor.id },
+        data: { id: jobId, storeId: actor.storeId, productId, provider: provider.name, providerRequestId: "", credits, photoCount: photos.length, widthMm: widthMm ?? null, createdByUserId: actor.id },
       });
       if (credits > 0) {
         await tx.aiCreditLedger.create({
@@ -92,7 +92,7 @@ export async function startDish3d(actor: Actor, productId: string, files: Buffer
     throw new CodedError(502, "DISH3D_PROVIDER_ERROR", "O serviço de 3D não respondeu. Seus créditos foram devolvidos; tente de novo.");
   }
 
-  logAudit({ storeId: actor.storeId, userId: actor.id, action: "product.dish3d_start", targetType: "Product", targetId: productId, metadata: { jobId, credits, photos: photos.length, provider: provider.name } });
+  logAudit({ storeId: actor.storeId, userId: actor.id, action: "product.dish3d_start", targetType: "Product", targetId: productId, metadata: { jobId, credits, photos: photos.length, widthMm: widthMm ?? null, provider: provider.name } });
   return getDish3d(actor.storeId, productId);
 }
 
@@ -210,14 +210,14 @@ export async function pollDish3dJobs(now: Date, limit: number, db: PrismaClient 
   const provider = getDish3dProvider();
   if (!provider) return 0;
   // reivindica com lease (outra instância não pega o mesmo item durante 60 s)
-  const claimed = await db.$queryRaw<{ id: string; storeId: string; productId: string; providerRequestId: string; credits: number; attempts: number; createdAt: Date }[]>`
+  const claimed = await db.$queryRaw<{ id: string; storeId: string; productId: string; providerRequestId: string; credits: number; attempts: number; widthMm: number | null; createdAt: Date }[]>`
     UPDATE "Dish3dJob" SET "attempts" = "attempts" + 1, "nextCheckAt" = ${new Date(now.getTime() + 60_000)}
     WHERE "id" IN (
       SELECT "id" FROM "Dish3dJob"
       WHERE "status" = 'RUNNING' AND "nextCheckAt" <= ${now} AND "providerRequestId" <> '' AND "provider" = ${provider.name}
       ORDER BY "nextCheckAt" LIMIT ${limit} FOR UPDATE SKIP LOCKED
     )
-    RETURNING "id", "storeId", "productId", "providerRequestId", "credits", "attempts", "createdAt"`;
+    RETURNING "id", "storeId", "productId", "providerRequestId", "credits", "attempts", "widthMm", "createdAt"`;
 
   let processed = 0;
   for (const job of claimed) {
@@ -246,13 +246,14 @@ export async function pollDish3dJobs(now: Date, limit: number, db: PrismaClient 
       const key = `${storeKeyPrefix(job.storeId)}3d-${job.id}.glb`;
       const storage = getObjectStorage();
       await storage.put(key, glb, { contentType: "model/gltf-binary", cacheControl: MODEL_CACHE });
-      // gerou de novo um prato que já tinha medida: o modelo novo já sai no mesmo tamanho real
-      const sized = await db.product.findFirst({ where: { id: job.productId, storeId: job.storeId }, select: { model3dWidthMm: true } });
+      // TAMANHO REAL: a medida enviada com as fotos; sem ela (envio antigo), a medida que o prato já tinha
+      const sized = job.widthMm ? null : await db.product.findFirst({ where: { id: job.productId, storeId: job.storeId }, select: { model3dWidthMm: true } });
+      const targetMm = job.widthMm ?? sized?.model3dWidthMm ?? null;
       let publicKey = key;
       let size: { widthMm: number; heightMm: number } | null = null;
-      if (sized?.model3dWidthMm) {
+      if (targetMm) {
         try {
-          const resized = rescaleGlbToRealWidth(glb, sized.model3dWidthMm);
+          const resized = rescaleGlbToRealWidth(glb, targetMm);
           publicKey = `${storeKeyPrefix(job.storeId)}3d-${randomUUID()}.glb`;
           await storage.put(publicKey, resized.glb, { contentType: "model/gltf-binary", cacheControl: MODEL_CACHE });
           size = { widthMm: resized.size.widthMm, heightMm: resized.size.heightMm };

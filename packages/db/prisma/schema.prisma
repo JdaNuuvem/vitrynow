@@ -1463,6 +1463,7 @@ model Dish3dJob {
   providerRequestId String
   credits           Int
   photoCount        Int
+  widthMm           Int?         // TAMANHO REAL informado junto das fotos: o modelo pronto já sai nessa largura
   attempts          Int          @default(0) // consultas de status feitas
   nextCheckAt       DateTime     @default(now())
   error             String?      // código curto (nunca texto do provedor cru)
