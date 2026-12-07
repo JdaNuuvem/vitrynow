@@ -489,3 +489,8 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Agora:** o diálogo "Gerar 3D" (`features/pratos3d/Pratos3dPage.tsx`) tem o campo **Largura real do prato (cm)**, obrigatório (3 a 80, meio cm), já preenchido se o prato tinha medida. O 3D pronto já sai nessa medida e pode ser publicado direto.
 - **API:** `POST /api/products/:id/3d` aceita o campo `widthCm` no multipart (antes das fotos; opcional para quem não manda). Medida inválida = 400 `VALIDATION_ERROR`, sem cobrar créditos. A medida fica na geração (`Dish3dJob.widthMm`, migração `20261207120000_prato_3d_tamanho_no_envio`).
 - O "Informar tamanho" continua existindo para corrigir a medida depois.
+
+## Salão 3D: recarga não desfaz o que está sendo organizado (07/12/2026, correção)
+- **Problema:** no "Organizar salão", qualquer recarga das mesas (aviso em tempo real de pedido/chamado/mesa, a de 60 s e a que vem logo depois de juntar mesas) trazia as posições do servidor e desfazia o que ainda não tinha sido salvo. Ao juntar duas mesas arrastando, a mesa "voltava" para o lugar antigo.
+- **Agora:** `useSalao` ganhou `setHoldLayout`; com o salão em edição, `mergeTables` mantém o `layout` da tela e traz o resto (status, conta, junção). Salvar e Cancelar desligam a trava antes de recarregar.
+- **Arquivos:** `features/salao/useSalao.ts`, `SalaoPage.tsx` (2 linhas + liga a trava conforme `editing`). Testes em `useSalao.test.ts`.
