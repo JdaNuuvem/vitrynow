@@ -6,6 +6,13 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "cashier.close": "fechou o caixa",
   "cashier.movement": "tirou ou colocou dinheiro na gaveta",
   "cashier.staff_limit_change": "mudou o limite da equipe para tirar dinheiro da gaveta",
+  // iFood
+  "ifood.link": "ligou a loja ao iFood",
+  "ifood.unlink": "desligou a loja do iFood",
+  "ifood.pause": "pausou os pedidos do iFood",
+  "ifood.resume": "retomou os pedidos do iFood",
+  "ifood.cancel_requested": "pediu ao iFood o cancelamento de um pedido",
+  "ifood.cancel_failed": "teve o cancelamento recusado pelo iFood",
   // Cardápio
   "catalog.import.preview": "enviou planilha de produtos",
   "catalog.import.confirm": "publicou produtos da planilha",

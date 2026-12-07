@@ -18,6 +18,7 @@ const NOT_AN_ERROR_CODE = new Set(
   [
     "jobs/errorTag.ts|code", "lib/logging.ts|code",
     "lib/mfa.ts|code", "routes/mfa.ts|code", "routes/twoFactor.ts|code", // código do e-mail de verificação
+    "modules/ifood/ifood.events.ts|e.code", "modules/ifood/ifood.events.ts|event.fullCode", // código do EVENTO do iFood (PLC, CFM…), não código de erro
     "routes/platform.ts|code",
     "lib/printable.ts|order.code", "lib/storeCode.ts|code", "routes/auth.ts|code", "routes/platform.ts|store.code",
     "lib/subscription.ts|input.planCode", "routes/subscription.ts|parsed.data.planCode",

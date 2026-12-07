@@ -15,6 +15,8 @@ export const JOB_LOCK_KEYS = {
   "dish3d.poll": 7012n, // PRATO 3D
   "menu.revalidate": 7011n, // API-58 (lote 2): 7010 e do print.queue_watch (PC-24); o runner recusa lockKey repetido
   "reels.convert": 7013n, // ADR-0021: fila de mídia dos Reels
+  "ifood.poll": 7014n, // iFood: polling de eventos (30 s)
+  "ifood.sync": 7015n, // iFood: processa eventos e envia a fila de ações
 } as const;
 
 export type JobName = keyof typeof JOB_LOCK_KEYS;
