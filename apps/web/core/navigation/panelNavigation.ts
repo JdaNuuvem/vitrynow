@@ -6,6 +6,7 @@ export const PAGE_GROUPS = ["Atendimento", "Cardápio", "Entrega e impressão", 
 export type PanelRoute = {
   id: string;
   label: string;
+  shortLabel?: string; // texto da barra lateral estreita quando o nome inteiro não cabe (o nome inteiro segue como nome acessível e dica)
   tooltip: string;
   href: string;
   icon: IconName;
@@ -24,7 +25,7 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   { id: "salao", group: "Atendimento", label: "Salão 3D", tooltip: "Mapa 3D das mesas com status em tempo real", href: "/dashboard/salao", icon: "mesa", keywords: ["mapa", "mesas", "3d", "planta", "garçom", "conta"] },
   { id: "catalogo", group: "Cardápio", label: "Produtos", tooltip: "Produtos", href: "/dashboard/catalogo", icon: "products", keywords: ["cardápio", "categoria", "preço", "item", "adicionais"] },
   { id: "importar", group: "Cardápio", ownerOnly: true, label: "Importar produtos", tooltip: "Importar produtos de uma planilha", href: "/dashboard/catalogo/importar", icon: "products", keywords: ["planilha", "arquivo", "csv", "importação", "catálogo"] },
-  { id: "opcoes", group: "Cardápio", label: "Grupos de opções", tooltip: "Gerenciar escolhas e variações dos produtos", href: "/dashboard/catalogo/opcoes", icon: "settings", keywords: ["adicionais", "produto", "variações", "complementos", "cardápio"] },
+  { id: "opcoes", group: "Cardápio", label: "Opções de produtos", shortLabel: "Opções", tooltip: "Gerenciar escolhas e variações dos produtos", href: "/dashboard/catalogo/opcoes", icon: "settings", keywords: ["adicionais", "produto", "variações", "complementos", "cardápio"] },
   { id: "pratos-3d", group: "Cardápio", ownerOnly: true, label: "Pratos 3D", tooltip: "Modelo 3D do prato a partir de fotos", href: "/dashboard/pratos-3d", icon: "image", keywords: ["3d", "realidade aumentada", "ar", "foto", "modelo", "girar prato"] },
   { id: "reels", group: "Cardápio", label: "Reels", tooltip: "Vídeos curtos dos pratos no cardápio", href: "/dashboard/reels", icon: "image", keywords: ["vídeo", "video", "reels", "stories", "instagram", "tiktok"] },
   { id: "estoque", group: "Cardápio", label: "Estoque", tooltip: "Opcional: ingredientes, receitas dos pratos, compras e perdas", href: "/dashboard/estoque", icon: "stock", keywords: ["insumo", "ficha técnica", "compra", "perda", "desperdício", "estragado", "contagem", "carne"] },
