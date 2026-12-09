@@ -498,7 +498,35 @@ namespace MeuCardapio.PrintClient
             var threads = Enumerable.Range(0, 8).Select(i => new System.Threading.Thread(() => { var o = Basic(); o.OrderId = "ser-" + i; o.Code = "S" + i; coord.Handle(o); })).ToList();
             threads.ForEach(t => t.Start()); threads.ForEach(t => t.Join());
             Check("impressao: 8 pedidos simultaneos imprimem um de cada vez (sem tiquetes misturados)", target.Printed == 8 && target.MaxInside == 1);
+
+            // Cozinha x balcao: comprovante vai ao balcao; pedido novo so na cozinha (ou nos dois com a via extra);
+            // 2a via e aviso de cancelamento nunca vao ao balcao; balcao com defeito nao derruba a cozinha.
+            var kitchen = new OverlapTarget(); var counter = new OverlapTarget();
+            var route = new PrintCoordinator(device, kitchen, () => 58, Tz) { Counter = counter };
+            var rc = Basic(); rc.OrderId = "rt-1"; rc.CustomerReceipt = true; route.Handle(rc);
+            Check("balcao: comprovante do cliente sai no balcao, nao na cozinha", counter.Printed == 1 && kitchen.Printed == 0);
+            var nk = Basic(); nk.OrderId = "rt-2"; route.Handle(nk);
+            Check("balcao: pedido novo sai so na cozinha com a via extra desligada", kitchen.Printed == 1 && counter.Printed == 1);
+            route.CounterCopy = () => true;
+            var nk2 = Basic(); nk2.OrderId = "rt-3"; route.Handle(nk2);
+            Check("balcao: com a via extra ligada o pedido novo sai na cozinha E no balcao", kitchen.Printed == 2 && counter.Printed == 2);
+            var rp = Basic(); rp.OrderId = "rt-4"; rp.Reprint = true; route.Handle(rp);
+            var cn = Basic(); cn.OrderId = "rt-5"; cn.CancelNotice = true; route.Handle(cn);
+            Check("balcao: 2a via e aviso de cancelamento ficam so na cozinha (sem via extra)", kitchen.Printed == 4 && counter.Printed == 2);
+            var solo = new PrintCoordinator(device, kitchen, () => 58, Tz);
+            var rc2 = Basic(); rc2.OrderId = "rt-6"; rc2.CustomerReceipt = true; solo.Handle(rc2);
+            Check("balcao: sem impressora de balcao o comprovante sai na cozinha", kitchen.Printed == 5);
+            var routeMsgs = new System.Collections.Generic.List<string>();
+            var broken = new PrintCoordinator(device, kitchen, () => 58, Tz) { Counter = new ThrowingCounter(), CounterCopy = () => true };
+            broken.Message += m => { lock (routeMsgs) routeMsgs.Add(m); };
+            var nk3 = Basic(); nk3.OrderId = "rt-7"; nk3.Code = "R7"; broken.Handle(nk3);
+            Check("balcao: via extra com defeito nao impede a cozinha e avisa na tela", kitchen.Printed == 6 && routeMsgs.Any(m => m.Contains("balc") && m.Contains("#R7")));
             device.Dispose();
+        }
+
+        sealed class ThrowingCounter : IPrintTarget
+        {
+            public void Print(TicketDocument document) { throw new PrinterUnavailableException("sem papel", "OUT_OF_PAPER"); }
         }
 
         // Soma da coluna incluindo a linha dos itens escondidos ("... e mais N itens").

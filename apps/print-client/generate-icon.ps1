@@ -1,39 +1,13 @@
-# Gera um ícone PRÓPRIO (placeholder, não extraído do binário original) para o print-client.
-# Usa só System.Drawing dentro do processo do powershell.exe (não cria/roda um EXE novo),
-# mesma técnica de contorno do Smart App Control usada em run-selftest.ps1.
+﻿# Gera Resources\icon.ico a partir do FAVICON do site (apps/web/public/vitry-mark.svg): fundo ameixa + "v" marfim/goiaba.
+# O desenho vem de UI\VitryMark.cs (o mesmo código que desenha o logo dentro do app), compilado aqui em memória com Add-Type:
+# nada de EXE novo (Smart App Control), mesmo truque do run-selftest.ps1.
 Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition (Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot "UI\VitryMark.cs"))
 
 function New-IconFrame([int]$size) {
-    $bmp = New-Object System.Drawing.Bitmap $size, $size
-    $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-    $g.Clear([System.Drawing.Color]::Transparent)
-
-    $bg = [System.Drawing.Color]::FromArgb(255, 0x16, 0xa3, 0x4a) # verde placeholder — troque pela cor da marca
-    $brush = New-Object System.Drawing.SolidBrush $bg
-    $margin = [Math]::Max(1, [int]($size * 0.06))
-    $rectSize = $size - 2 * $margin
-    $radius = [int]($rectSize * 0.28)
-
-    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = $radius * 2
-    $path.AddArc($margin, $margin, $d, $d, 180, 90)
-    $path.AddArc($margin + $rectSize - $d, $margin, $d, $d, 270, 90)
-    $path.AddArc($margin + $rectSize - $d, $margin + $rectSize - $d, $d, $d, 0, 90)
-    $path.AddArc($margin, $margin + $rectSize - $d, $d, $d, 90, 90)
-    $path.CloseFigure()
-    $g.FillPath($brush, $path)
-
-    $fontSize = [Math]::Max(6, [int]($size * 0.52))
-    $font = New-Object System.Drawing.Font "Segoe UI", $fontSize, ([System.Drawing.FontStyle]::Bold)
-    $textBrush = [System.Drawing.Brushes]::White
-    $format = New-Object System.Drawing.StringFormat
-    $format.Alignment = [System.Drawing.StringAlignment]::Center
-    $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-    $g.DrawString("M", $font, $textBrush, (New-Object System.Drawing.RectangleF 0, 0, $size, $size), $format)
-
-    $g.Dispose()
-    return $bmp
+    # 16 px: cantos menos arredondados para o "v" não sumir na borda
+    $radius = $(if ($size -le 16) { 0.12 } else { 0.22 })
+    return [MeuCardapio.PrintClient.UI.VitryMark]::Render($size, $radius)
 }
 
 $outDir = Join-Path $PSScriptRoot "Resources"
@@ -41,7 +15,7 @@ New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $outPath = Join-Path $outDir "icon.ico"
 
 # .ico multi-resolução manual: cada frame como PNG embutido (formato ICO moderno aceito pelo Windows).
-$sizes = 16, 32, 48, 256
+$sizes = 16, 24, 32, 48, 64, 256
 $pngBytesList = @()
 foreach ($s in $sizes) {
     $bmp = New-IconFrame $s

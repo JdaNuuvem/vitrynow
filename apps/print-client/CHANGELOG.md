@@ -9,6 +9,12 @@ O hash do EXE de cada release sai em `tools\build-installer.ps1` e entra no mani
   Atualização a partir do nome antigo mantém pasta, chave de impressora e histórico (AppId, mutex, pasta de dados e entropia DPAPI inalterados).
 - Assinatura de código Authenticode automática no build do instalador quando há certificado (`tools\sign-code.ps1`).
 - Tíquete v4: rodada e quem pediu nos pedidos de mesa; "Dados do cliente removidos" (LGPD).
+- **Visual Vitry**: janela, configuração e balão de pedido novo nas cores do painel (ameixa, goiaba, marfim); ícone e logo = favicon do site
+  (`UI\VitryMark.cs`, desenhado do mesmo SVG; `generate-icon.ps1` gera o `.ico` dele). Etiqueta de conexão (Conectado / Conectando / Sem conexão /
+  Chave recusada) e botão "Testar alerta". O balão não corta mais o texto e aparece por cima das outras janelas sem roubar o foco.
+- **Cozinha e balcão**: duas impressoras. Cozinha = pedido novo, 2ª via e aviso de cancelamento; balcão = comprovante do cliente e, se ligado,
+  uma via de cada pedido novo. Sem balcão escolhido, tudo sai na cozinha. Falha só no balcão não segura o pedido (a cozinha recebeu) e avisa na tela.
+- Tela de configuração diz o motivo da recusa (chave, endereço, muitas tentativas, servidor fora) em vez de sempre "Não autorizado".
 
 - Impressão sem duplicidade (polling + WebSocket no mesmo portão, ack gravado no disco antes de avisar a API, recuo em falha, watchdog).
 - **Uma instância por computador** (o instalador também respeita: pede para fechar o app antes de atualizar).

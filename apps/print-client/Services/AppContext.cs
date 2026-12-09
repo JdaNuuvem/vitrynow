@@ -33,10 +33,37 @@ namespace MeuCardapio.PrintClient.Services
                 SelectPrinterByName(AppSettings.Current.SelectedPrinter);
 
             Device = new DeviceClient { PollIntervalMs = 15000 };
-            Target = string.IsNullOrWhiteSpace(AppSettings.Current.VirtualPrinterFolder)
-                ? (IPrintTarget)Printer
-                : new VirtualPrintTarget(AppSettings.Current.VirtualPrinterFolder, true) { FontPoints = AppSettings.Current.FontSize };
-            Coordinator = new PrintCoordinator(Device, Target, () => AppSettings.Current.PaperWidthMm);
+            Target = IsVirtual
+                ? new VirtualPrintTarget(System.IO.Path.Combine(AppSettings.Current.VirtualPrinterFolder, "Cozinha"), true) { FontPoints = AppSettings.Current.FontSize }
+                : (IPrintTarget)Printer;
+            Coordinator = new PrintCoordinator(Device, Target, () => AppSettings.Current.PaperWidthMm)
+            {
+                CounterCopy = () => AppSettings.Current.CounterCopyOfOrders,
+            };
+            ConfigureCounter();
+        }
+
+        public static bool IsVirtual => !string.IsNullOrWhiteSpace(AppSettings.Current.VirtualPrinterFolder);
+        public const string VirtualCounter = "(virtual) Balcão";
+
+        // Impressora do balcão a partir de AppSettings.CounterPrinter. Vazio ou igual à da cozinha = sem balcão separado (tudo na cozinha).
+        // Chamado na abertura e sempre que a escolha muda na tela; vale para o próximo tíquete.
+        public static void ConfigureCounter()
+        {
+            var name = AppSettings.Current.CounterPrinter ?? "";
+            if (IsVirtual)
+            {
+                Coordinator.Counter = name.Length == 0 ? null
+                    : new VirtualPrintTarget(System.IO.Path.Combine(AppSettings.Current.VirtualPrinterFolder, "Balcao"), true) { FontPoints = AppSettings.Current.FontSize };
+                return;
+            }
+            if (name.Length == 0 || string.Equals(name, AppSettings.Current.SelectedPrinter, StringComparison.OrdinalIgnoreCase)) { Coordinator.Counter = null; return; }
+            var counter = new GdiPrintTarget { FontPoints = AppSettings.Current.FontSize, PaperMm = AppSettings.Current.PaperWidthMm };
+            var list = GdiPrintTarget.InstalledNames();
+            int idx = Array.FindIndex(list, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0) { Coordinator.Counter = null; return; } // impressora sumiu do Windows: cai na da cozinha (melhor sair lá do que não sair)
+            counter.SelectPrinter(idx);
+            Coordinator.Counter = counter;
         }
 
         public static void SelectPrinterByName(string name)
