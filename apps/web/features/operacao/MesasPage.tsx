@@ -329,7 +329,10 @@ export function MesasPage() {
           </div>
           {closeNotice && <p className="operacao__message" role="status">{closeNotice}</p>}
           {accountError && <p className="operacao__message" role="alert">{accountError}</p>}
+          <div className="mesas__conta">
+          <div className="mesas__conta-pedidos">
           {account?.table.id === tableId ? <>
+            <h3 className="mesas-conta__secao">Pedidos da mesa</h3>
             {account.pendingOrders > 0 && <p className="operacao__muted">{account.pendingOrders === 1 ? "Aceite ou recuse o pedido pendente antes de receber." : `Aceite ou recuse os ${account.pendingOrders} pedidos pendentes antes de receber.`}</p>}
             {account.orders.length ? <ul className="mesas-pedidos">
               {account.orders.map(order => <li key={order.id}>
@@ -343,10 +346,6 @@ export function MesasPage() {
                 </ul> : null}
               </li>)}
             </ul> : <p className="operacao__muted">Nenhum pedido em aberto.</p>}
-            {account.totalCents > 0 && <>
-              <h3 className="mesas-conta__secao">Fechar a conta</h3>
-              <TableCloseForm key={`${account.table.id}:${receipts}`} account={account} feePercent={feePercent} busy={busy} onReceive={body => void receive(body)} />
-            </>}
           </> : !accountError && <p role="status">Carregando conta…</p>}
           <details className="mesas__tools" key={selected.id}>
             <summary>{owner ? "QR e ajustes da mesa" : "QR e cardápio da mesa"} <Icon name="chevronDown" size={16} /></summary>
@@ -371,6 +370,12 @@ export function MesasPage() {
               </>}
             </div>
           </details>
+          </div>
+          {account?.table.id === tableId && account.totalCents > 0 && <div className="mesas__conta-fechar">
+            <h3 className="mesas-conta__secao">Fechar a conta</h3>
+            <TableCloseForm key={`${account.table.id}:${receipts}`} account={account} feePercent={feePercent} busy={busy} onReceive={body => void receive(body)} />
+          </div>}
+          </div>
         </section>}
       </div>
     </>}

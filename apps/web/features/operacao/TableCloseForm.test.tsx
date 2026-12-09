@@ -38,7 +38,7 @@ describe("fechar a conta da mesa", () => {
 
   it("cada um paga um valor: a última pessoa paga o resto; valor demais trava o botão", () => {
     const onReceive = setup();
-    fireEvent.click(screen.getByLabelText("Cada um paga um valor"));
+    fireEvent.click(screen.getByLabelText("Valores diferentes"));
     fireEvent.change(screen.getByLabelText("Valor (R$)"), { target: { value: "100,00" } });
     expect(screen.getByText("R$ 41,57")).toBeTruthy();
     receive();
@@ -48,16 +48,9 @@ describe("fechar a conta da mesa", () => {
     expect((screen.getByRole("button", { name: /Receber R\$/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("pelo que cada um comeu: falta marcar trava; com tudo marcado, taxa entra na proporção", () => {
-    const onReceive = setup();
-    fireEvent.click(screen.getByLabelText("Pelo que cada um comeu"));
-    expect(screen.getByRole("status").textContent).toContain("Falta marcar");
-    const p1 = screen.getAllByRole("button", { name: "Pessoa 1" });
-    const p2 = screen.getAllByRole("button", { name: "Pessoa 2" });
-    fireEvent.click(p1[0]); // miso: pessoa 1
-    fireEvent.click(p2[1]); // shoyu: pessoa 2
-    fireEvent.click(screen.getAllByRole("button", { name: "Todos" })[2]); // gyoza: dos dois
-    receive();
-    expect(onReceive.mock.calls[0][0].payments.map((p: { amountCents: number }) => p.amountCents)).toEqual([7079, 7078]);
+  it("não oferece \"pelo que cada um comeu\" (o garçom não tem essa informação): só 3 jeitos de pagar", () => {
+    setup();
+    expect(screen.queryByLabelText("Pelo que cada um comeu")).toBeNull();
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
   });
 });

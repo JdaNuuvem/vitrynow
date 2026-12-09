@@ -607,6 +607,17 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
 
+## Catálogo: modo lista e "Opções de produtos" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`catalogo/CatalogoPage.tsx` + `catalogo.css`:** botões Grade | Lista ao lado da busca; a escolha fica salva no navegador (`localStorage` "vitry-catalogo-vista"). Lista = uma linha por produto (foto 72 px, nome, descrição em 1 linha, etiquetas, preço, disponibilidade, editar, •••). Até 800 px a disponibilidade e as ações descem para uma linha própria.
+- **Nome "Grupos de opções" → "Opções de produtos"** no menu, no botão do Catálogo, no título da página, na etiqueta do card ("1 opção de produto"), no título do formulário e na Auditoria. Textos internos da página ("Nome do grupo", "Novo grupo"…) ficaram como estavam.
+- **`panelNavigation.ts` + `Topbar.tsx`:** campo opcional `shortLabel` para a barra lateral estreita ("Opções"); o nome inteiro segue como nome acessível e dica.
+## Mesas: conta em duas colunas e divisão simplificada (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`operacao/MesasPage.tsx` + `operacao.css`:** página na largura toda; com uma mesa aberta, as mesas viram uma coluna estreita (180–230 px) e a conta ocupa o resto, em duas colunas a partir de 1100 px: "Pedidos da mesa" (com QR e ajustes) | "Fechar a conta" (fixa ao rolar). No celular segue uma coluna só.
+- **`operacao/TableCloseForm.tsx`:** sai "Pelo que cada um comeu" (o garçom não sabe de quem é cada item). Ficam 3 opções em uma linha: Uma pessoa paga · Dividir igual · Valores diferentes, com explicação curta. `splitByItems` (splitBill.ts) ficou sem uso na tela.
+## Pedidos: botões de impressão e aviso "Desfazer" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`pedidos-detalhe.css`:** `.pedido-extra` com o mesmo recuo das outras seções (16px 20px); "Reimprimir tíquete" e "Imprimir comprovante" com a mesma largura, texto em uma linha, lado a lado quando cabem.
+- **`components/UndoToast.tsx`:** botão "×" (aria-label "Fechar aviso") que dispensa o aviso na hora. CSS `.pedidos-toast__close` em `pedidos-acoes.css`. Teste novo em `UndoToast.test.tsx`.
+
 ## Caixa: tela reorganizada para quem tem pouca familiaridade (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 Só visual e organização em `features/controlecaixa` (página, `OpenCashCard`, `SessionSummaryCard`, `MovementsList`, `StaleWarning`, `controlecaixa.css` e o teste da página). **Regras, cálculos e chamadas à API não mudaram**: `useCashier`, `CashEditors` (formulários de movimentação/fechamento, usados também pelo widget) e `WithdrawalLimit` ficaram iguais.
 - **Faixa de status** no topo da aba: "Caixa aberto" (verde, com a hora) ou "Caixa fechado". O selo do título saiu (repetia a mesma informação).

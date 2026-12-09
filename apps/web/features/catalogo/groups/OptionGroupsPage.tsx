@@ -75,7 +75,7 @@ export function OptionGroupsPage() {
   const visible = groups?.filter((group) => group.name.toLocaleLowerCase("pt-BR").includes(term));
   return (
     <main className="catalogo">
-      <PageHeading title="Grupos de opções" description="Crie variações e escolhas para usar em vários produtos."
+      <PageHeading title="Opções de produtos" description="Crie variações e escolhas para usar em vários produtos."
         actions={<Button variant="primary" onClick={() => setEditing("new")}>Novo grupo</Button>}>
         <Link className="catalogo__link" href="/dashboard/catalogo">Voltar ao catálogo</Link>
       </PageHeading>
