@@ -1,42 +1,206 @@
 .pratos3d { max-width: 1100px; margin-inline: auto; padding: clamp(22px, 3vw, 44px) clamp(16px, 3vw, 40px) 90px; color: var(--ink); display: grid; gap: var(--ds-space-4); }
 .pratos3d > .ds-state { margin: 0; }
-.pratos3d__credits { font-size: var(--ds-text-sm); color: var(--ink-soft); }
-.pratos3d__muted { color: var(--ink-soft); font-size: var(--ds-text-sm); }
-.pratos3d__error { color: var(--danger); font-size: var(--ds-text-sm); }
-
-.pratos3d__search, .pratos3d__file { display: grid; gap: 5px; font-size: var(--ds-text-sm); font-weight: 650; width: min(100%, 360px); margin-block-end: var(--ds-space-3); }
-.pratos3d input[type="search"], .pratos3d input[type="file"] {
-  box-sizing: border-box; min-height: 44px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--ds-radius-sm);
-  background: var(--surface); color: var(--ink); font: inherit; font-weight: 450;
+.pratos3d__muted { color: var(--ink-soft); font-size: var(--ds-text-sm); margin: 0; }
+.pratos3d__error { color: var(--danger); font-size: var(--ds-text-sm); margin: 0; }
+.pratos3d__ok { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); font-size: var(--ds-text-sm); font-weight: 650; margin: 0; }
+.pratos3d__eyebrow { margin: 0 0 2px; font-size: var(--ds-text-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-primary); }
+.pratos3d__close {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border: 0; border-radius: 999px;
+  background: transparent; color: var(--ink-soft); cursor: pointer;
 }
+.pratos3d__close:hover { background: var(--surface-soft); color: var(--ink); }
+.pratos3d__close:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* topo: como funciona (4 passos) + créditos */
+.pratos3d-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 260px); gap: var(--ds-space-3); align-items: stretch; }
+.pratos3d-how {
+  list-style: none; margin: 0; padding: var(--ds-space-3); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-3);
+  border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface);
+}
+.pratos3d-how li { display: flex; gap: 10px; align-items: flex-start; }
+.pratos3d-how li > div { display: grid; gap: 2px; font-size: var(--ds-text-sm); }
+.pratos3d-how li span:not(.pratos3d-how__n) { color: var(--ink-soft); }
+.pratos3d-how__n {
+  display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 999px;
+  background: var(--color-primary-ten); color: var(--color-primary); font-weight: 750; font-size: var(--ds-text-sm);
+}
+.pratos3d-credits {
+  display: grid; align-content: center; gap: 2px; padding: var(--ds-space-3) var(--ds-space-4);
+  border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface);
+}
+.pratos3d-credits[data-low] { border-color: var(--warn); background: var(--warn-bg); }
+.pratos3d-credits__label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ds-text-sm); color: var(--ink-soft); font-weight: 650; }
+.pratos3d-credits__value { font-family: var(--ds-font-display); font-size: var(--ds-text-title); line-height: 1.1; }
+.pratos3d-credits__hint { font-size: var(--ds-text-sm); color: var(--ink-soft); }
+
+/* aviso de resultado (publicou, ficou pronto, falhou) */
+.pratos3d-notice { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; border-radius: var(--ds-radius-md); font-size: var(--ds-text-sm); font-weight: 600; }
+.pratos3d-notice > span { flex: 1; }
+.pratos3d-notice--success { background: var(--ok-bg); color: var(--ok); }
+.pratos3d-notice--danger { background: var(--danger-bg); color: var(--danger); }
+.pratos3d-notice--info { background: var(--info-bg); color: var(--info-ink); }
+.pratos3d-notice .pratos3d__close { color: inherit; width: 30px; height: 30px; }
+
+/* lista */
+.pratos3d-panel { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-4); border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface); }
+.pratos3d-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
+.pratos3d-panel__head h2 { margin: 0; font-size: var(--ds-text-lg); }
+.pratos3d-search {
+  display: flex; align-items: center; gap: 8px; width: min(100%, 340px); min-height: 42px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink-soft);
+}
+.pratos3d-search:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.pratos3d-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
+.pratos3d-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.pratos3d-filter {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--ds-text-sm); cursor: pointer;
+}
+.pratos3d-filter:hover { border-color: var(--line-strong); }
+.pratos3d-filter[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-ten); color: var(--color-primary); font-weight: 700; }
+.pratos3d-filter:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.pratos3d-filter__n { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-soft); font-size: var(--ds-text-xs); font-weight: 700; text-align: center; }
 
 .pratos3d__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ds-space-2); }
 .pratos3d__item {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: var(--ds-space-3); align-items: center;
-  padding: var(--ds-space-3); border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface);
+  display: grid; grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: var(--ds-space-3); align-items: center;
+  padding: var(--ds-space-3); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface);
 }
-.pratos3d__thumb { width: 56px; height: 56px; border-radius: var(--ds-radius-sm); overflow: hidden; background: var(--surface-soft); display: grid; place-items: center; font-size: 1.5rem; }
+.pratos3d__item[data-stage="published"] { border-left-color: var(--ok); }
+.pratos3d__item[data-stage="draft"], .pratos3d__item[data-stage="needsSize"] { border-left-color: var(--warn); }
+.pratos3d__item[data-stage="generating"] { border-left-color: var(--info-ink); }
+.pratos3d__item[data-stage="failed"] { border-left-color: var(--danger); }
+.pratos3d__thumb { width: 64px; height: 64px; border-radius: var(--ds-radius-sm); overflow: hidden; background: var(--surface-soft); color: var(--ink-soft); display: grid; place-items: center; }
 .pratos3d__thumb img { width: 100%; height: 100%; object-fit: cover; }
 .pratos3d__info { display: grid; gap: 2px; min-width: 0; }
 .pratos3d__info strong { overflow-wrap: anywhere; }
-.pratos3d__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-@media (min-width: 1100px) {
-  .pratos3d__item { grid-template-columns: 56px minmax(0, 1fr) auto auto; }
-  .pratos3d__actions { grid-column: auto; }
-}
+.pratos3d__twin { display: inline-flex; align-items: center; gap: 4px; font-size: var(--ds-text-xs); color: var(--info-ink); }
+.pratos3d__state { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.pratos3d__state .ds-status { display: inline-flex; align-items: center; gap: 6px; }
+.pratos3d__next { font-size: var(--ds-text-sm); color: var(--ink-soft); }
+.pratos3d__actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.pratos3d__spinner { width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: pratos3d-spin 0.9s linear infinite; }
+.pratos3d__progress { position: relative; width: min(100%, 220px); height: 4px; overflow: hidden; border-radius: 999px; background: var(--info-bg); }
+.pratos3d__progress::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: var(--info-ink); animation: pratos3d-slide 1.6s ease-in-out infinite; }
+@keyframes pratos3d-spin { to { transform: rotate(360deg); } }
+@keyframes pratos3d-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .pratos3d__spinner, .pratos3d__progress::after { animation: none; } }
 
+/* menu "Mais" */
+.pratos3d-more { position: relative; }
+.pratos3d-more > summary { list-style: none; cursor: pointer; }
+.pratos3d-more > summary::-webkit-details-marker { display: none; }
+.pratos3d-more__menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-bar); min-width: 220px; display: grid; padding: 6px;
+  border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface); box-shadow: var(--shadow-float);
+}
+.pratos3d-more__item { padding: 10px 12px; border: 0; border-radius: var(--ds-radius-sm); background: transparent; color: var(--ink); font: inherit; font-size: var(--ds-text-sm); text-align: left; cursor: pointer; }
+.pratos3d-more__item:hover:not(:disabled) { background: var(--surface-soft); }
+.pratos3d-more__item[data-danger] { color: var(--danger); }
+.pratos3d-more__item:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* janelas */
 .pratos3d__overlay { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--ds-scrim); display: grid; place-items: center; padding: var(--ds-space-4); }
 .pratos3d__dialog {
-  width: min(100%, 620px); max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: var(--ds-space-3);
+  width: min(100%, 640px); max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: var(--ds-space-3); outline: 0;
   padding: clamp(16px, 3vw, 24px); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--shadow-float);
 }
-.pratos3d__dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
-.pratos3d__dialog-head h2 { margin: 0; font-size: var(--ds-text-lg); }
-.pratos3d__dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }
-.pratos3d__tips { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 4px; font-size: var(--ds-text-sm); color: var(--ink-soft); }
-.pratos3d__previews { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--ds-space-2); }
-.pratos3d__previews img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--ds-radius-sm); }
-.pratos3d__size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--ds-space-2) var(--ds-space-3); margin-block: var(--ds-space-3); }
+.pratos3d__dialog--wide { width: min(100%, 720px); }
+.pratos3d__dialog--small { width: min(100%, 460px); }
+.pratos3d__dialog h2 { margin: 0; font-size: var(--ds-text-lg); }
+.pratos3d__dialog p { margin: 0; }
+.pratos3d__dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ds-space-3); }
+.pratos3d__dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ds-space-3); padding-top: var(--ds-space-2); border-top: 1px solid var(--line); }
+
+/* etapas do assistente */
+.pratos3d-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pratos3d-steps__item { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 3px solid var(--line); font-size: var(--ds-text-sm); color: var(--ink-soft); font-weight: 600; }
+.pratos3d-steps__item[data-state="current"] { border-color: var(--color-primary); color: var(--ink); }
+.pratos3d-steps__item[data-state="done"] { border-color: var(--color-primary-fifty); }
+.pratos3d-steps__dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--surface-soft); font-size: var(--ds-text-xs); font-weight: 750; }
+.pratos3d-steps__item[data-state="current"] .pratos3d-steps__dot, .pratos3d-steps__item[data-state="done"] .pratos3d-steps__dot { background: var(--color-primary); color: var(--on-primary); }
+.pratos3d-wizard__body { display: grid; gap: var(--ds-space-3); }
+.pratos3d-wizard__lead { font-size: var(--ds-text-base); }
+
+.pratos3d-angles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-2); }
+.pratos3d-angle {
+  position: relative; display: grid; gap: 4px; align-content: start; padding: 8px; border: 1px dashed var(--line-strong);
+  border-radius: var(--ds-radius-md); background: var(--surface-soft); font-size: var(--ds-text-xs); color: var(--ink-soft);
+}
+.pratos3d-angle strong { color: var(--ink); font-size: var(--ds-text-sm); }
+.pratos3d-angle[data-filled] { border-style: solid; border-color: var(--color-primary-fifty); background: var(--surface); }
+.pratos3d-angle__art { width: 100%; max-height: 72px; aspect-ratio: 4 / 3; color: var(--color-primary-fifty); }
+.pratos3d-angle__photo { width: 100%; max-height: 96px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--ds-radius-sm); }
+.pratos3d-angle__remove {
+  position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 999px;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float); cursor: pointer;
+}
+.pratos3d-drop {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: var(--ds-space-4);
+  border: 2px dashed var(--line-strong); border-radius: var(--ds-radius-md); color: var(--ink-soft); font-size: var(--ds-text-sm); text-align: center;
+}
+.pratos3d-drop[data-dragging] { border-color: var(--color-primary); background: var(--color-primary-ten); }
+.pratos3d-dodont { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-space-3); font-size: var(--ds-text-sm); }
+.pratos3d-dodont ul { margin: 4px 0 0; padding-inline-start: 1.1em; color: var(--ink-soft); display: grid; gap: 2px; }
+.pratos3d-dodont strong { display: inline-flex; align-items: center; gap: 4px; }
+.pratos3d-dodont__ok { color: var(--ok); }
+.pratos3d-dodont__no { color: var(--danger); }
+
+.pratos3d-ruler { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--ds-space-3); align-items: center; padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--surface-soft); font-size: var(--ds-text-sm); }
+.pratos3d-ruler svg { width: 100%; color: var(--color-primary); }
+.pratos3d__field { display: grid; gap: 6px; font-weight: 650; font-size: var(--ds-text-sm); }
+.pratos3d__unit { display: inline-flex; align-items: center; width: min(100%, 180px); border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); background: var(--surface); }
+.pratos3d__unit:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.pratos3d__unit input { flex: 1; min-width: 0; min-height: var(--ds-control); padding: 0 var(--ds-space-3); border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: var(--ds-text-md); }
+.pratos3d__unit > span { padding-inline-end: var(--ds-space-3); color: var(--ink-soft); font-weight: 600; }
+
+.pratos3d-summary { margin: 0; display: grid; border: 1px solid var(--line); border-radius: var(--ds-radius-md); }
+.pratos3d-summary > div { display: flex; justify-content: space-between; gap: var(--ds-space-3); padding: 10px 14px; }
+.pratos3d-summary > div + div { border-top: 1px solid var(--line); }
+.pratos3d-summary dt { color: var(--ink-soft); }
+.pratos3d-summary dd { margin: 0; text-align: right; }
+.pratos3d-assure { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: var(--ds-text-sm); }
+.pratos3d-assure li { display: flex; gap: 8px; align-items: flex-start; }
+.pratos3d-assure svg { flex: none; margin-top: 2px; color: var(--color-primary); }
+
+.pratos3d-wizard__done { display: grid; justify-items: center; gap: var(--ds-space-3); padding: var(--ds-space-4) 0; text-align: center; }
+.pratos3d-wizard__done h3 { margin: 0; font-size: var(--ds-text-lg); }
+.pratos3d-wizard__done-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 999px; background: var(--info-bg); color: var(--info-ink); }
+
+/* janela do 3D */
+.pratos3d-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: var(--ds-text-sm); color: var(--ink-soft); }
+.pratos3d-checks li { display: inline-flex; align-items: center; gap: 6px; }
+.pratos3d-checks li > span:first-child { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--line-strong); }
+.pratos3d-checks li[data-done] { color: var(--ink); font-weight: 600; }
+.pratos3d-checks li[data-done] > span:first-child { border-color: var(--ok); background: var(--ok); color: var(--surface); }
+.pratos3d__size { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--ds-space-2) var(--ds-space-3); padding: var(--ds-space-3); border-radius: var(--ds-radius-md); background: var(--surface-soft); }
+.pratos3d__size[data-missing] { background: var(--warn-bg); }
 .pratos3d__size label { display: grid; gap: 4px; font-weight: 650; font-size: var(--ds-text-sm); }
-.pratos3d__size input { min-height: var(--ds-control); padding: 0 var(--ds-space-3); border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); font: inherit; }
-.pratos3d__size p { grid-column: 1 / -1; margin: 0; }
+.pratos3d__size p { grid-column: 1 / -1; }
+
+@media (max-width: 1099px) {
+  .pratos3d__item { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .pratos3d__state { grid-column: 2 / 3; }
+  .pratos3d__actions { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (max-width: 800px) {
+  .pratos3d-top { grid-template-columns: 1fr; }
+  .pratos3d-how { grid-template-columns: 1fr 1fr; }
+  .pratos3d-angles { grid-template-columns: 1fr 1fr; }
+  .pratos3d__item { grid-template-columns: 56px minmax(0, 1fr); }
+  .pratos3d__thumb { width: 56px; height: 56px; }
+  .pratos3d__state { grid-column: 1 / -1; }
+  .pratos3d__actions { grid-column: 1 / -1; grid-row: auto; justify-content: stretch; }
+  .pratos3d__actions > .ds-button { flex: 1; }
+}
+@media (max-width: 480px) {
+  .pratos3d-how { grid-template-columns: 1fr; padding: var(--ds-space-2) var(--ds-space-3); gap: 8px; }
+  .pratos3d-panel { padding: var(--ds-space-3); }
+  .pratos3d-search { width: 100%; }
+  .pratos3d-dodont, .pratos3d-ruler { grid-template-columns: 1fr; }
+  .pratos3d-ruler svg { max-width: 180px; }
+  .pratos3d-steps__item { font-size: var(--ds-text-xs); }
+  .pratos3d__size { grid-template-columns: 1fr; }
+  .pratos3d__overlay { padding: 0; align-items: end; }
+  .pratos3d__dialog { max-height: 94dvh; border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0; }
+}

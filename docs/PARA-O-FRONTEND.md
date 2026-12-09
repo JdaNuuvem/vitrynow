@@ -607,6 +607,11 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
 
+## Salão 3D: formato do salão — retangular, quadrado ou em U (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **API:** `Store.roomShape` (`RECT` padrão · `SQUARE` · `U`), migration `20261209150000_salao_formato`. `GET /api/floor` devolve `roomShape`; `PUT /api/floor` aceita `roomShape` opcional (sem o campo, mantém). Constantes em `shared-types/floor.ts`: `ROOM_SHAPES`, `ROOM_SHAPE_LABEL`.
+- **Novo `features/salao/scene/roomPlan.ts`** (função pura, com teste): piso e paredes de cada formato. Quadrado estica o lado menor; o U tem um vão no meio da frente (34 % da largura × 45 % da profundidade), 8 paredes e 3 pisos.
+- **`scene/Room.tsx`** desenha a partir do `RoomPlan` (antes, só a caixa); **`SalaoCanvas.tsx`** recebe `roomShape`; **`useSalao.ts`** lê e salva o formato.
+- **`SalaoPage.tsx`:** em "Organizar salão", linha "Formato do salão" com 3 opções (Retangular · Quadrado · Em U), salva junto com "Salvar salão"; "Cancelar" volta ao formato salvo. CSS `.salao__shape*` em `salao.css`.
 ## Catálogo: modo lista e "Opções de produtos" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`catalogo/CatalogoPage.tsx` + `catalogo.css`:** botões Grade | Lista ao lado da busca; a escolha fica salva no navegador (`localStorage` "vitry-catalogo-vista"). Lista = uma linha por produto (foto 72 px, nome, descrição em 1 linha, etiquetas, preço, disponibilidade, editar, •••). Até 800 px a disponibilidade e as ações descem para uma linha própria.
 - **Nome "Grupos de opções" → "Opções de produtos"** no menu, no botão do Catálogo, no título da página, na etiqueta do card ("1 opção de produto"), no título do formulário e na Auditoria. Textos internos da página ("Nome do grupo", "Novo grupo"…) ficaram como estavam.
@@ -627,3 +632,11 @@ Só visual e organização em `features/controlecaixa` (página, `OpenCashCard`,
 - **Movimentações:** ícone e cor por tipo (verde entrada, vermelho saída), contador, estado vazio explicado.
 - **Limite de sangria** foi para o fim da tela, mostrando o valor atual no próprio título ("Equipe: até R$ X por caixa" / "só o dono tira dinheiro").
 - Celular: ações em 2 colunas (Fechar ocupa a linha), resumo em 2×2.
+
+## Pratos 3D: tela guiada por etapas (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Sem mudança de API.** Mesmas chamadas (`dish3dApi.list/generate/publish/unpublish/setSize/remove`) e mesmas regras (tamanho obrigatório para publicar, créditos, rascunho antes do cardápio).
+- **Novo `features/pratos3d/stages.ts`** (puro, com teste): etapa de cada prato (Sem 3D · Montando o 3D · Não deu certo · Pronto para conferir · Pronto para publicar · No cardápio), com etiqueta, cor e próximo passo; filtros com contagem; aviso de nomes repetidos; aviso quando um prato termina de montar.
+- **`Pratos3dPage.tsx`:** "Como funciona" em 4 passos + cartão de créditos ("dá para criar N pratos" / "faltam N"); busca e filtros; cada prato com faixa de cor da etapa e UM botão principal, o resto em "Mais". Apagar usa janela própria explicando que os créditos não voltam (antes: `window.confirm`). A janela do 3D mostra "3D pronto · Tamanho informado · No cardápio" e publica dali.
+- **Novo `features/pratos3d/GenerateWizard.tsx`:** criar 3D em 3 passos: Fotos (4 ângulos sugeridos, arrastar ou escolher, "Faça / Evite"), Tamanho (validação na hora), Confirmar (custo, saldo depois, créditos voltam se falhar). Depois do envio, tela explicando que dá para sair.
+- **CSS:** `pratos3d.css` refeito (tokens; larguras 480/800/1099); no celular a janela vira folha de baixo.
+- Testes: `stages.test.ts` e `Pratos3dPage.test.tsx` (9 testes).
