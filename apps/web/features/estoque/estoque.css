@@ -82,3 +82,70 @@
 /* caixa de seleção fora de formulário (ex.: "Só os sem receita"): não herda a largura total dos campos */
 .estoque input[type="checkbox"], .estoque input[type="radio"] { width: auto; min-height: 0; padding: 0; }
 .estoque__check { white-space: nowrap; font-size: .875rem; font-weight: 600; }
+
+/* RECEITA (modal): tabela de ingredientes + resumo de custo/preço/lucro */
+.receita { gap: 16px; }
+.receita__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.receita__head h2 { margin: 0; }
+.receita__eyebrow { margin: 0 0 2px; font-size: var(--ds-text-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-primary); }
+.receita__close, .receita__remove {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border: 0; border-radius: 999px;
+  background: transparent; color: var(--ink-soft); cursor: pointer;
+}
+.receita__close:hover, .receita__remove:hover:not(:disabled) { background: var(--surface-soft); color: var(--ink); }
+.receita__remove:hover:not(:disabled) { color: var(--danger); }
+.receita__close:focus-visible, .receita__remove:focus-visible, .receita__add:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.receita__intro { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: var(--ds-radius-md); background: var(--info-bg); color: var(--info-ink); font-size: var(--ds-text-sm); }
+.receita__intro svg { flex: none; margin-top: 2px; }
+
+.receita__table { display: grid; gap: 8px; }
+.receita__cols, .receita__row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 170px 96px 36px; gap: 8px; align-items: center; }
+.receita__cols { padding: 0 4px; font-size: var(--ds-text-xs); font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .03em; }
+.receita__cols > span:first-child { grid-column: 2; }
+.receita__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.receita__row { padding: 6px 4px; border-radius: var(--ds-radius-md); }
+.receita__row:hover { background: var(--surface-soft); }
+.receita__n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--color-primary-ten); color: var(--color-primary); font-size: var(--ds-text-xs); font-weight: 750; }
+.receita__row[data-empty] .receita__n { background: var(--surface-soft); color: var(--ink-soft); }
+.receita .receita__row select, .receita .receita__qty input, .receita .receita__qty select { min-height: 42px; }
+.receita__qty { display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); background: var(--surface); overflow: hidden; }
+.receita__qty:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.receita__qty[data-invalid] { border-color: var(--danger); }
+.receita .receita__qty input { flex: 1; min-width: 0; width: 100%; border: 0; border-radius: 0; outline: 0; text-align: right; }
+.receita .receita__qty select { width: auto; flex: none; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: var(--surface-soft); padding-inline: 8px; }
+.receita__unit { display: grid; place-items: center; min-width: 44px; padding: 0 8px; border-left: 1px solid var(--line); background: var(--surface-soft); color: var(--ink-soft); font-size: var(--ds-text-sm); font-weight: 600; }
+.receita__num { text-align: right; }
+.receita__cost { font-variant-numeric: tabular-nums; font-weight: 650; }
+.receita__nocost { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); font-size: var(--ds-text-xs); font-weight: 700; }
+.receita__add {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 1px dashed var(--line-strong);
+  border-radius: var(--ds-radius-md); background: transparent; color: var(--color-primary); font: inherit; font-weight: 650; cursor: pointer;
+}
+.receita__add:hover:not(:disabled) { border-color: var(--color-primary); background: var(--color-primary-ten); }
+.receita__add:disabled { color: var(--ink-soft); cursor: default; }
+
+.receita__summary { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface-soft); }
+.receita__tiles { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.receita__tiles > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--ds-radius-sm); background: var(--surface); }
+.receita__tiles dt { font-size: var(--ds-text-xs); color: var(--ink-soft); font-weight: 650; }
+.receita__tiles dd { margin: 0; font-size: var(--ds-text-lg); font-weight: 750; font-variant-numeric: tabular-nums; }
+.receita__summary[data-tone="ok"] .receita__profit dd { color: var(--ok); }
+.receita__share { display: grid; gap: 6px; font-size: var(--ds-text-sm); }
+.receita__bar { height: 8px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.receita__bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ink-soft); }
+.receita__summary[data-tone="ok"] .receita__bar > span { background: var(--ok); }
+.receita__summary[data-tone="warn"] .receita__bar > span { background: var(--warn); }
+.receita__summary[data-tone="danger"] .receita__bar > span { background: var(--danger); }
+.receita__warn { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--warn); font-size: var(--ds-text-sm); }
+.receita__warn svg { flex: none; margin-top: 2px; }
+.receita__actions { padding-top: 12px; border-top: 1px solid var(--line); }
+
+@media (max-width: 480px) {
+  .receita__cols { display: none; }
+  .receita__row { grid-template-columns: 24px minmax(0, 1fr) 36px; padding: 8px 4px; border: 1px solid var(--line); }
+  .receita__row > select { grid-column: 2; }
+  .receita__remove { grid-column: 3; grid-row: 1; }
+  .receita__qty { grid-column: 2; }
+  .receita__cost { grid-column: 2; text-align: left; }
+  .receita__actions > .ds-button { flex: 1; }
+}
