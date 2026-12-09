@@ -1,5 +1,5 @@
 import { isSoldOutNow } from "../lib/soldOut";
-import { minOrderMessage, couponMinOrderMessage } from "@meucardapio/shared-types";
+import { minOrderMessage, couponMinOrderMessage, deliveryZoneStatus, zoneMinOrderMessage } from "@meucardapio/shared-types";
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
@@ -179,13 +179,17 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       const zoneCount = await prisma.deliveryZone.count({ where: { storeId: store.id } });
       baseFee = store.deliveryFeeCents; // sem bairros cadastrados: taxa única, como sempre (CA-B9-09)
       if (zoneCount > 0) {
-        const activeZones = () => prisma.deliveryZone.findMany({ where: { storeId: store.id, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true, feeCents: true } });
+        const activeZones = () => prisma.deliveryZone.findMany({ where: { storeId: store.id, active: true, OR: [{ pausedUntil: null }, { pausedUntil: { lte: new Date() } }] }, orderBy: { name: "asc" }, select: { id: true, name: true, city: true, feeCents: true } });
         if (input.neighborhoodId) {
           const zone = await prisma.deliveryZone.findFirst({ where: { id: input.neighborhoodId, storeId: store.id } });
           if (!zone) return reply.code(400).send({ error: "Bairro não atendido por esta loja.", code: "NEIGHBORHOOD_NOT_FOUND" });
-          if (!zone.active) {
+          if (deliveryZoneStatus(zone) !== "ATIVO") {
             // bairro desativado enquanto o cliente montava o pedido: recusa com a lista atual, carrinho mantido
             return reply.code(400).send({ error: "Este bairro não está mais disponível para entrega.", code: "NEIGHBORHOOD_UNAVAILABLE", details: { zones: await activeZones() } });
+          }
+          // Pedido mínimo do bairro (além do mínimo geral da loja, já conferido acima).
+          if (zone.minOrderCents !== null && subtotalCents < zone.minOrderCents) {
+            return reply.code(400).send({ error: zoneMinOrderMessage(zone.minOrderCents), code: "ZONE_MIN_ORDER", details: { minOrderCents: zone.minOrderCents } });
           }
           baseFee = zone.feeCents;
           zoneFreeFrom = zone.freeFromCents;

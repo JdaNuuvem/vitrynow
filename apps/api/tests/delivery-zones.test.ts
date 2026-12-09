@@ -226,4 +226,41 @@ describe("taxa por bairro (rotas)", () => {
     expect(json(res).code).toBe("NEIGHBORHOOD_NOT_FOUND");
     expect(json(await app.inject({ method: "GET", url: `/stores/${b.slug}/delivery-zones` })).zones.map((z: { name: string }) => z.name)).toEqual(["Praia"]);
   });
+  it("Entregas: mesmo bairro em cidades diferentes; repetido na mesma cidade => 409", async () => {
+    const { cookie } = await setup("zn-cid", "ZC1");
+    const a = await app.inject({ method: "POST", url: "/api/delivery-zones", headers: { cookie }, payload: { name: "Centro", city: "Niterói", state: "rj", feeCents: 500 } });
+    expect(a.statusCode).toBe(201);
+    expect(json(a).zone.state).toBe("RJ");
+    expect((await app.inject({ method: "POST", url: "/api/delivery-zones", headers: { cookie }, payload: { name: "Centro", city: "São Gonçalo", feeCents: 700 } })).statusCode).toBe(201);
+    const dup = await app.inject({ method: "POST", url: "/api/delivery-zones", headers: { cookie }, payload: { name: "centro", city: "niteroi", feeCents: 900 } });
+    expect(dup.statusCode).toBe(409);
+    expect((await app.inject({ method: "POST", url: "/api/delivery-zones", headers: { cookie }, payload: { name: "Centro", feeCents: 1, state: "Rio" } })).statusCode).toBe(400);
+  });
+
+  it("Entregas: bairro pausado recusa pedido e some do público; ao fim da pausa volta sozinho", async () => {
+    const { cookie, slug, productId } = await setup("zn-pau", "ZP1");
+    const centro = await addZone(cookie, { name: "Centro", feeCents: 600, notes: "portão azul" });
+    const later = new Date(Date.now() + 60 * 60_000).toISOString();
+    await app.inject({ method: "POST", url: `/api/delivery-zones/${centro.id}`, headers: { cookie }, payload: { pausedUntil: later } });
+    const res = await orderDelivery(slug, productId, { neighborhoodId: centro.id });
+    expect(res.statusCode).toBe(400);
+    expect(json(res).code).toBe("NEIGHBORHOOD_UNAVAILABLE");
+    expect(json(await app.inject({ method: "GET", url: `/stores/${slug}/delivery-zones` })).zones).toEqual([]);
+    await prisma.deliveryZone.update({ where: { id: centro.id }, data: { pausedUntil: new Date(Date.now() - 1000) } });
+    const pub = json(await app.inject({ method: "GET", url: `/stores/${slug}/delivery-zones` }));
+    expect(pub.zones.map((z: { name: string }) => z.name)).toEqual(["Centro"]);
+    expect(pub.zones[0].notes).toBeUndefined(); // observação é interna
+    expect((await orderDelivery(slug, productId, { neighborhoodId: centro.id })).statusCode).toBe(201);
+  });
+
+  it("Entregas: pedido mínimo do bairro => 400 ZONE_MIN_ORDER; acima do mínimo passa", async () => {
+    const { cookie, slug, productId } = await setup("zn-min", "ZM1");
+    const centro = await addZone(cookie, { name: "Centro", feeCents: 600, minOrderCents: 6000 });
+    const low = await orderDelivery(slug, productId, { neighborhoodId: centro.id });
+    expect(low.statusCode).toBe(400);
+    expect(json(low).code).toBe("ZONE_MIN_ORDER");
+    expect(json(low).details.minOrderCents).toBe(6000);
+    const okRes = await orderDelivery(slug, productId, { neighborhoodId: centro.id, items: [{ productId, quantity: 2 }] });
+    expect(okRes.statusCode).toBe(201);
+  });
 });

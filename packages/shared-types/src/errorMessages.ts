@@ -138,6 +138,7 @@ export const errorMessages = {
   NEIGHBORHOOD_NOT_FOUND: ok("Não achamos este bairro. Escolha um da lista.", "loja"),
   NEIGHBORHOOD_REQUIRED: ok("Informe o bairro.", "loja"),
   NEIGHBORHOOD_UNAVAILABLE: ok("Não entregamos neste bairro.", "loja"),
+  ZONE_MIN_ORDER: ok("O pedido não alcançou o mínimo para entrega neste bairro.", "loja"),
   NOT_AWAITING_PAYMENT: api("O pedido não está aguardando pagamento.", "painel"),
   NOT_FOUND: ok("Não encontramos o que você procurou. Atualize a página.", "loja", "painel"),
   NOT_IN_TRIAL: ok("A loja não está em período de teste.", "painel"),

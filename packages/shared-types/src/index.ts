@@ -787,7 +787,26 @@ export const deliveryZoneFieldsSchema = z.object({
   etaMaxMinutes: zoneMinutes.nullable().optional(),
   freeFromCents: z.number().int().positive().max(100_000_000).nullable().optional(),
   active: z.boolean().optional(),
+  // Entregas: cidade/UF (bairros de mesmo nome em cidades diferentes), região, pedido mínimo, observação e pausa.
+  city: textField({ max: 80 }).nullable().optional(),
+  state: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Use a sigla do estado (ex.: SP).").nullable().optional(),
+  region: textField({ max: 60 }).nullable().optional(),
+  minOrderCents: z.number().int().positive().max(100_000_000).nullable().optional(),
+  notes: textField({ max: 300 }).nullable().optional(),
+  pausedUntil: z.string().datetime().nullable().optional(),
 });
+
+/** Situação do bairro para o cliente: atendido, pausado (até `pausedUntil`) ou desativado. Mesma regra na API e no painel. */
+export type DeliveryZoneStatus = "ATIVO" | "PAUSADO" | "INATIVO";
+export function deliveryZoneStatus(zone: { active: boolean; pausedUntil?: Date | string | null }, now: Date = new Date()): DeliveryZoneStatus {
+  if (!zone.active) return "INATIVO";
+  if (zone.pausedUntil && new Date(zone.pausedUntil).getTime() > now.getTime()) return "PAUSADO";
+  return "ATIVO";
+}
+export const DELIVERY_ZONE_STATUS_LABEL: Record<DeliveryZoneStatus, string> = { ATIVO: "Atendido", PAUSADO: "Pausado", INATIVO: "Desativado" };
+export function zoneMinOrderMessage(minOrderCents: number): string {
+  return `Para entregar neste bairro, o pedido mínimo é ${formatCents(minOrderCents)}.`;
+}
 export const createDeliveryZoneSchema = deliveryZoneFieldsSchema.refine(
   (v) => v.etaMinMinutes == null || v.etaMaxMinutes == null || v.etaMinMinutes <= v.etaMaxMinutes,
   { message: "o prazo mínimo não pode passar do máximo", path: ["etaMinMinutes"] },
