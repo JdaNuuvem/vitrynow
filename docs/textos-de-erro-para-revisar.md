@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **321 códigos: 249 aprovados, 57 com o texto da API (decidido), 15 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **322 códigos: 250 aprovados, 57 com o texto da API (decidido), 15 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -322,6 +322,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `REFUND_REQUIRED` | painel | Este pedido foi pago. Cancele informando o motivo para devolver o Pix. |
 | `REFUND_STILL_POSSIBLE` | painel | A devolução ainda pode dar certo. Tente de novo. |
 | `REPRINT_LIMIT` | painel | Este pedido já foi reimpresso o máximo de vezes. |
+| `RECEIPT_LIMIT` | painel | Este pedido já teve o máximo de comprovantes impressos. |
 | `SAME_CATEGORY` | painel | Os produtos já estão nesta categoria. Escolha outra. |
 | `SEARCH_TOO_SHORT` | painel | Digite ao menos 2 caracteres. |
 | `SESSION_EXPIRED` | painel | Sua sessão expirou. Entre de novo. |

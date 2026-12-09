@@ -25,8 +25,19 @@ namespace MeuCardapio.PrintClient.Printing
             var items = order.Items ?? new List<PrintableOrderItem>();
             string type = (order.Type ?? "").Trim().ToUpperInvariant();
 
+            // Comprovante do cliente: mesmo corpo (itens e valores), cabeçalho com o contato da loja e pagamento em linguagem de cliente.
+            bool receipt = order.CustomerReceipt == true;
+
             // 1) cabeçalho
             doc.Text(S(order.StoreName), TicketAlign.Center, bold: true, scale: 1.5f);
+            if (receipt)
+            {
+                if (!string.IsNullOrWhiteSpace(order.StoreAddress)) doc.Text(S(order.StoreAddress), TicketAlign.Center, scale: 0.85f);
+                var phone = FormatPhone(order.StorePhone);
+                if (phone.Length > 0) doc.Text("Tel/WhatsApp: " + phone, TicketAlign.Center, scale: 0.85f);
+                doc.Rule();
+                doc.Text("COMPROVANTE DO PEDIDO", TicketAlign.Center, bold: true);
+            }
             doc.Text("PEDIDO #" + S(order.Code), TicketAlign.Center, bold: true);
             // Mesa: "MESA 12" quando a API informa o rótulo (tableLabel), senão só "MESA".
             var label = TypeLabel(order.Type);
@@ -35,7 +46,7 @@ namespace MeuCardapio.PrintClient.Printing
             doc.Text(label, TicketAlign.Center, bold: true, scale: 1.3f);
             if (type == "MESA" && order.Round.HasValue && order.Round.Value > 0) doc.Text("RODADA " + order.Round.Value, TicketAlign.Center, bold: true);
             if (type == "MESA" && !string.IsNullOrWhiteSpace(order.RequestedBy)) doc.Text("Pedido por: " + S(order.RequestedBy), TicketAlign.Center);
-            if (order.ReprintCount.HasValue && order.ReprintCount.Value > 0)
+            if (!receipt && order.ReprintCount.HasValue && order.ReprintCount.Value > 0)
             {
                 doc.Text("2ª VIA (" + order.ReprintCount.Value + ")", TicketAlign.Center, bold: true);
                 var first = FormatDate(order.PrintedAtOriginal, timeZone);
@@ -49,7 +60,7 @@ namespace MeuCardapio.PrintClient.Printing
             bool anyCustomer = false;
             if (order.CustomerRemoved == true) { doc.Text("Dados do cliente removidos"); anyCustomer = true; }
             if (!string.IsNullOrWhiteSpace(order.CustomerName)) { doc.Text("Cliente: " + S(order.CustomerName)); CutWarning(doc, order.CustomerName, "nome do cliente cortado"); anyCustomer = true; }
-            if (!string.IsNullOrWhiteSpace(order.CustomerPhone)) { doc.Text("Telefone: " + S(order.CustomerPhone)); anyCustomer = true; }
+            if (!string.IsNullOrWhiteSpace(order.CustomerPhone)) { doc.Text("Telefone: " + (receipt && FormatPhone(order.CustomerPhone).Length > 0 ? FormatPhone(order.CustomerPhone) : S(order.CustomerPhone))); anyCustomer = true; }
             if (!string.IsNullOrWhiteSpace(order.Address)) { doc.Text("Endereço: " + S(order.Address)); CutWarning(doc, order.Address, "endereço cortado"); anyCustomer = true; }
             if (anyCustomer) doc.Rule();
 
@@ -128,6 +139,14 @@ namespace MeuCardapio.PrintClient.Printing
 
             // 6) pagamento em destaque (B4.2)
             doc.Rule();
+            if (receipt)
+            {
+                foreach (var l in ReceiptPaymentLines(order, type)) doc.Text(l, TicketAlign.Center, bold: true);
+                doc.Rule();
+                doc.Text("Obrigado pela preferência!", TicketAlign.Center);
+                doc.Text("NÃO É DOCUMENTO FISCAL", TicketAlign.Center, bold: true, scale: 0.85f);
+                return doc;
+            }
             foreach (var l in PaymentLines(order, type)) doc.Text(l, TicketAlign.Center, bold: true, scale: 1.15f);
             doc.Rule();
             return doc;
@@ -225,6 +244,50 @@ namespace MeuCardapio.PrintClient.Printing
                     break;
             }
             return lines;
+        }
+
+        // Pagamento no comprovante do CLIENTE: diz como foi/será pago, sem ordens para o caixa ("COBRAR", "CONFERIR"). Mesma regra de
+        // prova do tíquete: "Pago online" só com paymentStatus = PAGO.
+        public static List<string> ReceiptPaymentLines(PrintableOrder o, string type)
+        {
+            var lines = new List<string>();
+            if (IsNothingToCharge(o)) { lines.Add("Nada a pagar"); return lines; }
+            string method = (o.PaymentMethod ?? "").Trim().ToUpperInvariant();
+            string st = (o.PaymentStatus ?? "").Trim().ToUpperInvariant();
+            string name;
+            switch (method)
+            {
+                case "DINHEIRO": name = "Dinheiro"; break;
+                case "PIX": name = "Pix"; break;
+                case "CREDITO": name = "Cartão de crédito"; break;
+                case "DEBITO": name = "Cartão de débito"; break;
+                case "VR": name = "Vale-refeição"; break;
+                case "VA": name = "Vale-alimentação"; break;
+                default: name = ""; break;
+            }
+            if (st == "PAGO") lines.Add(name.Length > 0 ? "Pago online (" + name + ")" : "Pago online");
+            else if (st == "ESTORNADO") lines.Add("Pagamento estornado");
+            else if (name.Length > 0) lines.Add("Pagamento: " + name);
+            else if (type == "MESA") lines.Add("Pagamento na mesa");
+            else lines.Add("Pagamento no caixa");
+            if (method == "DINHEIRO" && st != "PAGO" && o.ChangeForCents.HasValue && o.HasTotalCents && o.ChangeForCents.Value > o.TotalCents)
+            {
+                lines.Add("Troco para " + Money(o.ChangeForCents.Value));
+                lines.Add("Seu troco: " + Money((long)o.ChangeForCents.Value - o.TotalCents));
+            }
+            return lines;
+        }
+
+        // WhatsApp da loja vem só com dígitos e DDI ("5521999999999"). No papel: "(21) 99999-9999". Fora do padrão: os dígitos como vieram.
+        public static string FormatPhone(string raw)
+        {
+            var d = new System.Text.StringBuilder();
+            foreach (var c in raw ?? "") if (c >= '0' && c <= '9') d.Append(c);
+            var n = d.ToString();
+            if (n.StartsWith("55") && (n.Length == 12 || n.Length == 13)) n = n.Substring(2);
+            if (n.Length == 11) return "(" + n.Substring(0, 2) + ") " + n.Substring(2, 5) + "-" + n.Substring(7);
+            if (n.Length == 10) return "(" + n.Substring(0, 2) + ") " + n.Substring(2, 4) + "-" + n.Substring(6);
+            return n.Length > 20 ? n.Substring(0, 20) : n;
         }
 
         // "Nada a cobrar" so quando a ARITMETICA fecha (parecer Nightingale, condicao do PC-19): total PRESENTE e igual a zero,

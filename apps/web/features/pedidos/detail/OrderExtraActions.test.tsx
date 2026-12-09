@@ -24,6 +24,19 @@ describe("ações extras do detalhe do pedido", () => {
     expect(screen.queryByRole("button", { name: "Reimprimir tíquete" })).not.toBeInTheDocument();
   });
 
+  it("comprovante do cliente: o botão manda o pedido para a fila e avisa; recusa do servidor aparece na tela; some no cancelado", async () => {
+    const post = vi.spyOn(FetchHttpClient.prototype, "post").mockResolvedValueOnce({ ok: true, data: {} })
+      .mockResolvedValueOnce({ ok: false, status: 409, error: "A impressão por fila ainda não está ativa nesta loja. Peça ao dono para ativá-la." });
+    const { rerender } = render(<OrderExtraActions order={order()} owner={false} onChanged={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir comprovante" }));
+    expect(await screen.findByText("Comprovante enviado para a impressora.")).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith("/api/orders/o1/customer-receipt");
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir comprovante" }));
+    expect(await screen.findByText(/impressão por fila ainda não está ativa/)).toBeInTheDocument();
+    rerender(<OrderExtraActions order={order({ status: "CANCELADO" } as Partial<OrderDetail>)} owner={false} onChanged={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Imprimir comprovante" })).not.toBeInTheDocument();
+  });
+
   it("observação interna: salva o texto (vazio vira null) e mostra o que o servidor gravou", async () => {
     const post = vi.spyOn(FetchHttpClient.prototype, "post").mockResolvedValue({ ok: true, data: { internalNote: "Ligar ao chegar" } });
     render(<OrderExtraActions order={order()} owner={false} onChanged={() => {}} />);

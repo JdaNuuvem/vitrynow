@@ -18,8 +18,29 @@ namespace MeuCardapio.PrintClient.Printing
 
         public void SelectPrinter(int index)
         {
-            var list = PrinterSettings.InstalledPrinters;
-            if (index >= 0 && index < list.Count) _settings.PrinterName = list[index];
+            var list = InstalledNames();
+            if (index >= 0 && index < list.Length) _settings.PrinterName = list[index];
+        }
+
+        // Impressoras instaladas. Com o serviço de impressão do Windows (Spooler) parado, o .NET lança Win32Exception
+        // ("The RPC server is unavailable") e o app fechava ao abrir. Aqui vira lista vazia: o app abre, avisa e a fila
+        // devolve PRINTER_NOT_FOUND até o serviço voltar.
+        public static bool SpoolerUnavailable { get; private set; }
+        public static string[] InstalledNames()
+        {
+            try
+            {
+                var col = PrinterSettings.InstalledPrinters;
+                var names = new string[col.Count];
+                for (int i = 0; i < col.Count; i++) names[i] = col[i];
+                SpoolerUnavailable = false;
+                return names;
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                SpoolerUnavailable = true;
+                return new string[0];
+            }
         }
 
         public void Print(TicketDocument document)

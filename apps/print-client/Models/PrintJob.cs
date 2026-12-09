@@ -14,6 +14,7 @@ namespace MeuCardapio.PrintClient.Models
 
         public const string KindKitchen = "ORDER_KITCHEN";
         public const string KindReprint = "ORDER_REPRINT";
+        public const string KindCustomerReceipt = "ORDER_CUSTOMER_RECEIPT";
         public const string KindTest = "TEST";
         // Aviso de cancelamento de pedido JA impresso (API-12, conferencia cruzada): o servidor emite como job proprio.
         public const string KindCancelNotice = "ORDER_CANCEL_NOTICE";

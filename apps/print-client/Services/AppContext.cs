@@ -41,8 +41,8 @@ namespace MeuCardapio.PrintClient.Services
 
         public static void SelectPrinterByName(string name)
         {
-            var list = System.Drawing.Printing.PrinterSettings.InstalledPrinters;
-            for (int i = 0; i < list.Count; i++)
+            var list = MeuCardapio.PrintClient.Printing.GdiPrintTarget.InstalledNames();
+            for (int i = 0; i < list.Length; i++)
             {
                 if (string.Equals(list[i], name, StringComparison.OrdinalIgnoreCase))
                 {

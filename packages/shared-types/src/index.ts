@@ -306,6 +306,9 @@ export const printableOrderSchema = z.object({
   reprintCount: z.number().int().nonnegative().optional(),
   printedAtOriginal: z.string().nullable().optional(), // ISO UTC, só na 2ª via
   cancelNotice: z.boolean().optional(), // true = imprime o aviso de cancelamento (sem itens/valores/endereço)
+  customerReceipt: z.boolean().optional(), // true = imprime o comprovante NÃO fiscal do cliente (mesmos dados do tíquete, layout de recibo)
+  storeAddress: z.string().nullable().optional(), // só no comprovante: endereço da loja como no cardápio
+  storePhone: z.string().nullable().optional(), // só no comprovante: WhatsApp da loja (só dígitos, com DDI); o cliente formata
   // API-66: o SERVIDOR diz se não há nada a cobrar (fonte única; o cliente não decide sozinho). true só com total = 0 E nenhuma cobrança possível
   // (sem pagamento aprovado, pendente ou estornado). Em pedido real nunca sai ausente; no aviso de cancelamento e no teste é false.
   nothingToCharge: z.boolean().optional(),
@@ -755,6 +758,9 @@ export type PrintAckInput = z.infer<typeof printAckSchema>;
 export const printModeSchema = z.enum(["LEGACY", "QUEUE"]);
 export type PrintModeValue = z.infer<typeof printModeSchema>;
 export const setPrintModeSchema = z.object({ mode: printModeSchema });
+export const customerReceiptModeSchema = z.enum(["OFF", "ALWAYS", "DELIVERY"]);
+export type CustomerReceiptModeValue = z.infer<typeof customerReceiptModeSchema>;
+export const setCustomerReceiptSchema = z.object({ mode: customerReceiptModeSchema }).strict();
 
 // ---- Taxa de entrega por bairro (API-16 / B9) ----
 export const DELIVERY_ZONE_LIMIT = 300; // RN-B9-09
