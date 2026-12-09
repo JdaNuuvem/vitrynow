@@ -102,17 +102,16 @@ describe("PedidosPage: quadro tolerante a status novo (WEB-21)", () => {
 });
 
 describe("PedidosPage: cabeçalhos, contadores e estados vazios", () => {
-  it("permite mostrar e recolher as etapas vazias mantendo os pedidos no quadro", async () => {
+  it("mostra SEMPRE todas as etapas, mesmo vazias, sem botão de ocultar", () => {
     state.orders = [order("1", "CONFIRMADO", "0001")];
     render(<PedidosPage />);
     const board = screen.getByRole("region", { name: "Quadro de pedidos por etapa" });
-    const toggle = screen.getByRole("button", { name: "Mostrar etapas vazias (5)" });
-    expect(board).toHaveAttribute("data-single-lane");
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByRole("button", { name: /etapas vazias/ })).not.toBeInTheDocument();
     expect(board).not.toHaveAttribute("data-compact");
-    await userEvent.click(toggle);
-    expect(board).toHaveAttribute("data-compact");
+    for (const etapa of ["Pendente", "Confirmado", "Em preparo", "Pronto", "Em entrega", "Concluído"]) {
+      expect(within(board).getByRole("region", { name: etapa })).toBeInTheDocument();
+    }
+    expect(within(board).getAllByText("Nenhum pedido aqui.")).toHaveLength(5);
     expect(within(board).getByText("#0001")).toBeInTheDocument();
   });
 

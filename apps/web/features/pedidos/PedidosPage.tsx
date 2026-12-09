@@ -41,9 +41,6 @@ export function PedidosPage() {
   const openedHere = useRef(false);
   const lastOpened = useRef<string | null>(null);
   const groups = groupOrders(p.orders);
-  const emptyStages = KANBAN_COLUMNS.filter((status) => groups.byStatus[status].length === 0).length;
-  const occupiedLanes = KANBAN_COLUMNS.length - emptyStages + (groups.others.length ? 1 : 0);
-  const [showEmptyStages, setShowEmptyStages] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget>(null);
   // No celular o quadro usa abas por estado (spec 02 §3).
   const [tab, setTab] = useState<string>(KANBAN_COLUMNS[0]);
@@ -176,15 +173,9 @@ export function PedidosPage() {
       <>
       <div className="pedidos__board-bar">
         <h2>Fila de pedidos</h2>
-        {emptyStages > 0 && <button type="button" className="pedidos__empty-toggle" aria-controls="pedidos-quadro"
-          aria-expanded={showEmptyStages} onClick={() => setShowEmptyStages((shown) => !shown)}>
-          {showEmptyStages ? "Ocultar etapas vazias" : `Mostrar etapas vazias (${emptyStages})`}
-          <Icon name="chevronDown" size={15} />
-        </button>}
       </div>
-      <div className="pedidos__board" id="pedidos-quadro" role="region" aria-label="Quadro de pedidos por etapa" tabIndex={0}
-        data-compact={!showEmptyStages || undefined} data-single-lane={!showEmptyStages && occupiedLanes === 1 || undefined}>
-        {!occupiedLanes && !showEmptyStages && <p className="pedidos__empty-board"><Icon name="orders" size={24} />Nenhum pedido no quadro.</p>}
+      {/* Todas as etapas aparecem sempre, mesmo vazias (pedido do dono): a equipe enxerga o fluxo inteiro. */}
+      <div className="pedidos__board" id="pedidos-quadro" role="region" aria-label="Quadro de pedidos por etapa" tabIndex={0}>
         {KANBAN_COLUMNS.map((status) => (
           <section key={status} className={`pedidos__column${tab === status ? " is-active" : ""}`} aria-label={statusLabel(status)}
             data-stage={status} data-occupied={groups.byStatus[status].length > 0 || undefined}>

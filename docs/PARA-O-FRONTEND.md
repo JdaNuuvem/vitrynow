@@ -523,3 +523,7 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Mudança em `features/shell/components/Topbar.tsx`:** o `ShortcutPicker` passou para dentro do `<nav class="shell-tabs">`, depois do último link (Relatórios ou o último atalho). Na barra lateral (tela larga) fica centrado embaixo de Relatórios; na barra de cima (801–1199 px) fica no fim das abas.
 - **CSS (`topbar-shortcuts.css`):** como a lista rola, o painel do "+" abre em posição fixa (ao lado da barra lateral na tela larga; no canto de cima na média). Na barra de cima o "+" gruda no fim das abas (sticky), sempre à vista mesmo com as abas rolando. Celular continua sem o "+".
 - **Texto (`TopbarShortcuts.tsx`):** a dica do painel passou de "para ficarem aqui em cima" para "para ficarem no menu" (na tela larga o menu é a barra lateral).
+
+## Pedidos: etapas sempre visíveis e cards mais compactos (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Etapas (`PedidosPage.tsx`):** saiu o botão "Mostrar/Ocultar etapas vazias" e o modo compacto (`data-compact`/`data-single-lane`). As 6 etapas aparecem sempre; vazia mostra "Nenhum pedido aqui.". Teste atualizado em `PedidosPage.test.tsx`.
+- **Cards (`pedidos.css`, `pedidos-acoes.css`, `pedidos-detalhe.css`):** número e tempo na MESMA linha (tempo sem quebra); botão principal e "⋯" lado a lado; número menor (1,125 rem); padding 10/12 px, espaços entre cards e colunas menores; linha do número com 32 px (o cartão inteiro continua sendo a área de toque). Botões de ação seguem com 44 px.

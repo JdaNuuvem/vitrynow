@@ -10,7 +10,7 @@
   font-size: 12px;
 }
 .pedidos__empty {
-  padding: 16px 10px;
+  padding: 10px;
   border: 1px dashed var(--line);
   border-radius: var(--ds-radius-md);
   text-align: center;
@@ -100,7 +100,6 @@
 
 .pedidos-card__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -121,6 +120,7 @@
   margin-left: auto;
   color: var(--ink-soft);
   font-size: 12px;
+  white-space: nowrap;
 }
 .pedidos-card__age--warn {
   background: var(--warn-bg);
@@ -135,8 +135,8 @@
 .pedidos-card__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
+  gap: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   font-size: 14px;
@@ -174,12 +174,12 @@
   min-height: 44px;
   font-size: 14px;
 }
+/* botão principal e "…" na MESMA linha: o principal ocupa o que sobra */
 .pedidos-card__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 6px;
 }
 .pedidos-card__primary,
 .pedidos-card__secondary,
@@ -194,7 +194,8 @@
   cursor: pointer;
 }
 .pedidos-card__primary {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   border: none;
   background: var(--color-primary);
   color: var(--on-primary);
