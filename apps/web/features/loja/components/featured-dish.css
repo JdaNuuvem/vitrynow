@@ -270,3 +270,8 @@
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+/* Capa da loja como primeiro slide: a imagem aparece nítida, sem o desfoque do fundo dos pratos. */
+.dish-orbit__backdrop--cover img { transform: none; filter: none; }
+.dish-orbit__copy--cover { grid-column: 1 / -1; align-self: end; }
+.dish-orbit__plate--cover img { object-fit: cover; border-radius: inherit; }

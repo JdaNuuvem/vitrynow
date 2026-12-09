@@ -18,7 +18,7 @@ import { SearchResults } from "./components/SearchScreen";
 import { MenuBanner } from "./components/MenuBanner";
 import { MenuSkeleton } from "./components/Skeleton";
 import { StoreHeader } from "./components/StoreHeader";
-import { FeaturedDishHero, featuredDishes } from "./components/FeaturedDishHero";
+import { FeaturedDishHero, featuredDishes, storeCover } from "./components/FeaturedDishHero";
 import { localDishCutouts } from "./localDishArtwork";
 import { bannerForStore } from "./banners";
 import { cartLineMustBeReviewed, quoteCart } from "./cartPricing";
@@ -362,7 +362,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
                 store={store}
                 onRibbonHeightChange={setRibbonHeight}
                 compactCover
-                featuredHero={showFeaturedHero && <FeaturedDishHero dishes={featuredProducts} reels={reels}
+                featuredHero={showFeaturedHero && <FeaturedDishHero cover={storeCover(store)} dishes={featuredProducts} reels={reels}
                   cutoutsByImage={localDishCutouts(slug)}
                   covered={cartOpen || checkoutOpen || reelsAt !== null}
                   initialProductId={lastFeaturedDish.current}

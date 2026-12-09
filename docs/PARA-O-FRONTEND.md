@@ -14,6 +14,20 @@
 
 ---
 
+## Produto do cardápio como adicional — APLICADO em 09/12/2026 (a pedido do dono)
+
+- No modal de produto (`AdditionalsEditor`), ao lado de "+ adicional" há um seletor "ou use um produto do cardápio". Ele preenche a primeira linha vazia (ou cria uma) com o nome e o preço do produto, que continuam editáveis.
+- É uma cópia: o banco não guarda o vínculo (`ProductAdditional` só tem nome e preço). Produtos que já são adicionais e o próprio produto em edição ficam fora da lista.
+- `CatalogoPage` monta `menuProducts` e passa por `CategorySection` até `ProductForm`. Teste novo: `AdditionalsEditor.test.tsx`.
+
+## Capa da loja no carrossel de destaques — APLICADO em 09/12/2026 (a pedido do dono)
+
+- Desde 03/12, havendo pratos em destaque, `StoreHeader` troca a capa (`coverImageUrl`) pelo carrossel e a capa sumia.
+- Agora `FeaturedDishHero` recebe `cover` (helper `storeCover(store)`): a capa vira o **primeiro slide**, com o nome da loja e o botão "Ver destaques". Os pratos vêm depois; a contagem, as miniaturas e o teclado incluem a capa.
+- Usado em `LojaPage` e `StoreIdentityPreview`. `MesaCardapioPage` continua sem a capa. Sem capa cadastrada, nada muda.
+- Arquivos: `features/loja/components/FeaturedDishHero.tsx` e `featured-dish.css` (classes `--cover`), além do teste `FeaturedDishHero.cover.test.tsx`.
+- Ambiente local: `NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=1` em `infra/docker-compose.local*.yml`, para a campanha do cardápio aparecer.
+
 ## 1. Cores (SSOT D8) — APLICADO em 25/11/2026
 Tudo da §1.1 à §1.4 abaixo foi aplicado como descrito: tokens fantasmas trocados (`--success/--warning/--accent` → `--ok/--warn/--color-primary`), 27 reservas mortas removidas, tokens novos `--warn-line`/`--danger-line` (claro = cor de antes; escuro = proposta), hex das regras trocados por token, SVG do onboarding via `style`. Hex no web: 149 → 96 (só paletas). Guarda: `shared/design/no-loose-colors.test.ts` (teto de hex por arquivo, todo `var(--x)` existe, todo token de cor claro tem versão escura). Mudança visual no tema claro só onde a tabela diz "cor muda". Texto original mantido abaixo como referência.
 
@@ -650,6 +664,15 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - **Formulário**: tipo em dois cartões explicados (no lugar do select "Como o preço é calculado"), dicas em mínimo/máximo/por opção, opções com ↑↓ para reordenar, **prévia "Como o cliente vê"** ao lado.
 - **Correção de bug**: salvar um grupo pelo formulário apagava o vínculo das opções ligadas a um produto Adicional (`productId` não era reenviado e o servidor gravava nulo). Agora `productId`/`priceSource` voltam iguais (formulário e liga/desliga).
 - Tutorial "Como criar opções" (shared-types): o passo de ligar ao produto agora aponta para o botão da própria tela.
+- Celular: ações em 2 colunas (Fechar ocupa a linha), resumo em 2×2.
+
+## Pratos 3D: tela guiada por etapas (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Sem mudança de API.** Mesmas chamadas (`dish3dApi.list/generate/publish/unpublish/setSize/remove`) e mesmas regras (tamanho obrigatório para publicar, créditos, rascunho antes do cardápio).
+- **Novo `features/pratos3d/stages.ts`** (puro, com teste): etapa de cada prato (Sem 3D · Montando o 3D · Não deu certo · Pronto para conferir · Pronto para publicar · No cardápio), com etiqueta, cor e próximo passo; filtros com contagem; aviso de nomes repetidos; aviso quando um prato termina de montar.
+- **`Pratos3dPage.tsx`:** "Como funciona" em 4 passos + cartão de créditos ("dá para criar N pratos" / "faltam N"); busca e filtros; cada prato com faixa de cor da etapa e UM botão principal, o resto em "Mais". Apagar usa janela própria explicando que os créditos não voltam (antes: `window.confirm`). A janela do 3D mostra "3D pronto · Tamanho informado · No cardápio" e publica dali.
+- **Novo `features/pratos3d/GenerateWizard.tsx`:** criar 3D em 3 passos: Fotos (4 ângulos sugeridos, arrastar ou escolher, "Faça / Evite"), Tamanho (validação na hora), Confirmar (custo, saldo depois, créditos voltam se falhar). Depois do envio, tela explicando que dá para sair.
+- **CSS:** `pratos3d.css` refeito (tokens; larguras 480/800/1099); no celular a janela vira folha de baixo.
+- Testes: `stages.test.ts` e `Pratos3dPage.test.tsx` (9 testes).
 
 ## Estoque reformulado (feat/estoque-completo)
 - Abas: Visão geral, Ingredientes, Receitas, Compras, Perdas, Movimentações (`features/estoque/tabs/*`).
