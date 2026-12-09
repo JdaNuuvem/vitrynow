@@ -4,13 +4,13 @@ import { useMemo, useRef, useState } from "react";
 import type { PaymentMethod } from "@/core/domain/storefront";
 import { formatCents } from "@/shared/format/money";
 import { buildReceiveBody, closeTotals, parseMoney, type PaymentPart, type ReceiveBody } from "./tableClose";
-import { centsToInput, lastPaysRest, splitByItems, splitEqual, type ItemLine } from "./splitBill";
+import { centsToInput, lastPaysRest, splitEqual } from "./splitBill";
 
 // FECHAR A CONTA DA MESA: resumo (consumo, taxa, desconto, total) + COMO VÃO PAGAR, com a divisão calculada sozinha:
 //  - "Uma pessoa paga tudo": só a forma (e o troco, se for dinheiro);
 //  - "Dividir igual": escolhe quantas pessoas, a tela calcula o valor de cada uma;
-//  - "Cada um paga um valor": digita o valor de cada pessoa e a ÚLTIMA paga o resto;
-//  - "Pelo que cada um comeu": toca na pessoa ao lado de cada item; item de mais de uma pessoa é dividido entre elas.
+//  - "Cada um paga um valor": digita o valor de cada pessoa e a ÚLTIMA paga o resto.
+// (Sem "pelo que cada um comeu": o garçom não sabe de quem é cada item; tirado a pedido do dono da loja.)
 // Taxa e desconto entram na proporção. A soma sempre fecha o total; o servidor confere tudo de novo.
 
 export type CloseAccount = {
@@ -20,14 +20,13 @@ export type CloseAccount = {
   totalCents: number;
 };
 
-type Mode = "ONE" | "EQUAL" | "VALUES" | "ITEMS";
+type Mode = "ONE" | "EQUAL" | "VALUES";
 type Person = { key: number; method: PaymentMethod; amount: string; changeFor: string };
 
 const MODES: { value: Mode; label: string; hint: string }[] = [
-  { value: "ONE", label: "Uma pessoa paga tudo", hint: "Uma forma de pagamento." },
-  { value: "EQUAL", label: "Dividir igual", hint: "Todo mundo paga o mesmo valor." },
-  { value: "VALUES", label: "Cada um paga um valor", hint: "Digite quanto cada um paga; a última pessoa paga o resto." },
-  { value: "ITEMS", label: "Pelo que cada um comeu", hint: "Marque de quem é cada item. Item de mais de uma pessoa é dividido entre elas." },
+  { value: "ONE", label: "Uma pessoa paga", hint: "Alguém paga a conta toda, numa forma de pagamento." },
+  { value: "EQUAL", label: "Dividir igual", hint: "A conta é dividida em partes iguais entre as pessoas." },
+  { value: "VALUES", label: "Valores diferentes", hint: "Digite quanto cada um paga; a última pessoa paga o resto." },
 ];
 
 export const PAYMENT_METHODS: { label: string; value: PaymentMethod }[] = [
@@ -48,7 +47,6 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
   const [mode, setMode] = useState<Mode>("ONE");
   const [single, setSingle] = useState<Person>(() => newPerson("DINHEIRO"));
   const [people, setPeople] = useState<Person[]>(() => [newPerson(), newPerson()]);
-  const [owners, setOwners] = useState<Record<string, number[]>>({});
   const [includeFee, setIncludeFee] = useState(true);
   const [discount, setDiscount] = useState("");
   const [error, setError] = useState("");
@@ -58,34 +56,24 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
   const totals = closeTotals(account.totalCents, feePercent, feeOn, discountCents ?? 0);
   const total = totals.totalCents;
 
-  // linhas da conta para "pelo que cada um comeu" (item a item; pedido sem itens vira uma linha só)
-  const lines = useMemo(() => account.orders.flatMap((o) => (o.items?.length
-    ? o.items.map((it, i) => ({ key: `${o.id}:${i}`, cents: it.unitPriceCents * it.quantity, label: `${it.quantity}× ${it.productName}`, order: o.code }))
-    : [{ key: o.id, cents: o.totalCents, label: `Pedido ${o.code}`, order: o.code }])), [account.orders]);
-
   // valor de cada pessoa, calculado pelo modo
   const split = useMemo(() => {
     const n = people.length;
-    if (mode === "EQUAL") return { shares: splitEqual(total, n), missing: 0, invalid: false };
+    if (mode === "EQUAL") return { shares: splitEqual(total, n), invalid: false };
     if (mode === "VALUES") {
       const typed = people.slice(0, -1).map((p) => parseMoney(p.amount));
-      if (typed.some((v) => v === null)) return { shares: [], missing: 0, invalid: true };
+      if (typed.some((v) => v === null)) return { shares: [], invalid: true };
       const rest = lastPaysRest(total, typed as number[]);
-      return { shares: [...(typed as number[]), rest], missing: 0, invalid: false };
+      return { shares: [...(typed as number[]), rest], invalid: false };
     }
-    if (mode === "ITEMS") {
-      const r = splitByItems(total, lines as ItemLine[], owners, n);
-      return { shares: r.shares, missing: r.unassignedCents, invalid: false };
-    }
-    return { shares: [total], missing: 0, invalid: false };
-  }, [mode, people, total, lines, owners]);
+    return { shares: [total], invalid: false };
+  }, [mode, people, total]);
 
   const rest = mode === "VALUES" && !split.invalid ? split.shares[split.shares.length - 1] : 0;
   const problem = discountCents === null ? "Desconto inválido."
     : total <= 0 ? "O desconto não pode zerar a conta."
     : split.invalid ? "Confira os valores digitados (ex.: 25,50)."
     : mode === "VALUES" && rest < 0 ? `Os valores passam do total em ${formatCents(-rest)}.`
-    : mode === "ITEMS" && split.missing > 0 ? `Falta marcar de quem são itens que somam ${formatCents(split.missing)}.`
     : null;
 
   function parts(): PaymentPart[] {
@@ -108,15 +96,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
   function setCount(n: number) {
     const count = Math.min(MAX_PEOPLE, Math.max(2, n));
     setPeople((all) => (count > all.length ? [...all, ...Array.from({ length: count - all.length }, () => newPerson())] : all.slice(0, count)));
-    // quem saiu deixa de ser dono dos itens
-    setOwners((all) => Object.fromEntries(Object.entries(all).map(([k, who]) => [k, who.filter((p) => p < count)])));
   }
-  const toggleOwner = (line: string, person: number) => setOwners((all) => {
-    const who = all[line] ?? [];
-    return { ...all, [line]: who.includes(person) ? who.filter((p) => p !== person) : [...who, person].sort((a, b) => a - b) };
-  });
-  const shareAll = (line: string) => setOwners((all) => ({ ...all, [line]: people.map((_, i) => i) }));
-
   const ready = !problem && account.pendingOrders === 0;
   const splitting = mode !== "ONE";
   return (
@@ -162,25 +142,6 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
               <button type="button" className="ds-button" aria-label="Uma pessoa a mais" disabled={busy || people.length >= MAX_PEOPLE} onClick={() => setCount(people.length + 1)}>+</button>
             </div>
           </div>
-
-          {mode === "ITEMS" && (
-            <ul className="conta-fechar__itens" aria-label="De quem é cada item">
-              {lines.map((line) => {
-                const who = owners[line.key] ?? [];
-                return (
-                  <li key={line.key} data-missing={who.length === 0}>
-                    <div className="conta-fechar__item-nome"><span>{line.label}</span><strong>{formatCents(line.cents)}</strong></div>
-                    <div className="conta-fechar__donos">
-                      {people.map((_, i) => (
-                        <button key={i} type="button" className="conta-fechar__dono" aria-pressed={who.includes(i)} aria-label={`Pessoa ${i + 1}`} disabled={busy} onClick={() => toggleOwner(line.key, i)}>{i + 1}</button>
-                      ))}
-                      <button type="button" className="ds-button ds-button--quiet" disabled={busy} onClick={() => shareAll(line.key)}>Todos</button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
 
           <ol className="conta-fechar__pessoas">
             {people.map((p, i) => {
