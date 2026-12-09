@@ -588,3 +588,6 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Faixas (`kanban.ts`):** `KANBAN_LANES` = Novos (Pendente) · Em preparo (Confirmado + Em preparo) · Prontos e em entrega (Pronto + Saiu para entrega) · Concluídos. `laneOrders` junta e ordena (quem espera há mais tempo no topo; Concluídos, o mais recente). Teste: toda etapa cai em exatamente uma faixa. `groupOrders`/`KANBAN_COLUMNS` não mudaram. Abas do celular usam as faixas.
 - **Tela cheia (`pedidos.css`):** título "Pedidos" menor; o quadro é uma moldura só com as faixas coladas, altura da tela (≥ 801 px) e cada faixa rola sozinha. Faixa vazia: ícone grande e claro + "Nenhum pedido aqui.".
 - **Card (`OrderCard.tsx`):** nome do cliente em destaque + bolinhas de progresso da etapa (1 a 6); `#código` em etiqueta + tempo; tipo + etapa exata; itens; "Receber → <forma>" (só quando falta receber; usa `PAYMENT_LABELS` do caixa) com o total à direita. Testes atualizados.
+
+## Pedidos: página na largura toda (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`pedidos.css`:** a partir de 801 px, `.panel-root--dashboard .shell-content > .pedidos.pedidos { max-width: none; padding-inline: 16px }`. Só Pedidos deixa de ter o limite `--ds-page-width` (1536 px) da regra geral em `shared/styles/panel-tokens.css`; as outras telas não mudam.
