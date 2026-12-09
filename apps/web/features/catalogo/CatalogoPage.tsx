@@ -38,6 +38,9 @@ export function CatalogoPage() {
   const [actionMessage, setActionMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const orderingRef = useRef(false);
   const term = query.trim().toLocaleLowerCase("pt-BR");
+  const menuProducts = catalogo.categories.flatMap((category) => category.products)
+    .map(({ id, name, priceCents }) => ({ id, name, priceCents }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const sections = catalogo.categories.map((category) => ({
     category,
     products: category.name.toLocaleLowerCase("pt-BR").includes(term)
@@ -114,6 +117,7 @@ export function CatalogoPage() {
             onAvailability={catalogo.setAvailability}
             canDelete={role === "OWNER"}
             categories={catalogo.categories}
+            menuProducts={menuProducts}
             onProductGroups={setProduct}
             ordering={ordering || catalogo.loading}
             onMoveProduct={term ? undefined : (id, direction) => void reorder(moveId(category.products.map((row) => row.id), id, direction),
