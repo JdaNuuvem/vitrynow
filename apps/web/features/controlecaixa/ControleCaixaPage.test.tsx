@@ -41,12 +41,17 @@ it("mantém saldo e extrato à vista enquanto a ação abre e fecha sem apagar o
   expect(row).toHaveTextContent("Fornecedor");
   expect(row).toHaveTextContent("− R$ 12,50");
   expect(screen.getByText("Limite de sangria")).toBeVisible();
-  const action = screen.getByText("Nova movimentação");
-  await user.click(action);
-  fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "300" } });
-  await user.click(action);
-  await user.click(action);
-  expect(screen.getByLabelText("Valor")).toHaveValue("3,00");
+  expect(screen.getByRole("status", { name: "" })).toHaveTextContent("Caixa aberto");
+  // trocar de ação (tirar → colocar → tirar) não apaga o valor digitado
+  const tirar = screen.getByRole("button", { name: /Tirar dinheiro/ });
+  await user.click(tirar);
+  expect(tirar).toHaveAttribute("aria-expanded", "true");
+  const panel = screen.getByRole("region", { name: "Tirar dinheiro da gaveta" });
+  fireEvent.change(within(panel).getByLabelText("Valor"), { target: { value: "300" } });
+  await user.click(screen.getByRole("button", { name: /Colocar dinheiro/ }));
+  expect(panel).not.toBeVisible();
+  await user.click(tirar);
+  expect(within(panel).getByLabelText("Valor")).toHaveValue("3,00");
 });
 
 it("só envia o fechamento depois da prévia e da confirmação", async () => {
@@ -56,11 +61,11 @@ it("só envia o fechamento depois da prévia e da confirmação", async () => {
     sessionId: session.id, countedCents: 3750, expectedCents: 3750, differenceCents: 0, toleranceCents: 0, reasonRequired: false,
   } });
   render(<ControleCaixaPage />);
-  await user.click(screen.getByText("Fechamento"));
+  await user.click(screen.getByRole("button", { name: /Fechar caixa/ }));
   fireEvent.change(screen.getByLabelText("Valor contado na gaveta"), { target: { value: "3750" } });
   await user.click(screen.getByRole("button", { name: "Conferir valores" }));
   expect(previewClose).toHaveBeenCalledWith(3750);
   expect(close).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "Fechar caixa" }));
+  await user.click(within(screen.getByRole("region", { name: "Fechar caixa" })).getByRole("button", { name: "Fechar caixa" }));
   expect(close).toHaveBeenCalledWith(expect.objectContaining({ sessionId: session.id, closingBalanceCents: 3750, expectedBalanceCents: 3750 }));
 });

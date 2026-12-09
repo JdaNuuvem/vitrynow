@@ -606,3 +606,13 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **`pedidos/detail/OrderExtraActions.tsx`:** botão "Imprimir comprovante" ao lado de "Reimprimir tíquete" (`POST /api/orders/:id/customer-receipt`); os dois somem em pedido cancelado. CSS: `.pedido-extra__prints` em `pedidos-detalhe.css`.
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
+
+## Caixa: tela reorganizada para quem tem pouca familiaridade (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+Só visual e organização em `features/controlecaixa` (página, `OpenCashCard`, `SessionSummaryCard`, `MovementsList`, `StaleWarning`, `controlecaixa.css` e o teste da página). **Regras, cálculos e chamadas à API não mudaram**: `useCashier`, `CashEditors` (formulários de movimentação/fechamento, usados também pelo widget) e `WithdrawalLimit` ficaram iguais.
+- **Faixa de status** no topo da aba: "Caixa aberto" (verde, com a hora) ou "Caixa fechado". O selo do título saiu (repetia a mesma informação).
+- **Caixa fechado:** cartão "Abrir caixa" em duas colunas no desktop (explicação + 3 passos | formulário), valor em destaque e a dica "só dinheiro em espécie".
+- **Caixa aberto:** "Saldo esperado" em destaque com a origem do valor (abertura + vendas em dinheiro + entradas − saídas), **só exibindo** o `summary` que o servidor já manda (nada é calculado no web).
+- **Três botões grandes** no lugar dos acordeões "Nova movimentação"/"Fechamento": **Colocar dinheiro** (suprimento), **Tirar dinheiro** (sangria) e **Fechar caixa**. Cada um abre um painel com uma frase do que a ação faz (a sangria mostra o limite da equipe). Os painéis ficam montados: trocar de ação não apaga o que foi digitado. O fechamento continua em 2 passos (conferir → confirmar).
+- **Movimentações:** ícone e cor por tipo (verde entrada, vermelho saída), contador, estado vazio explicado.
+- **Limite de sangria** foi para o fim da tela, mostrando o valor atual no próprio título ("Equipe: até R$ X por caixa" / "só o dono tira dinheiro").
+- Celular: ações em 2 colunas (Fechar ocupa a linha), resumo em 2×2.
