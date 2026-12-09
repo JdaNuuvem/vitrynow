@@ -29,14 +29,9 @@ const TABS = [
   { id: "compras", label: "Compras" }, { id: "perdas", label: "Perdas" }, { id: "movimentos", label: "Movimentações" },
 ] as const;
 
-// Ajuda curta de cada aba: o que é e o que acontece sozinho. Fica fechada; abre num toque.
-const GUIDE: Record<Tab, { title: string; steps: string[] }> = {
-  visao: { title: "Como usar o estoque", steps: [
-    "1. Cadastre os ingredientes (carne, pão, queijo…) na aba Ingredientes.",
-    "2. Registre a compra de cada um: o sistema calcula o custo médio.",
-    "3. Monte a receita de cada prato: a partir daí, cada pedido aceito baixa o estoque sozinho.",
-    "4. Cancelou um pedido? O estoque volta. Se já tinha sido preparado, vira perda.",
-  ] },
+// Ajuda curta de cada aba: o que é e o que acontece sozinho. Fica fechada; abre num toque. A Visão geral usa o passo a passo
+// geral da tela (HowTo), que fica acima das abas.
+const GUIDE: Record<Exclude<Tab, "visao">, { title: string; steps: string[] }> = {
   insumos: { title: "Entrada, saída e contagem", steps: [
     "Entrada: compra de um ingrediente. Para a nota inteira, use “Registrar compra” no topo.",
     "Saída/perda: o que estragou, venceu ou foi desperdiçado, com o motivo.",
@@ -93,7 +88,7 @@ export function EstoquePage() {
     else setTab("perdas");
   }
   const hasIngredients = ingredients.some((i) => i.active);
-  const guide = GUIDE[tab];
+  const guide = tab === "visao" ? null : GUIDE[tab];
 
   return <main className="estoque">
     <PageHeading title="Estoque" description="Ingredientes, receitas, compras e perdas. Cada pedido aceito baixa o estoque sozinho; usar o estoque é opcional."
@@ -104,12 +99,13 @@ export function EstoquePage() {
         {hasIngredients && <Button variant={owner ? "secondary" : "primary"} onClick={() => setPurchase([])}>Registrar compra</Button>}
         {owner && <Button variant="primary" icon="stock" onClick={() => { setTemplate(null); setEditing("new"); }}>Novo ingrediente</Button>}
       </>} />
-    <SetupHints screen="estoque" />
+    {/* Na Visão geral as mesmas pendências já aparecem na lista "O que precisa de atenção", com atalho. */}
+    {tab !== "visao" && <SetupHints screen="estoque" />}
     <HowTo id="estoque" />
     {error && <StateMessage title="Estoque indisponível" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
     {!data && !error && <StateMessage title="Carregando estoque" busy />}
     {data && <Tabs label="Seções do estoque" items={TABS} selected={tab} onSelect={setTab}>
-      <details className="estoque__guide"><summary>{guide.title}</summary><ul>{guide.steps.map((s) => <li key={s}>{s}</li>)}</ul></details>
+      {guide && <details className="estoque__guide"><summary>{guide.title}</summary><ul>{guide.steps.map((s) => <li key={s}>{s}</li>)}</ul></details>}
       {tab === "visao" && <OverviewTab data={data} owner={owner} onGo={go} version={version} />}
       {tab === "insumos" && <IngredientsTab ingredients={ingredients} owner={owner} stockValueCents={data.stockValueCents} filter={filter} onFilter={setFilter}
         onEdit={(i) => { setTemplate(null); setEditing(i); }} onDuplicate={(i) => { setTemplate(i); setEditing("new"); }}
