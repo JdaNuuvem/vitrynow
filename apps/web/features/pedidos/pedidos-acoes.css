@@ -9,15 +9,21 @@
   color: var(--ink);
   font-size: 12px;
 }
+/* faixa vazia: ícone grande e claro no meio, como marca d'água */
 .pedidos__empty {
-  padding: 16px 10px;
-  border: 1px dashed var(--line);
-  border-radius: var(--ds-radius-md);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 160px;
   text-align: center;
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 20px;
 }
+.pedidos__empty svg { color: var(--line-strong); }
 /* WEB-37: faixa fixa do teto de abertos (aviso, não erro). `.pedidos .pedidos__capped p`: o reset `.panel-root p` zera o padding de 1 classe. */
 .pedidos__capped {
   display: flex;
@@ -100,7 +106,6 @@
 
 .pedidos-card__head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -121,6 +126,7 @@
   margin-left: auto;
   color: var(--ink-soft);
   font-size: 12px;
+  white-space: nowrap;
 }
 .pedidos-card__age--warn {
   background: var(--warn-bg);
@@ -135,21 +141,19 @@
 .pedidos-card__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-top: 10px;
+  gap: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 20px;
 }
 .pedidos-card__total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  justify-content: space-between;
+  margin-inline-start: auto;
   color: var(--ink);
+  font-size: 1rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 .pedidos-card__badge {
   padding: 0 8px;
@@ -174,12 +178,12 @@
   min-height: 44px;
   font-size: 14px;
 }
+/* botão principal e "…" na MESMA linha: o principal ocupa o que sobra */
 .pedidos-card__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 6px;
 }
 .pedidos-card__primary,
 .pedidos-card__secondary,
@@ -194,7 +198,8 @@
   cursor: pointer;
 }
 .pedidos-card__primary {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   border: none;
   background: var(--color-primary);
   color: var(--on-primary);
