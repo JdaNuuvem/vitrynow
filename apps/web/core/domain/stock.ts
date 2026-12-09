@@ -43,6 +43,25 @@ export type StockMovement = {
   expiresOn?: string | null;
 };
 
+// Visão geral: pendências reais do controle (cada uma leva ao lugar de resolver) e o resumo dos últimos 30 dias.
+type Named = { id: string; name: string };
+export type StockOverview = {
+  productsWithoutRecipe: Named[];
+  productsTotal: number;
+  recipesWithInactiveIngredient: (Named & { ingredients: string[] })[];
+  ingredientsWithoutCost: Named[];
+  ingredientsUnused: Named[];
+  priceIncreases: (Named & { unit: StockUnit; increasePercent: number; lastUnitCostMillicents?: number; previousUnitCostMillicents?: number })[];
+  last30Days: { purchases: number; sales: number; losses: number; purchasesCents?: number; lossesCents?: number; salesCostCents?: number };
+};
+export type PurchaseItemInput = { ingredientId: string; quantity: number; totalCostCents: number; expiresOn?: string };
+export type PurchaseReply = {
+  groupId: string; movementIds: string[]; items: number; totalCents?: number;
+  priceChanges?: { ingredientId: string; unitCostMillicents: number; previousUnitCostMillicents: number | null; increasePercent: number | null }[];
+};
+// Aumento que vira alerta: a mesma regra da API (fonte única em shared-types).
+export { PRICE_INCREASE_ALERT_PERCENT } from "@meucardapio/shared-types";
+
 export type RecipeLine = { ingredientId: string; name: string; unit: StockUnit; quantity: number; costCents?: number };
 export type Recipe = { items: RecipeLine[]; costCents?: number; perKilo?: boolean };
 

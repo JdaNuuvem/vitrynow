@@ -650,3 +650,10 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - **Formulário**: tipo em dois cartões explicados (no lugar do select "Como o preço é calculado"), dicas em mínimo/máximo/por opção, opções com ↑↓ para reordenar, **prévia "Como o cliente vê"** ao lado.
 - **Correção de bug**: salvar um grupo pelo formulário apagava o vínculo das opções ligadas a um produto Adicional (`productId` não era reenviado e o servidor gravava nulo). Agora `productId`/`priceSource` voltam iguais (formulário e liga/desliga).
 - Tutorial "Como criar opções" (shared-types): o passo de ligar ao produto agora aponta para o botão da própria tela.
+
+## Estoque reformulado (feat/estoque-completo)
+- Abas: Visão geral, Ingredientes, Receitas, Compras, Perdas, Movimentações (`features/estoque/tabs/*`).
+- API nova: `POST /api/stock/purchases` (vários itens numa transação, `groupId`; devolve `priceChanges` só ao dono),
+  `GET /api/stock/overview` (prato sem receita, ingrediente sem preço/sem uso, receita com ingrediente desativado, aumento ≥ `PRICE_INCREASE_ALERT_PERCENT`, resumo de 30 dias).
+- `POST /api/stock/movements/:id/undo` agora também cancela COMPRA manual (o grupo inteiro): saldo e custo médio voltam. Mesma regra de permissão da perda.
+- Migração `20261209160000_estoque_cancelar_compra`: só amplia o CHECK `StockMovement_reversal_loss_only` para aceitar PURCHASE.
