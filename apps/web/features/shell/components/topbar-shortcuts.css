@@ -43,8 +43,14 @@
 }
 .shell-shortcuts :is(button):focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }
 @media (max-width: 800px) { .shell-shortcuts { display: none; } }
-/* tela larga (painel do sócio): o topo fica claro e as páginas vão para a barra lateral escura */
+/* O "+" fica DENTRO da lista de páginas, logo depois do último atalho. A lista rola (overflow), então o painel
+   abre em posição fixa para não ser cortado por ela. */
+/* Barra de cima (abas que rolam de lado): o "+" gruda no fim e fica sempre à vista. Na tela larga isso é desfeito abaixo. */
+.shell-tabs .shell-shortcuts { display: flex; align-items: center; position: sticky; right: 0; padding-inline-start: 6px; background: var(--brand-plum); }
+.shell-tabs .shell-shortcuts__panel { position: fixed; top: 78px; right: 16px; left: auto; }
+/* tela larga: as páginas vão para a barra lateral escura; o "+" fica centrado embaixo de Relatórios e o painel abre ao lado */
 @media (min-width: 1200px) {
-  .shell-shortcuts__add { border-color: var(--line-strong); color: var(--ink-soft); }
-  .shell-shortcuts__add:hover, .shell-shortcuts__add[aria-expanded="true"] { background: var(--surface-soft); color: var(--ink); }
+  .shell-tabs .shell-shortcuts { position: static; justify-content: center; padding: 4px 0; background: none; }
+  .shell-tabs .shell-shortcuts__add { width: 100%; min-height: 44px; }
+  .shell-tabs .shell-shortcuts__panel { top: auto; right: auto; bottom: 16px; left: calc(var(--shell-rail-width) + 8px); }
 }
