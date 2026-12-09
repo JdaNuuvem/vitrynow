@@ -1,3 +1,5 @@
+/* CAIXA — layout: faixa de status → resumo (saldo esperado) → [ações | movimentações] → configurações.
+   Cores por significado: verde = aberto/entrada, vermelho = saída, primária = ação principal, aviso = atenção. */
 .controlecaixa {
   box-sizing: border-box;
   min-height: 100vh;
@@ -8,7 +10,52 @@
 .controlecaixa .ds-tabs__list { justify-self: start; }
 .controlecaixa .ds-tabs > [role="tabpanel"] { min-width: 0; }
 .controlecaixa__stack { display: grid; container-type: inline-size; gap: var(--ds-space-4); max-width: 76rem; }
+.controlecaixa__hint { margin: 0; color: var(--ink-soft); font-size: var(--ds-text-sm); line-height: 1.45; }
 
+/* ---------- faixa de status ---------- */
+.controlecaixa__status {
+  display: flex; align-items: center; gap: var(--ds-space-3); padding: 14px 18px;
+  border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface);
+}
+.controlecaixa__status > div { display: grid; gap: 2px; min-width: 0; }
+.controlecaixa__status strong { font-size: var(--ds-text-md); }
+.controlecaixa__status span:not(.controlecaixa__status-dot) { color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.controlecaixa__status-dot {
+  flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--line-strong);
+  box-shadow: 0 0 0 4px var(--surface-soft);
+}
+.controlecaixa__status[data-open] { border-color: var(--ok); background: var(--ok-bg); }
+.controlecaixa__status[data-open] strong { color: var(--ok); }
+.controlecaixa__status[data-open] .controlecaixa__status-dot { background: var(--ok); box-shadow: 0 0 0 4px var(--surface); animation: controlecaixa-pulse 2.4s ease-in-out infinite; }
+@keyframes controlecaixa-pulse { 50% { box-shadow: 0 0 0 7px transparent; } }
+@media (prefers-reduced-motion: reduce) { .controlecaixa__status-dot { animation: none !important; } }
+
+/* ---------- cartões ---------- */
+.controlecaixa__card {
+  display: grid; gap: var(--ds-space-4); min-width: 0; padding: clamp(16px, 2.6cqi, 28px);
+  border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--shadow-float);
+}
+.controlecaixa__card[hidden] { display: none; }
+.controlecaixa__card > header { display: grid; gap: 6px; }
+.controlecaixa__card h2 { margin: 0; font-size: var(--ds-text-lg); font-weight: 720; }
+.controlecaixa__card > header > p { margin: 0; max-width: 60ch; color: var(--ink-soft); font-size: var(--ds-text-sm); line-height: 1.45; }
+
+/* abrir caixa */
+/* corpo do cartão de abrir: empilhado no celular */
+.controlecaixa__open-body { display: grid; gap: var(--ds-space-4); }
+.controlecaixa__open { container: opening-form / inline-size; }
+.controlecaixa__open-intro { display: grid; gap: var(--ds-space-4); align-content: start; }
+.controlecaixa__steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: passo; }
+.controlecaixa__steps li { display: flex; align-items: baseline; gap: 10px; font-size: var(--ds-text-sm); counter-increment: passo; }
+.controlecaixa__steps li::before {
+  content: counter(passo); display: inline-grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--color-primary-ten); color: var(--color-primary); font-size: var(--ds-text-xs); font-weight: 760;
+}
+.controlecaixa__money-big input { min-height: 52px; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.controlecaixa__money-big .controlecaixa__hint { font-size: var(--ds-text-xs); }
+.controlecaixa .controlecaixa__cta { min-height: 48px; padding-inline: 28px; font-size: var(--ds-text-md); }
+
+/* ---------- resumo (saldo esperado) ---------- */
 .controlecaixa__summary {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: var(--ds-space-5) var(--ds-space-8); min-width: 0; padding: clamp(18px, 3cqi, 32px);
@@ -16,65 +63,124 @@
   background: var(--color-primary-ten); color: var(--ink);
 }
 .controlecaixa__summary h2 { margin: 0; font-size: var(--ds-text-sm); font-weight: 650; }
-.controlecaixa__summary strong {
+.controlecaixa__summary-main strong {
   display: block; margin-top: 5px; font: 760 clamp(2rem, 4.2cqi, 3.25rem)/1.13 var(--ds-font-display);
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.controlecaixa__summary dl { display: flex; flex-wrap: wrap; gap: 9px var(--ds-space-6); margin: 0; }
-.controlecaixa__summary dt, .controlecaixa__movement small, .controlecaixa__empty { color: var(--ink-soft); }
-.controlecaixa__summary dt, .controlecaixa__movement small { font-size: var(--ds-text-xs); }
-.controlecaixa__summary dd { margin: 3px 0 0; font-size: var(--ds-text-sm); font-weight: 700; }
-
-.controlecaixa__desk, .controlecaixa__opening, .controlecaixa__actions { display: grid; gap: var(--ds-space-4); align-items: start; }
-.controlecaixa__opening-form { container: opening-form / inline-size; }
-.controlecaixa__actions { gap: var(--ds-space-2); min-width: 0; }
-.controlecaixa__disclosure { min-width: 0; border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface); }
-.controlecaixa__disclosure summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--ds-control);
-  padding: 10px 16px; list-style: none; color: var(--ink); font-weight: 650; cursor: pointer;
+.controlecaixa__summary-main p { margin: 4px 0 0; color: var(--ink-soft); font-size: var(--ds-text-xs); }
+.controlecaixa__breakdown {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 40%), 1fr)); gap: 8px; flex: 1 1 min(26rem, 100%); max-width: 40rem; margin: 0;
 }
-.controlecaixa__disclosure summary::-webkit-details-marker { display: none; }
-.controlecaixa__disclosure summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: inherit; }
-.controlecaixa__disclosure[open] > summary svg { transform: rotate(180deg); }
-.controlecaixa__disclosure summary:hover { color: var(--color-primary); }
-.controlecaixa__movement-editor { border-color: var(--color-primary-fifty); }
-.controlecaixa__movement-editor summary { color: var(--color-primary); }
-.controlecaixa__limit summary { color: var(--ink-soft); font-size: var(--ds-text-sm); }
-.controlecaixa__disclosure > form { padding: 16px; border-top: 1px solid var(--line); }
+.controlecaixa__breakdown > div { padding: 10px 12px; border-radius: var(--ds-radius-md); background: var(--surface); }
+.controlecaixa__breakdown dt { color: var(--ink-soft); font-size: var(--ds-text-xs); }
+.controlecaixa__breakdown dd { margin: 3px 0 0; font-size: var(--ds-text-sm); font-weight: 720; font-variant-numeric: tabular-nums; }
+.controlecaixa__breakdown [data-tone="in"] dd { color: var(--ok); }
+.controlecaixa__breakdown [data-tone="out"] dd { color: var(--danger); }
 
+/* ---------- ações ---------- */
+.controlecaixa__desk { display: grid; gap: var(--ds-space-4); align-items: start; }
+.controlecaixa__work { display: grid; gap: var(--ds-space-3); min-width: 0; }
+.controlecaixa__action-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); gap: var(--ds-space-2); }
+.controlecaixa__action {
+  --tone: var(--color-primary); --tone-bg: var(--color-primary-ten);
+  display: flex; align-items: center; gap: 10px; min-height: 68px; padding: 12px; text-align: start;
+  border: 1.5px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface); color: var(--ink);
+  font: inherit; cursor: pointer; transition: border-color .15s, background .15s, transform .15s;
+}
+.controlecaixa__action[data-tone="in"] { --tone: var(--ok); --tone-bg: var(--ok-bg); }
+.controlecaixa__action[data-tone="out"] { --tone: var(--danger); --tone-bg: var(--danger-bg); }
+.controlecaixa__action > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.controlecaixa__action strong { font-size: var(--ds-text-md); white-space: nowrap; }
+.controlecaixa__action small { color: var(--ink-soft); font-size: var(--ds-text-xs); }
+.controlecaixa__action-icon {
+  display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--tone-bg); color: var(--tone);
+}
+.controlecaixa__action[data-tone="out"] .controlecaixa__action-icon svg { transform: rotate(180deg); }
+.controlecaixa__action:hover { border-color: var(--tone); transform: translateY(-1px); }
+.controlecaixa__action:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.controlecaixa__action[aria-expanded="true"] { border-color: var(--tone); background: var(--tone-bg); box-shadow: inset 0 0 0 1px var(--tone); }
+.controlecaixa__action[aria-expanded="true"] strong { color: var(--tone); }
+.controlecaixa__pick { padding: 4px 2px; }
+.controlecaixa__action-panel { animation: controlecaixa-in .18s ease-out; }
+.controlecaixa__action-panel .cash-edit > .ds-button { min-height: 46px; padding-inline: 24px; }
+@keyframes controlecaixa-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .controlecaixa__action-panel, .controlecaixa__action { animation: none; transition: none; } }
+
+/* ---------- movimentações ---------- */
 .controlecaixa__ledger .ds-panel__body { padding-block: 0; }
 .controlecaixa__ledger ul { padding: 0; margin: 0; list-style: none; }
-.controlecaixa__ledger .controlecaixa__empty { padding-block: 18px; font-size: var(--ds-text-sm); }
-.controlecaixa__movement { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 12px; }
+.controlecaixa__count {
+  display: inline-grid; place-items: center; min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px;
+  background: var(--surface-soft); color: var(--ink-soft); font-size: var(--ds-text-xs); font-weight: 700;
+}
+.controlecaixa__empty { display: flex; align-items: center; gap: 12px; padding-block: 20px; color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.controlecaixa__empty p { margin: 0; }
+.controlecaixa__empty strong { color: var(--ink); }
+.controlecaixa__empty svg { flex-shrink: 0; opacity: .6; }
+.controlecaixa__movement { display: flex; align-items: center; gap: 12px; padding-block: 12px; }
 .controlecaixa__movement + .controlecaixa__movement { border-top: 1px solid var(--line); }
-.controlecaixa__movement > div { min-width: 0; overflow-wrap: anywhere; }
-.controlecaixa__movement small { display: block; margin-top: 3px; }
+.controlecaixa__movement > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.controlecaixa__movement small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: var(--ds-text-xs); }
+.controlecaixa__movement-icon {
+  display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px;
+  background: var(--danger-bg); color: var(--danger);
+}
+.controlecaixa__movement-icon svg { transform: rotate(180deg); }
+.controlecaixa__movement[data-incoming] .controlecaixa__movement-icon { background: var(--ok-bg); color: var(--ok); }
+.controlecaixa__movement[data-incoming] .controlecaixa__movement-icon svg { transform: none; }
 .controlecaixa__kind {
   display: inline-block; margin-right: 6px; padding: 2px 7px; border-radius: var(--ds-radius-sm);
-  background: var(--surface-soft); color: var(--ink-soft); font-size: var(--ds-text-xs); font-weight: 650;
+  background: var(--danger-bg); color: var(--danger); font-size: var(--ds-text-xs); font-weight: 650;
 }
 .controlecaixa__kind[data-incoming] { color: var(--ok); background: var(--ok-bg); }
-.controlecaixa__movement strong, .controlecaixa__amount { font-size: var(--ds-text-sm); }
-.controlecaixa__amount { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 700; }
+.controlecaixa__movement strong { font-size: var(--ds-text-sm); }
+.controlecaixa__amount { flex-shrink: 0; font-size: var(--ds-text-sm); font-variant-numeric: tabular-nums; font-weight: 720; color: var(--danger); }
+.controlecaixa__movement[data-incoming] .controlecaixa__amount { color: var(--ok); }
+
+/* ---------- avisos e configurações ---------- */
 .controlecaixa__stale {
-  padding: 12px; border: 1px solid var(--warn); border-radius: var(--ds-radius-md);
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: var(--ds-radius-md);
   background: var(--warn-bg); color: var(--warn); font-size: var(--ds-text-sm);
 }
+.controlecaixa__stale svg { flex-shrink: 0; }
+.controlecaixa__disclosure { min-width: 0; border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface); }
+.controlecaixa__disclosure summary {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: var(--ds-control);
+  padding: 10px 16px; list-style: none; color: var(--ink); font-weight: 650; cursor: pointer;
+}
+.controlecaixa__disclosure summary > span { display: inline-flex; align-items: center; gap: 8px; }
+.controlecaixa__disclosure summary::-webkit-details-marker { display: none; }
+.controlecaixa__disclosure summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: inherit; }
+.controlecaixa__disclosure[open] > summary .controlecaixa__limit-value svg { transform: rotate(180deg); }
+.controlecaixa__disclosure summary:hover { color: var(--color-primary); }
+.controlecaixa__limit summary { color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.controlecaixa__limit-value { font-weight: 500; }
+.controlecaixa__disclosure > form { padding: 16px; border-top: 1px solid var(--line); }
+.controlecaixa__disclosure > form p { margin: 0; color: var(--ink-soft); font-size: var(--ds-text-sm); }
+
 .closed-cash { display: grid; gap: 14px; padding: 16px; }
 .closed-cash h2 { font-size: var(--ds-text-md); font-weight: 700; }
 .closed-cash > .ds-button { justify-self: start; }
 
-@container (min-width: 44rem) {
-  .controlecaixa__desk { grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); grid-template-areas: "ledger actions"; }
-  .controlecaixa__desk > .controlecaixa__ledger { grid-area: ledger; }
-  .controlecaixa__actions { grid-area: actions; }
-  .controlecaixa__opening { grid-template-columns: minmax(0, 1.55fr) minmax(15rem, 1fr); }
-  .controlecaixa__opening-form:only-child { grid-column: 1 / -1; }
+@container (min-width: 52rem) {
+  .controlecaixa__desk { grid-template-columns: minmax(0, 1.25fr) minmax(18rem, 1fr); }
 }
-@container opening-form (min-width: 33rem) {
-  .controlecaixa__opening-form .cash-edit { grid-template-columns: minmax(12rem, .8fr) minmax(0, 1.2fr); align-items: start; }
-  .controlecaixa__opening-form .cash-edit > :is(.ds-button, .ds-state) { grid-column: 1 / -1; }
+/* abrir caixa no desktop: explicação à esquerda, formulário à direita (sem sobra de espaço) */
+@container opening-form (min-width: 46rem) {
+  .controlecaixa__open-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--ds-space-6); align-items: start; }
+  .controlecaixa__open-form { padding: var(--ds-space-4); border-radius: var(--ds-radius-md); background: var(--surface-soft); }
+}
+@container (max-width: 36rem) {
+  .controlecaixa__action-bar { grid-template-columns: 1fr 1fr; }
+  .controlecaixa__action[data-tone="close"] { grid-column: 1 / -1; }
+  .controlecaixa__action strong { white-space: normal; }
+  .controlecaixa__breakdown { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 800px) {
   .controlecaixa { padding: 24px 16px 120px; }
+  .controlecaixa__action { min-height: 60px; }
 }
+.controlecaixa__open-head { display: grid; gap: 6px; }
+.controlecaixa__open-head h2 { margin: 0; font-size: var(--ds-text-lg); font-weight: 720; }
+.controlecaixa__open-head p { margin: 0; color: var(--ink-soft); font-size: var(--ds-text-sm); line-height: 1.45; }
