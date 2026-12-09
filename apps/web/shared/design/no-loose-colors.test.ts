@@ -12,7 +12,7 @@ const HEX_CEILING: Record<string, number> = {
   "features/loja/theme.ts": 10, // cor da loja e contraste (cálculo)
   "features/conta/aparencia/AppearanceEditor.tsx": 7, // opções de cor que o lojista escolhe (dado)
   "features/conta/campanha/CampaignPages.tsx": 1, // cor de demonstração
-  "features/salao/scene/palette.ts": 19, // materiais da maquete 3D (WebGL precisa de cor concreta; status e fundo vêm dos tokens). 8→19 (03/12/2026): toalha, louça, talheres, taças, flores, almofada, vaso e piso de tábuas
+  "features/salao/scene/palette.ts": 26, // materiais da maquete 3D (WebGL precisa de cor concreta; status e fundo vêm dos tokens). 8→19 (03/12/2026): toalha, louça, talheres, taças, flores, almofada, vaso e piso de tábuas. 19→26 (09/12/2026): ambiente (fundo, laje, lambri, molduras, janelas, luz quente)
   "features/loja/cardapio.css": 1, // color-mix(..., #24251e) do banner
 };
 

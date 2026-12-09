@@ -84,3 +84,104 @@ export function softDiscTexture(): CanvasTexture {
   }
   return new CanvasTexture(canvas);
 }
+
+function makeCanvas(w: number, h: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  return { canvas, ctx: canvas.getContext("2d") };
+}
+
+/** Vidro da janela à noite: céu escuro em cima, brilho quente da rua embaixo e algumas luzes desfocadas da cidade. */
+export function nightWindowTexture(): CanvasTexture {
+  const { canvas, ctx } = makeCanvas(128, 256);
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, MATERIALS.windowNight);
+    g.addColorStop(0.65, `#${new Color(MATERIALS.windowNight).lerp(new Color(MATERIALS.windowWarm), 0.35).getHexString()}`);
+    g.addColorStop(1, MATERIALS.windowWarm);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 256);
+    const rand = seeded(11);
+    for (let i = 0; i < 18; i++) {
+      const x = rand() * 128;
+      const y = 120 + rand() * 120;
+      const r = 3 + rand() * 7;
+      const dot = ctx.createRadialGradient(x, y, 0, x, y, r);
+      dot.addColorStop(0, "rgba(255,226,170,0.55)");
+      dot.addColorStop(1, "rgba(255,226,170,0)");
+      ctx.fillStyle = dot;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // reflexo diagonal no vidro
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.beginPath();
+    ctx.moveTo(20, 0); ctx.lineTo(60, 0); ctx.lineTo(0, 120); ctx.lineTo(0, 40);
+    ctx.fill();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** Quadro abstrato (formas orgânicas em tons quentes). A semente muda a composição: cada quadro sai diferente. */
+export function artTexture(seed: number): CanvasTexture {
+  const { canvas, ctx } = makeCanvas(256, 320);
+  if (ctx) {
+    const rand = seeded(seed);
+    const hue = 15 + rand() * 30;
+    ctx.fillStyle = `hsl(${hue}, 30%, 88%)`;
+    ctx.fillRect(0, 0, 256, 320);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `hsla(${(hue + i * 37 + rand() * 40) % 360}, ${35 + rand() * 30}%, ${35 + rand() * 30}%, 0.85)`;
+      ctx.beginPath();
+      ctx.ellipse(40 + rand() * 176, 40 + rand() * 240, 30 + rand() * 70, 25 + rand() * 60, rand() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(40,28,20,0.7)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = 0; x <= 256; x += 8) ctx.lineTo(x, 200 + Math.sin(x / 30 + seed) * 30);
+    ctx.stroke();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** Lambri de madeira: réguas verticais com frisos. Um quadro = 1,2 m de parede. */
+export const WAINSCOT_TILE_METERS = 1.2;
+
+export function wainscotTexture(): CanvasTexture {
+  const { canvas, ctx } = makeCanvas(256, 128);
+  if (ctx) {
+    const base = new Color(MATERIALS.wainscot);
+    const rand = seeded(3);
+    const boards = 8;
+    for (let i = 0; i < boards; i++) {
+      ctx.fillStyle = `#${base.clone().offsetHSL(0, 0, (rand() - 0.5) * 0.05).getHexString()}`;
+      ctx.fillRect((i * 256) / boards, 0, 256 / boards, 128);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillRect((i * 256) / boards, 0, 2, 128);
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillRect((i * 256) / boards + 2, 0, 1, 128);
+    }
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.wrapS = RepeatWrapping;
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
+/** Faixa vertical que some de cima para baixo (luz de sanca lavando a parede). Branca: a cor vem do material. */
+export function fadeTexture(): CanvasTexture {
+  const { canvas, ctx } = makeCanvas(4, 128);
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, "rgba(255,255,255,0.9)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 4, 128);
+  }
+  return new CanvasTexture(canvas);
+}
