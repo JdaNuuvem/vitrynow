@@ -5,7 +5,7 @@ export type OptionGroupInput = {
   maxSelect: number | null;
   maxPerOption: number;
   priceMode: "SUM" | "BASE";
-  options: { id?: string; name: string; priceCents: number; active: boolean }[];
+  options: { id?: string; name: string; priceCents: number; active: boolean; productId?: string | null; priceSource?: "OWN" | "INHERIT" }[];
 };
 
 export type OptionGroup = Omit<OptionGroupInput, "options"> & {
@@ -16,6 +16,9 @@ export type OptionGroup = Omit<OptionGroupInput, "options"> & {
 };
 
 export type GroupChange = { group: OptionGroup; warnings: { code: string; message: string }[] };
+
+/** Tela do grupo: produtos que usam o grupo; os recusados pelas regras do produto voltam em `failures`. */
+export type GroupProducts = { productIds: string[]; failures?: { productId: string; message: string }[] };
 
 export type ProductGroups = {
   groups: OptionGroup[];

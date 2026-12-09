@@ -1,5 +1,5 @@
 import type { Actor, AuditLogger } from "../../shared/audit";
-import { CodedError, NotFoundError } from "../../shared/errors";
+import { CodedError, DomainError, NotFoundError } from "../../shared/errors";
 import {
   checkGroupConfig,
   checkProductGroups,
@@ -101,6 +101,37 @@ export class OptionGroupsService {
     await this.repo.setProductGroups(actor.storeId, productId, groupIds);
     this.audit.log({ ...actor, action: "product.option_groups_set", targetType: "Product", targetId: productId, metadata: { groupIds } });
     return this.productGroups(actor.storeId, productId);
+  }
+
+  /** Produtos que usam o grupo (a tela de grupos marca/desmarca produtos daqui). */
+  async groupProducts(storeId: string, groupId: string) {
+    await this.requireGroup(storeId, groupId);
+    return { productIds: await this.repo.productIdsUsing(storeId, groupId) };
+  }
+
+  /**
+   * Vincula o grupo a EXATAMENTE estes produtos, a partir da tela do grupo. Cada produto que entra ou sai passa por
+   * `setProductGroups` (mesmas regras, auditoria e erros do vínculo feito no produto); o grupo entra no FIM da lista do
+   * produto. Um produto recusado (ex.: por peso, dois grupos de preço-base) não impede os outros: volta em `failures`.
+   */
+  async setGroupProducts(actor: Actor, groupId: string, productIds: string[]) {
+    const group = await this.requireGroup(actor.storeId, groupId);
+    assertEditable(group);
+    if (new Set(productIds).size !== productIds.length) throw new CodedError(400, "DUPLICATE_PRODUCT", "O mesmo produto foi enviado mais de uma vez.");
+    const current = new Set(await this.repo.productIdsUsing(actor.storeId, groupId));
+    const wanted = new Set(productIds);
+    const changes = [...productIds.filter((id) => !current.has(id)), ...[...current].filter((id) => !wanted.has(id))];
+    const failures: { productId: string; message: string }[] = [];
+    for (const productId of changes) {
+      try {
+        const ids = (await this.repo.listProductGroups(actor.storeId, productId)).map((g) => g.id).filter((id) => id !== groupId);
+        await this.setProductGroups(actor, productId, wanted.has(productId) ? [...ids, groupId] : ids);
+      } catch (error) {
+        if (!(error instanceof DomainError)) throw error;
+        failures.push({ productId, message: error.message });
+      }
+    }
+    return { productIds: await this.repo.productIdsUsing(actor.storeId, groupId), failures };
   }
 
   /** Onde o adicional é usado (grupos e produtos), para a trava de exclusão e a tela do dono. */

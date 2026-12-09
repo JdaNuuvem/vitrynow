@@ -26,7 +26,7 @@ export const TUTORIALS = {
       { text: "Toque em \"Novo grupo\" e dê um nome. Ex.: \"Ponto da carne\"." },
       { text: "Diga se é obrigatório (o cliente tem que escolher) e quantas escolhas ele pode fazer." },
       { text: "Toque em \"Adicionar opção\" para cada escolha. Ex.: Mal passada, Ao ponto, Bem passada. Coloque preço só se cobrar a mais." },
-      { text: "Agora ligue o grupo ao produto: vá ao Catálogo, toque no botão \"Opções\" do produto, escolha o grupo e toque em \"Salvar opções do produto\".", href: "/dashboard/catalogo", linkLabel: "Ir para o Catálogo" },
+      { text: "Agora escolha em quais produtos o grupo aparece: no cartão do grupo, toque em \"Escolher produtos\" e marque os produtos. (Também dá pelo Catálogo, no botão \"Opções\" de cada produto.)" },
     ],
     example: "Pizza com tamanho P, M e G: crie o grupo \"Tamanho\", obrigatório, 1 escolha, e coloque o preço de cada tamanho.",
   },

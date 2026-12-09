@@ -1,7 +1,7 @@
 import type { HttpClient } from "../../http/HttpClient";
 import type { CatalogGateway } from "../CatalogGateway";
 import type { Category, ProductAvailability, ProductInput } from "../../domain/catalog";
-import type { GroupChange, OptionGroup, OptionGroupInput, ProductGroups } from "../../domain/optionGroups";
+import type { GroupChange, GroupProducts, OptionGroup, OptionGroupInput, ProductGroups } from "../../domain/optionGroups";
 
 export class HttpCatalogGateway implements CatalogGateway {
   constructor(private readonly http: HttpClient) {}
@@ -62,6 +62,14 @@ export class HttpCatalogGateway implements CatalogGateway {
 
   deleteOptionGroup(id: string) {
     return this.http.post<{ ok: true; usedIn: number }>(`/api/catalog/option-groups/${encodeURIComponent(id)}/delete`);
+  }
+
+  listGroupProducts(groupId: string) {
+    return this.http.get<GroupProducts>(`/api/catalog/option-groups/${encodeURIComponent(groupId)}/products`);
+  }
+
+  setGroupProducts(groupId: string, productIds: string[]) {
+    return this.http.post<GroupProducts>(`/api/catalog/option-groups/${encodeURIComponent(groupId)}/products`, { productIds });
   }
 
   listProductGroups(productId: string) {
