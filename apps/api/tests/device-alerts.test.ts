@@ -416,8 +416,10 @@ describe("PC-24 — alertas de dispositivo", () => {
       })),
     });
     const r = json(await app.inject({ method: "GET", url: "/api/device-alerts", headers: { cookie: ctx.owner } }));
-    expect(r.alerts).toHaveLength(100);
-    expect(r.alerts.every((a: { code: string }) => a.code === "NOTHING_TO_CHARGE_INVALID")).toBe(true); // o MODE_UNCONFIRMED ficou FORA da lista
+    // as 130 janelas do mesmo alerta viram UMA entrada com a soma (a tela não vira uma lista sem fim)
+    const invalid = r.alerts.filter((a: { code: string }) => a.code === "NOTHING_TO_CHARGE_INVALID");
+    expect(invalid).toHaveLength(1);
+    expect(invalid[0].count).toBe(130);
     expect(r.banner.needsAttention).toEqual({ queueWithoutPrinter: false, modeUnconfirmed: true, moneyAlert: true }); // e a faixa o enxerga
   });
 
