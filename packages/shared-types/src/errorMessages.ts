@@ -344,5 +344,20 @@ export const errorMessages = {
   WEIGHT_NOT_ALLOWED: ok("Este produto não é vendido por peso.", "loja", "painel"),
   WEIGHT_QUANTITY_INVALID: ok("Produto por peso vai em uma única pesagem. Ajuste o peso em vez da quantidade.", "loja", "painel"),
   WEIGHT_REQUIRED: ok("Informe o peso.", "loja", "painel"),
+  // Entregadores: atribuição, distribuição e fechamento
+  CASH_CLOSED: ok("O caixa está fechado. Abra o caixa ou escolha outra forma de pagamento.", "painel"),
+  CASH_SESSION_CLOSED: ok("O caixa em que este pagamento saiu já foi fechado. Faça o acerto no caixa atual e cancele depois.", "painel"),
+  DELIVERER_INACTIVE: ok("Este entregador está desativado. Reative o cadastro para usar.", "painel"),
+  DELIVERER_NOT_FOUND: ok("Entregador não encontrado.", "painel"),
+  DELIVERER_PAY_OWNER_ONLY: ok("Só o dono define quanto o entregador recebe.", "painel"),
+  DELIVERER_UNAVAILABLE: ok("Este entregador está fora do turno. Marque como disponível para atribuir.", "painel"),
+  DELIVERY_ALREADY_PAID: ok("Esta entrega já foi paga ao entregador. Cancele o pagamento antes de trocar.", "painel"),
+  ORDER_NOT_ASSIGNABLE: ok("Este pedido não pode mais receber entregador.", "painel"),
+  ORDER_NOT_DELIVERY: ok("Só pedido de entrega recebe entregador.", "painel"),
+  PAYOUT_ALREADY_CANCELED: ok("Este pagamento já foi cancelado.", "painel"),
+  PAYOUT_EMPTY: ok("Nada para pagar neste período.", "painel"),
+  PAYOUT_NEGATIVE: ok("O desconto é maior que o valor a pagar.", "painel"),
+  PAYOUT_NOT_FOUND: ok("Pagamento não encontrado.", "painel"),
+  PAYOUT_STALE: ok("A lista mudou (outra pessoa pagou ou uma entrega mudou). Confira de novo antes de pagar.", "painel"),
 } as const satisfies Record<string, ErrorCatalogEntry>;
 export type ErrorCode = keyof typeof errorMessages;
