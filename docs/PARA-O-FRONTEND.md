@@ -591,3 +591,12 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 
 ## Pedidos: página na largura toda (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`pedidos.css`:** a partir de 801 px, `.panel-root--dashboard .shell-content > .pedidos.pedidos { max-width: none; padding-inline: 16px }`. Só Pedidos deixa de ter o limite `--ds-page-width` (1536 px) da regra geral em `shared/styles/panel-tokens.css`; as outras telas não mudam.
+
+## Pedidos: celular e tablet (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`pedidos.css` (≤ 800 px):** as 4 abas viram grade de 4 (sem rolar de lado; rótulo quebra em 2 linhas); topo com o título e, embaixo, as consultas (rolam de lado se não couberem) com o "Novo pedido" na mesma linha; padding menor e espaço embaixo para a barra de navegação do celular; no celular o quadro perde a moldura.
+- **≤ 480 px:** abas em 2 × 2, com o contador à direita.
+- Computador (≥ 801 px) não muda. Conferido em 360, 390, 600, 768, 1024, 1280, 1520 e 1920 px: nenhuma rolagem lateral na página.
+
+## Pedidos: "Em preparo" com faixa própria (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`kanban.ts`:** 5 faixas — Novos (Pendente) · Aceitos (Confirmado) · Em preparo · Prontos e em entrega (Pronto + Saiu para entrega) · Concluídos. Testes atualizados.
+- **`pedidos.css`:** faixas com mínimo de 180 px (as 5 cabem a partir de ~1024 px); abas do celular em grade de 5 (≤ 800 px) e em 2 colunas com Concluídos na linha toda (≤ 480 px).
