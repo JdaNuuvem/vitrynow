@@ -471,3 +471,20 @@ a.catalogo__btn { display: inline-flex; align-items: center; justify-content: ce
   .catalogo__list[data-view="list"] .catalogo-product:only-child .catalogo-product__photo { width: 56px; height: 56px; }
   .catalogo__list[data-view="list"] .catalogo-product__controls { grid-column: 1 / -1; border-top: 1px solid var(--line); flex-wrap: wrap; }
 }
+
+.catalogo-additionals__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.catalogo-additionals__or {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.catalogo-additionals__picker {
+  flex: 1;
+  min-width: 180px;
+}

@@ -14,6 +14,12 @@
 
 ---
 
+## Produto do cardápio como adicional — APLICADO em 09/12/2026 (a pedido do dono)
+
+- No modal de produto (`AdditionalsEditor`), ao lado de "+ adicional" há um seletor "ou use um produto do cardápio". Ele preenche a primeira linha vazia (ou cria uma) com o nome e o preço do produto, que continuam editáveis.
+- É uma cópia: o banco não guarda o vínculo (`ProductAdditional` só tem nome e preço). Produtos que já são adicionais e o próprio produto em edição ficam fora da lista.
+- `CatalogoPage` monta `menuProducts` e passa por `CategorySection` até `ProductForm`. Teste novo: `AdditionalsEditor.test.tsx`.
+
 ## 1. Cores (SSOT D8) — APLICADO em 25/11/2026
 Tudo da §1.1 à §1.4 abaixo foi aplicado como descrito: tokens fantasmas trocados (`--success/--warning/--accent` → `--ok/--warn/--color-primary`), 27 reservas mortas removidas, tokens novos `--warn-line`/`--danger-line` (claro = cor de antes; escuro = proposta), hex das regras trocados por token, SVG do onboarding via `style`. Hex no web: 149 → 96 (só paletas). Guarda: `shared/design/no-loose-colors.test.ts` (teto de hex por arquivo, todo `var(--x)` existe, todo token de cor claro tem versão escura). Mudança visual no tema claro só onde a tabela diz "cor muda". Texto original mantido abaixo como referência.
 

@@ -6,6 +6,7 @@ import type { Category, Product, ProductAvailability, ProductInput } from "@/cor
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { categoryDeleteCopy, productDeleteCopy, productToInput } from "../deleteFlow";
 import { ProductForm } from "./ProductForm";
+import type { AdditionalSource } from "./AdditionalsEditor";
 import { ProductRow } from "./ProductRow";
 import { CatalogOrderButtons } from "./CatalogOrderButtons";
 
@@ -21,6 +22,7 @@ type CategorySectionProps = {
   canDelete?: boolean;
   actions?: ReactNode;
   categories?: Pick<Category, "id" | "name">[];
+  menuProducts?: AdditionalSource[];
   onProductGroups?: (product: Product) => void;
   onMoveProduct?: (id: string, direction: -1 | 1) => void;
   ordering?: boolean;
@@ -29,7 +31,7 @@ type CategorySectionProps = {
 type Pending = { kind: "product"; product: Product } | { kind: "category" } | null;
 
 // Uma categoria com seus produtos. Qual produto está aberto no formulário é estado só daqui.
-export function CategorySection({ category, visibleProducts = category.products, onUpdateIcon, onDeleteCategory, onDeleteProduct, onSaveProduct, onAvailability, canDelete = true, actions, categories, onProductGroups, onMoveProduct, ordering = false }: CategorySectionProps) {
+export function CategorySection({ category, visibleProducts = category.products, onUpdateIcon, onDeleteCategory, onDeleteProduct, onSaveProduct, onAvailability, canDelete = true, actions, categories, menuProducts, onProductGroups, onMoveProduct, ordering = false }: CategorySectionProps) {
   const [editing, setEditing] = useState<Product | null>(null);
   const [adding, setAdding] = useState(false);
   // FACIL: depois de salvar, o dono vê que deu certo e se o produto aparece no cardápio.
@@ -133,9 +135,9 @@ export function CategorySection({ category, visibleProducts = category.products,
       </div>
 
       {editing && (
-        <ProductForm categoryId={category.id} categories={categories} initial={editing} onSave={saveAndTell} onClose={() => setEditing(null)} />
+        <ProductForm categoryId={category.id} categories={categories} menuProducts={menuProducts} initial={editing} onSave={saveAndTell} onClose={() => setEditing(null)} />
       )}
-      {adding && <ProductForm categoryId={category.id} onSave={saveAndTell} onClose={() => setAdding(false)} />}
+      {adding && <ProductForm categoryId={category.id} menuProducts={menuProducts} onSave={saveAndTell} onClose={() => setAdding(false)} />}
 
       {copy && (
         <ConfirmDialog
