@@ -58,11 +58,26 @@ export class DeviceAlertService {
   // Leitura do dono: código, contagem, quando, versão e o CÓDIGO do pedido (#0123) resolvido aqui; nunca o id interno nem dado do cliente.
   async list(storeId: string) {
     const now = this.now();
-    const rows = await this.db.deviceAlert.findMany({
-      where: { storeId, lastAt: { gte: new Date(now.getTime() - ALERT_RETENTION_MS) } },
+    // Uma entrada por (código, pedido): as janelas de 10 min do mesmo alerta viram UMA linha com a soma, o primeiro e o último instante
+    // (antes, um alerta contínuo como QUEUE_WITHOUT_PRINTER enchia a tela com uma linha a cada 10 min).
+    const since = new Date(now.getTime() - ALERT_RETENTION_MS);
+    const latest = await this.db.deviceAlert.findMany({
+      where: { storeId, lastAt: { gte: since } },
+      distinct: ["code", "orderId"],
       orderBy: { lastAt: "desc" },
       take: 100,
-      select: { id: true, code: true, orderId: true, clientVersion: true, count: true, firstAt: true, lastAt: true },
+      select: { id: true, code: true, orderId: true, clientVersion: true },
+    });
+    const totals = latest.length ? await this.db.deviceAlert.groupBy({
+      by: ["code", "orderId"],
+      where: { storeId, lastAt: { gte: since }, code: { in: [...new Set(latest.map((r) => r.code))] } },
+      _sum: { count: true }, _min: { firstAt: true }, _max: { lastAt: true },
+    }) : [];
+    const key = (code: string, orderId: string | null) => `${code}|${orderId ?? ""}`;
+    const totalOf = new Map(totals.map((t) => [key(t.code, t.orderId), t]));
+    const rows = latest.map((r) => {
+      const t = totalOf.get(key(r.code, r.orderId))!;
+      return { ...r, count: t._sum.count ?? 0, firstAt: t._min.firstAt!, lastAt: t._max.lastAt! };
     });
     const orderIds = [...new Set(rows.map((r) => r.orderId).filter((x): x is string => !!x))];
     const orders = orderIds.length ? await this.db.order.findMany({ where: { storeId, id: { in: orderIds } }, select: { id: true, code: true } }) : [];
