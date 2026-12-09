@@ -3,59 +3,77 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DISH3D_FAILURE_LABELS, DISH3D_MAX_PHOTO_BYTES, DISH3D_MAX_PHOTOS, DISH3D_SIZE_MAX_CM, DISH3D_SIZE_MIN_CM } from "@meucardapio/shared-types";
+import { DISH3D_FAILURE_LABELS, DISH3D_SIZE_MAX_CM, DISH3D_SIZE_MIN_CM } from "@meucardapio/shared-types";
 import type { Dish3dList, Dish3dProductRow } from "@/core/domain/dish3d";
 import { dish3dApi } from "@/core/gateways/http/dish3d";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
-import { Button, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
+import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
+import { Icon } from "@/shared/icons/Icon";
 import { Dish3dViewer, formatRealSize } from "@/shared/dish3d/Dish3dViewer";
 import "./pratos3d.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
+import { GenerateWizard } from "./GenerateWizard";
+import { FILTERS, STAGE_INFO, countByFilter, dishesAffordable, filterProducts, finishedSince, sameNameHints, stageOf, type Dish3dFilter } from "./stages";
 
 // PRATO 3D (tela nova): o dono envia 1 a 4 fotos do prato, a geração roda em segundo plano (~2 a 5 min),
-// o modelo chega como RASCUNHO e só vai ao cardápio quando o dono publica.
+// o modelo chega como RASCUNHO e só vai ao cardápio quando o dono confere, informa o tamanho e publica.
+// A tela guia por ETAPAS (stages.ts): cada prato mostra onde está e UM botão principal com o próximo passo.
 const POLL_MS = 10_000;
-const ACCEPT = "image/jpeg,image/png,image/webp";
 
-function statusOf(p: Dish3dProductRow): { tone: "neutral" | "success" | "warning" | "danger" | "info"; label: string } {
-  if (p.generating) return { tone: "info", label: "Gerando…" };
-  if (p.model3dUrl && p.published) return { tone: "success", label: "No cardápio" };
-  if (p.model3dUrl) return { tone: "warning", label: "Rascunho" };
-  if (p.lastError) return { tone: "danger", label: "Falhou" };
-  return { tone: "neutral", label: "Sem 3D" };
-}
+const HOW_IT_WORKS = [
+  { title: "Escolha o prato", text: "Na lista abaixo, toque em \"Criar 3D\"." },
+  { title: "Envie as fotos", text: "De 1 a 4 fotos, de ângulos diferentes." },
+  { title: "Aguarde", text: "De 2 a 5 minutos. Pode sair da tela." },
+  { title: "Confira e publique", text: "Informe o tamanho e publique no cardápio." },
+];
+
+type Notice = { tone: "success" | "danger" | "info"; text: string };
 
 export function Pratos3dPage() {
   const router = useRouter();
   const owner = useCurrentRole() === "OWNER";
   const [data, setData] = useState<Dish3dList | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Dish3dFilter>("all");
   const [generating, setGenerating] = useState<Dish3dProductRow | null>(null);
   const [viewing, setViewing] = useState<Dish3dProductRow | null>(null);
+  const [removing, setRemoving] = useState<Dish3dProductRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const version = useRef(0);
+  const last = useRef<Dish3dProductRow[]>([]);
 
   const reload = useCallback(async () => {
     const current = ++version.current;
     const result = await dish3dApi.list();
-    if (current !== version.current) return;
+    if (current !== version.current) return null;
     if (!result.ok) {
       if (result.status === 401) router.push("/login");
       setError(result.error);
-      return;
+      return null;
     }
     setError(null);
+    // avisa quando um prato que estava montando terminou (pronto ou falhou)
+    const done = finishedSince(last.current, result.data.products);
+    last.current = result.data.products;
+    if (done.length) {
+      const ok = done.filter((p) => p.model3dUrl && !p.lastError);
+      setNotice(ok.length
+        ? { tone: "success", text: `O 3D de ${ok.map((p) => p.name).join(", ")} ficou pronto. Confira como ficou e publique.` }
+        : { tone: "danger", text: `Não deu certo montar o 3D de ${done.map((p) => p.name).join(", ")}. Os créditos voltaram.` });
+    }
     setData(result.data);
+    return result.data;
   }, [router]);
 
   useEffect(() => {
     if (owner) void reload();
   }, [owner, reload]);
 
-  // enquanto algum prato estiver gerando, consulta de novo a cada 10 s
+  // enquanto algum prato estiver montando, consulta de novo a cada 10 s
   const anyRunning = data?.products.some((p) => p.generating) ?? false;
   useEffect(() => {
     if (!anyRunning) return;
@@ -63,147 +81,300 @@ export function Pratos3dPage() {
     return () => window.clearInterval(timer);
   }, [anyRunning, reload]);
 
-  async function act(productId: string, action: () => Promise<HttpResult<unknown>>) {
-    setBusy(productId);
+  async function act(product: Dish3dProductRow, action: () => Promise<HttpResult<unknown>>, success: string) {
+    setBusy(product.id);
+    setNotice(null);
     const result = await action();
     setBusy(null);
     if (!result.ok) {
       if (result.status === 401) router.push("/login");
-      setError(result.error);
-      return;
+      setNotice({ tone: "danger", text: result.error });
+      return false;
     }
-    await reload();
+    setNotice({ tone: "success", text: success });
+    const fresh = await reload();
+    // a janela do 3D aberta acompanha o estado novo (ex.: publicado)
+    if (fresh && viewing?.id === product.id) setViewing(fresh.products.find((p) => p.id === product.id) ?? null);
+    return true;
   }
 
-  const products = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("pt-BR");
-    const all = data?.products ?? [];
-    return term ? all.filter((p) => p.name.toLocaleLowerCase("pt-BR").includes(term) || (p.category ?? "").toLocaleLowerCase("pt-BR").includes(term)) : all;
-  }, [data, search]);
+  const all = useMemo(() => data?.products ?? [], [data]);
+  const counts = useMemo(() => countByFilter(all), [all]);
+  const products = useMemo(() => filterProducts(all, filter, search), [all, filter, search]);
+  const twins = useMemo(() => sameNameHints(all), [all]);
 
   if (!owner) {
     return (
       <main className="pratos3d">
         <PageHeading title="Pratos 3D" />
-        <StateMessage tone="warning" title="Só o dono da loja gera pratos 3D">Gerar um prato 3D gasta créditos da loja.</StateMessage>
+        <StateMessage tone="warning" title="Só o dono da loja cria pratos 3D">Criar um prato 3D usa créditos da loja.</StateMessage>
       </main>
     );
   }
 
   const credits = data?.credits;
   const enough = credits ? credits.balance >= credits.cost : false;
+  const canGenerate = Boolean(data?.available && enough);
+  const affordable = credits ? dishesAffordable(credits.balance, credits.cost) : 0;
+  const publish = (p: Dish3dProductRow) => act(p, () => dish3dApi.publish(p.id), `Pronto! "${p.name}" já aparece em 3D no cardápio.`);
 
   return (
     <main className="pratos3d">
       <PageHeading
         title="Pratos 3D"
-        description="Mande de 1 a 4 fotos do prato e receba um modelo 3D que o cliente gira no cardápio e vê na mesa pela câmera do celular."
-        actions={credits ? <span className="pratos3d__credits">Saldo: <strong>{credits.balance}</strong> créditos · cada prato: {credits.cost}</span> : null}
+        description="Seus clientes giram o prato na tela e veem ele em cima da mesa, do tamanho real, pela câmera do celular."
       />
       <SetupHints screen="pratos3d" />
+
+      <section className="pratos3d-top" aria-label="Como funciona e créditos">
+        <ol className="pratos3d-how">
+          {HOW_IT_WORKS.map((s, i) => (
+            <li key={s.title}>
+              <span className="pratos3d-how__n" aria-hidden="true">{i + 1}</span>
+              <div><strong>{s.title}</strong><span>{s.text}</span></div>
+            </li>
+          ))}
+        </ol>
+        {credits ? (
+          <div className="pratos3d-credits" data-low={!enough || undefined}>
+            <span className="pratos3d-credits__label"><Icon name="wallet" size={16} /> Seus créditos</span>
+            <strong className="pratos3d-credits__value">{credits.balance}</strong>
+            <span className="pratos3d-credits__hint">
+              Cada prato usa <strong>{credits.cost}</strong>.{" "}
+              {enough ? `Dá para criar ${affordable} ${affordable === 1 ? "prato" : "pratos"}.` : `Faltam ${credits.cost - credits.balance} para criar um prato.`}
+            </span>
+          </div>
+        ) : null}
+      </section>
+
       <HowTo id="pratos3d" />
 
-      {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}
+      {error ? <StateMessage tone="danger" title="Não foi possível carregar os pratos">{error}</StateMessage> : null}
       {data && !data.available ? (
-        <StateMessage tone="warning" title="O prato 3D ainda não está ligado">A plataforma ainda não configurou o serviço de 3D neste ambiente.</StateMessage>
+        <StateMessage tone="warning" title="O prato 3D ainda não está ligado">A plataforma ainda não configurou o serviço de 3D neste ambiente. Você ainda pode ver e publicar os 3D que já tem.</StateMessage>
       ) : null}
       {data && data.available && !enough ? (
-        <StateMessage tone="warning" title="Créditos insuficientes">Você precisa de {credits!.cost} créditos para gerar um prato. Fale com o suporte para comprar créditos.</StateMessage>
+        <StateMessage tone="warning" title="Créditos insuficientes">
+          Criar um prato usa {credits!.cost} créditos e você tem {credits!.balance}. Fale com o suporte para comprar créditos. Os 3D que você já tem continuam funcionando.
+        </StateMessage>
+      ) : null}
+      {notice ? (
+        <div className={`pratos3d-notice pratos3d-notice--${notice.tone}`} role={notice.tone === "danger" ? "alert" : "status"}>
+          <Icon name={notice.tone === "danger" ? "alert" : "check"} size={18} />
+          <span>{notice.text}</span>
+          <button type="button" className="pratos3d__close" aria-label="Fechar aviso" onClick={() => setNotice(null)}><Icon name="close" size={16} /></button>
+        </div>
       ) : null}
 
-      <Panel title="Seus pratos">
-        <label className="pratos3d__search">
-          Buscar prato
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome ou categoria" />
-        </label>
+      <section className="pratos3d-panel" aria-labelledby="pratos3d-list-title">
+        <div className="pratos3d-panel__head">
+          <h2 id="pratos3d-list-title">Seus pratos</h2>
+          <label className="pratos3d-search">
+            <Icon name="search" size={16} />
+            <span className="sr-only">Buscar prato</span>
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome ou categoria" />
+          </label>
+        </div>
+        {data && all.length ? <div className="pratos3d-filters" role="group" aria-label="Mostrar">
+          {FILTERS.map((f) => (counts[f.id] || f.id === "all" || f.id === filter ? (
+            <button key={f.id} type="button" className="pratos3d-filter" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+              {f.label} <span className="pratos3d-filter__n">{counts[f.id]}</span>
+            </button>
+          ) : null))}
+        </div> : null}
+
         {!data ? (
           // Sem lista por erro (ex.: fora do plano): o motivo já está acima; nada de "carregando" eterno.
           error ? null : <StateMessage busy title="Carregando pratos…" />
+        ) : all.length === 0 ? (
+          <StateMessage title="Você ainda não tem produtos" action={<Link className="ds-button ds-button--primary" href="/dashboard/catalogo">Cadastrar produtos</Link>}>
+            Os pratos 3D são feitos a partir dos produtos do seu cardápio.
+          </StateMessage>
         ) : products.length === 0 ? (
-          <StateMessage title="Nenhum prato encontrado">
-            Cadastre produtos em <Link href="/dashboard/catalogo">Produtos</Link>.
+          <StateMessage title="Nenhum prato aqui" action={<Button onClick={() => { setSearch(""); setFilter("all"); }}>Ver todos</Button>}>
+            {search.trim() ? `Nada encontrado para "${search.trim()}".` : "Nenhum prato nesta situação."}
           </StateMessage>
         ) : (
           <ul className="pratos3d__list">
-            {products.map((p) => {
-              const status = statusOf(p);
-              const rowBusy = busy === p.id;
-              return (
-                <li key={p.id} className="pratos3d__item">
-                  <div className="pratos3d__thumb">{p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" /> : <span aria-hidden="true">🍽</span>}</div>
-                  <div className="pratos3d__info">
-                    <strong>{p.name}</strong>
-                    <span className="pratos3d__muted">{p.category ?? "Sem categoria"}{p.model3dUrl && p.widthMm ? ` · tamanho real ${formatRealSize(p.widthMm)}` : ""}</span>
-                    {p.lastError && !p.generating && !p.model3dUrl ? <span className="pratos3d__error">{DISH3D_FAILURE_LABELS[p.lastError] ?? "A geração falhou."} Os créditos foram devolvidos.</span> : null}
-                  </div>
-                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-                  <div className="pratos3d__actions">
-                    {p.model3dUrl ? <Button onClick={() => setViewing(p)}>Ver 3D</Button> : null}
-                    {p.model3dUrl && !p.published && !p.widthMm ? (
-                      <Button variant="primary" onClick={() => setViewing(p)}>Informar tamanho</Button>
-                    ) : null}
-                    {p.model3dUrl && !p.published && p.widthMm ? (
-                      <Button variant="primary" busy={rowBusy} onClick={() => void act(p.id, () => dish3dApi.publish(p.id))}>Publicar no cardápio</Button>
-                    ) : null}
-                    {p.model3dUrl && p.published ? <Button busy={rowBusy} onClick={() => void act(p.id, () => dish3dApi.unpublish(p.id))}>Tirar do cardápio</Button> : null}
-                    <Button
-                      variant={p.model3dUrl ? "secondary" : "primary"}
-                      disabled={!data.available || !enough || p.generating}
-                      onClick={() => setGenerating(p)}
-                    >
-                      {p.model3dUrl ? "Gerar de novo" : "Gerar 3D"}
-                    </Button>
-                    {p.model3dUrl ? (
-                      <Button
-                        variant="quiet"
-                        busy={rowBusy}
-                        onClick={() => {
-                          if (window.confirm(`Remover o 3D de "${p.name}"? Ele sai do cardápio.`)) void act(p.id, () => dish3dApi.remove(p.id));
-                        }}
-                      >
-                        Remover
-                      </Button>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
+            {products.map((p) => (
+              <DishRow
+                key={p.id}
+                product={p}
+                twins={twins.get(p.id)}
+                busy={busy === p.id}
+                canGenerate={canGenerate}
+                cost={credits?.cost ?? 0}
+                onGenerate={() => { setNotice(null); setGenerating(p); }}
+                onView={() => setViewing(p)}
+                onPublish={() => void publish(p)}
+                onUnpublish={() => void act(p, () => dish3dApi.unpublish(p.id), `"${p.name}" saiu do cardápio. O 3D continua guardado aqui.`)}
+                onRemove={() => setRemoving(p)}
+              />
+            ))}
           </ul>
         )}
-      </Panel>
+      </section>
 
       {generating && credits ? (
-        <GenerateDialog
+        <GenerateWizard
           product={generating}
           cost={credits.cost}
+          balance={credits.balance}
           onClose={() => setGenerating(null)}
-          onDone={async () => {
-            setGenerating(null);
-            await reload();
-          }}
+          onSent={async () => { await reload(); }}
         />
       ) : null}
 
       {viewing && viewing.model3dUrl ? (
-        <div className="pratos3d__overlay" role="dialog" aria-modal="true" aria-label={`3D de ${viewing.name}`} onClick={() => setViewing(null)}>
-          <div className="pratos3d__dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="pratos3d__dialog-head">
-              <h2>{viewing.name}</h2>
-              <Button variant="quiet" onClick={() => setViewing(null)}>Fechar</Button>
-            </div>
-            <Dish3dViewer key={viewing.model3dUrl} src={viewing.model3dUrl} alt={`Prato ${viewing.name} em 3D`} poster={viewing.imageUrl} ar={false} realWidthMm={viewing.widthMm} />
-            <RealSizeForm
-              product={viewing}
-              onSaved={async (row) => {
-                setViewing(row);
-                await reload();
-              }}
-            />
-            <p className="pratos3d__muted">{viewing.published ? "Este 3D está no cardápio." : "Rascunho: confira antes de publicar. Se não ficou bom, gere de novo com fotos melhores."}</p>
-          </div>
-        </div>
+        <ModelDialog
+          product={viewing}
+          busy={busy === viewing.id}
+          onClose={() => setViewing(null)}
+          onSaved={async (row) => { setViewing(row); await reload(); }}
+          onPublish={() => void publish(viewing)}
+          onRegenerate={canGenerate ? () => { setViewing(null); setGenerating(viewing); } : null}
+        />
+      ) : null}
+
+      {removing ? (
+        <ConfirmDialog
+          title={`Apagar o 3D de "${removing.name}"?`}
+          confirm="Apagar o 3D"
+          busy={busy === removing.id}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async () => {
+            const p = removing;
+            if (await act(p, () => dish3dApi.remove(p.id), `O 3D de "${p.name}" foi apagado.`)) setRemoving(null);
+          }}
+        >
+          <p>O 3D sai do cardápio e é apagado. <strong>Os créditos usados não voltam</strong>: para ter o 3D de novo, será preciso criar outro.</p>
+          <p className="pratos3d__muted">Só quer esconder dos clientes por um tempo? Use &quot;Tirar do cardápio&quot;.</p>
+        </ConfirmDialog>
       ) : null}
     </main>
+  );
+}
+
+function DishRow({ product: p, twins, busy, canGenerate, cost, onGenerate, onView, onPublish, onUnpublish, onRemove }: {
+  product: Dish3dProductRow;
+  twins?: string[];
+  busy: boolean;
+  canGenerate: boolean;
+  cost: number;
+  onGenerate: () => void;
+  onView: () => void;
+  onPublish: () => void;
+  onUnpublish: () => void;
+  onRemove: () => void;
+}) {
+  const stage = stageOf(p);
+  const info = STAGE_INFO[stage];
+  const hasModel = Boolean(p.model3dUrl);
+
+  const primary = {
+    none: <Button variant="primary" icon="plus" disabled={!canGenerate} onClick={onGenerate}>Criar 3D</Button>,
+    failed: <Button variant="primary" disabled={!canGenerate} onClick={onGenerate}>Tentar de novo</Button>,
+    generating: null,
+    needsSize: <Button variant="primary" icon="eye" onClick={onView}>Conferir 3D</Button>,
+    draft: <Button variant="primary" busy={busy} onClick={onPublish}>Publicar no cardápio</Button>,
+    published: <Button icon="eye" onClick={onView}>Ver 3D</Button>,
+  }[stage];
+
+  // ações que não são o próximo passo ficam no "Mais"
+  const more: { label: string; onClick: () => void; danger?: boolean; disabled?: boolean }[] = [];
+  if (stage === "draft") more.push({ label: "Ver 3D", onClick: onView });
+  if (stage === "published") more.push({ label: "Tirar do cardápio", onClick: onUnpublish });
+  if (hasModel && !p.generating) more.push({ label: `Criar de novo (${cost} créditos)`, onClick: onGenerate, disabled: !canGenerate });
+  if (hasModel) more.push({ label: "Apagar o 3D", onClick: onRemove, danger: true });
+
+  return (
+    <li className="pratos3d__item" data-stage={stage}>
+      <div className="pratos3d__thumb">{p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" /> : <Icon name="image" size={22} />}</div>
+      <div className="pratos3d__info">
+        <strong>{p.name}</strong>
+        <span className="pratos3d__muted">
+          {p.category ?? "Sem categoria"}
+          {hasModel && p.widthMm ? ` · ${formatRealSize(p.widthMm)} de largura` : ""}
+        </span>
+        {twins?.length ? <span className="pratos3d__twin"><Icon name="info" size={13} /> Tem outro prato com este nome em {twins.join(", ")}</span> : null}
+      </div>
+      <div className="pratos3d__state">
+        <StatusBadge tone={info.tone}>{stage === "generating" ? <span className="pratos3d__spinner" aria-hidden="true" /> : null}{info.label}</StatusBadge>
+        {stage === "none" ? null : <span className="pratos3d__next">
+          {stage === "failed" && p.lastError ? `${DISH3D_FAILURE_LABELS[p.lastError] ?? "A montagem falhou."} ` : ""}
+          {info.next}
+        </span>}
+        {stage === "generating" ? <span className="pratos3d__progress" aria-hidden="true" /> : null}
+      </div>
+      <div className="pratos3d__actions">
+        {primary}
+        {more.length ? (
+          <details className="pratos3d-more">
+            <summary className="ds-button ds-button--quiet" aria-label={`Mais ações para ${p.name}`}>Mais</summary>
+            <div className="pratos3d-more__menu" role="menu">
+              {more.map((m) => (
+                <button key={m.label} type="button" role="menuitem" className="pratos3d-more__item" data-danger={m.danger || undefined} disabled={m.disabled || busy}
+                  onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement | null)?.removeAttribute("open"); m.onClick(); }}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </details>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** Ver o 3D + conferir + tamanho + publicar, tudo na mesma janela, com as etapas à vista. */
+function ModelDialog({ product, busy, onClose, onSaved, onPublish, onRegenerate }: {
+  product: Dish3dProductRow;
+  busy: boolean;
+  onClose: () => void;
+  onSaved: (row: Dish3dProductRow) => Promise<void>;
+  onPublish: () => void;
+  onRegenerate: (() => void) | null;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const checks = [
+    { label: "3D pronto", done: true },
+    { label: "Tamanho informado", done: Boolean(product.widthMm) },
+    { label: "No cardápio", done: product.published },
+  ];
+  return (
+    <div className="pratos3d__overlay" role="presentation" onClick={onClose}>
+      <div className="pratos3d__dialog pratos3d__dialog--wide" role="dialog" aria-modal="true" aria-label={`3D de ${product.name}`} onClick={(e) => e.stopPropagation()}>
+        <div className="pratos3d__dialog-head">
+          <div>
+            <p className="pratos3d__eyebrow">{product.published ? "No cardápio" : "Confira antes de publicar"}</p>
+            <h2>{product.name}</h2>
+          </div>
+          <button type="button" className="pratos3d__close" aria-label="Fechar" onClick={onClose}><Icon name="close" size={18} /></button>
+        </div>
+        <ol className="pratos3d-checks" aria-label="Situação">
+          {checks.map((c) => (
+            <li key={c.label} data-done={c.done || undefined}><span aria-hidden="true">{c.done ? <Icon name="check" size={14} /> : null}</span>{c.label}<span className="sr-only">{c.done ? ": feito" : ": falta"}</span></li>
+          ))}
+        </ol>
+        <Dish3dViewer key={product.model3dUrl} src={product.model3dUrl!} alt={`Prato ${product.name} em 3D`} poster={product.imageUrl} ar={false} realWidthMm={product.widthMm} />
+        <p className="pratos3d__muted">Arraste para girar. Ficou estranho ou faltando pedaço? Crie de novo com fotos mais claras.</p>
+        <RealSizeForm product={product} onSaved={onSaved} />
+        <div className="pratos3d__dialog-actions">
+          {onRegenerate ? <Button variant="quiet" onClick={onRegenerate}>Criar de novo</Button> : <span />}
+          {product.published ? (
+            <span className="pratos3d__ok"><Icon name="check" size={16} /> Os clientes já veem este prato em 3D.</span>
+          ) : (
+            <Button variant="primary" busy={busy} disabled={!product.widthMm} onClick={onPublish}>
+              {product.widthMm ? "Publicar no cardápio" : "Informe o tamanho para publicar"}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -213,6 +384,7 @@ function RealSizeForm({ product, onSaved }: { product: Dish3dProductRow; onSaved
   const [value, setValue] = useState(product.widthMm ? String(product.widthMm / 10).replace(".", ",") : "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const cm = Number(value.replace(",", "."));
   const changed = value.trim() !== "" && Math.round(cm * 10) !== product.widthMm;
 
@@ -223,88 +395,47 @@ function RealSizeForm({ product, onSaved }: { product: Dish3dProductRow; onSaved
     const result = await dish3dApi.setSize(product.id, cm);
     setSaving(false);
     if (!result.ok) return setError(result.error);
+    setSaved(true);
     const model = result.data.model;
     await onSaved({ ...product, model3dUrl: model?.url ?? product.model3dUrl, widthMm: model?.widthMm ?? null, heightMm: model?.heightMm ?? null });
   }
 
   return (
-    <form className="pratos3d__size" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <form className="pratos3d__size" data-missing={!product.widthMm || undefined} onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label>
-        Tamanho real do prato (cm)
-        <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError(null); }} placeholder="Ex.: 18" aria-describedby="pratos3d-size-help" disabled={saving} />
+        Largura real do prato
+        <span className="pratos3d__unit">
+          <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setError(null); setSaved(false); }} placeholder="Ex.: 18" aria-describedby="pratos3d-size-help" disabled={saving} />
+          <span>cm</span>
+        </span>
       </label>
-      <Button type="submit" variant="primary" busy={saving} disabled={!changed}>Salvar tamanho</Button>
+      <Button type="submit" variant={product.widthMm ? "secondary" : "primary"} busy={saving} disabled={!changed}>Salvar tamanho</Button>
       <p id="pratos3d-size-help" className="pratos3d__muted">
-        Meça a <strong>largura</strong> do prato servido (a maior medida, vista de cima). Na câmera, o cliente vê o prato exatamente desse tamanho em cima da mesa.
+        Meça com uma régua a <strong>maior medida do prato visto de cima</strong>, já servido. Na câmera, o cliente vê o prato desse tamanho em cima da mesa.
         {product.widthMm && product.heightMm ? ` Agora: ${formatRealSize(product.widthMm)} de largura e ${formatRealSize(product.heightMm)} de altura.` : ""}
       </p>
+      {saved && !changed ? <p className="pratos3d__ok" role="status"><Icon name="check" size={14} /> Tamanho salvo.</p> : null}
       {error ? <p className="pratos3d__error" role="alert">{error}</p> : null}
     </form>
   );
 }
 
-function GenerateDialog({ product, cost, onClose, onDone }: { product: Dish3dProductRow; cost: number; onClose: () => void; onDone: () => Promise<void> }) {
-  const [files, setFiles] = useState<File[]>([]);
-  const [width, setWidth] = useState(product.widthMm ? String(product.widthMm / 10).replace(".", ",") : "");
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const cm = Number(width.replace(",", "."));
-  const widthOk = width.trim() !== "" && Number.isFinite(cm) && cm >= DISH3D_SIZE_MIN_CM && cm <= DISH3D_SIZE_MAX_CM;
-  const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
-  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
-
-  function pick(list: FileList | null) {
-    setError(null);
-    const chosen = Array.from(list ?? []);
-    if (chosen.length > DISH3D_MAX_PHOTOS) return setError(`Escolha no máximo ${DISH3D_MAX_PHOTOS} fotos.`);
-    if (chosen.some((f) => f.size > DISH3D_MAX_PHOTO_BYTES)) return setError("Cada foto pode ter até 8 MB.");
-    setFiles(chosen);
-  }
-
-  async function send() {
-    if (files.length === 0) return setError("Escolha pelo menos 1 foto.");
-    if (!widthOk) return setError(`Informe a largura do prato, de ${DISH3D_SIZE_MIN_CM} a ${DISH3D_SIZE_MAX_CM} cm.`);
-    setSending(true);
-    const result = await dish3dApi.generate(product.id, files, cm);
-    setSending(false);
-    if (!result.ok) return setError(result.error);
-    await onDone();
-  }
-
+function ConfirmDialog({ title, confirm, busy, onCancel, onConfirm, children }: {
+  title: string; confirm: string; busy: boolean; onCancel: () => void; onConfirm: () => void; children: React.ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onCancel(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onCancel]);
   return (
-    <div className="pratos3d__overlay" role="dialog" aria-modal="true" aria-label={`Gerar 3D de ${product.name}`}>
-      <div className="pratos3d__dialog">
-        <div className="pratos3d__dialog-head">
-          <h2>Gerar 3D: {product.name}</h2>
-          <Button variant="quiet" onClick={onClose} disabled={sending}>Fechar</Button>
-        </div>
-        <ul className="pratos3d__tips">
-          <li>Use de 1 a 4 fotos do <strong>mesmo prato</strong>, de ângulos diferentes (frente, lado, de cima).</li>
-          <li>Prato inteiro na foto, fundo liso, boa luz, sem mãos nem outros pratos.</li>
-          <li>Leva de 2 a 5 minutos. Você pode sair desta tela.</li>
-        </ul>
-        <label className="pratos3d__file">
-          Fotos do prato
-          <input type="file" accept={ACCEPT} multiple onChange={(e) => pick(e.target.files)} disabled={sending} />
-        </label>
-        {previews.length ? (
-          <div className="pratos3d__previews">
-            {previews.map((url, i) => (
-              <img key={url} src={url} alt={`Foto ${i + 1}`} />
-            ))}
-          </div>
-        ) : null}
-        <label className="pratos3d__file">
-          Largura real do prato (cm)
-          <input inputMode="decimal" value={width} onChange={(e) => { setWidth(e.target.value); setError(null); }} placeholder="Ex.: 18" aria-describedby="pratos3d-gen-size-help" disabled={sending} required />
-        </label>
-        <p id="pratos3d-gen-size-help" className="pratos3d__muted">
-          Meça com uma régua a <strong>maior medida do prato visto de cima</strong>, já servido. É com ela que o cliente vê o prato do tamanho de verdade em cima da mesa, pela câmera do celular.
-        </p>
-        {error ? <StateMessage tone="danger" title="Não foi possível enviar">{error}</StateMessage> : null}
+    <div className="pratos3d__overlay" role="presentation">
+      <div className="pratos3d__dialog pratos3d__dialog--small" role="alertdialog" aria-modal="true" aria-labelledby="pratos3d-confirm-title">
+        <h2 id="pratos3d-confirm-title">{title}</h2>
+        {children}
         <div className="pratos3d__dialog-actions">
-          <span className="pratos3d__muted">Custa {cost} créditos. Se falhar, os créditos voltam.</span>
-          <Button variant="primary" busy={sending} disabled={files.length === 0 || !widthOk} onClick={() => void send()}>Gerar 3D</Button>
+          <Button autoFocus onClick={onCancel} disabled={busy}>Cancelar</Button>
+          <Button variant="danger" busy={busy} onClick={onConfirm}>{confirm}</Button>
         </div>
       </div>
     </div>

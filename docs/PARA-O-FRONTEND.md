@@ -567,3 +567,11 @@ Só visual e organização em `features/controlecaixa` (página, `OpenCashCard`,
 - **Movimentações:** ícone e cor por tipo (verde entrada, vermelho saída), contador, estado vazio explicado.
 - **Limite de sangria** foi para o fim da tela, mostrando o valor atual no próprio título ("Equipe: até R$ X por caixa" / "só o dono tira dinheiro").
 - Celular: ações em 2 colunas (Fechar ocupa a linha), resumo em 2×2.
+
+## Pratos 3D: tela guiada por etapas (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Sem mudança de API.** Mesmas chamadas (`dish3dApi.list/generate/publish/unpublish/setSize/remove`) e mesmas regras (tamanho obrigatório para publicar, créditos, rascunho antes do cardápio).
+- **Novo `features/pratos3d/stages.ts`** (puro, com teste): etapa de cada prato (Sem 3D · Montando o 3D · Não deu certo · Pronto para conferir · Pronto para publicar · No cardápio), com etiqueta, cor e próximo passo; filtros com contagem; aviso de nomes repetidos; aviso quando um prato termina de montar.
+- **`Pratos3dPage.tsx`:** "Como funciona" em 4 passos + cartão de créditos ("dá para criar N pratos" / "faltam N"); busca e filtros; cada prato com faixa de cor da etapa e UM botão principal, o resto em "Mais". Apagar usa janela própria explicando que os créditos não voltam (antes: `window.confirm`). A janela do 3D mostra "3D pronto · Tamanho informado · No cardápio" e publica dali.
+- **Novo `features/pratos3d/GenerateWizard.tsx`:** criar 3D em 3 passos: Fotos (4 ângulos sugeridos, arrastar ou escolher, "Faça / Evite"), Tamanho (validação na hora), Confirmar (custo, saldo depois, créditos voltam se falhar). Depois do envio, tela explicando que dá para sair.
+- **CSS:** `pratos3d.css` refeito (tokens; larguras 480/800/1099); no celular a janela vira folha de baixo.
+- Testes: `stages.test.ts` e `Pratos3dPage.test.tsx` (9 testes).
