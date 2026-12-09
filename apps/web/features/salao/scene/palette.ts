@@ -21,7 +21,15 @@ export const MATERIALS = {
   pot: "#b5643b", // vaso de barro
   soil: "#3d2a1c",
   door: "#7a5a3a",
-  brass: "#c9a463", // maçaneta
+  brass: "#c9a463", // maçaneta, frisos e luminárias
+  // ambiente do salão (Room.tsx): diorama escuro em volta, lambri de madeira, janelas noturnas e luz quente
+  void: "#16120f", // fundo e chão fora do salão
+  plinth: "#2a211a", // laje sob o piso (borda do diorama)
+  wainscot: "#4a3324", // lambri na metade de baixo das paredes
+  frame: "#2b2019", // molduras de janela e quadro
+  windowNight: "#1c2a44", // vidro da janela (céu da noite)
+  windowWarm: "#f2c17a", // reflexo quente na base do vidro
+  warmLight: "#ffd59a", // luz de sanca, arandelas e pendentes
 } as const;
 
 const STATUS_TOKEN: Record<TableStatus, string> = {
