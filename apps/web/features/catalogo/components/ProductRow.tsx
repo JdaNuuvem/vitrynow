@@ -56,7 +56,7 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
           {!product.active && <StatusBadge>Inativo</StatusBadge>}
           {product.active && soldOut && !onAvailability && <StatusBadge tone="warning">Esgotado</StatusBadge>}
           {product.active && product.unavailableByOptions && <StatusBadge tone="warning">Opções obrigatórias indisponíveis</StatusBadge>}
-          {groups > 0 && <StatusBadge>{groups === 1 ? "1 grupo de opções" : `${groups} grupos de opções`}</StatusBadge>}
+          {groups > 0 && <StatusBadge>{groups === 1 ? "1 opção de produto" : `${groups} opções de produto`}</StatusBadge>}
           {groups === 0 && additionals > 0 && <StatusBadge>{additionals === 1 ? "1 adicional" : `${additionals} adicionais`}</StatusBadge>}
         </div>
       </div>
@@ -81,7 +81,7 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
       </div>
       <div id={moreId} className="catalogo-product__actions" hidden={!more}>
         {orderActions}
-        {onGroups && <button type="button" className="catalogo__btn" onClick={onGroups} aria-label={`Grupos de opções de ${product.name}`}>Opções</button>}
+        {onGroups && <button type="button" className="catalogo__btn" onClick={onGroups} aria-label={`Opções de produto de ${product.name}`}>Opções</button>}
         {onDelete && <button type="button" className="catalogo__btn catalogo__btn--danger" onClick={onDelete}>
           excluir
         </button>}

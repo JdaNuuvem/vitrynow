@@ -60,7 +60,7 @@ export function OptionGroupForm({ initial, save, onSaved, onClose }: {
   return (
     <Modal open onClose={() => { if (!inFlight.current) onClose(); }} labelledBy={title} width={670} sheetOnMobile>
       <form className="catalogo-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <h2 id={title}>{initial ? "Editar grupo de opções" : "Novo grupo de opções"}</h2>
+        <h2 id={title}>{initial ? "Editar opção de produto" : "Nova opção de produto"}</h2>
         <fieldset className="catalogo-form__fields" disabled={saving}>
           <label className="catalogo-field">Nome do grupo<input required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} /></label>
           <label className="catalogo-field">Orientação para o cliente (opcional)<textarea rows={2} maxLength={300}

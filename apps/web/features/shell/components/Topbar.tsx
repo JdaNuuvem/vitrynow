@@ -30,9 +30,10 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
         <nav className="shell-tabs" aria-label="Seções principais">
           {[...PRIMARY_ROUTES, ...shortcuts.extras].map((route) => (
             <Link key={route.id} href={route.href} className={route.id === "relatorios" ? "shell-tabs__reports" : undefined}
-              aria-current={isRouteActive(route, pathname) ? "page" : undefined}>
+              aria-current={isRouteActive(route, pathname) ? "page" : undefined}
+              aria-label={route.shortLabel ? route.label : undefined} title={route.shortLabel ? route.label : undefined}>
               <Icon name={route.icon} size={18} />
-              {route.label}
+              {route.shortLabel ?? route.label}
             </Link>
           ))}
           <ShortcutPicker {...shortcuts} />

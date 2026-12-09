@@ -550,3 +550,8 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **`pedidos/detail/OrderExtraActions.tsx`:** botão "Imprimir comprovante" ao lado de "Reimprimir tíquete" (`POST /api/orders/:id/customer-receipt`); os dois somem em pedido cancelado. CSS: `.pedido-extra__prints` em `pedidos-detalhe.css`.
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
+
+## Catálogo: modo lista e "Opções de produtos" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`catalogo/CatalogoPage.tsx` + `catalogo.css`:** botões Grade | Lista ao lado da busca; a escolha fica salva no navegador (`localStorage` "vitry-catalogo-vista"). Lista = uma linha por produto (foto 72 px, nome, descrição em 1 linha, etiquetas, preço, disponibilidade, editar, •••). Até 800 px a disponibilidade e as ações descem para uma linha própria.
+- **Nome "Grupos de opções" → "Opções de produtos"** no menu, no botão do Catálogo, no título da página, na etiqueta do card ("1 opção de produto"), no título do formulário e na Auditoria. Textos internos da página ("Nome do grupo", "Novo grupo"…) ficaram como estavam.
+- **`panelNavigation.ts` + `Topbar.tsx`:** campo opcional `shortLabel` para a barra lateral estreita ("Opções"); o nome inteiro segue como nome acessível e dica.
