@@ -149,13 +149,17 @@ describe("faixas do quadro (4 faixas, pedido do dono)", () => {
     for (const status of KANBAN_COLUMNS) expect(KANBAN_LANES.filter((lane) => lane.statuses.includes(status)), status).toHaveLength(1);
     for (const lane of KANBAN_LANES) for (const status of lane.statuses) expect(KANBAN_COLUMNS).toContain(status);
   });
-  it("Em preparo junta Confirmado e Em preparo, com quem espera há mais tempo no topo", () => {
+  it("Prontos e em entrega junta as duas etapas, com quem espera há mais tempo no topo", () => {
     const t = (iso: string) => ({ statusChangedAt: iso });
     const groups = groupOrders([
-      { ...order("novo", "EM_PREPARO"), ...t("2026-12-09T10:30:00Z") },
-      { ...order("velho", "CONFIRMADO"), ...t("2026-12-09T10:00:00Z") },
-      { ...order("meio", "EM_PREPARO"), ...t("2026-12-09T10:10:00Z") },
+      { ...order("novo", "SAIU_PARA_ENTREGA"), ...t("2026-12-09T10:30:00Z") },
+      { ...order("velho", "PRONTO"), ...t("2026-12-09T10:00:00Z") },
+      { ...order("meio", "SAIU_PARA_ENTREGA"), ...t("2026-12-09T10:10:00Z") },
     ]);
-    expect(laneOrders(groups, KANBAN_LANES[1]).map((o) => o.id)).toEqual(["velho", "meio", "novo"]);
+    const saida = KANBAN_LANES.find((lane) => lane.id === "saida")!;
+    expect(laneOrders(groups, saida).map((o) => o.id)).toEqual(["velho", "meio", "novo"]);
+  });
+  it("Em preparo tem faixa própria (pedido do dono)", () => {
+    expect(KANBAN_LANES.find((lane) => lane.label === "Em preparo")?.statuses).toEqual(["EM_PREPARO"]);
   });
 });

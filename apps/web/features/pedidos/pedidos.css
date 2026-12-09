@@ -29,9 +29,9 @@
 
 .pedidos__board {
   display: grid;
-  /* 4 faixas largas (KANBAN_LANES), mais "Outros" quando houver (WEB-21) */
+  /* 5 faixas (KANBAN_LANES), mais "Outros" quando houver (WEB-21); abaixo de ~950 px de quadro, rola de lado */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(240px, 1fr);
+  grid-auto-columns: minmax(180px, 1fr);
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--ds-radius-lg);
@@ -49,6 +49,7 @@
   background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface));
 }
 .pedidos__column:last-child { border-inline-end: 0; }
+.pedidos__column[data-lane="aceitos"] { --stage-accent: var(--info-ink); }
 .pedidos__column[data-lane="preparo"] { --stage-accent: var(--warn); }
 .pedidos__column[data-lane="saida"] { --stage-accent: var(--info-ink); }
 .pedidos__column[data-lane="concluidos"] { --stage-accent: var(--ok); }
@@ -187,3 +188,32 @@
 .pedidos__scheduled-day { display: grid; gap: 10px; margin-block: 18px; }
 .pedidos__scheduled-day h2 { font-size: 1.0625rem; font-weight: 700; }
 .pedidos__muted { color: var(--ink-soft); font-weight: 500; font-size: .875rem; }
+
+/* ---------- celular e tablet (≤ 800 px): uma faixa por vez, escolhida nas abas ---------- */
+@media (max-width: 800px) {
+  .pedidos { padding: 12px 16px 88px; }
+  /* topo: título; embaixo, as consultas (rolam de lado se não couberem) e o "Novo pedido" na mesma linha */
+  .pedidos .ds-heading { align-items: center; gap: 8px; }
+  .pedidos .ds-heading__actions { flex-wrap: nowrap; align-items: center; width: 100%; gap: 8px; }
+  .pedidos .pedidos__views { flex: 1; flex-wrap: nowrap; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .pedidos .pedidos__views::-webkit-scrollbar { display: none; }
+  .pedidos .pedidos__views .ds-button { flex: none; white-space: nowrap; }
+  .pedidos .ds-heading__actions > .ds-button { flex: none; white-space: nowrap; }
+  /* as 5 abas cabem SEMPRE na largura (sem rolar de lado): grade de 5; o rótulo quebra em 2 linhas se preciso */
+  .pedidos .pedidos__tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; overflow: visible; padding-bottom: 0; }
+  .pedidos .pedidos__tabs button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 0; padding: 6px 4px; border-radius: var(--ds-radius-md);
+    font-size: .8125rem; font-weight: 650; line-height: 1.2; text-align: center; white-space: normal;
+  }
+  .pedidos .pedidos__tabs .pedidos__count { margin: 0; }
+  .pedidos .pedidos__board { border: 0; border-radius: 0; background: transparent; }
+  .pedidos .pedidos__list { padding: 0; overflow: visible; }
+}
+/* celular estreito: abas em 2 colunas (a 5ª, Concluídos, ocupa a linha toda) para o rótulo não ficar espremido */
+@media (max-width: 480px) {
+  .pedidos { padding-inline: 12px; }
+  .pedidos .pedidos__tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pedidos .pedidos__tabs button:last-child { grid-column: 1 / -1; }
+  .pedidos .pedidos__tabs button { flex-direction: row; justify-content: space-between; padding: 8px 12px; text-align: left; }
+}

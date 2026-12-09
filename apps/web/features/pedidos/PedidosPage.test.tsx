@@ -104,16 +104,16 @@ describe("PedidosPage: quadro tolerante a status novo (WEB-21)", () => {
 });
 
 describe("PedidosPage: cabeçalhos, contadores e estados vazios", () => {
-  it("mostra SEMPRE as 4 faixas, mesmo vazias, sem botão de ocultar", () => {
+  it("mostra SEMPRE as 5 faixas, mesmo vazias, sem botão de ocultar", () => {
     state.orders = [order("1", "CONFIRMADO", "0001")];
     render(<PedidosPage />);
     const board = screen.getByRole("region", { name: "Quadro de pedidos por etapa" });
     expect(screen.queryByRole("button", { name: /etapas vazias/ })).not.toBeInTheDocument();
     expect(board).not.toHaveAttribute("data-compact");
-    for (const faixa of ["Novos", "Em preparo", "Prontos e em entrega", "Concluídos"]) {
+    for (const faixa of ["Novos", "Aceitos", "Em preparo", "Prontos e em entrega", "Concluídos"]) {
       expect(within(board).getByRole("region", { name: faixa })).toBeInTheDocument();
     }
-    expect(within(board).getAllByText("Nenhum pedido aqui.")).toHaveLength(3);
+    expect(within(board).getAllByText("Nenhum pedido aqui.")).toHaveLength(4);
     expect(within(board).getByText("#0001")).toBeInTheDocument();
   });
 
@@ -167,7 +167,7 @@ describe("PedidosPage: abas do celular", () => {
     state.orders = [order("1", "PRONTO", "0001")];
     render(<PedidosPage />);
     const group = screen.getByRole("group", { name: "Etapas do pedido" });
-    expect(within(group).getAllByRole("button")).toHaveLength(4);
+    expect(within(group).getAllByRole("button")).toHaveLength(5);
     expect(within(group).getByRole("button", { name: /Novos/ })).toHaveAttribute("aria-pressed", "true");
     expect(within(group).getByRole("button", { name: /Prontos e em entrega 1/ })).toHaveAttribute("aria-pressed", "false");
   });

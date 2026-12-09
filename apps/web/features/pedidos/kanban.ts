@@ -62,12 +62,13 @@ export function groupOrders(orders: Order[]): BoardGroups {
   return { byStatus, others: sortForColumn(others, "OUTROS") };
 }
 
-// Faixas do quadro (pedido do dono, 09/12/2026): 4 faixas largas em vez de 6 colunas estreitas. Cada etapa cai em
+// Faixas do quadro (pedido do dono, 09/12/2026): 5 faixas; "Em preparo" tem a sua (pedido do dono). Cada etapa cai em
 // exatamente UMA faixa (teste em kanban.test.ts); o card mostra a etapa exata e o botão certo continua vindo do servidor.
 export type KanbanLane = { id: string; label: string; statuses: readonly OrderStatus[]; icon: IconName };
 export const KANBAN_LANES: readonly KanbanLane[] = [
   { id: "novos", label: "Novos", statuses: ["PENDENTE"], icon: "bell" },
-  { id: "preparo", label: "Em preparo", statuses: ["CONFIRMADO", "EM_PREPARO"], icon: "orders" },
+  { id: "aceitos", label: "Aceitos", statuses: ["CONFIRMADO"], icon: "clock" },
+  { id: "preparo", label: "Em preparo", statuses: ["EM_PREPARO"], icon: "orders" },
   { id: "saida", label: "Prontos e em entrega", statuses: ["PRONTO", "SAIU_PARA_ENTREGA"], icon: "delivery" },
   { id: "concluidos", label: "Concluídos", statuses: ["CONCLUIDO"], icon: "check" },
 ];
