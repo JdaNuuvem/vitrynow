@@ -554,3 +554,13 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 ## Pedidos: botões de impressão e aviso "Desfazer" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`pedidos-detalhe.css`:** `.pedido-extra` com o mesmo recuo das outras seções (16px 20px); "Reimprimir tíquete" e "Imprimir comprovante" com a mesma largura, texto em uma linha, lado a lado quando cabem.
 - **`components/UndoToast.tsx`:** botão "×" (aria-label "Fechar aviso") que dispensa o aviso na hora. CSS `.pedidos-toast__close` em `pedidos-acoes.css`. Teste novo em `UndoToast.test.tsx`.
+
+## Caixa: tela reorganizada para quem tem pouca familiaridade (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+Só visual e organização em `features/controlecaixa` (página, `OpenCashCard`, `SessionSummaryCard`, `MovementsList`, `StaleWarning`, `controlecaixa.css` e o teste da página). **Regras, cálculos e chamadas à API não mudaram**: `useCashier`, `CashEditors` (formulários de movimentação/fechamento, usados também pelo widget) e `WithdrawalLimit` ficaram iguais.
+- **Faixa de status** no topo da aba: "Caixa aberto" (verde, com a hora) ou "Caixa fechado". O selo do título saiu (repetia a mesma informação).
+- **Caixa fechado:** cartão "Abrir caixa" em duas colunas no desktop (explicação + 3 passos | formulário), valor em destaque e a dica "só dinheiro em espécie".
+- **Caixa aberto:** "Saldo esperado" em destaque com a origem do valor (abertura + vendas em dinheiro + entradas − saídas), **só exibindo** o `summary` que o servidor já manda (nada é calculado no web).
+- **Três botões grandes** no lugar dos acordeões "Nova movimentação"/"Fechamento": **Colocar dinheiro** (suprimento), **Tirar dinheiro** (sangria) e **Fechar caixa**. Cada um abre um painel com uma frase do que a ação faz (a sangria mostra o limite da equipe). Os painéis ficam montados: trocar de ação não apaga o que foi digitado. O fechamento continua em 2 passos (conferir → confirmar).
+- **Movimentações:** ícone e cor por tipo (verde entrada, vermelho saída), contador, estado vazio explicado.
+- **Limite de sangria** foi para o fim da tela, mostrando o valor atual no próprio título ("Equipe: até R$ X por caixa" / "só o dono tira dinheiro").
+- Celular: ações em 2 colunas (Fechar ocupa a linha), resumo em 2×2.
