@@ -30,7 +30,8 @@
   display: grid;
   /* uma coluna por status conhecido, mais "Outros" quando houver (WEB-21) */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(220px, 1fr);
+  /* as 6 etapas aparecem sempre: a coluna encolhe até 160 px para o quadro caber inteiro na tela; abaixo disso, rola de lado */
+  grid-auto-columns: minmax(160px, 1fr);
   align-items: start;
   gap: 10px;
   overflow-x: auto;
