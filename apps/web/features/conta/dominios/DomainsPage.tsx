@@ -1,5 +1,6 @@
 "use client";
 
+import { API_URL } from "@/lib/api";
 import { announceErrorFix } from "@/features/onboarding/ErrorFixToast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,7 +27,7 @@ type DomainsPayload = { domains: DomainRow[]; platform: { host: string; url: str
 type ApiResult<T> = { ok: boolean; status: number; data?: T; error?: string; code?: string };
 
 async function api<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
-  const response = await fetch(url, {
+  const response = await fetch(`${API_URL}${url}`, {
     credentials: "include",
     ...init,
     headers: init?.body ? { "content-type": "application/json", ...(init.headers ?? {}) } : undefined,
