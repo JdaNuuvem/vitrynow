@@ -115,6 +115,9 @@
 .pedidos-card__items li { padding-inline-start: 9px; border-inline-start: 2px solid var(--color-primary-twenty-five); color: var(--ink); }
 .pedidos-card__items li.pedidos-card__remaining { border-color: transparent; color: var(--ink-soft); font-size: .75rem; }
 @media (min-width: 801px) {
+  /* Pedidos usa a LARGURA toda (pedido do dono): sem o limite de página (--ds-page-width) das outras telas do painel.
+     Classe repetida para vencer a regra geral de panel-tokens.css, sem depender da ordem dos arquivos. */
+  .panel-root--dashboard .shell-content > .pedidos.pedidos { max-width: none; padding-inline: 16px; }
   /* quadro em tela cheia: ao rolar até ele, ocupa a altura toda sob o topo; cada faixa rola sozinha */
   .pedidos__board { height: calc(100dvh - var(--shell-header-height, 70px) - 24px); min-height: 420px; }
 }
