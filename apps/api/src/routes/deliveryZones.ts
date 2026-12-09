@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
 import {
   DELIVERY_ZONE_LIMIT,
+  DEVICE_ACCURACY_APPROX_M,
   addNearbyZonesSchema,
   createDeliveryZoneSchema,
   deliveryZonesConfigSchema,
@@ -17,7 +18,7 @@ import {
 } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { parseZonePaste, zoneNameKey } from "../lib/deliveryZones";
-import { findNearbyPlaces, geocodeStore } from "../lib/geoMap";
+import { findNearbyPlaces, geocodeStore, reverseGeocode } from "../lib/geoMap";
 
 // Público: o que o cliente vê (sem observação interna). Painel: tudo.
 const publicZoneSelect = { id: true, name: true, city: true, state: true, feeCents: true, etaMinMinutes: true, etaMaxMinutes: true, freeFromCents: true, minOrderCents: true, active: true } as const;
@@ -141,36 +142,48 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     const parsed = nearbySearchSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { bands } = parsed.data;
-    const store = await prisma.store.findUniqueOrThrow({
-      where: { id: storeId },
-      select: {
-        latitude: true, longitude: true, geoLabel: true, geoApproximate: true,
-        addressStreet: true, addressNumber: true, addressDistrict: true, addressCity: true, addressState: true, addressCep: true,
-      },
-    });
     let origin: GeoPoint;
-    let label = store.geoLabel ?? "";
-    let approximate = store.geoApproximate;
-    if (store.latitude !== null && store.longitude !== null) {
-      origin = { lat: store.latitude, lng: store.longitude };
+    let label: string;
+    let approximate: boolean;
+    let source: "STORE" | "DEVICE" = "STORE";
+    if (parsed.data.origin) {
+      // Localização do aparelho (o dono está na loja ou escolheu partir de onde está): vale só para esta busca, não muda o cadastro.
+      const { lat, lng, accuracyM } = parsed.data.origin;
+      origin = { lat, lng };
+      label = (await reverseGeocode(origin)) ?? "sua localização atual";
+      approximate = accuracyM !== undefined && accuracyM > DEVICE_ACCURACY_APPROX_M;
+      source = "DEVICE";
     } else {
-      if (!store.addressCity || !store.addressState) return reply.code(409).send(geoError("GEO_ADDRESS_MISSING"));
-      const geo = await geocodeStore({
-        street: store.addressStreet, number: store.addressNumber, district: store.addressDistrict,
-        city: store.addressCity, state: store.addressState, cep: store.addressCep,
+      const store = await prisma.store.findUniqueOrThrow({
+        where: { id: storeId },
+        select: {
+          latitude: true, longitude: true, geoLabel: true, geoApproximate: true,
+          addressStreet: true, addressNumber: true, addressDistrict: true, addressCity: true, addressState: true, addressCep: true,
+        },
       });
-      if (!geo.ok) return reply.code(geo.reason === "NOT_FOUND" ? 404 : 503).send(geoError(geo.reason === "NOT_FOUND" ? "GEO_NOT_FOUND" : "GEO_UNAVAILABLE"));
-      origin = geo.point;
-      label = geo.label;
-      approximate = geo.approximate;
-      await prisma.store.update({ where: { id: storeId }, data: { latitude: geo.point.lat, longitude: geo.point.lng, geoLabel: geo.label, geoApproximate: geo.approximate } });
+      label = store.geoLabel ?? "";
+      approximate = store.geoApproximate;
+      if (store.latitude !== null && store.longitude !== null) {
+        origin = { lat: store.latitude, lng: store.longitude };
+      } else {
+        if (!store.addressCity || !store.addressState) return reply.code(409).send(geoError("GEO_ADDRESS_MISSING"));
+        const geo = await geocodeStore({
+          street: store.addressStreet, number: store.addressNumber, district: store.addressDistrict,
+          city: store.addressCity, state: store.addressState, cep: store.addressCep,
+        });
+        if (!geo.ok) return reply.code(geo.reason === "NOT_FOUND" ? 404 : 503).send(geoError(geo.reason === "NOT_FOUND" ? "GEO_NOT_FOUND" : "GEO_UNAVAILABLE"));
+        origin = geo.point;
+        label = geo.label;
+        approximate = geo.approximate;
+        await prisma.store.update({ where: { id: storeId }, data: { latitude: geo.point.lat, longitude: geo.point.lng, geoLabel: geo.label, geoApproximate: geo.approximate } });
+      }
     }
     const radiusKm = nearbyRadiusKm(bands);
     const found = await findNearbyPlaces(origin, radiusKm);
     if (!found.ok) return reply.code(503).send(geoError("GEO_UNAVAILABLE"));
     const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId, cityKey: "" }, select: { nameKey: true } })).map((z) => z.nameKey));
     const view: NearbyZonesView = {
-      origin: { label, approximate },
+      origin: { label, approximate, source },
       radiusKm,
       places: found.places.map((place) => ({ ...place, feeCents: feeForDistance(bands, place.distanceKm) ?? 0, exists: existing.has(zoneNameKey(place.name)) })),
     };

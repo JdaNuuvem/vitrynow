@@ -20,7 +20,7 @@
 .zones button.zones-primary { background: var(--color-primary); color: var(--on-primary); border-color: transparent; }
 .zones button:disabled { opacity: .55; cursor: default; }
 .zones label, .zones-editor label { font-size: 13px; font-weight: 600; }
-.zones input:not([type="checkbox"]), .zones select, .zones textarea { min-width: 0; min-height: 44px; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.zones input:not([type="checkbox"]):not([type="radio"]), .zones select, .zones textarea { min-width: 0; min-height: 44px; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); color: var(--ink); font-size: 14px; }
 .zones > .ds-state { margin-block-end: 14px; }
 .zones-search { margin: 8px 0 14px; }
 .zones fieldset { border: 0; padding: 0; margin: 0; }
@@ -30,6 +30,9 @@
 .zones-editor .zones-actions { margin-top: 16px; justify-content: flex-end; }
 /* O campo de dinheiro tem um estilo global (Caixa) com borda própria: aqui a borda fica só no input. */
 .zones .money-input, .zones-editor .money-input { display: flex; gap: 8px; align-items: center; width: 100%; padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; }
+/* Foco: só o campo ganha o anel (o contorno global do Caixa em volta do "R$" ficava duplicado). */
+.zones .money-input:focus-within, .zones-editor .money-input:focus-within { outline: none; }
+.zones .money-input input:focus-visible, .zones-editor .money-input input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .zones .money-input span { flex: none; color: var(--ink-soft); }
 .zones-import[open] summary { margin-bottom: 12px; }
 .zones-import summary { cursor: pointer; }
