@@ -1,7 +1,7 @@
 .pedidos {
   box-sizing: border-box;
   min-height: 100vh;
-  padding: 40px 24px;
+  padding: 16px 24px 24px;
 }
 
 .pedidos h1 {
@@ -12,11 +12,12 @@
   line-height: 32px;
 }
 
+/* topo em barra fina (pedido do dono): o quadro é o que importa nesta tela */
 .pedidos .ds-heading h1 {
   margin: 0;
-  font: 780 var(--ds-text-title)/1.08 var(--ds-font-display);
+  font: 780 1.5rem/1.1 var(--ds-font-display);
 }
-.pedidos .ds-heading { margin-block-end: 16px; }
+.pedidos .ds-heading { align-items: center; margin-block-end: 10px; }
 .pedidos > .ds-state { margin-block-end: 10px; }
 .pedidos__views { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; max-width: 100%; }
 .pedidos__views .ds-button {
@@ -28,45 +29,44 @@
 
 .pedidos__board {
   display: grid;
-  /* uma coluna por status conhecido, mais "Outros" quando houver (WEB-21) */
+  /* 4 faixas largas (KANBAN_LANES), mais "Outros" quando houver (WEB-21) */
   grid-auto-flow: column;
-  /* as 6 etapas aparecem sempre: a coluna encolhe até 160 px para o quadro caber inteiro na tela; abaixo disso, rola de lado */
-  grid-auto-columns: minmax(160px, 1fr);
-  align-items: start;
-  gap: 10px;
+  grid-auto-columns: minmax(240px, 1fr);
   overflow-x: auto;
-  padding-block: 2px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--surface);
   scrollbar-color: var(--line-strong) transparent;
 }
 
 .pedidos__column {
   --stage-accent: var(--color-primary);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--ds-radius-lg);
-  background: color-mix(in srgb, var(--surface-soft) 66%, var(--panel-canvas));
+  min-height: 0;
+  border-inline-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface));
 }
-
-.pedidos__column[data-occupied] {
-  background: color-mix(in srgb, var(--stage-accent) 5%, var(--surface-soft));
-}
-.pedidos__column[data-stage="CONFIRMADO"], .pedidos__column[data-stage="SAIU_PARA_ENTREGA"] { --stage-accent: var(--info-ink); }
-.pedidos__column[data-stage="EM_PREPARO"] { --stage-accent: var(--warn); }
-.pedidos__column[data-stage="PRONTO"] { --stage-accent: var(--ok); }
-.pedidos__column[data-stage="CONCLUIDO"] { --stage-accent: var(--ink-soft); }
+.pedidos__column:last-child { border-inline-end: 0; }
+.pedidos__column[data-lane="preparo"] { --stage-accent: var(--warn); }
+.pedidos__column[data-lane="saida"] { --stage-accent: var(--info-ink); }
+.pedidos__column[data-lane="concluidos"] { --stage-accent: var(--ok); }
 .pedidos .pedidos__column h2 {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 2px 10px;
-  color: var(--ink-soft);
-  font: 700 .9375rem/1.3 var(--ds-font-display);
+  min-height: 52px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 1rem/1.3 var(--ds-font-display);
 }
 .pedidos__column h2::before {
   content: "";
-  width: 5px;
-  height: 16px;
+  width: 4px;
+  height: 18px;
   border-radius: 4px;
   background: var(--line-strong);
 }
@@ -75,8 +75,12 @@
 
 .pedidos__list {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px;
+  overflow-y: auto;
 }
 
 .pedidos-card {
@@ -93,20 +97,26 @@
 }
 .pedidos-card[data-urgency="warn"] { border-inline-start: 3px solid var(--warn-line); }
 .pedidos-card[data-urgency="danger"] { border-inline-start: 3px solid var(--danger); }
-.pedidos-card__head strong { font: 800 1.125rem/1 var(--ds-font-display); letter-spacing: -.03em; }
+.pedidos-card__customer { min-width: 0; color: var(--ink); font: 700 1rem/1.25 var(--ds-font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pedidos-card__progress { display: inline-flex; flex: none; align-items: center; gap: 3px; margin-inline-start: auto; }
+.pedidos-card__progress span { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.pedidos-card__progress span[data-done] { background: var(--ok); }
+.pedidos-card__meta { display: flex; align-items: center; gap: 8px; }
+.pedidos-card__meta strong { padding: 2px 7px; border-radius: 6px; background: var(--surface-soft); font: 700 .875rem/1.4 var(--ds-font-body); letter-spacing: .01em; }
+.pedidos-card__pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.pedidos-card__pay-info { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.pedidos-card__pay-method { padding: 1px 8px; border-radius: 6px; background: var(--surface-soft); color: var(--ink); font-size: .8125rem; font-weight: 600; }
 .pedidos-card__context, .pedidos-card__channel { display: flex; align-items: center; gap: 7px; }
 .pedidos-card__context { flex-wrap: wrap; justify-content: space-between; }
 .pedidos-card__channel { font-size: .8125rem; font-weight: 650; }
 .pedidos-card__channel svg { flex: none; color: var(--color-primary); }
-.pedidos-card .pedidos-card__head { justify-content: space-between; }
+
 .pedidos-card__items { display: grid; gap: 3px; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .pedidos-card__items li { padding-inline-start: 9px; border-inline-start: 2px solid var(--color-primary-twenty-five); color: var(--ink); }
 .pedidos-card__items li.pedidos-card__remaining { border-color: transparent; color: var(--ink-soft); font-size: .75rem; }
-.pedidos__board-bar { display: none; }
 @media (min-width: 801px) {
-  .pedidos__board-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block: 18px 8px; }
-  .pedidos__board-bar h2 { color: var(--ink); font: 720 1.125rem/1.25 var(--ds-font-display); }
-  .pedidos__column:not(.pedidos__column--others) .pedidos-card__chip { display: none; }
+  /* quadro em tela cheia: ao rolar até ele, ocupa a altura toda sob o topo; cada faixa rola sozinha */
+  .pedidos__board { height: calc(100dvh - var(--shell-header-height, 70px) - 24px); min-height: 420px; }
 }
 
 .pedidos-card__main {

@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { statusLabel } from "@/core/domain/orderLabels";
 import type { Order } from "@/core/domain/orders";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -18,7 +17,7 @@ import { OrderDetailPanel } from "./detail/OrderDetailPanel";
 import { detailRefreshKey } from "./detail/detailRefreshKey";
 import { useNow } from "./hooks/useNow";
 import { usePedidos } from "./hooks/usePedidos";
-import { KANBAN_COLUMNS, groupOrders } from "./kanban";
+import { KANBAN_LANES, groupOrders, laneOrders } from "./kanban";
 import "./pedidos.css";
 import "./pedidos-acoes.css";
 import "./pedidos-detalhe.css";
@@ -43,7 +42,8 @@ export function PedidosPage() {
   const groups = groupOrders(p.orders);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget>(null);
   // No celular o quadro usa abas por estado (spec 02 §3).
-  const [tab, setTab] = useState<string>(KANBAN_COLUMNS[0]);
+  const [tab, setTab] = useState<string>(KANBAN_LANES[0].id);
+  const lanes = KANBAN_LANES.map((lane) => ({ lane, orders: laneOrders(groups, lane) }));
 
   // Pedido que o servidor já mudou/sumiu enquanto a folha estava aberta: a folha acompanha o pedido atual.
   const current = cancelTarget ? (p.orders.find((order) => order.id === cancelTarget.order.id) ?? cancelTarget.order) : null;
@@ -161,9 +161,9 @@ export function PedidosPage() {
 
       {p.loadState === "ready" && (
       <div className="pedidos__tabs" role="group" aria-label="Etapas do pedido">
-        {KANBAN_COLUMNS.map((status) => (
-          <button key={status} type="button" aria-pressed={tab === status} className={tab === status ? "is-active" : undefined} onClick={() => setTab(status)}>
-            {statusLabel(status)} <span className="pedidos__count">{groups.byStatus[status].length}</span>
+        {lanes.map(({ lane, orders }) => (
+          <button key={lane.id} type="button" aria-pressed={tab === lane.id} className={tab === lane.id ? "is-active" : undefined} onClick={() => setTab(lane.id)}>
+            {lane.label} <span className="pedidos__count">{orders.length}</span>
           </button>
         ))}
       </div>
@@ -171,20 +171,22 @@ export function PedidosPage() {
 
       {p.loadState === "ready" && (
       <>
-      <div className="pedidos__board-bar">
-        <h2>Fila de pedidos</h2>
-      </div>
       {/* Todas as etapas aparecem sempre, mesmo vazias (pedido do dono): a equipe enxerga o fluxo inteiro. */}
       <div className="pedidos__board" id="pedidos-quadro" role="region" aria-label="Quadro de pedidos por etapa" tabIndex={0}>
-        {KANBAN_COLUMNS.map((status) => (
-          <section key={status} className={`pedidos__column${tab === status ? " is-active" : ""}`} aria-label={statusLabel(status)}
-            data-stage={status} data-occupied={groups.byStatus[status].length > 0 || undefined}>
+        {lanes.map(({ lane, orders }) => (
+          <section key={lane.id} className={`pedidos__column${tab === lane.id ? " is-active" : ""}`} aria-label={lane.label}
+            data-lane={lane.id} data-occupied={orders.length > 0 || undefined}>
             <h2>
-              {statusLabel(status)} <span className="pedidos__count">{groups.byStatus[status].length}</span>
+              {lane.label} <span className="pedidos__count">{orders.length}</span>
             </h2>
             <div className="pedidos__list">
-              {groups.byStatus[status].map((order) => card(order))}
-              {groups.byStatus[status].length === 0 && <p className="pedidos__empty">Nenhum pedido aqui.</p>}
+              {orders.map((order) => card(order))}
+              {orders.length === 0 && (
+                <div className="pedidos__empty">
+                  <Icon name={lane.icon} size={56} />
+                  <p>Nenhum pedido aqui.</p>
+                </div>
+              )}
             </div>
           </section>
         ))}

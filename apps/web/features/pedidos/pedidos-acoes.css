@@ -9,15 +9,21 @@
   color: var(--ink);
   font-size: 12px;
 }
+/* faixa vazia: ícone grande e claro no meio, como marca d'água */
 .pedidos__empty {
-  padding: 10px;
-  border: 1px dashed var(--line);
-  border-radius: var(--ds-radius-md);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 160px;
   text-align: center;
   color: var(--ink-soft);
   font-size: 14px;
   line-height: 20px;
 }
+.pedidos__empty svg { color: var(--line-strong); }
 /* WEB-37: faixa fixa do teto de abertos (aviso, não erro). `.pedidos .pedidos__capped p`: o reset `.panel-root p` zera o padding de 1 classe. */
 .pedidos__capped {
   display: flex;
@@ -143,13 +149,11 @@
   line-height: 20px;
 }
 .pedidos-card__total {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  justify-content: space-between;
+  margin-inline-start: auto;
   color: var(--ink);
+  font-size: 1rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 .pedidos-card__badge {
   padding: 0 8px;
