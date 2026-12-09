@@ -35,8 +35,8 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
               {route.label}
             </Link>
           ))}
+          <ShortcutPicker {...shortcuts} />
         </nav>
-        <ShortcutPicker {...shortcuts} />
         {store && <Link className="shell-store-shortcut" href="/dashboard/conta" aria-label={`Minha loja, ${store.name}`} title={store.name}>
           <StoreAvatar store={store} />
           <span className="shell-store-shortcut__name">{store.name}</span>
