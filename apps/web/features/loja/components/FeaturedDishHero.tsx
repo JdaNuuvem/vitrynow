@@ -147,7 +147,27 @@ function DishBackdrop({ photoUrl, reel, covered }: {
   );
 }
 
+/** Capa da loja (banner da Aparência): entra como primeiro slide do carrossel. */
+export type HeroCover = { imageUrl: string; title: string; subtitle?: string | null };
+
+const COVER_ID = "__capa__";
+
+export function storeCover(store: { name: string; coverImageUrl?: string | null }): HeroCover | null {
+  return store.coverImageUrl ? { imageUrl: store.coverImageUrl, title: store.name } : null;
+}
+
+function CoverThumb({ imageUrl }: { imageUrl: string }) {
+  const image = useBrokenImage(imageUrl);
+  return (
+    <div className="dish-orbit__plate dish-orbit__plate--cover" aria-hidden="true">
+      {!image.failed ? <img ref={image.ref} src={imageUrl} width={56} height={56} alt="" decoding="async" loading="lazy" draggable={false} onError={image.onError} /> :
+        <span className="dish-orbit__placeholder"><Icon name="store" size={24} /></span>}
+    </div>
+  );
+}
+
 type Props = {
+  cover?: HeroCover | null;
   dishes: ReturnType<typeof featuredDishes>;
   reels?: PublicReel[];
   initialProductId?: string | null;
@@ -158,7 +178,7 @@ type Props = {
   onOpenReel?: (index: number) => void;
 };
 
-export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutoutsByImage, covered = false, onSelect, onOpenProduct, onOpenReel }: Props) {
+export function FeaturedDishHero({ cover, dishes, reels = [], initialProductId, cutoutsByImage, covered = false, onSelect, onOpenProduct, onOpenReel }: Props) {
   const [slide, setSlide] = useState({ id: initialProductId, previous: null as string | null, direction: 0 });
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const thumbRow = useRef<HTMLDivElement>(null);
@@ -167,7 +187,11 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
     reels.forEach((reel, i) => { if (!byId.has(reel.product.id)) byId.set(reel.product.id, i); });
     return byId;
   }, [reels]);
-  const index = Math.max(0, dishes.findIndex(({ product }) => product.id === slide.id));
+  const offset = cover ? 1 : 0;
+  const total = dishes.length + offset;
+  const found = dishes.findIndex(({ product }) => product.id === slide.id);
+  const index = slide.id === COVER_ID || found < 0 ? 0 : found + offset;
+  const onCover = !!cover && index === 0;
   useEffect(() => {
     const row = thumbRow.current;
     const button = row?.querySelector<HTMLElement>('[aria-current="true"]');
@@ -179,27 +203,27 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
     if (row.scrollTo) row.scrollTo({ left, behavior: scrollBehavior() });
     else row.scrollLeft = left;
   }, [index]);
-  const current = dishes[index];
+  const current = onCover ? undefined : dishes[index - offset];
   const outgoing = slide.previous ? dishes.find(({ product }) => product.id === slide.previous) : undefined;
-  if (!current) return null;
-  const { product, category } = current;
-  const reelIndex = reelForDish.get(product.id) ?? -1;
+  if (!current && !onCover) return null;
+  const product = current?.product;
+  const reelIndex = product ? reelForDish.get(product.id) ?? -1 : -1;
   const hasReel = reelIndex >= 0 && !!onOpenReel;
-  const promo = product.fromPriceCents == null ? product.promoCents : null;
+  const promo = product && product.fromPriceCents == null ? product.promoCents : null;
 
   function goTo(target: number, direction: number) {
     if (target === index) return;
-    const next = dishes[target].product.id;
-    setSlide({ id: next, previous: prefersReducedMotion() ? null : product.id, direction });
-    onSelect?.(next);
+    const next = target < offset ? COVER_ID : dishes[target - offset].product.id;
+    setSlide({ id: next, previous: prefersReducedMotion() || !product ? null : product.id, direction });
+    if (next !== COVER_ID) onSelect?.(next);
   }
 
   function change(direction: number) {
-    goTo((index + direction + dishes.length) % dishes.length, direction);
+    goTo((index + direction + total) % total, direction);
   }
 
   function beginSwipe(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0 || dishes.length < 2) return;
+    if (!event.isPrimary || event.button !== 0 || total < 2) return;
     gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
@@ -213,15 +237,23 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
   }
 
   return (
-    <section className="dish-orbit" aria-label="Pratos em destaque" aria-roledescription={dishes.length > 1 ? "carrossel" : undefined}
+    <section className="dish-orbit" aria-label="Pratos em destaque" aria-roledescription={total > 1 ? "carrossel" : undefined}
       data-direction={slide.direction} onKeyDown={(event) => {
-        if (dishes.length < 2 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (total < 2 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         change(event.key === "ArrowRight" ? 1 : -1);
       }}>
-      <DishBackdrop key={product.id} photoUrl={product.imageUrl} reel={reels[reelIndex]} covered={covered || !onOpenProduct} />
+      {cover && onCover ? <div className="dish-orbit__backdrop dish-orbit__backdrop--cover" aria-hidden="true">
+        <img src={cover.imageUrl} alt="" width={1408} height={768} decoding="async" draggable={false} />
+      </div> : product && <DishBackdrop key={product.id} photoUrl={product.imageUrl} reel={reels[reelIndex]} covered={covered || !onOpenProduct} />}
       <div className="dish-orbit__body" onPointerDown={beginSwipe} onPointerUp={endSwipe} onPointerCancel={() => { gesture.current = null; }}>
+        {cover && onCover ? <div className="dish-orbit__copy dish-orbit__copy--cover" aria-live="polite" aria-atomic="true">
+          <div className="dish-orbit__details">
+            <DishTitle key={COVER_ID} name={cover.title} />
+            {cover.subtitle && <p className="dish-orbit__description">{cover.subtitle}</p>}
+          </div>
+        </div> : current && product && <>
         <div className="dish-orbit__art" aria-hidden="true">
           {outgoing && <div key={"out-" + outgoing.product.id} className="dish-orbit__traveller dish-orbit__traveller--leaving"
             onAnimationEnd={() => setSlide((state) => state.previous === outgoing.product.id ? { ...state, previous: null } : state)}>
@@ -230,14 +262,14 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
               poster={reels[reelForDish.get(outgoing.product.id) ?? -1]?.posterUrl} />
           </div>}
           <div key={product.id} className="dish-orbit__traveller">
-            <DishPhoto product={product} category={category} poster={reels[reelIndex]?.posterUrl}
+            <DishPhoto product={product} category={current.category} poster={reels[reelIndex]?.posterUrl}
               cutout={product.imageUrl ? cutoutsByImage?.[product.imageUrl] : undefined}
-              priority={!!onOpenProduct && !initialProductId && index === 0 && slide.direction === 0} />
+              priority={!!onOpenProduct && !initialProductId && index === offset && slide.direction === 0} />
           </div>
         </div>
         <div className="dish-orbit__copy" aria-live="polite" aria-atomic="true">
           <div className="dish-orbit__details">
-            <p className="dish-orbit__category">{category.name}</p>
+            <p className="dish-orbit__category">{current.category.name}</p>
             <DishTitle key={product.id} name={product.name} />
             {product.description && <p className="dish-orbit__description">{product.description}</p>}
             <p className="dish-orbit__price">
@@ -248,9 +280,15 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
             </p>
           </div>
         </div>
+        </>}
       </div>
       <div className="dish-orbit__footer">
-        {onOpenProduct && <div className="dish-orbit__actions">
+        {onCover && dishes.length > 0 && <div className="dish-orbit__actions">
+          <button type="button" className="dish-orbit__primary" onClick={() => change(1)}>
+            Ver destaques <Icon name="chevronRight" size={15} />
+          </button>
+        </div>}
+        {onOpenProduct && product && <div className="dish-orbit__actions">
           {hasReel && <button type="button" className="dish-orbit__primary dish-orbit__play" aria-label={`Ver Reel de ${product.name}`} onClick={(event) => {
             event.currentTarget.focus({ preventScroll: true });
             onOpenReel(reelIndex);
@@ -262,7 +300,7 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
             Ver prato <Icon name="chevronRight" size={15} />
           </button>
         </div>}
-        {dishes.length > 1 && <div className="dish-orbit__thumbs" ref={thumbRow} role="group" aria-label="Miniaturas dos pratos em destaque"
+        {total > 1 && <div className="dish-orbit__thumbs" ref={thumbRow} role="group" aria-label="Miniaturas dos pratos em destaque"
           onKeyDown={(event) => {
             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             const key = event.key;
@@ -270,21 +308,26 @@ export function FeaturedDishHero({ dishes, reels = [], initialProductId, cutouts
             event.preventDefault();
             event.stopPropagation();
             const direction = key === "ArrowLeft" || key === "Home" ? -1 : 1;
-            const target = key === "Home" ? 0 : key === "End" ? dishes.length - 1 : (index + direction + dishes.length) % dishes.length;
+            const target = key === "Home" ? 0 : key === "End" ? total - 1 : (index + direction + total) % total;
             goTo(target, direction);
             thumbRow.current?.querySelectorAll("button")[target]?.focus({ preventScroll: true });
           }}>
-          {dishes.map(({ product: item, category: group }, i) => (
-            <button type="button" key={item.id} aria-label={`Mostrar ${item.name}`} title={item.name}
+          {cover && <button type="button" aria-label={`Mostrar capa de ${cover.title}`} title={cover.title}
+            aria-current={onCover ? "true" : undefined} tabIndex={onCover ? 0 : -1} onClick={() => goTo(0, -1)}>
+            <CoverThumb imageUrl={cover.imageUrl} />
+          </button>}
+          {dishes.map(({ product: item, category: group }, n) => {
+            const i = n + offset;
+            return <button type="button" key={item.id} aria-label={`Mostrar ${item.name}`} title={item.name}
               aria-current={i === index ? "true" : undefined} tabIndex={i === index ? 0 : -1}
               onClick={() => goTo(i, i > index ? 1 : -1)}>
               <DishPhoto product={item} category={group} poster={reels[reelForDish.get(item.id) ?? -1]?.posterUrl} thumbnail />
-            </button>
-          ))}
+            </button>;
+          })}
         </div>}
-        {dishes.length > 1 && <nav className="dish-orbit__nav" aria-label="Escolher destaque">
+        {total > 1 && <nav className="dish-orbit__nav" aria-label="Escolher destaque">
           <button type="button" onClick={() => change(-1)} aria-label="Destaque anterior"><Icon name="chevronLeft" size={16} /></button>
-          <span className="dish-orbit__count" aria-label={`Destaque ${index + 1} de ${dishes.length}`}>{index + 1} / {dishes.length}</span>
+          <span className="dish-orbit__count" aria-label={`Destaque ${index + 1} de ${total}`}>{index + 1} / {total}</span>
           <button type="button" onClick={() => change(1)} aria-label="Próximo destaque"><Icon name="chevronRight" size={16} /></button>
         </nav>}
       </div>

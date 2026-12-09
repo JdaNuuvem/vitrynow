@@ -14,6 +14,20 @@
 
 ---
 
+## Produto do cardápio como adicional — APLICADO em 09/12/2026 (a pedido do dono)
+
+- No modal de produto (`AdditionalsEditor`), ao lado de "+ adicional" há um seletor "ou use um produto do cardápio". Ele preenche a primeira linha vazia (ou cria uma) com o nome e o preço do produto, que continuam editáveis.
+- É uma cópia: o banco não guarda o vínculo (`ProductAdditional` só tem nome e preço). Produtos que já são adicionais e o próprio produto em edição ficam fora da lista.
+- `CatalogoPage` monta `menuProducts` e passa por `CategorySection` até `ProductForm`. Teste novo: `AdditionalsEditor.test.tsx`.
+
+## Capa da loja no carrossel de destaques — APLICADO em 09/12/2026 (a pedido do dono)
+
+- Desde 03/12, havendo pratos em destaque, `StoreHeader` troca a capa (`coverImageUrl`) pelo carrossel e a capa sumia.
+- Agora `FeaturedDishHero` recebe `cover` (helper `storeCover(store)`): a capa vira o **primeiro slide**, com o nome da loja e o botão "Ver destaques". Os pratos vêm depois; a contagem, as miniaturas e o teclado incluem a capa.
+- Usado em `LojaPage` e `StoreIdentityPreview`. `MesaCardapioPage` continua sem a capa. Sem capa cadastrada, nada muda.
+- Arquivos: `features/loja/components/FeaturedDishHero.tsx` e `featured-dish.css` (classes `--cover`), além do teste `FeaturedDishHero.cover.test.tsx`.
+- Ambiente local: `NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=1` em `infra/docker-compose.local*.yml`, para a campanha do cardápio aparecer.
+
 ## 1. Cores (SSOT D8) — APLICADO em 25/11/2026
 Tudo da §1.1 à §1.4 abaixo foi aplicado como descrito: tokens fantasmas trocados (`--success/--warning/--accent` → `--ok/--warn/--color-primary`), 27 reservas mortas removidas, tokens novos `--warn-line`/`--danger-line` (claro = cor de antes; escuro = proposta), hex das regras trocados por token, SVG do onboarding via `style`. Hex no web: 149 → 96 (só paletas). Guarda: `shared/design/no-loose-colors.test.ts` (teto de hex por arquivo, todo `var(--x)` existe, todo token de cor claro tem versão escura). Mudança visual no tema claro só onde a tabela diz "cor muda". Texto original mantido abaixo como referência.
 
@@ -601,3 +615,8 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
   `GET /api/stock/overview` (prato sem receita, ingrediente sem preço/sem uso, receita com ingrediente desativado, aumento ≥ `PRICE_INCREASE_ALERT_PERCENT`, resumo de 30 dias).
 - `POST /api/stock/movements/:id/undo` agora também cancela COMPRA manual (o grupo inteiro): saldo e custo médio voltam. Mesma regra de permissão da perda.
 - Migração `20261209160000_estoque_cancelar_compra`: só amplia o CHECK `StockMovement_reversal_loss_only` para aceitar PURCHASE.
+
+## Estoque: modal da receita refeito (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`estoque/components/RecipeEditor.tsx`** (mesmas props, mesma API, mesmo salvar): tabela com colunas Ingrediente · Quantidade · Custo, linhas numeradas e alinhadas (quantidade e unidade num campo só); custo de cada linha e selo "sem custo"; um ingrediente já usado não aparece de novo na escolha; Enter na última quantidade adiciona a próxima linha; receita vazia já abre com uma linha; quantidade inválida fica marcada na linha. Resumo em cartões (Custo · Preço · Lucro bruto) com barra do % do custo no preço (até 35% saudável, até 45% atenção, acima alto — só referência visual) e aviso nomeando os ingredientes sem compra. Saiu a linha "Consumo por unidade" (repetia a tabela). Quem não é dono vê tudo bloqueado.
+- **Novo `estoque/recipeMath.ts`** (puro, testado): custo da linha e faixa do custo. CSS `.receita__*` em `estoque.css`.
+- Testes: `recipeMath.test.ts` e `components/RecipeEditor.test.tsx`.

@@ -19,7 +19,7 @@ type SessionWithMovements = Prisma.CashSessionGetPayload<{ include: { movements:
 
 // Vendas do período do caixa: tudo o que foi pedido (e já confirmado/pago) entre a abertura
 // e o fechamento — ou até agora, se o caixa ainda está aberto.
-async function summarizeSession(db: Db | typeof prisma, storeId: string, session: SessionWithMovements) {
+export async function summarizeSession(db: Db | typeof prisma, storeId: string, session: SessionWithMovements) {
   const orders = await db.order.findMany({
     where: {
       storeId,

@@ -30,6 +30,9 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/orders/:id/refund": "finish",
   "POST /api/orders/:id/payment/check": "finish", // conferir o pagamento de pedido JA recebido (PIX aguardando); nao cria pedido novo
   "POST /api/orders/:id/deliverer": "finish",
+  "POST /api/deliveries/auto-assign": "finish", // distribuir os pedidos já recebidos entre os entregadores
+  "POST /api/orders/:id/delivery-issue": "finish", // ocorrência numa entrega em curso
+  "POST /api/orders/:id/delivery-issue/resolve": "finish",
   "POST /api/orders/:id/refund/abandon": "finish", // API-61: encerrar sem estorno é desfecho de pedido JÁ recebido
   "POST /api/print-jobs/:id/print-now": "allowed", // N6: reimprimir tíquete antigo (STALE) reduz prejuízo; vale na Consulta (decisão da main, mantida)
   "POST /api/orders/:id/customer-receipt": "finish", // comprovante do cliente de pedido JÁ recebido (mesma regra da 2ª via)
@@ -57,6 +60,9 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/deliverers": "blocked",
   "POST /api/deliverers/:id": "blocked",
   "POST /api/deliverers/:id/delete": "blocked",
+  "PUT /api/deliveries/rules": "blocked",
+  "POST /api/deliverers/:id/payouts": "blocked", // pagar entregador (dinheiro: só com a conta em dia)
+  "POST /api/deliverer-payouts/:id/cancel": "blocked",
   "POST /api/store/settings": "blocked",
   "POST /api/store/profile": "blocked", // assistente da 1a entrada: documento, endereço e chave PIX
   "POST /api/store/profile/wizard-seen": "allowed", // só marca que o dono já viu o assistente (não muda dado de negócio)
@@ -138,6 +144,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/stock/ingredients": "blocked",
   "PATCH /api/stock/ingredients/:id": "blocked",
   "POST /api/stock/ingredients/:id/purchase": "blocked",
+  "POST /api/stock/purchases": "blocked", // compra de vários ingredientes de uma vez
   "POST /api/stock/ingredients/:id/loss": "blocked",
   "POST /api/stock/products/:id/loss": "blocked",
   "POST /api/stock/movements/:id/undo": "blocked",
@@ -177,6 +184,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/catalog/option-groups": "blocked", // API-15
   "POST /api/catalog/option-groups/:id": "blocked",
   "POST /api/catalog/option-groups/:id/delete": "blocked",
+  "POST /api/catalog/option-groups/:id/products": "blocked", // vincular o grupo a produtos, pela tela do grupo
   "POST /api/catalog/products/:id/option-groups": "blocked",
   "POST /api/catalog/import/preview": "blocked", // IMP-1 (e2): cadastro; Consulta/Suspensão recusam (RN-IMP2-13)
   "POST /api/catalog/import/:batchId/confirm": "blocked", // IMP-1 (e3)

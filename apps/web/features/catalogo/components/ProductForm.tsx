@@ -9,7 +9,7 @@ import { MoneyInput } from "@/shared/ui/MoneyInput";
 import { Modal } from "@/shared/ui/Modal";
 import { Switch } from "@/shared/ui/Switch";
 import { draftFromProduct, toProductInput, type ProductDraft } from "../productForm";
-import { AdditionalsEditor } from "./AdditionalsEditor";
+import { AdditionalsEditor, type AdditionalSource } from "./AdditionalsEditor";
 import "./product-form-help.css";
 
 type ProductFormProps = {
@@ -18,9 +18,11 @@ type ProductFormProps = {
   categories?: Pick<Category, "id" | "name">[];
   onSave: (input: ProductInput, productId?: string) => Promise<string | null>;
   onClose: () => void;
+  /** Produtos do cardápio que podem virar adicional. */
+  menuProducts?: AdditionalSource[];
 };
 
-export function ProductForm({ categoryId, initial, categories, onSave, onClose }: ProductFormProps) {
+export function ProductForm({ categoryId, initial, categories, onSave, onClose, menuProducts = [] }: ProductFormProps) {
   const [draft, setDraft] = useState<ProductDraft>(() => draftFromProduct(initial));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -157,7 +159,8 @@ export function ProductForm({ categoryId, initial, categories, onSave, onClose }
           </label>
         </div>
 
-        <AdditionalsEditor additionals={draft.additionals} onChange={(additionals) => patch({ additionals })} />
+        <AdditionalsEditor additionals={draft.additionals} onChange={(additionals) => patch({ additionals })}
+          products={menuProducts.filter((product) => product.id !== initial?.id)} />
 
         {error && <p className="catalogo__error">{error}</p>}
 

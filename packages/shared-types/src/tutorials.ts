@@ -19,6 +19,19 @@ export const TUTORIALS = {
     ],
     example: "X-Burger = 1 pão + 150 g de carne + 1 fatia de queijo. Vendeu 10 X-Burgers: sai 10 pães, 1,5 kg de carne e 10 fatias de queijo.",
   },
+  entregadores: {
+    title: "Como organizar as entregas (passo a passo)",
+    intro: "Aqui você cadastra os entregadores, divide os pedidos entre eles, acompanha cada entrega e acerta o pagamento no fim do dia ou da semana.",
+    steps: [
+      { text: "Cadastre cada entregador em \"Novo entregador\": nome, telefone e o veículo. O dono define quanto ele recebe: por entrega, por diária ou os dois." },
+      { text: "No começo do turno, deixe \"Disponível\" ligado para quem está trabalhando. Quem está fora do turno não recebe pedido." },
+      { text: "Na aba \"Entregas\", escolha o entregador de cada pedido. Ou toque em \"Distribuir automaticamente\": cada pedido vai para quem está com menos entregas." },
+      { text: "Quando o entregador sair, toque em \"Saiu para entrega\". Quando ele voltar, toque em \"Entregue\". Deu algum problema? Use \"Ocorrência\" e escreva o que houve." },
+      { text: "Para pagar, vá em \"Pagamentos\", escolha o entregador e o período, confira a lista e confirme. Cada entrega só pode ser paga uma vez." },
+      { text: "Em \"Relatórios\" você vê quantas entregas cada um fez, o tempo médio e quanto foi pago." },
+    ],
+    example: "João recebe R$ 7,00 por entrega. Fez 12 entregas no sábado: no fechamento aparecem as 12, total de R$ 84,00. Pagou com o dinheiro do caixa? A retirada já entra no caixa sozinha.",
+  },
   opcoes: {
     title: "Como criar opções para o cliente escolher",
     intro: "Opções são escolhas dentro do produto, como tamanho, ponto da carne ou adicionais. São duas partes: criar o grupo aqui e depois usar no produto.",

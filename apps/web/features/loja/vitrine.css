@@ -3,7 +3,9 @@
 :root[data-theme="dark"] .loja { --menu-paper: var(--loja-glass-solid); }
 .loja__page:has(.menu-opening), .menu-index, .loja__page:has(.menu-opening) .loja__chipsbox { background-color: var(--menu-paper); }
 .menu-opening, .menu-extras { min-width: 0; }
-.menu-extras { display: grid; gap: 18px; }
+.menu-extras { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+/* a faixa de vídeos rola por dentro; sem isto a coluna cresce até caber todos os vídeos e alarga a página no celular */
+.menu-extras .reels-strip, .menu-extras .reels-strip__list { min-width: 0; }
 .menu-extras .reels-strip { width: 100%; }
 .menu-opening--search .loja__cover,
 .menu-opening--search .loja__menu-hero::after,
