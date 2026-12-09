@@ -79,6 +79,7 @@ describe("cabeçalhos de segurança do web (NG-07)", () => {
     ]);
     expect(h.find((x: { key: string }) => x.key === "X-Frame-Options").value).toBe("DENY");
     expect(h.find((x: { key: string }) => x.key === "Permissions-Policy").value).toContain("camera=()");
+    expect(h.find((x: { key: string }) => x.key === "Permissions-Policy").value).toContain("geolocation=(self)"); // só o próprio site (Bairros ao redor)
   });
 
   it("desenvolvimento não manda HSTS (não prende o localhost em https)", () => {

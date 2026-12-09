@@ -5,6 +5,8 @@ import { NearbyZones } from "./NearbyZones";
 
 const api = vi.hoisted(() => ({ search: vi.fn(), add: vi.fn() }));
 vi.mock("./nearbyApi", () => ({ nearbyApi: api }));
+const locate = vi.hoisted(() => vi.fn());
+vi.mock("./deviceLocation", async (original) => ({ ...(await original<typeof import("./deviceLocation")>()), locateDevice: locate }));
 
 const VIEW: NearbyZonesView = {
   origin: { label: "100, Rua da Conceição, Centro, Niterói", approximate: true },
@@ -61,5 +63,24 @@ describe("NearbyZones (bairros ao redor por km)", () => {
     render(<NearbyZones />);
     fireEvent.click(screen.getByRole("button", { name: "Buscar bairros ao redor" }));
     expect(await screen.findByText(/O mapa não respondeu agora/)).toBeTruthy();
+  });
+  it("Minha localização atual: pega a posição do aparelho e busca a partir dela", async () => {
+    locate.mockReset().mockResolvedValue({ ok: true, origin: { lat: -22.9, lng: -43.1, accuracyM: 30 } });
+    api.search.mockResolvedValue({ ok: true, data: { ...VIEW, origin: { label: "Rua X, Centro", approximate: false, source: "DEVICE" } } });
+    render(<NearbyZones />);
+    fireEvent.click(screen.getByRole("radio", { name: "Minha localização atual" }));
+    await screen.findByText(/precisão de 30 m/);
+    fireEvent.click(screen.getByRole("button", { name: "Buscar bairros ao redor" }));
+    await screen.findByText(/a partir de onde você está/);
+    expect(api.search).toHaveBeenCalledWith(expect.any(Array), { lat: -22.9, lng: -43.1, accuracyM: 30 });
+  });
+
+  it("Minha localização atual negada: explica como liberar e não busca", async () => {
+    locate.mockReset().mockResolvedValue({ ok: false, error: "A localização foi bloqueada." });
+    render(<NearbyZones />);
+    fireEvent.click(screen.getByRole("radio", { name: "Minha localização atual" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("bloqueada");
+    expect((screen.getByRole("button", { name: "Buscar bairros ao redor" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(api.search).not.toHaveBeenCalled();
   });
 });

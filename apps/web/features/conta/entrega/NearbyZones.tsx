@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import {
   DEFAULT_NEARBY_BANDS, NEARBY_BANDS_MAX, NEARBY_BANDS_ORDER_MESSAGE, NEARBY_RADIUS_MAX_KM,
-  feeForDistance, formatKm, parseKm, type NearbyBand, type NearbyZonesView,
+  feeForDistance, formatKm, parseKm, type DeviceOrigin, type NearbyBand, type NearbyZonesView,
 } from "@meucardapio/shared-types";
 import { Button, StateMessage } from "@/shared/design/components";
 import { digitsToCents, formatCents, maskMoneyInput } from "@/shared/format/money";
 import { MoneyInput } from "@/shared/ui/MoneyInput";
 import { nearbyApi } from "./nearbyApi";
+import { accuracyLabel, locateDevice } from "./deviceLocation";
 import "./nearby.css";
 
 type BandDraft = { km: string; fee: string };
@@ -39,6 +40,11 @@ export function NearbyZones({ onAdded, intro = true }: { onAdded?: (created: num
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  // De onde a busca parte: endereço cadastrado da loja ou a localização atual do aparelho (API de geolocalização do navegador).
+  const [from, setFrom] = useState<"store" | "device">("store");
+  const [device, setDevice] = useState<DeviceOrigin | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const read = readBands(drafts);
   const bands = "bands" in read ? read.bands : null;
@@ -59,10 +65,25 @@ export function NearbyZones({ onAdded, intro = true }: { onAdded?: (created: num
     });
   }
 
+  async function locate() {
+    setLocating(true); setLocationError(null);
+    const found = await locateDevice();
+    setLocating(false);
+    if (found.ok) { setDevice(found.origin); return found.origin; }
+    setDevice(null); setLocationError(found.error);
+    return null;
+  }
+  function choose(next: "store" | "device") {
+    setFrom(next); setLocationError(null);
+    if (next === "device" && !device) void locate();
+  }
+
   async function search() {
     if (!bands || busy) return;
+    const origin = from === "device" ? device ?? await locate() : null;
+    if (from === "device" && !origin) return;
     setBusy(true); setError(null); setMessage("");
-    const response = await nearbyApi.search(bands);
+    const response = origin ? await nearbyApi.search(bands, origin) : await nearbyApi.search(bands);
     setBusy(false);
     if (!response.ok) { setError(response.error); return; }
     setResult(response.data);
@@ -108,7 +129,20 @@ export function NearbyZones({ onAdded, intro = true }: { onAdded?: (created: num
       </fieldset>
       {"error" in read && <p className="nearby__aviso" role="alert">{read.error}</p>}
 
-      <Button variant={result ? "secondary" : "primary"} busy={busy && !result} disabled={!bands || busy} onClick={() => void search()}>
+      <fieldset className="nearby__origem-escolha" disabled={busy}>
+        <legend>Buscar a partir de</legend>
+        <label><input type="radio" name="nearby-from" checked={from === "store"} onChange={() => choose("store")} /> Endereço cadastrado da loja</label>
+        <label><input type="radio" name="nearby-from" checked={from === "device"} onChange={() => choose("device")} /> Minha localização atual</label>
+        {from === "device" && <div className="nearby__local" aria-live="polite">
+          {locating ? <span>Pegando sua localização… o navegador pode pedir permissão.</span>
+            : device ? <span>Localização pega ({accuracyLabel(device.accuracyM)}). Use quando estiver na loja.</span>
+            : null}
+          {!locating && <button type="button" onClick={() => void locate()}>{device ? "Atualizar localização" : "Tentar de novo"}</button>}
+        </div>}
+        {from === "device" && locationError && <p className="nearby__aviso" role="alert">{locationError}</p>}
+      </fieldset>
+
+      <Button variant={result ? "secondary" : "primary"} busy={busy && !result} disabled={!bands || busy || locating || (from === "device" && !device && !!locationError)} onClick={() => void search()}>
         {result ? "Buscar de novo" : "Buscar bairros ao redor"}
       </Button>
       {error && <StateMessage tone="danger" title="Não deu para concluir">{error}</StateMessage>}
@@ -116,8 +150,10 @@ export function NearbyZones({ onAdded, intro = true }: { onAdded?: (created: num
 
       {result && (
         <div className="nearby__resultado">
-          <p className="nearby__origem">Loja localizada em: <strong>{result.origin.label || "endereço cadastrado"}</strong></p>
-          {result.origin.approximate && <p className="nearby__aviso">O mapa achou só a rua ou o bairro da loja, não o número: as distâncias são aproximadas.</p>}
+          <p className="nearby__origem">{result.origin.source === "DEVICE" ? "Buscando a partir de onde você está:" : "Loja localizada em:"} <strong>{result.origin.label || "endereço cadastrado"}</strong></p>
+          {result.origin.approximate && <p className="nearby__aviso">{result.origin.source === "DEVICE"
+            ? "A localização do aparelho veio com pouca precisão (sem GPS): as distâncias são aproximadas."
+            : "O mapa achou só a rua ou o bairro da loja, não o número: as distâncias são aproximadas."}</p>}
           {rows.length === 0
             ? <StateMessage title={`Nenhum bairro com nome no mapa até ${formatKm(result.radiusKm)}`}>Aumente a última faixa e busque de novo, ou adicione os bairros à mão.</StateMessage>
             : <>

@@ -22,9 +22,21 @@ export const nearbyBandSchema = z.object({
 export type NearbyBand = z.infer<typeof nearbyBandSchema>;
 
 export const NEARBY_BANDS_ORDER_MESSAGE = "Cada faixa precisa ir mais longe que a anterior (ex.: até 2 km, até 4 km, até 6 km).";
+/** Ponto de partida vindo do aparelho (API de geolocalização do navegador); sem ele, a busca parte do endereço da loja. */
+export const deviceOriginSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  /** Precisão informada pelo navegador, em metros. */
+  accuracyM: z.number().nonnegative().max(1_000_000).optional(),
+});
+export type DeviceOrigin = z.infer<typeof deviceOriginSchema>;
+/** Acima disso a localização do aparelho é tratada como aproximada (Wi-Fi/rede em vez de GPS). */
+export const DEVICE_ACCURACY_APPROX_M = 150;
+
 export const nearbySearchSchema = z.object({
   bands: z.array(nearbyBandSchema).min(1).max(NEARBY_BANDS_MAX)
     .refine((bands) => bands.every((band, i) => i === 0 || band.upToKm > bands[i - 1].upToKm), { message: NEARBY_BANDS_ORDER_MESSAGE }),
+  origin: deviceOriginSchema.optional(),
 });
 export type NearbySearchInput = z.infer<typeof nearbySearchSchema>;
 
@@ -48,7 +60,7 @@ export function distanceKm(a: GeoPoint, b: GeoPoint): number {
 export type NearbyPlace = { name: string; distanceKm: number; feeCents: number; exists: boolean };
 export type NearbyZonesView = {
   /** Onde o mapa achou a loja, em palavras; `approximate` = achou só a rua ou o bairro (não o número). */
-  origin: { label: string; approximate: boolean };
+  origin: { label: string; approximate: boolean; source?: "STORE" | "DEVICE" };
   radiusKm: number;
   places: NearbyPlace[];
 };
