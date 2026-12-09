@@ -65,6 +65,10 @@ namespace MeuCardapio.PrintClient.Services
         public int FontSize { get; set; } = 12;
         public int PaperWidthMm { get; set; } = 57;
         public string SelectedPrinter { get; set; } = "";
+        // Impressora do BALCÃO: recebe o comprovante do cliente (ORDER_CUSTOMER_RECEIPT). Vazio = mesma da cozinha (SelectedPrinter).
+        public string CounterPrinter { get; set; } = "";
+        // Liga: cada pedido NOVO sai também no balcão (uma via a mais, além da cozinha). Reimpressão e aviso de cancelamento ficam só na cozinha.
+        public bool CounterCopyOfOrders { get; set; } = false;
         // Se preenchida, os tíquetes vão para esta pasta (txt + png) em vez da impressora: conferir o layout sem gastar bobina.
         public string VirtualPrinterFolder { get; set; } = "";
         public int DropdownPrintIndex { get; set; } = 0;

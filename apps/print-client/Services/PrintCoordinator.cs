@@ -17,6 +17,11 @@ namespace MeuCardapio.PrintClient.Services
         readonly TimeZoneInfo _timeZone;
         readonly object _printLock = new object();
 
+        // Impressora do balcão (null = mesma da cozinha). O comprovante do cliente vai para ela; com CounterCopy ligado, o pedido novo
+        // sai também nela. A via do balcão é EXTRA: se ela falhar, o pedido conta como impresso (a cozinha recebeu) e o erro só vai para a tela.
+        public IPrintTarget Counter { get; set; }
+        public Func<bool> CounterCopy { get; set; } = () => false;
+
         // Mensagem curta para o lojista (toast) e para o log.
         public event Action<string> Message;
 
@@ -43,7 +48,14 @@ namespace MeuCardapio.PrintClient.Services
                 var doc = TicketBuilder.Build(order, _paperMm(), _timeZone);
                 // Uma impressão por vez: o spooler/PrintDocument e a consulta WMI não são para uso concorrente, e
                 // dois tíquetes não podem se misturar. Chamado fora da thread da interface (ver MainForm).
-                lock (_printLock) { _target.Print(doc); }
+                bool receipt = order.CustomerReceipt == true;
+                var main = receipt && Counter != null ? Counter : _target;
+                lock (_printLock) { main.Print(doc); }
+                if (!receipt && Counter != null && order.CancelNotice != true && !order.IsTest && !order.Reprint && CounterCopy())
+                {
+                    try { lock (_printLock) { Counter.Print(doc); } }
+                    catch (Exception copyError) { Message?.Invoke("A via do balcão do pedido #" + order.Code + " não saiu (a cozinha recebeu): " + copyError.Message); }
+                }
             }
             catch (Exception ex)
             {
