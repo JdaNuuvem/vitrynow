@@ -14,6 +14,14 @@
 
 ---
 
+## Capa da loja no carrossel de destaques — APLICADO em 09/12/2026 (a pedido do dono)
+
+- Desde 03/12, havendo pratos em destaque, `StoreHeader` troca a capa (`coverImageUrl`) pelo carrossel e a capa sumia.
+- Agora `FeaturedDishHero` recebe `cover` (helper `storeCover(store)`): a capa vira o **primeiro slide**, com o nome da loja e o botão "Ver destaques". Os pratos vêm depois; a contagem, as miniaturas e o teclado incluem a capa.
+- Usado em `LojaPage` e `StoreIdentityPreview`. `MesaCardapioPage` continua sem a capa. Sem capa cadastrada, nada muda.
+- Arquivos: `features/loja/components/FeaturedDishHero.tsx` e `featured-dish.css` (classes `--cover`), além do teste `FeaturedDishHero.cover.test.tsx`.
+- Ambiente local: `NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=1` em `infra/docker-compose.local*.yml`, para a campanha do cardápio aparecer.
+
 ## 1. Cores (SSOT D8) — APLICADO em 25/11/2026
 Tudo da §1.1 à §1.4 abaixo foi aplicado como descrito: tokens fantasmas trocados (`--success/--warning/--accent` → `--ok/--warn/--color-primary`), 27 reservas mortas removidas, tokens novos `--warn-line`/`--danger-line` (claro = cor de antes; escuro = proposta), hex das regras trocados por token, SVG do onboarding via `style`. Hex no web: 149 → 96 (só paletas). Guarda: `shared/design/no-loose-colors.test.ts` (teto de hex por arquivo, todo `var(--x)` existe, todo token de cor claro tem versão escura). Mudança visual no tema claro só onde a tabela diz "cor muda". Texto original mantido abaixo como referência.
 
