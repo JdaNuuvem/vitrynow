@@ -1,6 +1,6 @@
 import { panelRoleSchema } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { optionGroupInputSchema, productOptionGroupsSchema } from "@meucardapio/shared-types";
+import { groupProductsSchema, optionGroupInputSchema, productOptionGroupsSchema } from "@meucardapio/shared-types";
 import { useDomainErrors } from "../../shared/errors";
 import type { OptionGroupsService } from "./optionGroups.service";
 
@@ -38,6 +38,18 @@ export function buildOptionGroupRoutes(service: OptionGroupsService): FastifyPlu
     app.post("/api/catalog/option-groups/:id/delete", ownerOnly, async (request) => {
       const { id } = request.params as { id: string };
       return { ok: true, ...(await service.deleteGroup(request.user, id)) };
+    });
+
+    app.get("/api/catalog/option-groups/:id/products", auth, async (request) => {
+      const { id } = request.params as { id: string };
+      return service.groupProducts(request.user.storeId, id);
+    });
+
+    app.post("/api/catalog/option-groups/:id/products", auth, async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const parsed = groupProductsSchema.safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+      return service.setGroupProducts(request.user, id, parsed.data.productIds);
     });
 
     app.get("/api/catalog/products/:id/option-groups", auth, async (request) => {

@@ -508,6 +508,8 @@ export const optionGroupInputSchema = z.object({
 export type OptionGroupInput = z.infer<typeof optionGroupInputSchema>;
 
 export const productOptionGroupsSchema = z.object({ groupIds: z.array(z.string().min(1)).max(50) });
+/** Tela do grupo: os produtos que devem usar este grupo (lista completa). */
+export const groupProductsSchema = z.object({ productIds: z.array(z.string().min(1)).max(1000) });
 
 // ---- Caixa (painel) ----
 

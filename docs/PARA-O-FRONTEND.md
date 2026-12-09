@@ -640,3 +640,13 @@ Só visual e organização em `features/controlecaixa` (página, `OpenCashCard`,
 - **Novo `features/pratos3d/GenerateWizard.tsx`:** criar 3D em 3 passos: Fotos (4 ângulos sugeridos, arrastar ou escolher, "Faça / Evite"), Tamanho (validação na hora), Confirmar (custo, saldo depois, créditos voltam se falhar). Depois do envio, tela explicando que dá para sair.
 - **CSS:** `pratos3d.css` refeito (tokens; larguras 480/800/1099); no celular a janela vira folha de baixo.
 - Testes: `stages.test.ts` e `Pratos3dPage.test.tsx` (9 testes).
+- Celular: ações em 2 colunas (Fechar ocupa a linha), resumo em 2×2.
+
+## Opções de produtos: tela completa (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de negócio iguais; a API ganhou só a rota de vínculo em lote.
+- **Vincular produtos pela tela do grupo** (novo): botão "Escolher produtos"/"Ver produtos" no cartão abre a lista de produtos por categoria, com busca e "marcar todos" da categoria. API nova `GET/POST /api/catalog/option-groups/:id/products`: cada produto que entra/sai passa pelo MESMO `setProductGroups` (regras, auditoria, erros); o grupo entra no fim da lista do produto; recusados voltam em `failures` com o motivo e os outros são salvos. Depois de criar um grupo, a janela abre sozinha.
+- **Cartões em grade**: regra como o cliente entende ("Obrigatório · escolha 1"), preço "+ R$" / "Grátis", **liga/desliga de cada opção** sem abrir o formulário, aviso de grupo que não está em nenhum produto, **Duplicar**.
+- **Busca** também pelo nome da opção e **filtro** Todos / Complementos / Variações de preço.
+- **Formulário**: tipo em dois cartões explicados (no lugar do select "Como o preço é calculado"), dicas em mínimo/máximo/por opção, opções com ↑↓ para reordenar, **prévia "Como o cliente vê"** ao lado.
+- **Correção de bug**: salvar um grupo pelo formulário apagava o vínculo das opções ligadas a um produto Adicional (`productId` não era reenviado e o servidor gravava nulo). Agora `productId`/`priceSource` voltam iguais (formulário e liga/desliga).
+- Tutorial "Como criar opções" (shared-types): o passo de ligar ao produto agora aponta para o botão da própria tela.

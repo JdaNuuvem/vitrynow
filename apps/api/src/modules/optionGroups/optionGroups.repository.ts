@@ -30,6 +30,8 @@ export interface OptionGroupsRepository {
   updateGroup(storeId: string, id: string, input: GroupInput): Promise<GroupWithOptions>;
   deleteGroup(storeId: string, id: string): Promise<void>;
   countProductsUsing(groupId: string): Promise<number>;
+  /** Produtos DA LOJA que usam o grupo (ids). */
+  productIdsUsing(storeId: string, groupId: string): Promise<string[]>;
   /** Produtos que ficariam com mais de um grupo BASE se `groupId` virasse BASE (nomes). */
   productsWithAnotherBase(storeId: string, groupId: string): Promise<string[]>;
   findProduct(storeId: string, productId: string): Promise<{ id: string; name: string; priceCents: number; kind: string; saleUnit: string; promoCents: number | null } | null>;
@@ -136,6 +138,11 @@ export class PrismaOptionGroupsRepository implements OptionGroupsRepository {
 
   countProductsUsing(groupId: string) {
     return this.db.productOptionGroup.count({ where: { groupId } });
+  }
+
+  async productIdsUsing(storeId: string, groupId: string) {
+    const links = await this.db.productOptionGroup.findMany({ where: { storeId, groupId }, select: { productId: true } });
+    return links.map((link) => link.productId);
   }
 
   async productsWithAnotherBase(storeId: string, groupId: string) {
