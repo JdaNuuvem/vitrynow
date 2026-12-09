@@ -28,6 +28,7 @@ const NOT_AN_ERROR_CODE = new Set(
     "modules/orders/orders.service.ts|o.code", "modules/orders/orders.view.ts|order.code", "modules/payments/payments.module.ts|o.code",
     "modules/privacy/privacy.service.ts|m.code", "routes/manualOrders.ts|order.code", "routes/manualOrders.ts|existing.code",
     "routes/storefront.ts|order.code", "routes/tables.ts|order.code",
+    "lib/deliveries.ts|o.code", "lib/deliveries.ts|order.code", "modules/orders/orders.service.ts|assigned.code", "routes/deliveries.ts|r.code", "routes/deliveries.ts|order.code", // número do pedido nas entregas
     "modules/storePayments/oauth.ts|code", "modules/storePayments/storePayments.routes.ts|code", "modules/storePayments/storePayments.service.ts|input.code",
     // repasses: a origem é um construtor/helper/união que a varredura já lê
     "shared/errors.ts|error.code", "routes/storefront.ts|error.code", "routes/menuCampaign.ts|error.code",
