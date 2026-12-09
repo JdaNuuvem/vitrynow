@@ -601,3 +601,8 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
   `GET /api/stock/overview` (prato sem receita, ingrediente sem preço/sem uso, receita com ingrediente desativado, aumento ≥ `PRICE_INCREASE_ALERT_PERCENT`, resumo de 30 dias).
 - `POST /api/stock/movements/:id/undo` agora também cancela COMPRA manual (o grupo inteiro): saldo e custo médio voltam. Mesma regra de permissão da perda.
 - Migração `20261209160000_estoque_cancelar_compra`: só amplia o CHECK `StockMovement_reversal_loss_only` para aceitar PURCHASE.
+
+## Estoque: modal da receita refeito (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`estoque/components/RecipeEditor.tsx`** (mesmas props, mesma API, mesmo salvar): tabela com colunas Ingrediente · Quantidade · Custo, linhas numeradas e alinhadas (quantidade e unidade num campo só); custo de cada linha e selo "sem custo"; um ingrediente já usado não aparece de novo na escolha; Enter na última quantidade adiciona a próxima linha; receita vazia já abre com uma linha; quantidade inválida fica marcada na linha. Resumo em cartões (Custo · Preço · Lucro bruto) com barra do % do custo no preço (até 35% saudável, até 45% atenção, acima alto — só referência visual) e aviso nomeando os ingredientes sem compra. Saiu a linha "Consumo por unidade" (repetia a tabela). Quem não é dono vê tudo bloqueado.
+- **Novo `estoque/recipeMath.ts`** (puro, testado): custo da linha e faixa do custo. CSS `.receita__*` em `estoque.css`.
+- Testes: `recipeMath.test.ts` e `components/RecipeEditor.test.tsx`.
