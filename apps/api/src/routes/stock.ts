@@ -1,12 +1,13 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma, type StockMovementType } from "@meucardapio/db";
 import {
-  createIngredientSchema, EXPIRY_SOON_DAYS, lossAlertSettingsSchema, LOSS_UNDO_STAFF_MINUTES, panelRoleSchema, productLossSchema, recipeSchema, stockCountSchema, stockLossSchema, stockMovementsQuerySchema, stockPurchaseSchema, updateIngredientSchema,
+  createIngredientSchema, EXPIRY_SOON_DAYS, lossAlertSettingsSchema, LOSS_UNDO_STAFF_MINUTES, multiPurchaseSchema, PRICE_INCREASE_ALERT_PERCENT, panelRoleSchema, productLossSchema, recipeSchema, stockCountSchema, stockLossSchema, stockMovementsQuerySchema, stockPurchaseSchema, updateIngredientSchema,
 } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { buildReport, resolveRange } from "../lib/reports";
 import { utc } from "../lib/sqlTime";
-import { applyMovement, costCentsOf, MILLI, undoLoss, unitCostFromTotal, wasteProduct } from "../lib/stock";
+import { applyMovement, costCentsOf, MILLI, undoLoss, undoPurchase, unitCostFromTotal, wasteProduct } from "../lib/stock";
 import { storeTimeZone } from "../lib/storeTz";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { publishToStore } from "../realtime/hub";
@@ -111,6 +112,44 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send({ movementId: movement.id, ingredient: ingredientView(ingredient, isOwner(request)) });
   });
 
+  // Compra de VÁRIOS itens (nota do fornecedor): uma transação, um grupo (cancelar cancela a compra toda). Insumos travados em
+  // ordem de id, como na venda. Devolve, por item, o custo da compra anterior para a tela avisar aumento de preço (só ao dono).
+  app.post("/api/stock/purchases", panel, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const parsed = multiPurchaseSchema.safeParse(request.body);
+    if (!parsed.success) return bad(reply, parsed.error);
+    const ids = parsed.data.items.map((i) => i.ingredientId);
+    const found = await prisma.ingredient.findMany({ where: { storeId, id: { in: ids } }, select: { id: true, active: true } });
+    if (found.length !== ids.length) throw notFound();
+    if (found.some((i) => !i.active)) throw new CodedError(409, "INGREDIENT_INACTIVE", "Há ingrediente desativado na compra. Reative-o antes de comprar.");
+    const previous = await lastPurchaseCosts(storeId, ids);
+    const groupId = randomUUID();
+    const now = new Date();
+    const items = [...parsed.data.items].sort((a, b) => a.ingredientId.localeCompare(b.ingredientId));
+    const movements = await prisma.$transaction(async (tx) => {
+      const out = [];
+      for (const item of items) {
+        out.push(await applyMovement(tx, {
+          storeId, ingredientId: item.ingredientId, type: "PURCHASE", quantity: item.quantity, unitCostMillicents: unitCostFromTotal(item.totalCostCents, item.quantity),
+          expiresOn: item.expiresOn ? new Date(`${item.expiresOn}T00:00:00Z`) : undefined, note: parsed.data.note, groupId, userId, now,
+        }));
+      }
+      return out;
+    });
+    const totalCents = parsed.data.items.reduce((sum, i) => sum + i.totalCostCents, 0);
+    logAudit({ storeId, userId, action: "stock.purchase_multi", targetType: "StockMovement", targetId: groupId, metadata: { items: parsed.data.items.length, totalCostCents: totalCents, note: parsed.data.note ?? null } });
+    return reply.code(201).send({
+      groupId, movementIds: movements.map((m) => m.id), items: movements.length,
+      ...(isOwner(request) ? {
+        totalCents,
+        priceChanges: movements.map((m) => {
+          const before = previous.get(m.ingredientId) ?? null;
+          return { ingredientId: m.ingredientId, unitCostMillicents: m.unitCostMillicents, previousUnitCostMillicents: before, increasePercent: before ? Math.round(((m.unitCostMillicents - before) * 1000) / before) / 10 : null };
+        }),
+      } : {}),
+    });
+  });
+
   // Perda (equipe e dono): desperdício no preparo ou item estragado/vencido, sai pelo custo médio do momento.
   app.post("/api/stock/ingredients/:id/loss", panel, async (request, reply) => {
     const { storeId, userId } = request.user;
@@ -193,7 +232,7 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
         userEmail: m.userId ? users.get(m.userId) ?? null : null,
         note: m.note, groupId: m.groupId, reversalOfId: m.reversalOfId, undone: undoneIds.has(m.id),
         expiresOn: m.expiresOn ? m.expiresOn.toISOString().slice(0, 10) : null,
-        canUndo: canUndoLoss(m, undoneIds.has(m.id), { owner, userId: request.user.userId, now }),
+        canUndo: canUndoManual(m, undoneIds.has(m.id), { owner, userId: request.user.userId, now }),
         ingredient: { id: m.ingredientId, ...m.ingredient },
         ...(owner ? { unitCostMillicents: m.unitCostMillicents, costCents: m.costCents } : {}),
       })),
@@ -208,8 +247,23 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
     const target = await prisma.stockMovement.findFirst({ where: { id, storeId } });
     if (!target) throw new CodedError(404, "STOCK_MOVEMENT_NOT_FOUND", "Lançamento não encontrado.");
     const now = Date.now();
-    if (!canUndoLoss(target, false, { owner: true, userId, now })) throw new CodedError(409, "LOSS_NOT_UNDOABLE", "Só uma perda lançada à mão pode ser desfeita.");
-    if (!canUndoLoss(target, false, { owner: isOwner(request), userId, now })) throw new CodedError(403, "LOSS_UNDO_FORBIDDEN", `A equipe só desfaz a própria perda, até ${LOSS_UNDO_STAFF_MINUTES} minutos depois. Peça ao dono.`);
+    if (!canUndoManual(target, false, { owner: true, userId, now })) throw new CodedError(409, "LOSS_NOT_UNDOABLE", "Só uma perda ou compra lançada à mão pode ser desfeita.");
+    if (!canUndoManual(target, false, { owner: isOwner(request), userId, now })) throw new CodedError(403, "LOSS_UNDO_FORBIDDEN", `A equipe só desfaz o próprio lançamento, até ${LOSS_UNDO_STAFF_MINUTES} minutos depois. Peça ao dono.`);
+    if (target.type === "PURCHASE") {
+      let undone: Awaited<ReturnType<typeof undoPurchase>>;
+      try {
+        undone = await prisma.$transaction((tx) => undoPurchase(tx, { storeId, movementId: id, userId, now: new Date() }));
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new CodedError(409, "PURCHASE_ALREADY_UNDONE", "Esta compra já foi cancelada.");
+        throw error;
+      }
+      if (!undone.ok) {
+        if (undone.code === "PURCHASE_ALREADY_UNDONE") throw new CodedError(409, "PURCHASE_ALREADY_UNDONE", "Esta compra já foi cancelada.");
+        throw new CodedError(409, "LOSS_NOT_UNDOABLE", "Só uma compra lançada à mão pode ser cancelada.");
+      }
+      logAudit({ storeId, userId, action: "stock.purchase_undo", targetType: "StockMovement", targetId: id, metadata: { lines: undone.undone, groupId: target.groupId, originalUserId: target.userId } });
+      return reply.code(201).send({ undone: undone.undone });
+    }
     let result: Awaited<ReturnType<typeof undoLoss>>;
     try {
       result = await prisma.$transaction((tx) => undoLoss(tx, { storeId, movementId: id, userId, now: new Date() }));
@@ -286,6 +340,47 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
     });
     logAudit({ storeId, userId, action: "stock.recipe_option", targetType: "Option", targetId: id, metadata: { name: option.name, items: parsed.data.items } });
     return recipeView(await prisma.optionRecipeItem.findMany({ where: { storeId, optionId: id }, orderBy: { id: "asc" } }), true);
+  });
+
+  // ---------- Visão geral (equipe e dono; custos só ao dono) ----------
+  // Só dados reais: pendências que travam o controle (prato sem receita, ingrediente sem preço, receita com ingrediente
+  // desativado), aumentos de preço na última compra e o resumo dos últimos 30 dias. Cada pendência leva ao lugar de resolver.
+  app.get("/api/stock/overview", panel, async (request) => {
+    const { storeId } = request.user;
+    const owner = isOwner(request);
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    const [products, ingredients, recentByType] = await Promise.all([
+      prisma.product.findMany({ where: { storeId, active: true }, orderBy: [{ position: "asc" }, { name: "asc" }], select: { id: true, name: true, recipeItems: { select: { ingredient: { select: { id: true, name: true, active: true, unitCostMillicents: true } } } } } }),
+      prisma.ingredient.findMany({ where: { storeId }, select: { id: true, name: true, unit: true, active: true, unitCostMillicents: true, stockQty: true, _count: { select: { recipeItems: true, optionRecipeItems: true } } } }),
+      prisma.stockMovement.groupBy({ by: ["type"], where: { storeId, createdAt: { gte: since } }, _sum: { costCents: true }, _count: { _all: true } }),
+    ]);
+    const active = ingredients.filter((i) => i.active);
+    const last = await lastTwoPurchaseCosts(storeId);
+    const priceIncreases = active.flatMap((i) => {
+      const pair = last.get(i.id);
+      if (!pair || pair.length < 2 || pair[1] <= 0) return [];
+      const increasePercent = Math.round(((pair[0] - pair[1]) * 1000) / pair[1]) / 10;
+      return increasePercent >= PRICE_INCREASE_ALERT_PERCENT ? [{ id: i.id, name: i.name, unit: i.unit, increasePercent, ...(owner ? { lastUnitCostMillicents: pair[0], previousUnitCostMillicents: pair[1] } : {}) }] : [];
+    });
+    const byType = (t: StockMovementType) => recentByType.find((r) => r.type === t);
+    return {
+      productsWithoutRecipe: products.filter((p) => p.recipeItems.length === 0).map((p) => ({ id: p.id, name: p.name })),
+      productsTotal: products.length,
+      recipesWithInactiveIngredient: products.filter((p) => p.recipeItems.some((r) => !r.ingredient.active)).map((p) => ({ id: p.id, name: p.name, ingredients: p.recipeItems.filter((r) => !r.ingredient.active).map((r) => r.ingredient.name) })),
+      ingredientsWithoutCost: active.filter((i) => i.unitCostMillicents === 0).map((i) => ({ id: i.id, name: i.name })),
+      ingredientsUnused: active.filter((i) => i._count.recipeItems + i._count.optionRecipeItems === 0).map((i) => ({ id: i.id, name: i.name })),
+      priceIncreases,
+      last30Days: {
+        purchases: byType("PURCHASE")?._count._all ?? 0,
+        sales: byType("SALE")?._count._all ?? 0,
+        losses: (byType("WASTE")?._count._all ?? 0) + (byType("SPOILAGE")?._count._all ?? 0),
+        ...(owner ? {
+          purchasesCents: byType("PURCHASE")?._sum.costCents ?? 0,
+          lossesCents: -((byType("WASTE")?._sum.costCents ?? 0) + (byType("SPOILAGE")?._sum.costCents ?? 0)),
+          salesCostCents: -((byType("SALE")?._sum.costCents ?? 0) + (byType("SALE_REVERSAL")?._sum.costCents ?? 0)),
+        } : {}),
+      },
+    };
   });
 
   // ---------- Lucro (só o dono) ----------
@@ -378,9 +473,10 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
   });
 };
 
-// Perda manual (sem pedido, não é contrapartida) ainda não desfeita; a equipe só a própria e dentro do prazo.
-function canUndoLoss(m: { type: string; orderId: string | null; reversalOfId: string | null; userId: string | null; createdAt: Date }, undone: boolean, who: { owner: boolean; userId: string; now: number }) {
-  if ((m.type !== "WASTE" && m.type !== "SPOILAGE") || m.orderId !== null || m.reversalOfId !== null || undone) return false;
+// Perda ou compra manual (sem pedido, não é contrapartida) ainda não desfeita; a equipe só a própria e dentro do prazo.
+function canUndoManual(m: { type: string; quantity: number; orderId: string | null; reversalOfId: string | null; userId: string | null; createdAt: Date }, undone: boolean, who: { owner: boolean; userId: string; now: number }) {
+  const manual = m.type === "WASTE" || m.type === "SPOILAGE" || (m.type === "PURCHASE" && m.quantity > 0);
+  if (!manual || m.orderId !== null || m.reversalOfId !== null || undone) return false;
   if (who.owner) return true;
   return m.userId === who.userId && who.now - m.createdAt.getTime() <= LOSS_UNDO_STAFF_MINUTES * 60_000;
 }
@@ -395,7 +491,8 @@ async function nextExpiries(storeId: string) {
     FROM (
       SELECT m."ingredientId", m."quantity", m."expiresOn",
              sum(m."quantity") OVER (PARTITION BY m."ingredientId" ORDER BY m."createdAt" DESC, m."id" DESC) AS "cum"
-      FROM "StockMovement" m WHERE m."storeId" = ${storeId} AND m."type" = 'PURCHASE'
+      FROM "StockMovement" m WHERE m."storeId" = ${storeId} AND m."type" = 'PURCHASE' AND m."reversalOfId" IS NULL
+        AND NOT EXISTS (SELECT 1 FROM "StockMovement" r WHERE r."reversalOfId" = m."id")
     ) p JOIN "Ingredient" i ON i."id" = p."ingredientId"
     WHERE p."cum" - p."quantity" < i."stockQty" AND p."expiresOn" IS NOT NULL
     GROUP BY p."ingredientId"`);
@@ -406,6 +503,27 @@ function expiryView(expiresOn: string | null, today: string): { nextExpiresOn: s
   if (!expiresOn) return { nextExpiresOn: null, expiry: null };
   const days = Math.round((Date.parse(`${expiresOn}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   return { nextExpiresOn: expiresOn, expiry: days < 0 ? "EXPIRED" : days <= EXPIRY_SOON_DAYS ? "SOON" : "OK" };
+}
+
+// Compras válidas (não canceladas, não contrapartidas), mais recentes primeiro.
+const VALID_PURCHASES = (storeId: string) => Prisma.sql`m."storeId" = ${storeId} AND m."type" = 'PURCHASE' AND m."quantity" > 0 AND m."reversalOfId" IS NULL
+  AND NOT EXISTS (SELECT 1 FROM "StockMovement" r WHERE r."reversalOfId" = m."id")`;
+
+/** Custo unitário das DUAS últimas compras válidas de cada ingrediente ([última, anterior]). */
+async function lastTwoPurchaseCosts(storeId: string) {
+  const rows = await prisma.$queryRaw<{ ingredientId: string; cost: number; rn: bigint }[]>(Prisma.sql`
+    SELECT "ingredientId", "cost", "rn" FROM (
+      SELECT m."ingredientId", m."unitCostMillicents" AS "cost", row_number() OVER (PARTITION BY m."ingredientId" ORDER BY m."createdAt" DESC, m."id" DESC) AS "rn"
+      FROM "StockMovement" m WHERE ${VALID_PURCHASES(storeId)}
+    ) x WHERE x."rn" <= 2 ORDER BY "ingredientId", "rn"`);
+  const map = new Map<string, number[]>();
+  for (const r of rows) map.set(r.ingredientId, [...(map.get(r.ingredientId) ?? []), r.cost]);
+  return map;
+}
+/** Custo unitário da última compra válida de cada ingrediente pedido. */
+async function lastPurchaseCosts(storeId: string, ids: string[]) {
+  const all = await lastTwoPurchaseCosts(storeId);
+  return new Map(ids.flatMap((id) => (all.has(id) ? [[id, all.get(id)![0]] as const] : [])));
 }
 
 const MOVEMENT_LABEL = { PURCHASE: "Compra", SALE: "Venda", SALE_REVERSAL: "Estorno de venda", WASTE: "Desperdício", SPOILAGE: "Estragado/vencido", ADJUSTMENT: "Ajuste de contagem" } as const;

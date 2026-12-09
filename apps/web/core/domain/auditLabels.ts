@@ -40,6 +40,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "stock.ingredient_create": "cadastrou ingrediente",
   "stock.ingredient_update": "alterou ingrediente",
   "stock.purchase": "lançou compra de ingrediente",
+  "stock.purchase_multi": "lançou compra de vários ingredientes",
+  "stock.purchase_undo": "cancelou uma compra",
   "stock.loss": "lançou perda de ingrediente",
   "stock.loss_undo": "desfez uma perda",
   "stock.product_loss": "lançou perda de prato pronto",

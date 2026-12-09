@@ -23,6 +23,13 @@ export function weightedAverage(currentQty: number, currentCost: number, inQty: 
   return Math.round((currentQty * currentCost + inQty * inCost) / (currentQty + inQty));
 }
 
+/** Custo médio depois de RETIRAR `outQty` (negativo) que tinha entrado a `outCost`. Sem saldo depois, mantém o médio atual. */
+export function removeFromAverage(currentQty: number, currentCost: number, outQty: number, outCost: number): number {
+  const after = currentQty + outQty;
+  if (after <= 0 || currentQty <= 0) return currentCost;
+  return Math.max(0, Math.round((currentQty * currentCost + outQty * outCost) / after));
+}
+
 /** Custo unitário de uma compra: total pago ÷ quantidade, em milésimos de centavo. */
 export const unitCostFromTotal = (totalCents: number, quantity: number) => (quantity > 0 ? Math.round((totalCents * MILLI) / quantity) : 0);
 
@@ -56,7 +63,7 @@ export function consumptionOf(lines: ConsumptionLine[], recipes: Recipes): Map<s
 
 export type StockAlert = { ingredientId: string; kind: "LOW" | "NEGATIVE" };
 
-type MovementInput = { storeId: string; ingredientId: string; type: StockMovementType; quantity: number; unitCostMillicents?: number; orderId?: string; reason?: string; userId?: string | null; note?: string; groupId?: string; reversalOfId?: string; expiresOn?: Date; now: Date };
+type MovementInput = { storeId: string; ingredientId: string; type: StockMovementType; quantity: number; unitCostMillicents?: number; orderId?: string; reason?: string; userId?: string | null; note?: string; groupId?: string; reversalOfId?: string; expiresOn?: Date; removeCostMillicents?: number; now: Date };
 
 /**
  * Aplica UMA movimentação com a linha do insumo já travada: grava a movimentação e atualiza saldo (e custo médio nas entradas).
@@ -74,8 +81,11 @@ export async function applyMovement(tx: Tx, input: MovementInput) {
     : minStockQty !== null && stockQty > minStockQty && after <= minStockQty ? { ingredientId: input.ingredientId, kind: "LOW" }
     : null;
   const inflow = input.quantity > 0;
-  const unitCost = inflow && input.unitCostMillicents !== undefined ? input.unitCostMillicents : avg;
-  const newCost = inflow && input.unitCostMillicents !== undefined ? weightedAverage(stockQty, avg, input.quantity, unitCost) : avg;
+  // Saída que RETIRA uma entrada (cancelar compra): sai pelo custo daquela compra e o custo médio volta a ser o de antes dela.
+  const removal = !inflow && input.removeCostMillicents !== undefined;
+  const unitCost = removal ? input.removeCostMillicents! : inflow && input.unitCostMillicents !== undefined ? input.unitCostMillicents : avg;
+  const newCost = removal ? removeFromAverage(stockQty, avg, input.quantity, unitCost)
+    : inflow && input.unitCostMillicents !== undefined ? weightedAverage(stockQty, avg, input.quantity, unitCost) : avg;
   await tx.ingredient.update({ where: { id: input.ingredientId }, data: { stockQty: after, unitCostMillicents: newCost } });
   const movement = await tx.stockMovement.create({
     data: {
@@ -218,4 +228,25 @@ export async function wasteProduct(
     if (movement.alert) alerts.push(movement.alert);
   }
   return { costCents, movementIds, alerts };
+}
+
+/**
+ * Cancela uma COMPRA lançada à mão (e, se foi uma compra de vários itens, a compra inteira): cada linha ganha uma contrapartida
+ * PURCHASE negativa ao mesmo custo unitário; o saldo e o custo médio voltam. Idempotente pelo `reversalOfId` único.
+ */
+export async function undoPurchase(tx: Tx, input: { storeId: string; movementId: string; userId: string | null; now: Date }): Promise<
+  { ok: true; undone: number } | { ok: false; code: "STOCK_MOVEMENT_NOT_FOUND" | "PURCHASE_NOT_UNDOABLE" | "PURCHASE_ALREADY_UNDONE" }
+> {
+  const target = await tx.stockMovement.findFirst({ where: { id: input.movementId, storeId: input.storeId } });
+  if (!target) return { ok: false, code: "STOCK_MOVEMENT_NOT_FOUND" };
+  const rows = target.groupId ? await tx.stockMovement.findMany({ where: { storeId: input.storeId, groupId: target.groupId, reversalOfId: null } }) : [target];
+  if (rows.some((m) => m.type !== "PURCHASE" || m.quantity <= 0 || m.orderId !== null || m.reversalOfId !== null)) return { ok: false, code: "PURCHASE_NOT_UNDOABLE" };
+  if (await tx.stockMovement.count({ where: { reversalOfId: { in: rows.map((m) => m.id) } } })) return { ok: false, code: "PURCHASE_ALREADY_UNDONE" };
+  for (const m of [...rows].sort((a, b) => a.ingredientId.localeCompare(b.ingredientId))) {
+    await applyMovement(tx, {
+      storeId: input.storeId, ingredientId: m.ingredientId, type: "PURCHASE", quantity: -m.quantity, removeCostMillicents: m.unitCostMillicents,
+      groupId: m.groupId ?? undefined, reversalOfId: m.id, userId: input.userId, note: m.note ?? undefined, now: input.now,
+    });
+  }
+  return { ok: true, undone: rows.length };
 }
