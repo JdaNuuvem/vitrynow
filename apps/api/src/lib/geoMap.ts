@@ -61,6 +61,19 @@ export async function geocodeStore(address: StoreAddressParts): Promise<GeocodeR
   return { ok: false, reason: unavailable ? "UNAVAILABLE" : "NOT_FOUND" };
 }
 
+/** Nome do lugar onde o aparelho está (consulta reversa). Falhou ou não achou: null (a busca segue sem o nome). */
+export async function reverseGeocode(point: GeoPoint): Promise<string | null> {
+  const url = `${GEOCODE_URL()}/reverse?${new URLSearchParams({ format: "jsonv2", lat: String(point.lat), lon: String(point.lng), zoom: "18" })}`;
+  try {
+    const { status, body } = await getJson(url, 8000, { headers: headers() });
+    if (status !== 200) return null;
+    const name = (body as NominatimHit | null)?.display_name;
+    return name ? shortLabel(name) || null : null;
+  } catch {
+    return null;
+  }
+}
+
 type OverpassElement = { type?: string; lat?: number; lon?: number; center?: { lat?: number; lon?: number }; tags?: Record<string, string> };
 export type FoundPlace = { name: string; distanceKm: number };
 export type NearbyResult = { ok: true; places: FoundPlace[] } | { ok: false; reason: "UNAVAILABLE" };

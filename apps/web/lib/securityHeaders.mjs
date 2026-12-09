@@ -59,7 +59,8 @@ export function securityHeaders({ apiUrl, dev = false, turnstile = false, httpsO
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+    // geolocation=(self): só o próprio site pode pedir a localização (Bairros ao redor: "Minha localização atual"); terceiros, não.
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
     { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ];
   // HSTS só em produção: em desenvolvimento (http://localhost) prenderia o navegador em https.

@@ -10,6 +10,9 @@
 .nearby__km { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-weight: 400; }
 .nearby__km input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; }
 .nearby .money-input { display: flex; gap: 8px; align-items: center; width: 100%; padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; }
+/* Foco: só o campo ganha o anel (o contorno global do Caixa em volta do "R$" ficava duplicado). */
+.nearby .money-input:focus-within { outline: none; }
+.nearby .money-input input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
 .nearby .money-input span { flex: none; color: var(--ink-soft); }
 .nearby .money-input input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 14px; }
 .nearby button:not(.ds-button) { min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -40,3 +43,9 @@
 .nearby-panel summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 16px; font-weight: 650; }
 .nearby-panel summary span { padding: 2px 8px; border-radius: 8px; background: var(--surface-soft); color: var(--ink-soft); font-size: 12px; font-weight: 600; }
 .nearby-panel[open] summary { margin-bottom: 12px; }
+.nearby__origem-escolha { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.nearby__origem-escolha legend { margin-bottom: 6px; font-size: 14px; font-weight: 650; }
+.nearby .nearby__origem-escolha > label { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; }
+.nearby .nearby__origem-escolha input[type="radio"] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--color-primary); }
+.nearby .nearby__local { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-left: 26px; color: var(--ink-soft); font-size: 13px; }
+.nearby__origem-escolha .nearby__aviso { padding-left: 26px; }

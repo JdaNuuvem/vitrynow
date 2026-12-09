@@ -102,7 +102,7 @@ describe("bairros ao redor: rotas", () => {
     expect(r.statusCode).toBe(200);
     const view = json(r);
     expect(view.radiusKm).toBe(6);
-    expect(view.origin).toEqual({ label: "100, Rua da Conceição, Centro, Niterói, Rio de Janeiro", approximate: false });
+    expect(view.origin).toEqual({ label: "100, Rua da Conceição, Centro, Niterói, Rio de Janeiro", approximate: false, source: "STORE" });
     expect(view.places.map((p: { name: string; feeCents: number; exists: boolean }) => [p.name, p.feeCents, p.exists])).toEqual([
       ["Ingá", 500, false],
       ["Icaraí", 800, false],
@@ -165,5 +165,27 @@ describe("bairros ao redor: rotas", () => {
     expect(r.statusCode).toBe(200);
     const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
     expect([store.latitude, store.longitude, store.geoLabel, store.geoApproximate]).toEqual([null, null, null, false]);
+  });
+  it("Minha localização atual: parte do ponto do aparelho, mesmo sem endereço; nome pela consulta reversa; não muda o cadastro", async () => {
+    const { cookie, storeId } = await setup(false);
+    getJson.mockImplementation(async (url: string) =>
+      url.includes("/reverse?") ? { status: 200, body: { display_name: "Rua da Conceição, Centro, Niterói, Rio de Janeiro, Brasil" } } : { status: 200, body: OVERPASS });
+    const r = await app.inject({ method: "POST", url: "/api/delivery-zones/nearby", headers: { cookie }, payload: { bands: DEFAULT_NEARBY_BANDS, origin: { ...STORE, accuracyM: 400 } } });
+    expect(r.statusCode).toBe(200);
+    const view = json(r);
+    expect(view.origin).toEqual({ label: "Rua da Conceição, Centro, Niterói, Rio de Janeiro", approximate: true, source: "DEVICE" });
+    expect(view.places.map((p: { name: string; feeCents: number }) => [p.name, p.feeCents])).toEqual([["Ingá", 500], ["Icaraí", 800], ["Santa Rosa", 1200]]);
+    expect(getJson.mock.calls.some(([url]) => String(url).includes("/search?"))).toBe(false); // endereço da loja não é consultado
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
+    expect([store.latitude, store.longitude]).toEqual([null, null]);
+  });
+
+  it("Minha localização atual: precisa boa = não aproximada; consulta reversa falhou = nome genérico; coordenada inválida = 400", async () => {
+    const { cookie } = await setup(false);
+    getJson.mockImplementation(async (url: string) => (url.includes("/reverse?") ? { status: 503, body: null } : { status: 200, body: OVERPASS }));
+    const ok = await app.inject({ method: "POST", url: "/api/delivery-zones/nearby", headers: { cookie }, payload: { bands: DEFAULT_NEARBY_BANDS, origin: { ...STORE, accuracyM: 20 } } });
+    expect(json(ok).origin).toEqual({ label: "sua localização atual", approximate: false, source: "DEVICE" });
+    const bad = await app.inject({ method: "POST", url: "/api/delivery-zones/nearby", headers: { cookie }, payload: { bands: DEFAULT_NEARBY_BANDS, origin: { lat: 123, lng: 0 } } });
+    expect(bad.statusCode).toBe(400);
   });
 });
