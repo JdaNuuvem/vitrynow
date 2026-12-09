@@ -7,8 +7,15 @@ export type ZoneFields = {
   etaMaxMinutes: number | null;
   freeFromCents: number | null;
   active: boolean;
+  city?: string | null;
+  state?: string | null;
+  region?: string | null;
+  minOrderCents?: number | null;
+  notes?: string | null;
+  /** ISO: pausa temporária até este instante; null = sem pausa. */
+  pausedUntil?: string | null;
 };
-export type DeliveryZone = ZoneFields & { id: string };
+export type DeliveryZone = ZoneFields & { id: string; updatedAt?: string };
 export type ZoneConfig = { outsideMode: "REFUSE" | "DEFAULT_FEE"; freeShippingFromCents: number | null; defaultFeeCents: number };
 export type ZoneList = { zones: DeliveryZone[]; config: ZoneConfig };
 export type ZoneImport = {

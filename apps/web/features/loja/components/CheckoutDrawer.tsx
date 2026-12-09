@@ -109,6 +109,10 @@ export function CheckoutDrawer({
   // servidor usa o subtotal líquido e, se der diferente, devolve o valor certo (409 DELIVERY_FEE_CHANGED).
   const baseFee = zone?.feeCents ?? config?.defaultFeeCents ?? store.deliveryFeeCents;
   const estimatedFee = applyFreeShipping(baseFee, subtotalCents, zone?.freeFromCents, config?.freeShippingFromCents);
+  // Entregas: pedido mínimo do bairro (o servidor recusa com ZONE_MIN_ORDER) e quanto falta para o frete grátis.
+  const zoneMinMissing = delivery && zone?.minOrderCents != null && subtotalCents < zone.minOrderCents ? zone.minOrderCents - subtotalCents : 0;
+  const freeFrom = zone?.freeFromCents ?? config?.freeShippingFromCents ?? null;
+  const freeMissing = delivery && zone && baseFee > 0 && freeFrom != null && subtotalCents < freeFrom ? freeFrom - subtotalCents : 0;
   useEffect(() => {
     if (errorCode === "PIX_UNAVAILABLE") setRejectedPix(true);
     if (errorCode === "NEIGHBORHOOD_REQUIRED" || errorCode === "NEIGHBORHOOD_UNAVAILABLE" || errorCode === "NEIGHBORHOOD_NOT_FOUND") {
@@ -145,7 +149,7 @@ export function CheckoutDrawer({
 
   // NG-08: `captchaToken` só existe depois que o cliente resolve a verificação pedida pela API (uso único).
   function submit(captchaToken?: string) {
-    if (submitting || blocked || pendingZone || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)) return;
+    if (submitting || blocked || pendingZone || zoneMinMissing > 0 || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)) return;
     if (later && !scheduledFor) {
       setScheduleError(true);
       document.getElementById("loja-agendar-hora")?.focus();
@@ -291,9 +295,19 @@ export function CheckoutDrawer({
                   <>
                     <select id="loja-bairro" className="loja__field" value={neighborhood} onChange={(event) => setNeighborhood(event.target.value)}>
                       <option value="">Selecione o bairro</option>
-                      {config?.zones.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                      {config?.zones.map((item) => <option value={item.id} key={item.id}>{item.name}{item.city ? ` — ${item.city}${item.state ? `/${item.state}` : ""}` : ""}</option>)}
                       {config?.outsideMode === "DEFAULT_FEE" && <option value="outside">Outro bairro</option>}
                     </select>
+                    {zone && (
+                      <p className="loja__hint">
+                        {baseFee === 0 ? "Entrega grátis" : `Taxa ${formatCents(baseFee)}`}
+                        {zone.etaMinMinutes || zone.etaMaxMinutes ? ` · chega em ${zone.etaMinMinutes && zone.etaMaxMinutes ? `${zone.etaMinMinutes} a ${zone.etaMaxMinutes}` : zone.etaMaxMinutes ? `até ${zone.etaMaxMinutes}` : `a partir de ${zone.etaMinMinutes}`} min` : ""}
+                        {freeMissing > 0 ? ` · faltam ${formatCents(freeMissing)} para frete grátis` : ""}
+                      </p>
+                    )}
+                    {zoneMinMissing > 0 && zone?.minOrderCents != null && (
+                      <p className="loja__hint" role="alert">Para entregar neste bairro, o pedido mínimo é {formatCents(zone.minOrderCents)}. Faltam {formatCents(zoneMinMissing)}.</p>
+                    )}
                     {requiresNeighborhood && !config?.zones.length && config?.outsideMode !== "DEFAULT_FEE" && (
                       <p className="loja__hint">Nenhum bairro está disponível para entrega no momento.</p>
                     )}
@@ -457,7 +471,7 @@ export function CheckoutDrawer({
             </div>
             {coupon && !activeQuote && <p className="loja__hint">A loja verifica o cupom ao receber o pedido.</p>}
           </section>
-          <button type="submit" disabled={submitting || blocked || pendingZone || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)} className="loja__cta">
+          <button type="submit" disabled={submitting || blocked || pendingZone || zoneMinMissing > 0 || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)} className="loja__cta">
             {submitting ? "Enviando…" : (activeQuote || errorCode === "ITEM_PRICE_CHANGED") ? (coupon && !activeQuote ? "Confirmar novo valor" : `Confirmar novo total · ${formatCents(totals.totalCents)}`) :
               later && scheduledFor ? `Agendar para ${scheduleLabel(scheduledFor, timeZone)}` : coupon || pendingZone ? "Finalizar pedido" : `Finalizar pedido · ${formatCents(totals.totalCents)}`}
           </button>

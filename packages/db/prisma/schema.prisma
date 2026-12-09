@@ -29,10 +29,19 @@ model DeliveryZone {
   etaMaxMinutes Int?
   freeFromCents Int?
   active        Boolean  @default(true)
+  // Entregas: cidade/UF separam bairros de mesmo nome; cityKey = cidade sem acento/caixa ("" = sem cidade).
+  city          String?
+  state         String?
+  cityKey       String   @default("")
+  region        String? // agrupamento livre do dono ("Zona Norte")
+  minOrderCents Int? // pedido mínimo para entregar neste bairro (além do mínimo geral da loja)
+  notes         String? // observação interna, não aparece ao cliente
+  pausedUntil   DateTime? // pausa temporária: não aceita pedido até este instante
   createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now()) @updatedAt
 
   @@unique([id, storeId])
-  @@unique([storeId, nameKey])
+  @@unique([storeId, nameKey, cityKey])
   @@index([storeId])
 }
 
