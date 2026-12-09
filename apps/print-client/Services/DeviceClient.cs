@@ -550,6 +550,7 @@ namespace MeuCardapio.PrintClient.Services
             if (kind == PrintJobDto.KindCancelNotice) ticket.CancelNotice = true;
             // Comprovante do cliente: idem, o tipo do job manda (nunca sai como tíquete de cozinha, e nunca como aviso).
             if (kind == PrintJobDto.KindCustomerReceipt) { ticket.CustomerReceipt = true; ticket.CancelNotice = false; }
+            if (kind == PrintJobDto.KindReprint) ticket.Reprint = true;
 
             // Em recuo depois de falha (ou já em impressão): não imprime agora; o servidor re-oferece depois.
             if (!_ledger.TryBeginPrint(key)) return false;

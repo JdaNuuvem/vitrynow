@@ -79,6 +79,8 @@ namespace MeuCardapio.PrintClient.Models
         [JsonProperty("customerRemoved")] public bool? CustomerRemoved { get; set; }
         // Job TEST sem tíquete do servidor: o cliente imprime o tíquete de teste próprio (não vem da API).
         [JsonIgnore] public bool IsTest { get; set; }
+        // Veio de um job de REIMPRESSÃO (2ª via pedida no painel): só a cozinha, sem via extra no balcão.
+        [JsonIgnore] public bool Reprint { get; set; }
         [JsonProperty("createdAt")] public string CreatedAt { get; set; }
         [JsonProperty("items")] public List<PrintableOrderItem> Items { get; set; } = new List<PrintableOrderItem>();
     }
