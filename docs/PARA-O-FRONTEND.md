@@ -28,6 +28,24 @@
 - Arquivos: `features/loja/components/FeaturedDishHero.tsx` e `featured-dish.css` (classes `--cover`), além do teste `FeaturedDishHero.cover.test.tsx`.
 - Ambiente local: `NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=1` em `infra/docker-compose.local*.yml`, para a campanha do cardápio aparecer.
 
+## Bairros e taxas de entrega (Minha loja > Entrega) — APLICADO em 10/12/2026 (a pedido do dono)
+
+- **Banco (só acrescenta colunas):** `DeliveryZone` ganhou `city`, `state`, `cityKey`, `region`, `minOrderCents`, `notes`, `pausedUntil` e `updatedAt`. A chave única virou loja + nome + cidade (migração `20261210090000_entrega_bairros`), então o mesmo bairro pode existir em duas cidades.
+- **API:** `deliveryZoneStatus()` (shared-types) devolve ATIVO, PAUSADO ou INATIVO, e a pausa termina sozinha no horário. A rota pública só lista bairros abertos e não expõe `notes`. O pedido recusa bairro pausado com `NEIGHBORHOOD_UNAVAILABLE` e pedido abaixo do mínimo do bairro com `ZONE_MIN_ORDER` (código novo no catálogo de erros).
+- **Tela `DeliveryZonesPage`, refeita:**
+  - bloco "Como funciona";
+  - filtros por situação com contagem, busca sem acento (nome, cidade ou região) e filtro de região;
+  - lista agrupada por região, com prazo, mínimo, frete grátis e taxa em destaque;
+  - menu "Mais": pausar por 1 hora ou até o fim do dia, retomar, desativar/reativar, duplicar e excluir (com confirmação).
+- **`ZoneEditor`:** seções Onde, Taxa e prazo, Condições e Situação. "Entrega grátis neste bairro" grava taxa 0.
+- **Regras puras:** `zonesView.ts`, com teste em `zonesView.test.ts`.
+- **Correção:** as faixas de km de "Bairros ao redor" não esticam mais o campo da taxa. O estilo global de `.money-input` (Caixa) é anulado dentro de `.nearby` e `.zones`.
+- **`CheckoutDrawer`:**
+  - o bairro aparece com cidade/UF;
+  - ao escolher o bairro, o cliente vê a taxa (ou "Entrega grátis"), o prazo e quanto falta para o frete grátis;
+  - abaixo do pedido mínimo do bairro, aparece um aviso e o botão de finalizar fica bloqueado (o servidor confere de novo).
+- **Fora do escopo:** horário/dia por bairro. Conflitaria com o horário da loja e precisa de decisão de produto.
+
 ## 1. Cores (SSOT D8) — APLICADO em 25/11/2026
 Tudo da §1.1 à §1.4 abaixo foi aplicado como descrito: tokens fantasmas trocados (`--success/--warning/--accent` → `--ok/--warn/--color-primary`), 27 reservas mortas removidas, tokens novos `--warn-line`/`--danger-line` (claro = cor de antes; escuro = proposta), hex das regras trocados por token, SVG do onboarding via `style`. Hex no web: 149 → 96 (só paletas). Guarda: `shared/design/no-loose-colors.test.ts` (teto de hex por arquivo, todo `var(--x)` existe, todo token de cor claro tem versão escura). Mudança visual no tema claro só onde a tabela diz "cor muda". Texto original mantido abaixo como referência.
 

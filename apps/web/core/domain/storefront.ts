@@ -102,6 +102,10 @@ export type DeliveryZone = {
   freeFromCents?: number | null;
   etaMinMinutes?: number | null;
   etaMaxMinutes?: number | null;
+  city?: string | null;
+  state?: string | null;
+  /** Pedido mínimo para entregar neste bairro (o servidor confere de novo). */
+  minOrderCents?: number | null;
 };
 
 export type DeliveryZones = {

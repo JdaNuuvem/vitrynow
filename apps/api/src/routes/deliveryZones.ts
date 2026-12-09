@@ -19,9 +19,23 @@ import { logAudit } from "../lib/audit";
 import { parseZonePaste, zoneNameKey } from "../lib/deliveryZones";
 import { findNearbyPlaces, geocodeStore } from "../lib/geoMap";
 
-const zoneSelect = { id: true, name: true, feeCents: true, etaMinMinutes: true, etaMaxMinutes: true, freeFromCents: true, active: true } as const;
+// Público: o que o cliente vê (sem observação interna). Painel: tudo.
+const publicZoneSelect = { id: true, name: true, city: true, state: true, feeCents: true, etaMinMinutes: true, etaMaxMinutes: true, freeFromCents: true, minOrderCents: true, active: true } as const;
+const zoneSelect = { ...publicZoneSelect, region: true, notes: true, pausedUntil: true, updatedAt: true } as const;
+/** Aberto para pedidos agora: ativo e sem pausa em curso. */
+const openZoneWhere = (storeId: string) => ({ storeId, active: true, OR: [{ pausedUntil: null }, { pausedUntil: { lte: new Date() } }] });
+/** Campos do formulário para o banco: cidade vira chave (bairro igual em outra cidade pode), pausa vira data. */
+function zoneData<T extends { name?: string; city?: string | null; pausedUntil?: string | null }>(input: T) {
+  const { pausedUntil, ...rest } = input;
+  return {
+    ...rest,
+    ...(input.name !== undefined ? { nameKey: zoneNameKey(input.name) } : {}),
+    ...(input.city !== undefined ? { city: input.city || null, cityKey: zoneNameKey(input.city ?? "") } : {}),
+    ...(pausedUntil !== undefined ? { pausedUntil: pausedUntil ? new Date(pausedUntil) : null } : {}),
+  };
+}
 const isUniqueViolation = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
-const DUPLICATE = { error: "Já existe um bairro com esse nome.", code: "ZONE_DUPLICATE" };
+const DUPLICATE = { error: "Já existe um bairro com esse nome nesta cidade.", code: "ZONE_DUPLICATE" };
 const LIMIT = { error: `Limite de ${DELIVERY_ZONE_LIMIT} bairros por loja.`, code: "ZONE_LIMIT" };
 const geoError = (code: "GEO_ADDRESS_MISSING" | "GEO_NOT_FOUND" | "GEO_UNAVAILABLE") => ({ error: errorMessages[code].message, code });
 
@@ -45,7 +59,7 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     if ((await prisma.deliveryZone.count({ where: { storeId } })) >= DELIVERY_ZONE_LIMIT) return reply.code(409).send(LIMIT);
     try {
-      const zone = await prisma.deliveryZone.create({ data: { ...parsed.data, storeId, nameKey: zoneNameKey(parsed.data.name) }, select: zoneSelect });
+      const zone = await prisma.deliveryZone.create({ data: { ...zoneData(parsed.data), name: parsed.data.name, nameKey: zoneNameKey(parsed.data.name), storeId }, select: zoneSelect });
       logAudit({ storeId, userId, action: "delivery_zone.create", targetType: "DeliveryZone", targetId: zone.id, metadata: parsed.data });
       return reply.code(201).send({ zone });
     } catch (error) {
@@ -67,10 +81,10 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     try {
       const zone = await prisma.deliveryZone.update({
         where: { id },
-        data: { ...parsed.data, ...(parsed.data.name ? { nameKey: zoneNameKey(parsed.data.name) } : {}) },
+        data: zoneData(parsed.data),
         select: zoneSelect,
       });
-      logAudit({ storeId, userId, action: "delivery_zone.update", targetType: "DeliveryZone", targetId: id, metadata: { before: { name: current.name, feeCents: current.feeCents, active: current.active }, after: parsed.data } });
+      logAudit({ storeId, userId, action: "delivery_zone.update", targetType: "DeliveryZone", targetId: id, metadata: { before: { name: current.name, city: current.city, feeCents: current.feeCents, etaMinMinutes: current.etaMinMinutes, etaMaxMinutes: current.etaMaxMinutes, minOrderCents: current.minOrderCents, freeFromCents: current.freeFromCents, active: current.active, pausedUntil: current.pausedUntil }, after: parsed.data } });
       return { zone };
     } catch (error) {
       if (isUniqueViolation(error)) return reply.code(409).send(DUPLICATE);
@@ -93,9 +107,9 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     const { storeId, userId } = request.user;
     const parsed = importDeliveryZonesSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
-    const existing = await prisma.deliveryZone.findMany({ where: { storeId }, select: { nameKey: true } });
+    const existing = await prisma.deliveryZone.findMany({ where: { storeId, cityKey: "" }, select: { nameKey: true } });
     const { valid, errors } = parseZonePaste(parsed.data.text, new Set(existing.map((z) => z.nameKey)));
-    const room = DELIVERY_ZONE_LIMIT - existing.length;
+    const room = DELIVERY_ZONE_LIMIT - (await prisma.deliveryZone.count({ where: { storeId } }));
     const accepted = valid.slice(0, Math.max(room, 0));
     for (const over of valid.slice(accepted.length)) errors.push({ line: over.line, text: `${over.name}; ${over.feeCents}`, reason: `Limite de ${DELIVERY_ZONE_LIMIT} bairros por loja` });
     errors.sort((a, b) => a.line - b.line);
@@ -154,7 +168,7 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     const radiusKm = nearbyRadiusKm(bands);
     const found = await findNearbyPlaces(origin, radiusKm);
     if (!found.ok) return reply.code(503).send(geoError("GEO_UNAVAILABLE"));
-    const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId }, select: { nameKey: true } })).map((z) => z.nameKey));
+    const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId, cityKey: "" }, select: { nameKey: true } })).map((z) => z.nameKey));
     const view: NearbyZonesView = {
       origin: { label, approximate },
       radiusKm,
@@ -168,13 +182,13 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     const { storeId, userId } = request.user;
     const parsed = addNearbyZonesSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
-    const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId }, select: { nameKey: true } })).map((z) => z.nameKey));
+    const existing = new Set((await prisma.deliveryZone.findMany({ where: { storeId, cityKey: "" }, select: { nameKey: true } })).map((z) => z.nameKey));
     const fresh = new Map<string, { name: string; feeCents: number }>();
     for (const zone of parsed.data.zones) {
       const key = zoneNameKey(zone.name);
       if (!existing.has(key) && !fresh.has(key)) fresh.set(key, zone);
     }
-    const room = Math.max(DELIVERY_ZONE_LIMIT - existing.size, 0);
+    const room = Math.max(DELIVERY_ZONE_LIMIT - (await prisma.deliveryZone.count({ where: { storeId } })), 0);
     if (fresh.size > 0 && room === 0) return reply.code(409).send(LIMIT);
     const accepted = [...fresh.entries()].slice(0, room);
     if (accepted.length > 0) {
@@ -185,12 +199,12 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send(view);
   });
 
-  // Público: bairros ativos para o cliente escolher (só campos de exibição, só desta loja).
+  // Público: bairros abertos agora (ativos e sem pausa) para o cliente escolher (só campos de exibição, só desta loja).
   app.get("/stores/:slug/delivery-zones", async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const store = await prisma.store.findUnique({ where: { slug }, select: { id: true, deliveryOutsideMode: true, freeShippingFromCents: true, deliveryFeeCents: true } });
     if (!store) return reply.code(404).send({ error: "loja não encontrada" });
-    const zones = await prisma.deliveryZone.findMany({ where: { storeId: store.id, active: true }, orderBy: { name: "asc" }, select: zoneSelect });
+    const zones = await prisma.deliveryZone.findMany({ where: openZoneWhere(store.id), orderBy: [{ name: "asc" }, { city: "asc" }], select: publicZoneSelect });
     return { zones, outsideMode: store.deliveryOutsideMode, freeShippingFromCents: store.freeShippingFromCents, defaultFeeCents: store.deliveryFeeCents };
   });
 };
