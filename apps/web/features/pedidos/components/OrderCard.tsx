@@ -1,7 +1,8 @@
 "use client";
 
 import { statusLabel, TYPE_LABELS } from "@/core/domain/orderLabels";
-import type { Deliverer, Order } from "@/core/domain/orders";
+import { ORDER_STATUSES, type Deliverer, type Order } from "@/core/domain/orders";
+import { PAYMENT_LABELS } from "@/features/caixa/paymentLabels";
 import { formatCents } from "@/shared/format/money";
 import { Icon, type IconName } from "@/shared/icons/Icon";
 import { ageLevel, ageText, orderAgeMinutes } from "../orderAge";
@@ -28,6 +29,13 @@ type OrderCardProps = {
 
 const channelIcon: Record<Order["type"], IconName> = { DELIVERY: "delivery", MESA: "mesa", BALCAO: "pickup" };
 
+// Progresso do pedido em bolinhas (Pendente → Concluído): a etapa exata fica à vista mesmo com 2 etapas na mesma faixa.
+const PROGRESS: readonly string[] = ORDER_STATUSES.filter((status) => status !== "CANCELADO");
+function progressOf(status: string) {
+  const index = PROGRESS.indexOf(status);
+  return index < 0 ? null : { step: index + 1, total: PROGRESS.length };
+}
+
 // Selos de situação de pagamento (spec 02 §2): no máximo 2, o texto sempre diz o estado.
 export function paymentBadges(order: Order): { text: string; tone: "ok" | "warn" | "danger" }[] {
   const badges: { text: string; tone: "ok" | "warn" | "danger" }[] = [];
@@ -49,10 +57,22 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
   const itemsText = order.items.map((item) => `${item.quantity}× ${item.productName}`);
   const shownItems = itemsText.slice(0, 2);
   const hiddenItems = itemsText.length - 2;
+  const progress = progressOf(order.status);
+  // "Receber → Dinheiro": só quando ainda falta receber (pago online já aparece no selo de pagamento)
+  const paid = order.payment?.status === "APROVADO" || !!order.paidAt;
+  const payLabel = !paid && order.paymentMethod ? (PAYMENT_LABELS[order.paymentMethod as keyof typeof PAYMENT_LABELS] ?? null) : null;
 
   return (
     <article className="pedidos-card" aria-label={`Pedido ${order.code}`} data-order-id={order.id} data-urgency={level}>
       <div className="pedidos-card__head">
+        <span className="pedidos-card__customer">{order.customerName ?? "Cliente não informado"}</span>
+        {progress && (
+          <span className="pedidos-card__progress" role="img" aria-label={`${statusLabel(order.status)}, etapa ${progress.step} de ${progress.total}`}>
+            {PROGRESS.map((status, index) => <span key={status} data-done={index < progress.step || undefined} />)}
+          </span>
+        )}
+      </div>
+      <div className="pedidos-card__meta">
         {onOpen ? (
           <button type="button" className="pedidos-card__open" aria-label={`Abrir pedido ${order.code}`} onClick={() => onOpen(order)}>
             <strong>#{order.code}</strong>
@@ -72,7 +92,7 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
       <div className="pedidos-card__context">
         <span className="pedidos-card__channel">
           <Icon name={channelIcon[order.type] ?? "orders"} size={16} />
-          <span>{TYPE_LABELS[order.type] ?? order.type} · {order.customerName ?? "Cliente não informado"}</span>
+          <span>{TYPE_LABELS[order.type] ?? order.type}</span>
         </span>
         <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
       </div>
@@ -81,14 +101,17 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
           {shownItems.map((item, index) => <li key={order.items[index].id}>{item}</li>)}
           {hiddenItems > 0 && <li className="pedidos-card__remaining">+{hiddenItems} {hiddenItems === 1 ? "item" : "itens"}</li>}
         </ul>}
-        <span className="pedidos-card__total">
-          {formatCents(order.totalCents)}
-          {badges.map((badge) => (
-            <span key={badge.text} className={`pedidos-card__badge pedidos-card__badge--${badge.tone}`}>
-              {badge.text}
-            </span>
-          ))}
-        </span>
+        <div className="pedidos-card__pay">
+          <span className="pedidos-card__pay-info">
+            {payLabel && <span className="pedidos-card__pay-method">Receber → {payLabel}</span>}
+            {badges.map((badge) => (
+              <span key={badge.text} className={`pedidos-card__badge pedidos-card__badge--${badge.tone}`}>
+                {badge.text}
+              </span>
+            ))}
+          </span>
+          <span className="pedidos-card__total">{formatCents(order.totalCents)}</span>
+        </div>
       </div>
 
       {order.type === "DELIVERY" && !readOnly && (

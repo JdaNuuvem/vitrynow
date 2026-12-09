@@ -1,4 +1,5 @@
 import { ORDER_STATUSES, type Order, type OrderStatus } from "@/core/domain/orders";
+import type { IconName } from "@/shared/icons/Icon";
 
 // Colunas do quadro, na ordem da tela. SAIU_PARA_ENTREGA tem coluna própria (contrato B3 §10).
 // SSOT D3: a ordem de vida do pedido vem da lista única; só CANCELADO fica fora do quadro.
@@ -59,4 +60,20 @@ export function groupOrders(orders: Order[]): BoardGroups {
   }
   for (const status of KANBAN_COLUMNS) byStatus[status] = sortForColumn(byStatus[status], status);
   return { byStatus, others: sortForColumn(others, "OUTROS") };
+}
+
+// Faixas do quadro (pedido do dono, 09/12/2026): 4 faixas largas em vez de 6 colunas estreitas. Cada etapa cai em
+// exatamente UMA faixa (teste em kanban.test.ts); o card mostra a etapa exata e o botão certo continua vindo do servidor.
+export type KanbanLane = { id: string; label: string; statuses: readonly OrderStatus[]; icon: IconName };
+export const KANBAN_LANES: readonly KanbanLane[] = [
+  { id: "novos", label: "Novos", statuses: ["PENDENTE"], icon: "bell" },
+  { id: "preparo", label: "Em preparo", statuses: ["CONFIRMADO", "EM_PREPARO"], icon: "orders" },
+  { id: "saida", label: "Prontos e em entrega", statuses: ["PRONTO", "SAIU_PARA_ENTREGA"], icon: "delivery" },
+  { id: "concluidos", label: "Concluídos", statuses: ["CONCLUIDO"], icon: "check" },
+];
+
+/** Pedidos de uma faixa, na ordem da faixa: quem espera há mais tempo no topo (Concluídos: o mais recente no topo). */
+export function laneOrders(groups: BoardGroups, lane: KanbanLane): Order[] {
+  const merged = lane.statuses.flatMap((status) => groups.byStatus[status] ?? []);
+  return sortForColumn(merged, lane.statuses.includes("CONCLUIDO") ? "CONCLUIDO" : lane.statuses[0]);
 }

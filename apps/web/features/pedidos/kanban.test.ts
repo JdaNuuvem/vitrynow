@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ORDER_STATUSES, type Order } from "@/core/domain/orders";
 import { STATUS_LABELS, UNKNOWN_STATUS_LABEL, statusLabel } from "@/core/domain/orderLabels";
-import { KANBAN_COLUMNS, OFF_BOARD_STATUSES, groupOrders, ordersByStatus } from "./kanban";
+import { KANBAN_COLUMNS, KANBAN_LANES, OFF_BOARD_STATUSES, groupOrders, laneOrders, ordersByStatus } from "./kanban";
 
 const order = (id: string, status: string): Order =>
   ({ id, code: id, type: "BALCAO", status, customerName: null, totalCents: 1000, items: [], delivererId: null, payment: null }) as Order;
@@ -141,5 +141,21 @@ describe("ordem das colunas (RN-KB-04, WEB-29)", () => {
     const groups = groupOrders(list);
     expect(ids(list)).toEqual(snapshot);
     expect(ids([...groups.byStatus.PENDENTE, ...groups.byStatus.PRONTO]).sort()).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("faixas do quadro (4 faixas, pedido do dono)", () => {
+  it("cada etapa do quadro cai em exatamente UMA faixa, e nenhuma faixa inventa etapa", () => {
+    for (const status of KANBAN_COLUMNS) expect(KANBAN_LANES.filter((lane) => lane.statuses.includes(status)), status).toHaveLength(1);
+    for (const lane of KANBAN_LANES) for (const status of lane.statuses) expect(KANBAN_COLUMNS).toContain(status);
+  });
+  it("Em preparo junta Confirmado e Em preparo, com quem espera há mais tempo no topo", () => {
+    const t = (iso: string) => ({ statusChangedAt: iso });
+    const groups = groupOrders([
+      { ...order("novo", "EM_PREPARO"), ...t("2026-12-09T10:30:00Z") },
+      { ...order("velho", "CONFIRMADO"), ...t("2026-12-09T10:00:00Z") },
+      { ...order("meio", "EM_PREPARO"), ...t("2026-12-09T10:10:00Z") },
+    ]);
+    expect(laneOrders(groups, KANBAN_LANES[1]).map((o) => o.id)).toEqual(["velho", "meio", "novo"]);
   });
 });

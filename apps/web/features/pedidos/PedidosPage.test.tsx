@@ -58,10 +58,12 @@ beforeEach(() => {
 });
 
 describe("PedidosPage: quadro tolerante a status novo (WEB-21)", () => {
-  it("pedido em SAIU_PARA_ENTREGA aparece na coluna 'Em entrega'", () => {
+  it("pedido em SAIU_PARA_ENTREGA aparece na faixa 'Prontos e em entrega', com a etapa exata no card", () => {
     state.orders = [order("1", "SAIU_PARA_ENTREGA", "0042")];
     render(<PedidosPage />);
-    expect(within(column("Em entrega")).getByText("#0042")).toBeInTheDocument();
+    const lane = column("Prontos e em entrega");
+    expect(within(lane).getByText("#0042")).toBeInTheDocument();
+    expect(within(lane).getByText("Em entrega")).toBeInTheDocument();
   });
 
   it("pedido com status desconhecido NÃO some: vai para 'Outros', com aviso e sem ações", () => {
@@ -102,25 +104,24 @@ describe("PedidosPage: quadro tolerante a status novo (WEB-21)", () => {
 });
 
 describe("PedidosPage: cabeçalhos, contadores e estados vazios", () => {
-  it("permite mostrar e recolher as etapas vazias mantendo os pedidos no quadro", async () => {
+  it("mostra SEMPRE as 4 faixas, mesmo vazias, sem botão de ocultar", () => {
     state.orders = [order("1", "CONFIRMADO", "0001")];
     render(<PedidosPage />);
     const board = screen.getByRole("region", { name: "Quadro de pedidos por etapa" });
-    const toggle = screen.getByRole("button", { name: "Mostrar etapas vazias (5)" });
-    expect(board).toHaveAttribute("data-single-lane");
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByRole("button", { name: /etapas vazias/ })).not.toBeInTheDocument();
     expect(board).not.toHaveAttribute("data-compact");
-    await userEvent.click(toggle);
-    expect(board).toHaveAttribute("data-compact");
+    for (const faixa of ["Novos", "Em preparo", "Prontos e em entrega", "Concluídos"]) {
+      expect(within(board).getByRole("region", { name: faixa })).toBeInTheDocument();
+    }
+    expect(within(board).getAllByText("Nenhum pedido aqui.")).toHaveLength(3);
     expect(within(board).getByText("#0001")).toBeInTheDocument();
   });
 
   it("cada coluna mostra o contador e, vazia, a mensagem", () => {
     state.orders = [order("1", "PENDENTE", "0001"), order("2", "PENDENTE", "0002")];
     render(<PedidosPage />);
-    expect(within(column("Pendente")).getByRole("heading")).toHaveTextContent("Pendente 2");
-    expect(within(column("Pronto")).getByText("Nenhum pedido aqui.")).toBeInTheDocument();
+    expect(within(column("Novos")).getByRole("heading")).toHaveTextContent("Novos 2");
+    expect(within(column("Prontos e em entrega")).getByText("Nenhum pedido aqui.")).toBeInTheDocument();
   });
 
   it("os rótulos de status estão em português, nunca o código cru", () => {
@@ -138,7 +139,7 @@ describe("PedidosPage: carregando não é vazio (revisão da Da Vinci, B1)", () 
     expect(screen.getByRole("status")).toHaveTextContent("Carregando pedidos…");
     expect(screen.queryByText("Nenhum pedido aqui.")).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Etapas do pedido" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Pendente" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Novos" })).not.toBeInTheDocument();
   });
 
   it("falha na 1ª carga: alerta com 'Tentar de novo', sem fingir que não há pedidos", async () => {
@@ -154,7 +155,7 @@ describe("PedidosPage: carregando não é vazio (revisão da Da Vinci, B1)", () 
     state.loadState = "ready";
     render(<PedidosPage />);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(within(column("Pendente")).getByText("Nenhum pedido aqui.")).toBeInTheDocument();
+    expect(within(column("Novos")).getByText("Nenhum pedido aqui.")).toBeInTheDocument();
     // FACIL: no quadro vazio, diz como o pedido chega e oferece o balcão
     expect(screen.getByText("Nenhum pedido aberto agora")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Lançar pedido do balcão" })).toHaveAttribute("href", "/dashboard/pedidos/novo");
@@ -162,20 +163,20 @@ describe("PedidosPage: carregando não é vazio (revisão da Da Vinci, B1)", () 
 });
 
 describe("PedidosPage: abas do celular", () => {
-  it("há um botão por etapa, com contador, e a primeira vem marcada", () => {
+  it("há um botão por faixa, com contador, e a primeira vem marcada", () => {
     state.orders = [order("1", "PRONTO", "0001")];
     render(<PedidosPage />);
     const group = screen.getByRole("group", { name: "Etapas do pedido" });
-    expect(within(group).getAllByRole("button")).toHaveLength(6);
-    expect(within(group).getByRole("button", { name: /Pendente/ })).toHaveAttribute("aria-pressed", "true");
-    expect(within(group).getByRole("button", { name: /Pronto 1/ })).toHaveAttribute("aria-pressed", "false");
+    expect(within(group).getAllByRole("button")).toHaveLength(4);
+    expect(within(group).getByRole("button", { name: /Novos/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: /Prontos e em entrega 1/ })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("tocar numa aba a marca e ativa a coluna correspondente", async () => {
     render(<PedidosPage />);
-    await userEvent.click(within(screen.getByRole("group", { name: "Etapas do pedido" })).getByRole("button", { name: /Em entrega/ }));
-    expect(column("Em entrega")).toHaveClass("is-active");
-    expect(column("Pendente")).not.toHaveClass("is-active");
+    await userEvent.click(within(screen.getByRole("group", { name: "Etapas do pedido" })).getByRole("button", { name: /Prontos e em entrega/ }));
+    expect(column("Prontos e em entrega")).toHaveClass("is-active");
+    expect(column("Novos")).not.toHaveClass("is-active");
   });
 });
 
@@ -387,6 +388,6 @@ describe("PedidosPage: faixa dos abertos escondidos pelo teto (API-70, WEB-37)",
     state.openHidden = 3;
     state.orders = [order("1", "PENDENTE", "0001")];
     render(<PedidosPage />);
-    expect(within(column("Pendente")).getByText("#0001")).toBeInTheDocument();
+    expect(within(column("Novos")).getByText("#0001")).toBeInTheDocument();
   });
 });
