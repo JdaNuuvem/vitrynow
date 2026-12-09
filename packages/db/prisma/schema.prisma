@@ -151,6 +151,8 @@ model Store {
   deliveryOutsideMode   DeliveryOutsideMode @default(REFUSE) // API-16: bairro fora da lista (só com bairros cadastrados)
   freeShippingFromCents Int?                                 // API-16: frete grátis geral a partir do subtotal líquido
   deliveryFeeCents Int    @default(0) // taxa de entrega fixa somada a pedidos DELIVERY
+  deliveryMaxPerDeliverer Int @default(3) // ENTREGADORES: entregas simultâneas por entregador na distribuição automática
+  deliveryLateMinutes     Int @default(45) // ENTREGADORES: em rota há mais que isto = atrasada
   // PERFIL (onboarding da 1ª entrada, shared-types/storeProfile): documento, endereço em partes e a chave PIX da loja.
   taxId             String? // CPF (11 dígitos) ou CNPJ (14, pode ter letras); só o dono vê (GET /api/store/profile)
   addressCep        String? // 8 dígitos; com as partes abaixo a API monta `address` (o texto do cardápio)
@@ -183,6 +185,9 @@ model Store {
   cashSessions CashSession[]
   coupons      Coupon[]
   deliverers   Deliverer[]
+  delivererPayouts  DelivererPayout[]
+  delivererPaidDays DelivererPaidDay[]
+  delivererEvents   DelivererEvent[]
   auditLogs    AuditLog[]
   deviceAlerts DeviceAlert[]
   feedbacks    Feedback[]
@@ -543,6 +548,13 @@ model Order {
   paymentMethod  OrderPaymentMethod? // null = forma de pagamento não identificada
   changeForCents Int? // "troco para" informado pelo cliente (só DINHEIRO)
   deliveryFeeCents Int      @default(0) // snapshot da taxa de entrega — já incluída em totalCents
+  // ENTREGADORES: quando foi atribuído, quanto o entregador ganha por esta entrega (cópia do valor na atribuição), ocorrência e o fechamento que pagou
+  delivererAssignedAt DateTime?
+  delivererFeeCents   Int?
+  deliveryIssue       String?
+  deliveryIssueAt     DateTime?
+  delivererPayoutId   String?
+  delivererPayout     DelivererPayout? @relation(fields: [delivererPayoutId], references: [id], onDelete: SetNull)
   deliveryZoneName String?  // API-16: cópia do nome/prazo do bairro na hora do pedido (RN-B9-04)
   deliveryEtaMinMinutes Int?
   deliveryEtaMaxMinutes Int?
@@ -599,6 +611,7 @@ model Order {
   @@index([receiptId]) // API-24: o CREATE INDEX da migracao 500000 tem que existir no schema (drift 0)
   @@index([couponId])
   @@index([delivererId])
+  @@index([delivererPayoutId])
 }
 
 enum ProductKind {
@@ -1091,6 +1104,19 @@ model AuditLog {
   @@index([storeId, createdAt])
 }
 
+enum DelivererBond {
+  PROPRIO // da casa
+  TERCEIRIZADO
+  OUTRO
+}
+
+enum DelivererPayMode {
+  POR_ENTREGA // valor fixo por entrega concluída
+  DIARIA // valor por dia com pelo menos uma entrega concluída
+  DIARIA_MAIS_ENTREGA // diária + valor por entrega
+  PERSONALIZADO // sem cálculo automático: o dono lança o valor no fechamento
+}
+
 model Deliverer {
   id        String   @id @default(cuid())
   storeId   String
@@ -1099,11 +1125,93 @@ model Deliverer {
   phone     String?
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
+  // GESTÃO DE ENTREGADORES: cadastro completo, disponibilidade do turno e remuneração (só o dono vê e altera os valores)
+  document           String? // CPF/RG, só para a loja
+  vehicle            String? // ex.: "Moto Honda CG, placa ABC1D23"
+  note               String?
+  bond               DelivererBond    @default(PROPRIO)
+  payMode            DelivererPayMode @default(POR_ENTREGA)
+  perDeliveryCents   Int              @default(0)
+  dailyCents         Int              @default(0)
+  available          Boolean          @default(true) // fora do turno = false: não recebe pedido novo
+  updatedAt          DateTime         @default(now()) @updatedAt
 
-  orders Order[]
+  orders   Order[]
+  payouts  DelivererPayout[]
+  paidDays DelivererPaidDay[]
+  events   DelivererEvent[]
 
   @@index([storeId])
   @@unique([id, storeId]) // API-48: alvo das FKs compostas por loja (ADR-0009)
+}
+
+enum DelivererPayoutMethod {
+  DINHEIRO_CAIXA // sai da gaveta: vira uma retirada (sangria) no caixa aberto
+  DINHEIRO
+  PIX
+  OUTRO
+}
+
+// Fechamento (pagamento) de um entregador: as entregas e os dias que ele cobre ficam presos a ele, para nada ser pago duas vezes.
+model DelivererPayout {
+  id               String   @id @default(cuid())
+  storeId          String
+  store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  delivererId      String
+  deliverer        Deliverer @relation(fields: [delivererId, storeId], references: [id, storeId], onDelete: NoAction)
+  periodFrom       String // AAAA-MM-DD (fuso da loja)
+  periodTo         String
+  deliveriesCount  Int      @default(0)
+  deliveriesCents  Int      @default(0)
+  daysCount        Int      @default(0)
+  dailyCents       Int      @default(0)
+  bonusCents       Int      @default(0) // taxas adicionais / valor personalizado
+  discountCents    Int      @default(0) // descontos e adiantamentos já pagos
+  totalCents       Int
+  method           DelivererPayoutMethod
+  note             String?
+  cashMovementId   String?
+  userId           String?
+  createdAt        DateTime @default(now())
+  canceledAt       DateTime?
+  canceledByUserId String?
+
+  orders   Order[]
+  paidDays DelivererPaidDay[]
+
+  @@index([storeId, createdAt])
+  @@index([delivererId])
+}
+
+// Dia de diária já pago: único por entregador e dia (fechamentos com períodos sobrepostos não pagam a diária duas vezes).
+model DelivererPaidDay {
+  id          String   @id @default(cuid())
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  delivererId String
+  deliverer   Deliverer @relation(fields: [delivererId, storeId], references: [id, storeId], onDelete: NoAction)
+  day         String // AAAA-MM-DD
+  payoutId    String
+  payout      DelivererPayout @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+
+  @@unique([delivererId, day])
+}
+
+// Histórico dos entregadores: atribuições, trocas, ocorrências, disponibilidade, pagamentos. Só se acrescenta.
+model DelivererEvent {
+  id          String   @id @default(cuid())
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  delivererId String?
+  deliverer   Deliverer? @relation(fields: [delivererId, storeId], references: [id, storeId], onDelete: NoAction)
+  orderId     String?
+  type        String // ASSIGNED, UNASSIGNED, ISSUE, ISSUE_RESOLVED, AVAILABLE, UNAVAILABLE, CREATED, UPDATED, ACTIVATED, DEACTIVATED, PAYOUT, PAYOUT_CANCELED, ORDER_CANCELED
+  data        Json?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([delivererId, createdAt])
 }
 
 // ---- Planos e assinatura ----

@@ -33,6 +33,7 @@ import storeRoutes from "./routes/store";
 import storeProfileRoutes from "./routes/storeProfile";
 import menuCampaignRoutes from "./routes/menuCampaign";
 import delivererRoutes from "./modules/deliverers/deliverers.module";
+import deliveriesRoutes from "./routes/deliveries";
 import reportRoutes from "./routes/reports";
 import userRoutes from "./modules/users/users.module";
 import auditRoutes from "./modules/audit/audit.module";
@@ -193,6 +194,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(storeProfileRoutes);
   app.register(menuCampaignRoutes);
   app.register(delivererRoutes);
+  app.register(deliveriesRoutes);
   app.register(reportRoutes);
   app.register(userRoutes);
   app.register(auditRoutes);

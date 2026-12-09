@@ -97,6 +97,13 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "reservation.update": "alterou reserva",
   // Entrega e impressão
   "deliverer.delete": "excluiu entregador",
+  "deliverer.create": "cadastrou entregador",
+  "deliverer.pay_update": "alterou remuneração de entregador",
+  "deliverer.payout": "pagou entregador",
+  "deliverer.payout_cancel": "cancelou pagamento de entregador",
+  "delivery.auto_assign": "distribuiu entregas automaticamente",
+  "delivery.rules": "alterou regras de entrega",
+  "delivery.export": "exportou relatório de entregas",
   "delivery_zone.create": "criou bairro de entrega",
   "delivery_zone.update": "alterou bairro de entrega",
   "delivery_zone.delete": "excluiu bairro de entrega",
