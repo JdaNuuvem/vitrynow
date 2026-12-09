@@ -503,6 +503,88 @@ describe("API-12 — PrintJob", () => {
     expect((await jobsOf(id)).filter((j) => j.kind === "ORDER_CANCEL_NOTICE")).toHaveLength(1); // cancelou COM o aviso
   });
 
+  // ───────────── Comprovante do cliente ─────────────
+  it("comprovante: desligado por padrão (só o tíquete); ligado pelo dono, nasce JUNTO com o pedido e sai com customerReceipt", async () => {
+    const ctx = await setup();
+    const token = await ctx.mkToken("PC");
+    const cfg = await app.inject({ method: "GET", url: "/api/store/print-mode", headers: { cookie: ctx.owner } });
+    expect(json(cfg).customerReceipt).toBe("OFF");
+    const semRecibo = await order(ctx);
+    expect((await jobsOf(semRecibo)).map((j) => j.kind)).toEqual(["ORDER_KITCHEN"]);
+
+    const liga = await app.inject({ method: "PUT", url: "/api/store/print-receipt", headers: { cookie: ctx.owner }, payload: { mode: "ALWAYS" } });
+    expect([liga.statusCode, json(liga)]).toEqual([200, { customerReceipt: "ALWAYS" }]);
+    expect(json(await app.inject({ method: "GET", url: "/api/store/print-mode", headers: { cookie: ctx.owner } })).customerReceipt).toBe("ALWAYS");
+    for (const payload of [{ mode: "SIM" }, { auto: true }, {}]) expect((await app.inject({ method: "PUT", url: "/api/store/print-receipt", headers: { cookie: ctx.owner }, payload })).statusCode).toBe(400);
+
+    const comRecibo = await order(ctx);
+    expect((await jobsOf(comRecibo)).map((j) => j.kind).sort()).toEqual(["ORDER_CUSTOMER_RECEIPT", "ORDER_KITCHEN"]);
+    // Esvazia a fila: o 1º pedido (cozinha), depois cozinha + comprovante do 2º.
+    const kinds: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const job = json(await claim(token)).job;
+      kinds.push(job.kind);
+      if (job.kind === "ORDER_CUSTOMER_RECEIPT") {
+        expect(job.ticket).toMatchObject({ orderId: comRecibo, customerReceipt: true, cancelNotice: false, reprintCount: 0 });
+        expect(printableOrderSchema.safeParse(job.ticket).success).toBe(true);
+      } else expect(job.ticket.customerReceipt).toBeUndefined();
+      await ack(token, job.id, { status: "PRINTED" });
+    }
+    expect(kinds.sort()).toEqual(["ORDER_CUSTOMER_RECEIPT", "ORDER_KITCHEN", "ORDER_KITCHEN"]);
+    // O comprovante impresso NÃO marca o pedido como impresso no legado (só a cozinha faz isso) e não dispara aviso de cancelamento sozinho.
+    expect(json(await claim(token))).toEqual({ job: null, mode: "QUEUE" });
+  });
+
+  it("comprovante automático só no modo QUEUE: loja em LEGACY com a opção ligada não ganha o job", async () => {
+    const ctx = await setup();
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { printMode: "LEGACY", printCustomerReceipt: "ALWAYS" } });
+    const id = await order(ctx);
+    expect((await jobsOf(id)).map((j) => j.kind)).toEqual(["ORDER_KITCHEN"]);
+  });
+
+  it("comprovante \"só delivery\": balcão não ganha comprovante; delivery ganha", async () => {
+    const ctx = await setup();
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { printCustomerReceipt: "DELIVERY" } });
+    const balcao = await order(ctx);
+    expect((await jobsOf(balcao)).map((j) => j.kind)).toEqual(["ORDER_KITCHEN"]);
+    const delivery = await prisma.order.create({
+      data: { storeId: ctx.storeId, code: "9001", type: "DELIVERY", status: "PENDENTE", totalCents: 1000, subtotalCents: 1000, paymentMethod: "DINHEIRO" },
+    });
+    await prisma.$transaction((tx) => queue.enqueueOrderTicket(tx, { id: delivery.id, storeId: ctx.storeId }));
+    expect((await jobsOf(delivery.id)).map((j) => j.kind).sort()).toEqual(["ORDER_CUSTOMER_RECEIPT", "ORDER_KITCHEN"]);
+  });
+
+  it("comprovante: pedido cancelado antes de imprimir cancela também o comprovante pendente", async () => {
+    const ctx = await setup();
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { printCustomerReceipt: "ALWAYS" } });
+    const id = await order(ctx);
+    const res = await app.inject({ method: "POST", url: `/api/orders/${id}/cancel`, headers: { cookie: ctx.owner }, payload: { reason: { code: "ITEM_EM_FALTA" } } });
+    expect(res.statusCode).toBe(200);
+    expect((await jobsOf(id)).map((j) => j.status)).toEqual(["CANCELED", "CANCELED"]);
+  });
+
+  it("comprovante pelo botão do painel: cria o job (auditado), recusa pedido cancelado, outra loja, e loja em LEGACY", async () => {
+    const ctx = await setup();
+    const token = await ctx.mkToken("PC");
+    const id = await order(ctx);
+    await ack(token, json(await claim(token)).job.id, { status: "PRINTED" });
+    const recibo = (cookie: string, oid: string) => app.inject({ method: "POST", url: `/api/orders/${oid}/customer-receipt`, headers: { cookie } });
+    const r = await recibo(ctx.owner, id);
+    expect([r.statusCode, json(r).job.kind]).toEqual([201, "ORDER_CUSTOMER_RECEIPT"]);
+    const job = json(await claim(token)).job;
+    expect(job.ticket.customerReceipt).toBe(true);
+    await vi.waitFor(async () => expect(await prisma.auditLog.count({ where: { storeId: ctx.storeId, action: "print.customer_receipt" } })).toBe(1), { timeout: 10_000, interval: 100 });
+
+    const other = await setup();
+    expect((await recibo(other.owner, id)).statusCode).toBe(404);
+    const cancelado = await order(ctx);
+    await app.inject({ method: "POST", url: `/api/orders/${cancelado}/cancel`, headers: { cookie: ctx.owner }, payload: { reason: { code: "ITEM_EM_FALTA" } } });
+    expect(json(await recibo(ctx.owner, cancelado)).code).toBe("ORDER_CANCELED");
+
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { printMode: "LEGACY" } });
+    expect(json(await recibo(ctx.owner, id)).code).toBe("PRINT_MODE_LEGACY");
+  });
+
   // ───────────── Reimpressão e teste ─────────────
   it("reimpressão: job ORDER_REPRINT com contador 1, 2, 3…; a 2ª via leva reprintCount e a hora da 1ª impressão; auditado com o usuário", async () => {
     const ctx = await setup();

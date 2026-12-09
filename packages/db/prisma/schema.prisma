@@ -197,6 +197,7 @@ model Store {
   images       Image[]
   reels        Reel[]
   printMode    PrintMode @default(LEGACY) // modo de impressão decidido pelo SERVIDOR por loja (ADR-0004 §8.12)
+  printCustomerReceipt CustomerReceiptMode @default(OFF) // comprovante do cliente junto com o tíquete da cozinha (só no modo QUEUE)
   manualDiscountStaffLimitPercent Int @default(10) // desconto manual do pedido lançado no painel: STAFF até este %, acima só o OWNER (RN-B2-06)
   cashStaffWithdrawalLimitCents Int @default(0) // limite de sangria do STAFF por lançamento (RN-CX-09); 0 = toda sangria exige o dono
   featureInterests FeatureInterest[]
@@ -1230,9 +1231,17 @@ enum PrintMode {
   QUEUE
 }
 
+// Comprovante do cliente automático: desligado, em todo pedido ou só no delivery (o que vai junto com o entregador).
+enum CustomerReceiptMode {
+  OFF
+  ALWAYS
+  DELIVERY
+}
+
 enum PrintKind {
   ORDER_KITCHEN // tíquete do pedido (1ª impressão)
   ORDER_REPRINT // 2ª via, com contador
+  ORDER_CUSTOMER_RECEIPT // comprovante NÃO fiscal para o cliente (só no modo QUEUE)
   ORDER_CANCEL_NOTICE // aviso de cancelamento de pedido já impresso
   TEST // teste de impressora (ticket fictício, sem dado de loja/cliente)
 }

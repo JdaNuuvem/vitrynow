@@ -52,6 +52,6 @@ export function sanitizeDeviceText(value: unknown, max = 200): string | null {
 }
 
 // Chave de deduplicação: 1 job por (pedido, tipo) para o tíquete original e o aviso de cancelamento.
-export function dedupeKeyFor(orderId: string, kind: "ORDER_KITCHEN" | "ORDER_CANCEL_NOTICE"): string {
+export function dedupeKeyFor(orderId: string, kind: "ORDER_KITCHEN" | "ORDER_CANCEL_NOTICE" | "ORDER_CUSTOMER_RECEIPT"): string {
   return `${orderId}:${kind}`;
 }

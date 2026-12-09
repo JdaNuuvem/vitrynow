@@ -163,6 +163,22 @@ namespace MeuCardapio.PrintClient
             return o;
         }
 
+        // Comprovante do cliente: entrega em dinheiro com troco, contato da loja no topo. Vem com reprintCount (nunca vira "2ª VIA").
+        internal static PrintableOrder Receipt()
+        {
+            var o = Basic();
+            o.CustomerReceipt = true; o.StoreAddress = "Av. Brasil, 500 - Centro, São Paulo"; o.StorePhone = "5511987654321"; o.ReprintCount = 2;
+            return o;
+        }
+
+        // Comprovante de pedido PIX pago online, retirada, sem endereço nem telefone da loja.
+        internal static PrintableOrder ReceiptPixPaid()
+        {
+            var o = Basic();
+            o.CustomerReceipt = true; o.Type = "BALCAO"; o.Address = null; o.DeliveryFeeCents = 0; o.TotalCents = 9000; o.PaymentMethod = "PIX"; o.PaymentStatus = "PAGO"; o.ChangeForCents = null;
+            return o;
+        }
+
         // Quantidades diferentes com adicional: qtd 1 (sem "(1x)"), qtd 3 e item sem adicional. Entrega com taxa, dinheiro.
         internal static PrintableOrder Quantities()
         {
@@ -807,6 +823,7 @@ namespace MeuCardapio.PrintClient
                 { "total-zero", ZeroTotal() }, { "total-zero-segunda-via", ZeroTotalReprint() },
                 { "cancelamento-da-api", CancelFromApi() }, { "teste-da-api", TestFromClient() },
                 { "total-ausente", AbsentTotal() }, { "total-ausente-balcao", AbsentTotalCounter() },
+                { "comprovante", Receipt() }, { "comprovante-pix-pago", ReceiptPixPaid() },
             };
             foreach (var kv in fixtures)
             {

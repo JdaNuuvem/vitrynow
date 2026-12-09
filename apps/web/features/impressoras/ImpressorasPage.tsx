@@ -8,6 +8,7 @@ import { Button, PageHeading, Panel, StateMessage } from "@/shared/design/compon
 import { DeviceAlertsPanel } from "./components/DeviceAlertsPanel";
 import { NewTokenCard } from "./components/NewTokenCard";
 import { PrintConfigurationPanel } from "./components/PrintConfigurationPanel";
+import { CustomerReceiptPanel } from "./components/CustomerReceiptPanel";
 import { TokenRow, tokenName } from "./components/TokenRow";
 import { useImpressoras } from "./hooks/useImpressoras";
 import "./impressoras.css";
@@ -55,6 +56,7 @@ export function ImpressorasPage() {
           <PrintConfigurationPanel />
           <NewTokenCard onCreate={create} />
         </div>
+        <CustomerReceiptPanel />
         <Panel title="Chaves de impressora" actions={<Button disabled={loading} onClick={() => void reload()}>Atualizar chaves</Button>}>
           <div className="impressoras__list" aria-busy={loading}>
             {tokens.map((token) => <TokenRow key={token.id} token={token} onRevoke={askRevoke} />)}

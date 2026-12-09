@@ -600,3 +600,9 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 ## Pedidos: "Em preparo" com faixa própria (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`kanban.ts`:** 5 faixas — Novos (Pendente) · Aceitos (Confirmado) · Em preparo · Prontos e em entrega (Pronto + Saiu para entrega) · Concluídos. Testes atualizados.
 - **`pedidos.css`:** faixas com mínimo de 180 px (as 5 cabem a partir de ~1024 px); abas do celular em grade de 5 (≤ 800 px) e em 2 colunas com Concluídos na linha toda (≤ 480 px).
+
+## Impressão: comprovante do cliente (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Novo `features/impressoras/components/CustomerReceiptPanel.tsx`** (tela Impressoras, abaixo de "Modo de impressão"): 3 opções em cartões — Não imprimir · Todos os pedidos · Só delivery. Salva no toque (`PUT /api/store/print-receipt {mode}`); erro volta à opção anterior. Com a impressão direta (LEGACY) e opção ligada, avisa que precisa da fila.
+- **`pedidos/detail/OrderExtraActions.tsx`:** botão "Imprimir comprovante" ao lado de "Reimprimir tíquete" (`POST /api/orders/:id/customer-receipt`); os dois somem em pedido cancelado. CSS: `.pedido-extra__prints` em `pedidos-detalhe.css`.
+- **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
+- **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).

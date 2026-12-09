@@ -25,23 +25,26 @@ const ABANDON_REASONS = [
 
 export function OrderExtraActions({ order, owner, onChanged }: { order: OrderDetail; owner: boolean; onChanged: () => void }) {
   return <section className="pedido-extra">
-    <ReprintAction orderId={order.id} canceled={order.status === "CANCELADO"} />
+    {order.status !== "CANCELADO" && <div className="pedido-extra__prints">
+      <PrintAction orderId={order.id} path="reprint" label="Reimprimir tíquete" done="Tíquete enviado para a impressora." />
+      <PrintAction orderId={order.id} path="customer-receipt" label="Imprimir comprovante" done="Comprovante enviado para a impressora." />
+    </div>}
     {order.internalNote !== undefined && <InternalNote orderId={order.id} initial={order.internalNote ?? ""} />}
     {owner && order.payment?.refundStuck && <AbandonRefundAction order={order} onDone={onChanged} />}
   </section>;
 }
 
-function ReprintAction({ orderId, canceled }: { orderId: string; canceled: boolean }) {
+// Reimprimir o tíquete da cozinha ou imprimir o comprovante do cliente (não fiscal): mesma fila, mesmo retorno na tela.
+function PrintAction({ orderId, path, label, done }: { orderId: string; path: "reprint" | "customer-receipt"; label: string; done: string }) {
   const [state, setState] = useState<{ busy: boolean; message?: string; tone?: "success" | "danger" }>({ busy: false });
-  async function reprint() {
+  async function print() {
     if (state.busy) return;
     setState({ busy: true });
-    const result = await http.post("/api/orders/" + encodeURIComponent(orderId) + "/reprint");
-    setState(result.ok ? { busy: false, tone: "success", message: "Tíquete enviado para a impressora." } : { busy: false, tone: "danger", message: result.error });
+    const result = await http.post("/api/orders/" + encodeURIComponent(orderId) + "/" + path);
+    setState(result.ok ? { busy: false, tone: "success", message: done } : { busy: false, tone: "danger", message: result.error });
   }
-  if (canceled) return null;
   return <div className="pedido-extra__row">
-    <Button icon="printer" busy={state.busy} onClick={() => void reprint()}>Reimprimir tíquete</Button>
+    <Button icon="printer" busy={state.busy} onClick={() => void print()}>{label}</Button>
     {state.message && <span role="status" className={state.tone === "danger" ? "pedido-extra__error" : "pedido-extra__ok"}>{state.message}</span>}
   </div>;
 }

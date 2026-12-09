@@ -1,4 +1,4 @@
-import { Prisma, type prisma as prismaClient, type PrintMode } from "@meucardapio/db";
+import { Prisma, type prisma as prismaClient, type PrintMode, type CustomerReceiptMode } from "@meucardapio/db";
 import { NOW_UTC } from "../../lib/sqlTime";
 import type { AuditLogger } from "../../shared/audit";
 import { CodedError } from "../../shared/errors";
@@ -39,7 +39,14 @@ export class PrintModeService {
   ) {}
 
   async get(storeId: string) {
-    return { mode: await loadPrintMode(this.db, storeId), conference: await this.conference(this.db, storeId) };
+    const store = await this.db.store.findUnique({ where: { id: storeId }, select: { printCustomerReceipt: true } });
+    return { mode: await loadPrintMode(this.db, storeId), customerReceipt: store?.printCustomerReceipt ?? "OFF", conference: await this.conference(this.db, storeId) };
+  }
+
+  async setCustomerReceipt(actor: { storeId: string; userId: string }, mode: CustomerReceiptMode) {
+    await this.db.store.update({ where: { id: actor.storeId }, data: { printCustomerReceipt: mode } });
+    this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "print.customer_receipt_setting", targetType: "Store", targetId: actor.storeId, metadata: { mode } });
+    return { customerReceipt: mode };
   }
 
   async conference(db: Pick<Db, "$queryRaw">, storeId: string): Promise<PrintConference> {

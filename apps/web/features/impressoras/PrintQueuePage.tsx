@@ -12,7 +12,7 @@ import { activeStoreTimezone, formatInStoreTimezone } from "@/shared/format/stor
 
 const status = { PENDING: "Na fila", CLAIMED: "Em impressão", PRINTED: "Impresso", FAILED: "Falhou", CANCELED: "Cancelado", STALE: "Aguardando retomada" };
 const statusTone = { PENDING: "info", CLAIMED: "info", PRINTED: "success", FAILED: "danger", CANCELED: "neutral", STALE: "warning" } as const;
-const kind = { ORDER_KITCHEN: "Tíquete da cozinha", ORDER_REPRINT: "Segunda via", ORDER_CANCEL_NOTICE: "Aviso de cancelamento", TEST: "Teste de impressão" };
+const kind = { ORDER_KITCHEN: "Tíquete da cozinha", ORDER_REPRINT: "Segunda via", ORDER_CANCEL_NOTICE: "Aviso de cancelamento", ORDER_CUSTOMER_RECEIPT: "Comprovante do cliente", TEST: "Teste de impressão" };
 const date = { format: (value: Date | number) => formatInStoreTimezone(value, activeStoreTimezone(), { dateStyle: "short", timeStyle: "short" }) };
 
 export function PrintQueuePage() {

@@ -139,6 +139,11 @@ export class PrintJobService {
       if (!ticket) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
       return { ...base, ticket };
     }
+    if (row.kind === "ORDER_CUSTOMER_RECEIPT") {
+      const ticket = await buildPrintableOrder(row.orderId, { customerReceipt: true });
+      if (!ticket) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+      return { ...base, ticket };
+    }
     const reprintCount = row.kind === "ORDER_REPRINT" ? (row.reprintNumber ?? 1) : 0;
     const original = row.kind === "ORDER_REPRINT" ? await this.originalPrintedAt(storeId, row.orderId) : null;
     const ticket = await buildPrintableOrder(row.orderId, { reprintCount, printedAtOriginal: original });
@@ -272,6 +277,44 @@ export class PrintJobService {
       targetId: orderId,
       metadata: { jobId: created.id, reprintNumber: created.reprintNumber },
     });
+    this.publish(actor.storeId, { type: "print.available" });
+    return this.view(created);
+  }
+
+  // Comprovante do cliente sob demanda (botão do painel). Mesmas regras da 2ª via: modo QUEUE, regra de divulgação de contato
+  // (o comprovante leva nome, telefone e endereço), pedido não cancelado nem aguardando pagamento, limite por pedido.
+  async customerReceipt(actor: { storeId: string; userId: string; role: PanelRole }, orderId: string) {
+    await this.requireQueueMode(actor.storeId);
+    const found = await this.db.order.findFirst({
+      where: { id: orderId, storeId: actor.storeId },
+      select: { id: true, status: true, awaitingPayment: true, customerPhone: true, address: true },
+    });
+    if (!found) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+    if (found.status === "CANCELADO") throw err(409, "ORDER_CANCELED", "Pedido cancelado: não há comprovante para imprimir.");
+    if (found.awaitingPayment) throw err(409, "ORDER_AWAITING_PAYMENT", "Pedido aguardando pagamento: ainda não foi para a cozinha.");
+    const closing = await this.db.orderStatusHistory.findFirst({ where: { orderId }, orderBy: { seq: "desc" }, select: { createdAt: true } });
+    const decision = await authorizeContactView({ db: this.db, audit: this.audit, now: this.now }, actor, found, closing?.createdAt ?? null);
+    if (decision.unavailable) {
+      throw err(503, "CONTACT_AUDIT_UNAVAILABLE", "Não foi possível registrar o acesso ao contato do cliente. Tente de novo.");
+    }
+    if (decision.access === "MASKED") throw err(403, "FORBIDDEN_ROLE", "Só o dono pode imprimir o comprovante de um pedido antigo.");
+
+    const created = await this.db.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} AND "storeId" = ${actor.storeId} FOR UPDATE`;
+        const order = await tx.order.findFirst({ where: { id: orderId, storeId: actor.storeId }, select: { id: true, status: true, awaitingPayment: true } });
+        if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+        if (order.status === "CANCELADO") throw err(409, "ORDER_CANCELED", "Pedido cancelado: não há comprovante para imprimir.");
+        if (order.awaitingPayment) throw err(409, "ORDER_AWAITING_PAYMENT", "Pedido aguardando pagamento: ainda não foi para a cozinha.");
+        const count = await tx.printJob.count({ where: { storeId: actor.storeId, orderId, kind: "ORDER_CUSTOMER_RECEIPT" } });
+        if (count >= MAX_REPRINTS_PER_ORDER) throw err(409, "RECEIPT_LIMIT", "Limite de comprovantes deste pedido atingido.");
+        return tx.printJob.create({
+          data: { storeId: actor.storeId, orderId, kind: "ORDER_CUSTOMER_RECEIPT", maxAttempts: DEFAULT_MAX_ATTEMPTS, requestedByUserId: actor.userId },
+        });
+      },
+      { maxWait: 15_000, timeout: 30_000 },
+    );
+    this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "print.customer_receipt", targetType: "Order", targetId: orderId, metadata: { jobId: created.id } });
     this.publish(actor.storeId, { type: "print.available" });
     return this.view(created);
   }

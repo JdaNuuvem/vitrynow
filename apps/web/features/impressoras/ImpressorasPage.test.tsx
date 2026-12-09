@@ -40,6 +40,7 @@ function setup(gateway: Partial<DeviceTokensGateway>, printGateway: Partial<Prin
     } } })),
     setMode: vi.fn().mockResolvedValue(ok({ mode: "QUEUE", changed: true, conference,
       reconciled: { closedPendingJobs: 0, createdJobs: 1, markedOrdersPrinted: 0 } })),
+    setCustomerReceipt: vi.fn().mockImplementation(async (mode: string) => ok({ customerReceipt: mode })),
     ...printGateway,
   };
   render(
@@ -139,4 +140,28 @@ it("troca o modo somente depois da confirmação e apresenta o resultado da conc
   expect(await screen.findByText("Modo de impressão atualizado")).toBeVisible();
   expect(printQueue.setMode).toHaveBeenCalledWith("QUEUE");
   expect(screen.getByRole("button", { name: "Voltar à impressão direta" })).toBeInTheDocument();
+});
+
+describe("Impressoras: comprovante do cliente junto com o pedido", () => {
+  it("mostra a opção salva, troca com um toque (salva na hora) e avisa que precisa da fila na impressão direta", async () => {
+    const { printQueue } = setup({}, { configuration: vi.fn().mockResolvedValue(ok({ mode: "LEGACY", customerReceipt: "OFF", conference })) });
+    const off = await screen.findByRole("radio", { name: /Não imprimir/ });
+    expect(off).toBeChecked();
+    expect(screen.queryByText("Ative a fila de impressão")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Só delivery/ }));
+    expect(printQueue.setCustomerReceipt).toHaveBeenCalledWith("DELIVERY");
+    expect(await screen.findByText("Preferência salva.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Só delivery/ })).toBeChecked();
+    expect(screen.getByText("Ative a fila de impressão")).toBeInTheDocument();
+  });
+
+  it("falha ao salvar volta para a opção anterior e mostra o erro", async () => {
+    setup({}, {
+      configuration: vi.fn().mockResolvedValue(ok({ mode: "QUEUE", customerReceipt: "ALWAYS", conference })),
+      setCustomerReceipt: vi.fn().mockResolvedValue(fail(403, "Só o dono da loja pode fazer isso.")),
+    });
+    await userEvent.click(await screen.findByRole("radio", { name: /Não imprimir/ }));
+    expect(await screen.findByText("Só o dono da loja pode fazer isso.")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Todos os pedidos/ })).toBeChecked();
+  });
 });

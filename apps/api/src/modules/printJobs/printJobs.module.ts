@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { panelRoleSchema, type PanelRole } from "@meucardapio/shared-types";
 import { prisma } from "@meucardapio/db";
-import { printAckSchema, setPrintModeSchema } from "@meucardapio/shared-types";
+import { printAckSchema, setCustomerReceiptSchema, setPrintModeSchema } from "@meucardapio/shared-types";
 import { prismaAuditLogger } from "../../shared/audit";
 import { useDomainErrors } from "../../shared/errors";
 import { limited, tooMany } from "../../lib/slidingLimit";
@@ -53,12 +53,24 @@ const printJobRoutes: FastifyPluginAsync = async (app) => {
     return printModeService.set({ storeId: request.user.storeId, userId: request.user.userId }, parsed.data.mode);
   });
 
+  // Comprovante do cliente junto com o pedido (liga/desliga). Só o dono; só tem efeito no modo QUEUE.
+  app.put("/api/store/print-receipt", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
+    const parsed = setCustomerReceiptSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Dados inválidos. Confira os campos.", code: "VALIDATION_ERROR" });
+    return printModeService.setCustomerReceipt({ storeId: request.user.storeId, userId: request.user.userId }, parsed.data.mode);
+  });
+
   const panel = { preHandler: app.requirePanelAuth };
   const actorOf = (request: { user: { storeId: string; userId: string; role: PanelRole } }) => ({ storeId: request.user.storeId, userId: request.user.userId, role: request.user.role });
 
   app.post("/api/orders/:id/reprint", panel, async (request, reply) => {
     const { id } = request.params as { id: string };
     return reply.code(201).send({ job: await printJobService.reprint(actorOf(request), id) });
+  });
+
+  app.post("/api/orders/:id/customer-receipt", panel, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    return reply.code(201).send({ job: await printJobService.customerReceipt(actorOf(request), id) });
   });
 
   // Teste de impressora: só o dono (mexe na fila da loja inteira).
