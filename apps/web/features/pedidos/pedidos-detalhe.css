@@ -333,6 +333,7 @@
 
 /* Ações extras do detalhe: reimprimir, observação interna, encerrar estorno travado */
 .pedido-extra { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.pedido-extra__prints { display: grid; gap: 8px; }
 .pedido-extra__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pedido-extra__note { display: grid; gap: 8px; }
 .pedido-extra__note textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }

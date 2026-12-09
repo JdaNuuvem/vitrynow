@@ -105,6 +105,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "device_alert.read_denied": "tentou ver avisos da impressora sem permissão",
   "print.test": "imprimiu teste",
   "print.reprint": "reimprimiu pedido",
+  "print.customer_receipt": "imprimiu comprovante do cliente",
+  "print.customer_receipt_setting": "mudou o comprovante automático do cliente",
   "print.print_now": "mandou imprimir de novo",
   "print.mode_change": "mudou o modo de impressão",
   "print.mode_change_denied": "tentou mudar o modo de impressão sem permissão",

@@ -313,6 +313,7 @@ export const errorMessages = {
   REFUND_REQUIRED: ok("Este pedido foi pago. Cancele informando o motivo para devolver o Pix.", "painel"),
   REFUND_STILL_POSSIBLE: ok("A devolução ainda pode dar certo. Tente de novo.", "painel"),
   REPRINT_LIMIT: ok("Este pedido já foi reimpresso o máximo de vezes.", "painel"),
+  RECEIPT_LIMIT: ok("Este pedido já teve o máximo de comprovantes impressos.", "painel"),
   SAME_CATEGORY: ok("Os produtos já estão nesta categoria. Escolha outra.", "painel"),
   SCHEDULE_INVALID: api("Horário inválido.", "painel"),
   SEARCH_TOO_SHORT: ok("Digite ao menos 2 caracteres.", "painel"),

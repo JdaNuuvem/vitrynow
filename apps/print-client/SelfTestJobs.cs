@@ -65,6 +65,7 @@ namespace MeuCardapio.PrintClient
             PrinterOffline();
             KindsAndNotices();
             CancelNoticeKind();
+            CustomerReceiptKind();
             UnknownKindAndMissingTicket();
             LeaseExpiredBeforeAck();
             ReofferedAfterPrinted();
@@ -226,6 +227,38 @@ namespace MeuCardapio.PrintClient
                         Check("ORDER_CANCEL_NOTICE SEM a bandeira no tiquete: ainda sai so o aviso (nunca um pedido completo)", t2 != null && t2.Contains("CANCELADO") && !t2.Contains("Calabresa") && !t2.Contains("R$"));
                         Check("ORDER_CANCEL_NOTICE: nao ha ack FAILED e o ledger fecha o job", !api.AllAckBodies().Contains("FAILED") && rig.Ledger.IsPrinted("job:n1") && rig.Ledger.IsPrinted("job:n2"));
                         Check("ORDER_CANCEL_NOTICE: sem alerta sonoro de 'novo pedido'", rig.Alerts == 0);
+                    }
+                }
+            }
+            finally { Clean(dir); }
+        }
+
+        // 4c) ORDER_CUSTOMER_RECEIPT: comprovante NÃO fiscal do cliente. O TIPO do job manda: mesmo sem a bandeira no tíquete sai o
+        // comprovante, nunca o tíquete da cozinha (com "COBRAR") nem o aviso de cancelamento; e não toca o alerta de pedido novo.
+        static void CustomerReceiptKind()
+        {
+            var dir = Tmp();
+            try
+            {
+                using (var api = new FakeApi())
+                {
+                    var withFlag = SelfTestPrint.Receipt(); withFlag.OrderId = "R1"; withFlag.Code = "4101";
+                    var noFlag = SelfTestPrint.Basic(); noFlag.OrderId = "R2"; noFlag.Code = "4102"; noFlag.CancelNotice = true; // bandeiras erradas: o tipo manda
+                    api.AddJob("c1", withFlag, "ORDER_CUSTOMER_RECEIPT");
+                    api.AddJob("c2", noFlag, "ORDER_CUSTOMER_RECEIPT");
+                    var printer = new VirtualPrintTarget(Path.Combine(dir, "out"));
+                    using (var rig = new Rig(api, printer, null, "mcd_impressora1_segredo"))
+                    {
+                        rig.Start();
+                        bool done = WaitFor(() => api.JobState("c1") == "PRINTED" && api.JobState("c2") == "PRINTED", 30000);
+                        Thread.Sleep(300);
+                        Check("ORDER_CUSTOMER_RECEIPT: aceito, imprime e fecha com PRINTED", done && printer.Printed.Count == 2);
+                        var t1 = Read(printer.Printed, 0); var t2 = Read(printer.Printed, 1);
+                        Check("ORDER_CUSTOMER_RECEIPT: sai o comprovante com itens, total e 'NÃO É DOCUMENTO FISCAL', sem 'COBRAR'",
+                            t1 != null && t1.Contains("COMPROVANTE DO PEDIDO") && t1.Contains("Calabresa") && t1.Contains("NÃO É DOCUMENTO FISCAL") && !t1.Contains("COBRAR"));
+                        Check("ORDER_CUSTOMER_RECEIPT sem a bandeira (e com cancelNotice errado): ainda sai o comprovante, nunca o aviso",
+                            t2 != null && t2.Contains("COMPROVANTE DO PEDIDO") && !t2.Contains("CANCELADO") && !t2.Contains("COBRAR"));
+                        Check("ORDER_CUSTOMER_RECEIPT: sem ack FAILED e sem alerta de 'novo pedido'", !api.AllAckBodies().Contains("FAILED") && rig.Alerts == 0);
                     }
                 }
             }

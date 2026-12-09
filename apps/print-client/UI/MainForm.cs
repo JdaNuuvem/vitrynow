@@ -228,10 +228,10 @@ namespace MeuCardapio.PrintClient.UI
         {
             var prev = AppSettings.Current.SelectedPrinter;
             _printers.Items.Clear();
-            var col = PrinterSettings.InstalledPrinters;
-            var names = new string[col.Count];
-            for (int p = 0; p < col.Count; p++) names[p] = col[p];
+            var names = MeuCardapio.PrintClient.Printing.GdiPrintTarget.InstalledNames();
             _printers.Items.AddRange(names);
+            if (MeuCardapio.PrintClient.Printing.GdiPrintTarget.SpoolerUnavailable)
+                Toast("O serviço de impressão do Windows está parado. Reinicie o computador ou ligue o serviço \"Spooler de Impressão\".");
             int idx = !string.IsNullOrEmpty(prev) ? Array.IndexOf(names, prev) : -1;
             _printers.SelectedIndex = idx >= 0 ? idx : (names.Length > 0 ? 0 : -1);
         }

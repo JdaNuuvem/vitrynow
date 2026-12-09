@@ -32,6 +32,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/orders/:id/deliverer": "finish",
   "POST /api/orders/:id/refund/abandon": "finish", // API-61: encerrar sem estorno é desfecho de pedido JÁ recebido
   "POST /api/print-jobs/:id/print-now": "allowed", // N6: reimprimir tíquete antigo (STALE) reduz prejuízo; vale na Consulta (decisão da main, mantida)
+  "POST /api/orders/:id/customer-receipt": "finish", // comprovante do cliente de pedido JÁ recebido (mesma regra da 2ª via)
   "POST /api/orders/:id/reprint": "finish", // API-12b: 2ª via de pedido JÁ recebido (STAFF só até 24 h; a regra é da rota)
   "POST /api/orders/:id/internal-note": "blocked", // API-54: anotação da equipe é cadastro, não encerra pedido
   "POST /api/orders": "blocked", // API-13: pedido MANUAL é pedido novo (RN-B2-13): Consulta 403 READ_ONLY, Suspensão 402
@@ -96,6 +97,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "PUT /api/store/manual-discount-limit": "blocked", // API-13: configuração do limite do desconto manual
   "POST /api/catalog/products/:id/sold-out": "blocked", // API-17: cadastro do catálogo
   "PUT /api/store/print-mode": "blocked", // API-12b: modo de impressão é configuração
+  "PUT /api/store/print-receipt": "blocked", // comprovante do cliente junto com o pedido é configuração
   "POST /api/print-jobs/test": "blocked", // API-12: teste de impressora é configuração
   "POST /api/device-tokens": "blocked",
   // Matriz do Leonardo (leonardo/matriz-rotas-por-fase.md): revogar chave é "cadastro" ⇒ bloqueado na

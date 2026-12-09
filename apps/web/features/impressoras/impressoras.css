@@ -114,3 +114,35 @@
   .impressoras { padding: 24px 16px 100px; }
   .print-settings__grid { grid-template-columns: 1fr; }
 }
+
+/* Comprovante do cliente: as 3 opções como cartões clicáveis (o rádio inteiro é a área de toque). */
+.print-receipt__options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.print-receipt__option {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.print-receipt__option:has(input:checked) { border-color: var(--brand-plum); background: var(--surface-soft); }
+.print-receipt__option input { margin-top: 3px; accent-color: var(--brand-plum); }
+.print-receipt__option span { display: grid; gap: 2px; }
+.print-receipt__option small { color: var(--ink-soft); }
+
+@media (max-width: 800px) {
+  .print-receipt__options { grid-template-columns: 1fr; }
+}
+
+.print-receipt__saved { margin: 0; color: var(--ok); font-weight: 600; }

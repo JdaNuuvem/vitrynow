@@ -68,7 +68,7 @@ describe("API-12b — modo de impressão e virada", () => {
     const cfg = await app.inject({ method: "GET", url: "/api/device/config", headers: bearer(ctx.token) });
     expect([cfg.statusCode, json(cfg)]).toEqual([200, { mode: "LEGACY" }]);
     const panel = await app.inject({ method: "GET", url: "/api/store/print-mode", headers: { cookie: ctx.owner } });
-    expect(json(panel)).toEqual({ mode: "LEGACY", conference: { pendingJobOfPrintedOrder: 0, printableOrderWithoutJob: 0, printedJobOfUnprintedOrder: 0 } });
+    expect(json(panel)).toEqual({ mode: "LEGACY", customerReceipt: "OFF", conference: { pendingJobOfPrintedOrder: 0, printableOrderWithoutJob: 0, printedJobOfUnprintedOrder: 0 } });
     expect((await app.inject({ method: "GET", url: "/api/device/config" })).statusCode).toBe(401); // sem token
   });
 

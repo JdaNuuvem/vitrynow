@@ -1,15 +1,18 @@
 import type { HttpResult } from "../http/HttpClient";
 
 export type PrintJob = {
-  id: string; kind: "ORDER_KITCHEN" | "ORDER_REPRINT" | "ORDER_CANCEL_NOTICE" | "TEST";
+  id: string; kind: "ORDER_KITCHEN" | "ORDER_REPRINT" | "ORDER_CANCEL_NOTICE" | "ORDER_CUSTOMER_RECEIPT" | "TEST";
   status: "PENDING" | "CLAIMED" | "PRINTED" | "FAILED" | "CANCELED" | "STALE";
   orderId: string | null; attempts: number; maxAttempts: number; createdAt: string;
   failure: { message: string; code: string } | null;
 };
 
 export type PrintMode = "LEGACY" | "QUEUE";
+// Comprovante do cliente junto com o pedido: desligado, em todo pedido ou só no delivery.
+export type CustomerReceiptMode = "OFF" | "ALWAYS" | "DELIVERY";
 export type PrintConfiguration = {
   mode: PrintMode;
+  customerReceipt?: CustomerReceiptMode;
   conference: {
     pendingJobOfPrintedOrder: number;
     printableOrderWithoutJob: number;
@@ -42,5 +45,6 @@ export interface PrintQueueGateway {
   test(): Promise<HttpResult<{ job: PrintJob }>>;
   configuration(): Promise<HttpResult<PrintConfiguration>>;
   setMode(mode: PrintMode): Promise<HttpResult<PrintModeChange>>;
+  setCustomerReceipt(mode: CustomerReceiptMode): Promise<HttpResult<{ customerReceipt: CustomerReceiptMode }>>;
   alerts(): Promise<HttpResult<DeviceAlerts>>;
 }

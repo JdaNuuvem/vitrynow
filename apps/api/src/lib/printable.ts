@@ -59,6 +59,7 @@ export type PrintableOptions = {
   reprintCount?: number;
   printedAtOriginal?: Date | null;
   cancelNotice?: boolean;
+  customerReceipt?: boolean; // comprovante NÃO fiscal do cliente: mesmos dados do tíquete; o cliente desenha o layout de recibo
 };
 
 // Monta o tíquete pronto para impressão a partir do pedido — equivalente ao textSaleNew do original,
@@ -126,6 +127,7 @@ export async function buildPrintableOrder(orderId: string, options: PrintableOpt
     reprintCount: options.reprintCount ?? 0,
     printedAtOriginal: options.printedAtOriginal ? options.printedAtOriginal.toISOString() : null,
     cancelNotice: options.cancelNotice ?? false,
+    ...(options.customerReceipt ? { customerReceipt: true, storeAddress: clean(order.store.address, true), storePhone: order.store.whatsapp ?? null } : {}),
     customerRemoved: order.anonymizedAt !== null,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => {

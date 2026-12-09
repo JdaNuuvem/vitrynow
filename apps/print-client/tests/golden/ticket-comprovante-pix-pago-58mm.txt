@@ -1,0 +1,26 @@
+         Pizzaria do Zé
+--------------------------------
+     COMPROVANTE DO PEDIDO
+          PEDIDO #1042
+            RETIRADA
+        16/11/2026 20:31
+--------------------------------
+Cliente: Maria da Silva
+Telefone: (11) 91234-5678
+--------------------------------
+2x Pizza Calabresa G    R$ 70,00
+  + Borda catupiry
+  (2x)                 +R$ 16,00
+  obs: sem cebola
+1x Refrigerante 2L       R$ 8,50
+--------------------------------
+OBS: Tocar o interfone
+--------------------------------
+Subtotal                R$ 94,50
+Desconto (BEM10)        -R$ 4,50
+TOTAL                   R$ 90,00
+--------------------------------
+       Pago online (Pix)
+--------------------------------
+   Obrigado pela preferência!
+     NÃO É DOCUMENTO FISCAL

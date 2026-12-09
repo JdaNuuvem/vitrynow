@@ -16,7 +16,8 @@ export async function lockPrintMode(tx: Pick<Prisma.TransactionClient, "$execute
 }
 
 // Tíquete original do pedido (ORDER_KITCHEN). Devolve true se CRIOU (quem chama publica `print.available` depois do commit).
-export async function enqueueOrderTicket(tx: Tx, order: { id: string; storeId: string }): Promise<boolean> {
+// Com o comprovante automático ligado (e a loja em QUEUE), nasce também o ORDER_CUSTOMER_RECEIPT na mesma transação.
+export async function enqueueOrderTicket(tx: Tx & Pick<Prisma.TransactionClient, "order">, order: { id: string; storeId: string }): Promise<boolean> {
   const created = await tx.printJob.createMany({
     data: [
       {
@@ -29,13 +30,35 @@ export async function enqueueOrderTicket(tx: Tx, order: { id: string; storeId: s
     ],
     skipDuplicates: true,
   });
+  // Comprovante do cliente junto com o pedido: só se o dono ligou a opção E a loja está no modo QUEUE (no LEGACY ninguém consome jobs).
+  if (created.count === 1) {
+    const store = await tx.store.findUnique({ where: { id: order.storeId }, select: { printMode: true, printCustomerReceipt: true } });
+    const wanted =
+      store?.printMode === "QUEUE" &&
+      (store.printCustomerReceipt === "ALWAYS" ||
+        (store.printCustomerReceipt === "DELIVERY" && (await tx.order.findUnique({ where: { id: order.id }, select: { type: true } }))?.type === "DELIVERY"));
+    if (wanted) {
+      await tx.printJob.createMany({
+        data: [
+          {
+            storeId: order.storeId,
+            orderId: order.id,
+            kind: "ORDER_CUSTOMER_RECEIPT",
+            maxAttempts: DEFAULT_MAX_ATTEMPTS,
+            dedupeKey: dedupeKeyFor(order.id, "ORDER_CUSTOMER_RECEIPT"),
+          },
+        ],
+        skipDuplicates: true,
+      });
+    }
+  }
   return created.count === 1;
 }
 
 // Pedido cancelado: o que ainda NÃO começou a imprimir deixa de ser entregue (CANCELED). Roda na transação do cancelamento.
 export async function cancelPendingTickets(tx: Tx, order: { id: string; storeId: string }): Promise<number> {
   const canceled = await tx.printJob.updateMany({
-    where: { storeId: order.storeId, orderId: order.id, kind: { in: ["ORDER_KITCHEN", "ORDER_REPRINT"] }, status: { in: ["PENDING", "STALE"] } },
+    where: { storeId: order.storeId, orderId: order.id, kind: { in: ["ORDER_KITCHEN", "ORDER_REPRINT", "ORDER_CUSTOMER_RECEIPT"] }, status: { in: ["PENDING", "STALE"] } },
     data: { status: "CANCELED" },
   });
   return canceled.count;
