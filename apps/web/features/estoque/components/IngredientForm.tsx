@@ -7,17 +7,20 @@ import { Modal } from "@/shared/ui/Modal";
 import { inputUnitOptions, toBaseQty, type InputUnit } from "../quantity";
 
 // Cadastro e edição de insumo (só o dono). A unidade não muda depois de criado: o histórico inteiro está nela.
-export function IngredientForm({ initial, onSave, onClose }: {
+// `template` (duplicar): cadastro NOVO já preenchido com unidade e mínimo do original; o saldo e o custo não são copiados.
+export function IngredientForm({ initial, template, onSave, onClose }: {
   initial?: Ingredient;
+  template?: Ingredient;
   onSave: (input: { name: string; unit: StockUnit; minStockQty: number | null; active?: boolean }) => Promise<string | null>;
   onClose: () => void;
 }) {
   const title = useId();
-  const [name, setName] = useState(initial?.name ?? "");
-  const [unit, setUnit] = useState<StockUnit>(initial?.unit ?? "G");
+  const source = initial ?? template;
+  const [name, setName] = useState(initial?.name ?? (template ? `${template.name} (cópia)` : ""));
+  const [unit, setUnit] = useState<StockUnit>(source?.unit ?? "G");
   const big = BIG_UNIT[unit];
   const [minUnit, setMinUnit] = useState<InputUnit>(big ? "big" : "base");
-  const [min, setMin] = useState(initial?.minStockQty != null ? String(big && minUnit === "big" ? initial.minStockQty / big.factor : initial.minStockQty).replace(".", ",") : "");
+  const [min, setMin] = useState(source?.minStockQty != null ? String(big && minUnit === "big" ? source.minStockQty / big.factor : source.minStockQty).replace(".", ",") : "");
   const [active, setActive] = useState(initial?.active ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +45,8 @@ export function IngredientForm({ initial, onSave, onClose }: {
 
   return <Modal open labelledBy={title} width={480} sheetOnMobile fitContent onClose={() => { if (!inFlight.current) onClose(); }}>
     <form className="estoque__form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <h2 id={title}>{initial ? "Editar ingrediente" : "Novo ingrediente"}</h2>
+      <h2 id={title}>{initial ? "Editar ingrediente" : template ? "Duplicar ingrediente" : "Novo ingrediente"}</h2>
+      {template && <p className="estoque__hint">Copia a unidade e o mínimo de <strong>{template.name}</strong>. O saldo começa em zero: registre a compra depois.</p>}
       <label>Nome<input required maxLength={80} value={name} disabled={busy} placeholder="Ex.: Carne moída, Pão brioche" onChange={(event) => setName(event.target.value)} /></label>
       <label>Unidade de controle
         <select value={unit} disabled={busy || !!initial} onChange={(event) => { const next = event.target.value as StockUnit; setUnit(next); setMinUnit(BIG_UNIT[next] ? "big" : "base"); }}>

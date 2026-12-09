@@ -31,6 +31,16 @@ export const stockPurchaseSchema = z.object({
   expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((v) => { const d = new Date(`${v}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v; }, "data inválida").optional(),
 }).strict();
 
+// Compra de VÁRIOS itens de uma vez (nota do fornecedor): tudo numa transação; cancelar uma linha cancela a compra inteira.
+export const PURCHASE_ITEMS_MAX = 50;
+export const multiPurchaseSchema = z.object({
+  items: z.array(stockPurchaseSchema.extend({ ingredientId: z.string().min(1).max(50) }).strict()).min(1).max(PURCHASE_ITEMS_MAX),
+  note: textField({ max: 120, min: 1 }).optional(), // fornecedor / nº da nota
+}).strict().refine((v) => new Set(v.items.map((i) => i.ingredientId)).size === v.items.length, "ingrediente repetido na compra");
+export type MultiPurchaseInput = z.infer<typeof multiPurchaseSchema>;
+// Aumento de preço que vira alerta: última compra pelo menos este % mais cara que a anterior.
+export const PRICE_INCREASE_ALERT_PERCENT = 10;
+
 // Observação da perda (obrigatória no motivo OUTRO): curta, só para a loja.
 export const LOSS_NOTE_MAX = 200;
 const lossNote = textField({ max: LOSS_NOTE_MAX, min: 1 }).optional();
@@ -77,7 +87,7 @@ export const stockMovementsQuerySchema = z.object({
   cursor: z.string().max(200).optional(),
 });
 
-// Desfazer um lançamento de perda: o dono desfaz qualquer perda manual; a equipe, só a própria e até 30 min depois.
+// Desfazer um lançamento de perda ou compra: o dono desfaz qualquer um manual; a equipe, só o próprio e até 30 min depois.
 export const LOSS_UNDO_STAFF_MINUTES = 30;
 // Alerta de perda alta no lucro: perdas acima deste % do faturamento do período.
 export const LOSS_ALERT_PERCENT = 5; // padrão; cada loja ajusta (Store.lossAlertPercent)
