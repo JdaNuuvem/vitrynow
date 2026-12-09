@@ -67,6 +67,8 @@
 
 /* Mesas e QR */
 .mesas { max-width: var(--ds-page-width); padding: var(--ds-page-gutter); }
+/* Mesa aberta precisa de largura: a página usa a tela toda (como Pedidos). */
+.panel-root--dashboard .shell-content > .mesas.mesas { max-width: none; }
 .mesas .mesas__top, .mesas__tile-top, .mesas__tools summary {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
@@ -75,7 +77,16 @@
 .mesas .mesas__top h1 { font: 755 var(--ds-text-title)/1.12 var(--ds-font-display); letter-spacing: -.055em; }
 .mesas__top > button { border-radius: 100px; }
 .mesas__workspace { display: grid; align-items: start; gap: clamp(15px, 2vw, 28px); }
-.mesas__workspace[data-viewing=true] { grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr); }
+/* Mesa aberta: as mesas viram uma coluna estreita de atalhos e a conta ocupa o resto (pedidos | fechar a conta). */
+.mesas__workspace[data-viewing=true] { grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); }
+.mesas__workspace[data-viewing=true] .mesas__tiles { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.mesas__workspace[data-viewing=true] .mesas .mesas__tile, .mesas .mesas__workspace[data-viewing=true] .mesas__tile { min-height: 0; padding: 10px 12px; }
+.mesas__conta { display: grid; gap: 18px 24px; align-items: start; margin-top: 14px; }
+.mesas__conta-pedidos, .mesas__conta-fechar { display: grid; gap: 10px; min-width: 0; align-content: start; }
+@media (min-width: 1100px) {
+  .mesas__conta { grid-template-columns: minmax(0, 1fr) minmax(320px, 1.1fr); }
+  .mesas__conta-fechar { position: sticky; top: calc(var(--shell-header-height, 70px) + 12px); padding-inline-start: 24px; border-inline-start: 1px solid var(--line); }
+}
 .mesas__board, .mesas__detail { min-width: 0; }
 .mesas .mesas__board h2 { font: 715 clamp(19px, 1.9vw, 25px)/1.25 var(--ds-font-display); letter-spacing: -.04em; }
 .mesas__filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-block: 8px 17px; }
@@ -142,7 +153,7 @@
 .conta-fechar { display: grid; gap: 12px; }
 .conta-fechar__modos { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
 .conta-fechar__modos legend { font-weight: 700; font-size: 15px; padding: 0; margin-bottom: 8px; }
-.conta-fechar__opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.conta-fechar__opcoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .operacao .conta-fechar__opcao { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; }
 .operacao .conta-fechar__opcao[data-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-ten); }
 .conta-fechar__opcao input { accent-color: var(--color-primary); width: 18px; min-height: 18px; }
@@ -158,13 +169,6 @@
 .conta-fechar__valor--auto { display: grid; align-self: center; }
 .conta-fechar__valor--auto strong { font-size: 17px; font-variant-numeric: tabular-nums; }
 .conta-fechar__valor--auto small { font-size: 12px; color: var(--ink-soft); }
-.conta-fechar__itens { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.conta-fechar__itens > li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
-.conta-fechar__itens > li[data-missing="true"] { border-color: var(--warn-line); }
-.conta-fechar__item-nome { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-.conta-fechar__donos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.operacao .conta-fechar__dono { min-width: 40px; min-height: 40px; padding: 0; border-radius: 999px; font-weight: 700; }
-.operacao .conta-fechar__dono[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: var(--on-primary); }
 .conta-fechar__ok { color: var(--ok); font-weight: 650; }
 .conta-fechar__receber { min-height: 52px; font-size: 16px; }
 @media (max-width: 800px) {

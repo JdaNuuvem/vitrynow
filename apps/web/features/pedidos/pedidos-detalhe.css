@@ -332,8 +332,11 @@
 .pedido-refund__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 
 /* Ações extras do detalhe: reimprimir, observação interna, encerrar estorno travado */
-.pedido-extra { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-.pedido-extra__prints { display: grid; gap: 8px; }
+.pedido-extra { display: grid; gap: 16px; padding: 16px 20px 20px; border-top: 1px solid var(--line); }
+/* Impressão: os dois botões lado a lado, com a mesma largura; a mensagem de retorno fica embaixo do botão tocado. */
+.pedido-extra__prints { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; align-items: start; }
+.pedido-extra__prints .pedido-extra__row { display: grid; gap: 6px; }
+.pedido-extra__prints .ds-button { width: 100%; justify-content: center; white-space: nowrap; }
 .pedido-extra__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pedido-extra__note { display: grid; gap: 8px; }
 .pedido-extra__note textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
