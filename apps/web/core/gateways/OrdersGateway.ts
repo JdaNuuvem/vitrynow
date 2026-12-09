@@ -1,5 +1,6 @@
 import type { HttpResult, RequestOptions } from "../http/HttpClient";
 import type { Deliverer, Order, OrderStatus, ScheduledOrder } from "../domain/orders";
+import type { AutoAssignResult, DeliveriesOverview, DelivererDetail, DelivererEvent, DelivererInput, DelivererProfile, Delivery, DeliveryReport, Payout, PayoutInput, PayoutPreview } from "../domain/deliveries";
 import type { OrderDetail } from "../domain/orderDetail";
 import type { ManualOrderInput, ManualOrderResult } from "../domain/manualOrder";
 import type { HistoryQuery, HistoryResponse } from "../domain/orderHistory";
@@ -45,8 +46,23 @@ export interface OrdersGateway {
 
 export interface DeliverersGateway {
   list(): Promise<HttpResult<{ deliverers: Deliverer[] }>>;
-  create(input: { name: string; phone?: string }): Promise<HttpResult<unknown>>;
-  update(id: string, input: { name: string; phone?: string }): Promise<HttpResult<unknown>>;
+  create(input: DelivererInput): Promise<HttpResult<unknown>>;
+  update(id: string, input: Partial<DelivererInput>): Promise<HttpResult<unknown>>;
   setActive(id: string, active: boolean): Promise<HttpResult<unknown>>;
   remove(id: string): Promise<HttpResult<unknown>>;
+  // Gestão de entregas
+  profiles(): Promise<HttpResult<{ deliverers: DelivererProfile[] }>>;
+  detail(id: string): Promise<HttpResult<DelivererDetail>>;
+  board(query?: { state?: string; q?: string; from?: string; to?: string }): Promise<HttpResult<{ deliveries: Delivery[] }>>;
+  overview(): Promise<HttpResult<DeliveriesOverview>>;
+  autoAssign(orderIds?: string[]): Promise<HttpResult<AutoAssignResult>>;
+  reportIssue(orderId: string, issue: string): Promise<HttpResult<unknown>>;
+  resolveIssue(orderId: string): Promise<HttpResult<unknown>>;
+  saveRules(input: { deliveryMaxPerDeliverer?: number; deliveryLateMinutes?: number }): Promise<HttpResult<unknown>>;
+  payoutPreview(id: string, from: string, to: string): Promise<HttpResult<PayoutPreview>>;
+  createPayout(id: string, input: PayoutInput): Promise<HttpResult<{ payout: Payout }>>;
+  cancelPayout(payoutId: string): Promise<HttpResult<unknown>>;
+  payouts(delivererId?: string): Promise<HttpResult<{ payouts: Payout[] }>>;
+  events(query?: { delivererId?: string; cursor?: string }): Promise<HttpResult<{ events: DelivererEvent[]; nextCursor: string | null }>>;
+  report(query: { from: string; to: string; delivererId?: string }): Promise<HttpResult<DeliveryReport>>;
 }

@@ -146,6 +146,8 @@ describe("API-54a — lista, ações e detalhe", () => {
     const ctx = await setup();
     const id = await delivery(ctx);
     const d = json(await app.inject({ method: "POST", url: "/api/deliverers", headers: { cookie: ctx.owner }, payload: { name: "Beto", phone: "11911112222" } })).deliverer;
+    // entregador só vai para pedido de entrega já aceito
+    await app.inject({ method: "POST", url: `/api/orders/${id}/transition`, headers: { cookie: ctx.owner }, payload: { to: "CONFIRMADO" } });
     await app.inject({ method: "POST", url: `/api/orders/${id}/deliverer`, headers: { cookie: ctx.owner }, payload: { delivererId: d.id } });
     const [o] = json(await app.inject({ method: "GET", url: "/api/orders", headers: { cookie: ctx.owner } })).orders;
     expect(o.deliverer).toEqual({ id: d.id, name: "Beto" });
