@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **322 códigos: 250 aprovados, 57 com o texto da API (decidido), 15 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **341 códigos: 268 aprovados, 57 com o texto da API (decidido), 16 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -18,6 +18,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
 | `IFOOD_UPSTREAM_ERROR` | painel | Não foi possível falar com o iFood agora. Tente de novo em instantes. | |
 | `IFOOD_NOT_LINKED` | painel | A loja não está ligada ao iFood. | |
+| `ZONE_MIN_ORDER` | loja | O pedido não alcançou o mínimo para entrega neste bairro. | |
 | `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |
 | `TWO_FACTOR_TICKET_EXPIRED` | painel | O tempo para digitar o código acabou. Entre de novo com e-mail e senha. | |
 | `TWO_FACTOR_LOCKED` | painel | Muitos códigos errados. Espere 15 minutos e entre de novo. | |
@@ -121,6 +122,9 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `UNKNOWN_FIELD` | painel | Coluna não reconhecida: foi ignorada. |
 | `INGREDIENT_NOT_FOUND` | painel | Este insumo não existe mais. Atualize a tela. |
 | `STOCK_MOVEMENT_NOT_FOUND` | painel | Lançamento não encontrado. |
+| `INGREDIENT_INACTIVE` | painel | Há ingrediente desativado na compra. Reative-o antes de comprar. |
+| `PURCHASE_NOT_UNDOABLE` | painel | Esta compra não pode ser desfeita. |
+| `PURCHASE_ALREADY_UNDONE` | painel | Esta compra já foi desfeita. |
 | `LOSS_NOT_UNDOABLE` | painel | Só uma perda lançada à mão pode ser desfeita. |
 | `LOSS_ALREADY_UNDONE` | painel | Este lançamento já foi desfeito. |
 | `REELS_DISABLED` | painel | Os vídeos ainda não estão disponíveis. |
@@ -259,6 +263,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `DRIVER_ERROR` | painel, impressao | A impressora deu erro. Confira se ela está ligada e com o driver instalado. |
 | `DUPLICADO_OU_ERRO` | painel | Pedido duplicado ou lançado por engano. |
 | `DUPLICATE_GROUP` | painel | O mesmo grupo de opções aparece duas vezes. |
+| `DUPLICATE_PRODUCT` | painel | O mesmo produto aparece duas vezes. |
 | `EMPTY_ZERO_TICKET` | painel, impressao | Alerta de impressão: saiu um tíquete vazio ou com valor zero. |
 | `FORA_DA_AREA` | loja, painel | Esta loja não entrega no endereço informado. |
 | `IMAGE_IN_USE` | painel | A imagem está em uso. Troque-a antes de apagar. |
@@ -344,3 +349,17 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `WEIGHT_NOT_ALLOWED` | loja, painel | Este produto não é vendido por peso. |
 | `WEIGHT_QUANTITY_INVALID` | loja, painel | Produto por peso vai em uma única pesagem. Ajuste o peso em vez da quantidade. |
 | `WEIGHT_REQUIRED` | loja, painel | Informe o peso. |
+| `CASH_CLOSED` | painel | O caixa está fechado. Abra o caixa ou escolha outra forma de pagamento. |
+| `CASH_SESSION_CLOSED` | painel | O caixa em que este pagamento saiu já foi fechado. Faça o acerto no caixa atual e cancele depois. |
+| `DELIVERER_INACTIVE` | painel | Este entregador está desativado. Reative o cadastro para usar. |
+| `DELIVERER_NOT_FOUND` | painel | Entregador não encontrado. |
+| `DELIVERER_PAY_OWNER_ONLY` | painel | Só o dono define quanto o entregador recebe. |
+| `DELIVERER_UNAVAILABLE` | painel | Este entregador está fora do turno. Marque como disponível para atribuir. |
+| `DELIVERY_ALREADY_PAID` | painel | Esta entrega já foi paga ao entregador. Cancele o pagamento antes de trocar. |
+| `ORDER_NOT_ASSIGNABLE` | painel | Este pedido não pode mais receber entregador. |
+| `ORDER_NOT_DELIVERY` | painel | Só pedido de entrega recebe entregador. |
+| `PAYOUT_ALREADY_CANCELED` | painel | Este pagamento já foi cancelado. |
+| `PAYOUT_EMPTY` | painel | Nada para pagar neste período. |
+| `PAYOUT_NEGATIVE` | painel | O desconto é maior que o valor a pagar. |
+| `PAYOUT_NOT_FOUND` | painel | Pagamento não encontrado. |
+| `PAYOUT_STALE` | painel | A lista mudou (outra pessoa pagou ou uma entrega mudou). Confira de novo antes de pagar. |
