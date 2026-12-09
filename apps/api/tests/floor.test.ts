@@ -84,6 +84,20 @@ describe("salão 3D — integração", () => {
     expect(json(await app.inject({ method: "GET", url: "/api/floor", headers: { cookie: l.owner } })).elements).toHaveLength(0);
   });
 
+  it("formato do salão: começa retangular, o dono troca para quadrado/U ao salvar; valor inválido = 400; sem campo mantém", async () => {
+    const l = await loja();
+    const get = async () => json(await app.inject({ method: "GET", url: "/api/floor", headers: { cookie: l.owner } }));
+    expect((await get()).roomShape).toBe("RECT");
+    const put = (payload: object) => app.inject({ method: "PUT", url: "/api/floor", headers: { cookie: l.owner }, payload });
+    expect((await put({ tables: [], elements: [], roomShape: "U" })).statusCode).toBe(200);
+    expect((await get()).roomShape).toBe("U");
+    expect((await put({ tables: [], elements: [] })).statusCode).toBe(200);
+    expect((await get()).roomShape).toBe("U");
+    expect((await put({ tables: [], elements: [], roomShape: "SQUARE" })).statusCode).toBe(200);
+    expect((await get()).roomShape).toBe("SQUARE");
+    expect((await put({ tables: [], elements: [], roomShape: "OVAL" })).statusCode).toBe(400);
+  });
+
   it("validação e isolamento: rotação/lugares fora do limite = 400; mesa de outra loja = 404; BASICO não tem o salão (402)", async () => {
     const l = await loja();
     const t = await mesa(l, "01");

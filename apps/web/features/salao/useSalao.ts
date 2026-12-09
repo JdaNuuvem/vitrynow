@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { operationRequest } from "@/features/operacao/storeOperations";
+import type { RoomShape } from "@meucardapio/shared-types";
 import type { FloorElement, SalaoTable, TableAccount } from "./types";
 
 // SALÃO 3D — dados reais: GET /api/tables (status calculado na API) + GET /api/floor (elementos). Atualiza sozinho pelo tempo real
@@ -11,6 +12,7 @@ export function useSalao() {
   const { realtime } = usePanelServices();
   const [tables, setTables] = useState<SalaoTable[] | null>(null);
   const [elements, setElements] = useState<FloorElement[]>([]);
+  const [roomShape, setRoomShape] = useState<RoomShape>("RECT");
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const version = useRef(0);
@@ -30,13 +32,14 @@ export function useSalao() {
   }, []);
 
   const reloadFloor = useCallback(async () => {
-    const result = await operationRequest<{ elements: FloorElement[] }>("/api/floor");
+    const result = await operationRequest<{ elements: FloorElement[]; roomShape?: RoomShape }>("/api/floor");
     if (!result.ok) {
       if (result.status === 402) setLocked(true);
       else setError(result.error);
       return;
     }
     setElements(result.data.elements);
+    setRoomShape(result.data.roomShape ?? "RECT");
   }, []);
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function useSalao() {
     };
   }, [realtime, reloadTables, reloadFloor]);
 
-  return { tables, setTables, elements, setElements, error, locked, reloadTables, reloadFloor, setHoldLayout };
+  return { tables, setTables, elements, setElements, roomShape, setRoomShape, error, locked, reloadTables, reloadFloor, setHoldLayout };
 }
 
 export async function loadAccount(tableId: string) {
@@ -67,10 +70,11 @@ export async function clearAlert(tableId: string, kind: "CALL_WAITER" | "ASK_BIL
   return operationRequest<{ ok: true }>(`/api/tables/${encodeURIComponent(tableId)}/alerts/clear`, "POST", { kind });
 }
 
-export async function saveFloor(tables: SalaoTable[], elements: FloorElement[]) {
+export async function saveFloor(tables: SalaoTable[], elements: FloorElement[], roomShape?: RoomShape) {
   return operationRequest<{ ok: true }>("/api/floor", "PUT", {
     tables: tables.map((t) => ({ id: t.id, ...t.layout })),
     elements: elements.map(({ id: _id, ...e }) => ({ ...e, area: e.area ?? null })),
+    ...(roomShape ? { roomShape } : {}),
   });
 }
 

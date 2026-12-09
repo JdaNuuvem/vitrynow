@@ -1,5 +1,5 @@
 import type { HttpClient } from "../../http/HttpClient";
-import type { Ingredient, IngredientList, MenuMargin, ProfitReport, Recipe, StockMovement, StockUnit } from "../../domain/stock";
+import type { Ingredient, IngredientList, MenuMargin, ProfitReport, PurchaseItemInput, PurchaseReply, StockOverview, Recipe, StockMovement, StockUnit } from "../../domain/stock";
 import type { LossInput, MovementsQuery, ProductLossInput, ProductLossReply, StockGateway } from "../StockGateway";
 
 const enc = encodeURIComponent;
@@ -20,6 +20,12 @@ export class HttpStockGateway implements StockGateway {
   }
   purchase(id: string, input: { quantity: number; totalCostCents: number; expiresOn?: string }) {
     return this.http.post<IngredientReply>(`/api/stock/ingredients/${enc(id)}/purchase`, input);
+  }
+  purchaseMany(input: { items: PurchaseItemInput[]; note?: string }) {
+    return this.http.post<PurchaseReply>("/api/stock/purchases", input);
+  }
+  overview() {
+    return this.http.get<StockOverview>("/api/stock/overview");
   }
   undoMovement(movementId: string) {
     return this.http.post<{ undone: number }>(`/api/stock/movements/${enc(movementId)}/undo`, {});

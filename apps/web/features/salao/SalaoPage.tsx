@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { joinedSeats, TABLE_JOIN_MAX, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
+import { joinedSeats, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { formatCents } from "@/shared/format/money";
@@ -41,7 +41,7 @@ function since(iso: string | null) {
 
 export function SalaoPage() {
   const owner = useCurrentRole() === "OWNER";
-  const { tables, setTables, elements, setElements, error, locked, reloadTables, reloadFloor, setHoldLayout } = useSalao();
+  const { tables, setTables, elements, setElements, roomShape, setRoomShape, error, locked, reloadTables, reloadFloor, setHoldLayout } = useSalao();
   const [selection, setSelection] = useState<Selection>(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => setHoldLayout(editing), [editing, setHoldLayout]);
@@ -107,7 +107,7 @@ export function SalaoPage() {
   async function save() {
     if (!tables) return;
     setSaving(true);
-    const result = await saveFloor(tables, elements);
+    const result = await saveFloor(tables, elements, roomShape);
     setSaving(false);
     if (!result.ok) return setMessage(result.error);
     setDirty(false);
@@ -179,6 +179,18 @@ export function SalaoPage() {
       </div>
 
       {editing ? (
+        <div className="salao__editbar" role="radiogroup" aria-label="Formato do salão">
+          <span className="salao__muted">Formato do salão:</span>
+          {ROOM_SHAPES.map((s) => (
+            <button key={s} type="button" role="radio" aria-checked={roomShape === s} className="salao__shape" onClick={() => { setRoomShape(s); setDirty(true); }}>
+              <span className={`salao__shape-icon salao__shape-icon--${s.toLowerCase()}`} aria-hidden="true" />
+              {ROOM_SHAPE_LABEL[s]}
+            </button>
+          ))}
+          {roomShape === "U" ? <span className="salao__muted">O vão do U fica na frente: deixe as mesas nos braços e no fundo.</span> : null}
+        </div>
+      ) : null}
+      {editing ? (
         <div className="salao__editbar" role="toolbar" aria-label="Adicionar ao salão">
           <span className="salao__muted">Arraste mesas e elementos no piso. Adicionar:</span>
           {(Object.keys(NEW_ELEMENT) as FloorElementKind[]).map((k) => (
@@ -207,6 +219,7 @@ export function SalaoPage() {
             elements={visibleElements.map(({ e }) => e)}
             selection={selection?.kind === "element" ? { kind: "element", index: visibleElements.findIndex(({ i }) => i === selection.index) } : selection}
             editing={editing}
+            roomShape={roomShape}
             onSelect={(s) => { if (s) setShowReservations(false); setSelection(s?.kind === "element" ? { kind: "element", index: visibleElements[s.index]?.i ?? -1 } : s); }}
             onMoveTable={(id, posX, posZ) => updateTable(id, { posX, posZ })}
             onDropTable={(id) => void dropTable(id)}
