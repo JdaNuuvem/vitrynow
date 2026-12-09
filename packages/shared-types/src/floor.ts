@@ -7,6 +7,10 @@ import { PHONE_INVALID_MESSAGE, PHONE_MAX_INPUT, isValidBrPhone } from "./phone"
 
 export const TABLE_SHAPES = ["SQUARE", "ROUND", "RECT"] as const;
 export const FLOOR_ELEMENT_KINDS = ["WALL", "COUNTER", "PLANT", "DOOR"] as const;
+// Formato do salão (as paredes em volta das mesas): retangular (segue as mesas), quadrado ou em U (vão na frente).
+export const ROOM_SHAPES = ["RECT", "SQUARE", "U"] as const;
+export type RoomShape = (typeof ROOM_SHAPES)[number];
+export const ROOM_SHAPE_LABEL: Record<RoomShape, string> = { RECT: "Retangular", SQUARE: "Quadrado", U: "Em U" };
 export const FLOOR_MAX_ELEMENTS = 200;
 export const FLOOR_LIMIT_METERS = 200;
 
@@ -38,6 +42,7 @@ export type FloorElementInput = z.infer<typeof floorElementSchema>;
 export const floorLayoutSchema = z.object({
   tables: z.array(tableLayoutSchema.extend({ id: z.string().min(1).max(50) })).max(500),
   elements: z.array(floorElementSchema).max(FLOOR_MAX_ELEMENTS),
+  roomShape: z.enum(ROOM_SHAPES).optional(),
 }).strict().refine((v) => new Set(v.tables.map((t) => t.id)).size === v.tables.length, "mesa repetida");
 export type FloorLayoutInput = z.infer<typeof floorLayoutSchema>;
 

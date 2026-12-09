@@ -4,13 +4,14 @@ import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { DoubleSide, Plane, Raycaster, Vector2, Vector3, type Mesh, type Texture } from "three";
-import { FLOOR_LIMIT_METERS, TABLE_STATUS_LABEL } from "@meucardapio/shared-types";
+import { FLOOR_LIMIT_METERS, TABLE_STATUS_LABEL, type RoomShape } from "@meucardapio/shared-types";
 import type { FloorElement, SalaoTable, Selection } from "../types";
 import { groupTables, type TableGroup } from "../groups";
 import { joinedFootprint, joinedTableGeometries, plantGeometries, tableGeometries, tableSize } from "./geometry";
 import { MATERIALS, statusColor, themeColor } from "./palette";
 import { softDiscTexture } from "./textures";
 import Room, { type RoomBox } from "./Room";
+import { roomPlan } from "./roomPlan";
 
 // SALÃO 3D — a cena. Organização:
 //  - SalaoCanvas: câmera, luz, ambiente, controles e o piso (montados uma vez; `frameloop="demand"` só redesenha quando
@@ -37,6 +38,8 @@ type Props = {
   /** Soltou a mesa arrastada: a página decide se ela junta com a vizinha ou é afastada. */
   onDropTable?: (id: string) => void;
   onMoveElement: (index: number, posX: number, posZ: number) => void;
+  /** Formato das paredes em volta (retangular, quadrado ou em U). */
+  roomShape?: RoomShape;
 };
 
 function elapsed(iso: string | null): string | null {
@@ -304,10 +307,11 @@ function bounds(tables: SalaoTable[], elements: FloorElement[]) {
   return { cx, cz, size: Math.max(8, maxX - minX + 4, maxZ - minZ + 4), room };
 }
 
-export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement }: Props) {
+export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement, roomShape = "RECT" }: Props) {
   const [drag, setDrag] = useState<{ kind: "table"; id: string } | { kind: "element"; index: number } | null>(null);
   // enquadramento calculado UMA vez por carga (mexer numa mesa não pula a câmera)
   const frame = useMemo(() => bounds(tables, elements), [tables.length, elements.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => roomPlan(frame.room, roomShape), [frame.room, roomShape]);
   const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches;
   const floorSize = frame.size * 1.6;
   const glow = useMemo(() => softDiscTexture(), []);
@@ -334,7 +338,7 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
   };
 
   // a sombra do sol cobre o salão inteiro (paredes incluídas), centrada nele
-  const half = Math.max(frame.room.x1 - frame.room.x0, frame.room.z1 - frame.room.z0) * 0.85 + Math.abs(frame.cx) + Math.abs(frame.cz); // o alvo da luz fica na origem
+  const half = Math.max(plan.box.x1 - plan.box.x0, plan.box.z1 - plan.box.z0) * 0.85 + Math.abs(frame.cx) + Math.abs(frame.cz); // o alvo da luz fica na origem
   return (
     <Canvas
       className="salao-canvas"
@@ -388,7 +392,7 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
           setDrag(null);
         }}
       />
-      <Room box={frame.room} accent={accent} mobile={mobile} />
+      <Room plan={plan} accent={accent} mobile={mobile} />
       {/* grade só para organizar o salão (ajuda a alinhar ao arrastar) */}
       {editing ? <gridHelper args={[Math.round(floorSize), Math.round(floorSize), MATERIALS.floorGap, MATERIALS.floorGap]} position={[frame.cx, 0.006, frame.cz]} /> : null}
       {elements.map((el, i) => (

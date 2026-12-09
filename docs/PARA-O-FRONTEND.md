@@ -550,3 +550,9 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **`pedidos/detail/OrderExtraActions.tsx`:** botão "Imprimir comprovante" ao lado de "Reimprimir tíquete" (`POST /api/orders/:id/customer-receipt`); os dois somem em pedido cancelado. CSS: `.pedido-extra__prints` em `pedidos-detalhe.css`.
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
+
+## Salão 3D: formato do salão — retangular, quadrado ou em U (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **API:** `Store.roomShape` (`RECT` padrão · `SQUARE` · `U`), migration `20261209150000_salao_formato`. `GET /api/floor` devolve `roomShape`; `PUT /api/floor` aceita `roomShape` opcional (sem o campo, mantém). Constantes em `shared-types/floor.ts`: `ROOM_SHAPES`, `ROOM_SHAPE_LABEL`.
+- **Novo `features/salao/scene/roomPlan.ts`** (função pura, com teste): piso e paredes de cada formato. Quadrado estica o lado menor; o U tem um vão no meio da frente (34 % da largura × 45 % da profundidade), 8 paredes e 3 pisos.
+- **`scene/Room.tsx`** desenha a partir do `RoomPlan` (antes, só a caixa); **`SalaoCanvas.tsx`** recebe `roomShape`; **`useSalao.ts`** lê e salva o formato.
+- **`SalaoPage.tsx`:** em "Organizar salão", linha "Formato do salão" com 3 opções (Retangular · Quadrado · Em U), salva junto com "Salvar salão"; "Cancelar" volta ao formato salvo. CSS `.salao__shape*` em `salao.css`.
