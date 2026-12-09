@@ -550,3 +550,7 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **`pedidos/detail/OrderExtraActions.tsx`:** botão "Imprimir comprovante" ao lado de "Reimprimir tíquete" (`POST /api/orders/:id/customer-receipt`); os dois somem em pedido cancelado. CSS: `.pedido-extra__prints` em `pedidos-detalhe.css`.
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
+
+## Pedidos: botões de impressão e aviso "Desfazer" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`pedidos-detalhe.css`:** `.pedido-extra` com o mesmo recuo das outras seções (16px 20px); "Reimprimir tíquete" e "Imprimir comprovante" com a mesma largura, texto em uma linha, lado a lado quando cabem.
+- **`components/UndoToast.tsx`:** botão "×" (aria-label "Fechar aviso") que dispensa o aviso na hora. CSS `.pedidos-toast__close` em `pedidos-acoes.css`. Teste novo em `UndoToast.test.tsx`.
