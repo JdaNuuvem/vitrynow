@@ -9,6 +9,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: http://127.0.0.1:${VITRY_LOCAL_API_PORT:-3001}
         NEXT_PUBLIC_LOCAL_RAMENKU: "1"
+        NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED: "1"
         VITRY_LOCAL_HTTP: "1"
     working_dir: /app
     command: ["node", "apps/web/server.js"]

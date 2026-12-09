@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { StoreSettings } from "@/core/domain/store";
 import { StoreHeader } from "@/features/loja/components/StoreHeader";
-import { FeaturedDishHero, featuredDishes } from "@/features/loja/components/FeaturedDishHero";
+import { FeaturedDishHero, featuredDishes, storeCover } from "@/features/loja/components/FeaturedDishHero";
 import { localDishCutouts } from "@/features/loja/localDishArtwork";
 import { ReelsMenu } from "@/features/loja/reels/ReelsMenu";
 import { lojaThemeStyle } from "@/features/loja/theme";
@@ -75,7 +75,7 @@ export function StoreIdentityPreview({ store, primaryColor, logo, cover, layout 
           ) : (
             <>
               <StoreHeader preview compactCover store={previewStore} showCategoriesHead={false} onOpenSearch={() => {}} onViewAllCategories={() => {}}
-                featuredHero={highlights.length > 0 && <FeaturedDishHero dishes={highlights} cutoutsByImage={localDishCutouts(store.slug)} />} />
+                featuredHero={highlights.length > 0 && <FeaturedDishHero cover={storeCover(previewStore)} dishes={highlights} cutoutsByImage={localDishCutouts(store.slug)} />} />
               <div className="appearance-preview__sample" aria-hidden="true">
                 <div className="appearance-preview__categories">
                   {visibleCategories.length > 0
