@@ -9,7 +9,8 @@ import type { FloorElement, SalaoTable, Selection } from "../types";
 import { groupTables, type TableGroup } from "../groups";
 import { joinedFootprint, joinedTableGeometries, plantGeometries, tableGeometries, tableSize } from "./geometry";
 import { MATERIALS, statusColor, themeColor } from "./palette";
-import { FLOOR_TILE_METERS, softDiscTexture, woodFloorTexture } from "./textures";
+import { softDiscTexture } from "./textures";
+import Room, { type RoomBox } from "./Room";
 
 // SALÃO 3D — a cena. Organização:
 //  - SalaoCanvas: câmera, luz, ambiente, controles e o piso (montados uma vez; `frameloop="demand"` só redesenha quando
@@ -18,6 +19,8 @@ import { FLOOR_TILE_METERS, softDiscTexture, woodFloorTexture } from "./textures
 //    entre mesas iguais) + brilho/anel de status + etiqueta. Memo por mesa: mudar o status de uma mesa re-renderiza só ela.
 //    Mesas JUNTAS (fora do modo edição) viram UMA mesa comprida no lugar da principal, com uma toalha e a etiqueta "01 + 02".
 //  - ElementObject: parede, balcão, planta ou porta.
+//  - Room (Room.tsx): o ambiente em volta (laje, piso, paredes "casa de bonecas", janelas, quadros, luzes, plantas).
+//    Só enfeite: não recebe clique nem muda a posição de nada.
 // Tudo é gerado no código (sem baixar modelos nem texturas): leve no celular.
 
 const SNAP = 0.25;
@@ -290,10 +293,15 @@ function DragFollower({ active, onMove, onEnd }: { active: boolean; onMove: (x: 
 function bounds(tables: SalaoTable[], elements: FloorElement[]) {
   const xs = [...tables.map((t) => t.layout.posX), ...elements.map((e) => e.posX)];
   const zs = [...tables.map((t) => t.layout.posZ), ...elements.map((e) => e.posZ)];
-  if (!xs.length) return { cx: 0, cz: 0, size: 8 };
+  if (!xs.length) return { cx: 0, cz: 0, size: 8, room: { x0: -4, x1: 4, z0: -4, z1: 4 } };
   const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const cx = (minX + maxX) / 2;
+  const cz = (minZ + maxZ) / 2;
+  // paredes do ambiente: o que está ocupado + 2,2 m de cada lado (mínimo 8 m), arredondado ao meio metro
+  const half = (span: number) => Math.ceil(Math.max(8, span + 4.4) / 2 / 0.5) * 0.5;
+  const room: RoomBox = { x0: cx - half(maxX - minX), x1: cx + half(maxX - minX), z0: cz - half(maxZ - minZ), z1: cz + half(maxZ - minZ) };
   // tamanho do salão = o que está ocupado + 2 m de cada lado (mínimo 8 m)
-  return { cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, size: Math.max(8, maxX - minX + 4, maxZ - minZ + 4) };
+  return { cx, cz, size: Math.max(8, maxX - minX + 4, maxZ - minZ + 4), room };
 }
 
 export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement }: Props) {
@@ -302,15 +310,10 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
   const frame = useMemo(() => bounds(tables, elements), [tables.length, elements.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches;
   const floorSize = frame.size * 1.6;
-  const floor = useMemo(() => {
-    const texture = woodFloorTexture();
-    texture.repeat.set(floorSize / FLOOR_TILE_METERS, floorSize / FLOOR_TILE_METERS);
-    return texture;
-  }, [floorSize]);
   const glow = useMemo(() => softDiscTexture(), []);
-  useEffect(() => () => { floor.dispose(); glow.dispose(); }, [floor, glow]);
-  // fundo e névoa na cor do tema: a borda do piso some no fundo (claro ou escuro)
-  const backdrop = useMemo(() => themeColor("--surface-soft", "white"), []);
+  useEffect(() => () => glow.dispose(), [glow]);
+  // diorama: fundo escuro e névoa da mesma cor (o chão de fora some); a borda da laje acende na cor da marca
+  const accent = useMemo(() => themeColor("--color-primary", MATERIALS.brass), []);
 
   // no modo edição cada mesa aparece sozinha (para arrastar); fora dele, as juntas viram uma mesa comprida
   const groups = useMemo(
@@ -330,7 +333,8 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
     setDrag({ kind: "element", index });
   };
 
-  const half = frame.size * 0.9;
+  // a sombra do sol cobre o salão inteiro (paredes incluídas), centrada nele
+  const half = Math.max(frame.room.x1 - frame.room.x0, frame.room.z1 - frame.room.z0) * 0.85 + Math.abs(frame.cx) + Math.abs(frame.cz); // o alvo da luz fica na origem
   return (
     <Canvas
       className="salao-canvas"
@@ -340,13 +344,13 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
       camera={{ position: [frame.cx + frame.size * 0.35, frame.size * 0.6, frame.cz + frame.size * 0.75], fov: 45, near: 0.1, far: 500 }}
       onPointerMissed={() => onSelect(null)}
     >
-      <color attach="background" args={[backdrop]} />
-      <fog attach="fog" args={[backdrop, frame.size * 1.15, frame.size * 2.1]} />
+      <color attach="background" args={[MATERIALS.void]} />
+      <fog attach="fog" args={[MATERIALS.void, frame.size * 1.6, frame.size * 3.4]} />
       {/* luz quente de restaurante: céu claro + reflexo da madeira, uma luz principal com sombra macia */}
-      <hemisphereLight args={[MATERIALS.wall, MATERIALS.floor, 0.55]} />
+      <hemisphereLight args={[MATERIALS.wall, MATERIALS.floor, 0.8]} />
       <directionalLight
         position={[frame.cx + 6, 14, frame.cz + 8]}
-        intensity={1.9}
+        intensity={2.2}
         castShadow={!mobile}
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
@@ -384,10 +388,7 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
           setDrag(null);
         }}
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[frame.cx, 0, frame.cz]} receiveShadow>
-        <planeGeometry args={[floorSize, floorSize]} />
-        <meshStandardMaterial map={floor} roughness={0.6} envMapIntensity={0.4} />
-      </mesh>
+      <Room box={frame.room} accent={accent} mobile={mobile} />
       {/* grade só para organizar o salão (ajuda a alinhar ao arrastar) */}
       {editing ? <gridHelper args={[Math.round(floorSize), Math.round(floorSize), MATERIALS.floorGap, MATERIALS.floorGap]} position={[frame.cx, 0.006, frame.cz]} /> : null}
       {elements.map((el, i) => (
