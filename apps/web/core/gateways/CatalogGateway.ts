@@ -1,6 +1,6 @@
 import type { HttpResult } from "../http/HttpClient";
 import type { Category, ProductAvailability, ProductInput } from "../domain/catalog";
-import type { GroupChange, OptionGroup, OptionGroupInput, ProductGroups } from "../domain/optionGroups";
+import type { GroupChange, GroupProducts, OptionGroup, OptionGroupInput, ProductGroups } from "../domain/optionGroups";
 
 export interface CatalogGateway {
   listCategories(): Promise<HttpResult<{ categories: Category[] }>>;
@@ -17,6 +17,8 @@ export interface CatalogGateway {
   listOptionGroups(): Promise<HttpResult<{ groups: OptionGroup[] }>>;
   saveOptionGroup(input: OptionGroupInput, id?: string): Promise<HttpResult<GroupChange>>;
   deleteOptionGroup(id: string): Promise<HttpResult<{ ok: true; usedIn: number }>>;
+  listGroupProducts(groupId: string): Promise<HttpResult<GroupProducts>>;
+  setGroupProducts(groupId: string, productIds: string[]): Promise<HttpResult<GroupProducts>>;
   listProductGroups(productId: string): Promise<HttpResult<ProductGroups>>;
   setProductGroups(productId: string, groupIds: string[]): Promise<HttpResult<ProductGroups>>;
 }
