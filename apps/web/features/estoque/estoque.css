@@ -79,6 +79,10 @@
   .estoque__purchase li > :not(.estoque__purchase-n) { grid-column: 2; }
 }
 
+/* caixa de seleção fora de formulário (ex.: "Só os sem receita"): não herda a largura total dos campos */
+.estoque input[type="checkbox"], .estoque input[type="radio"] { width: auto; min-height: 0; padding: 0; }
+.estoque__check { white-space: nowrap; font-size: .875rem; font-weight: 600; }
+
 /* RECEITA (modal): tabela de ingredientes + resumo de custo/preço/lucro */
 .receita { gap: 16px; }
 .receita__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
