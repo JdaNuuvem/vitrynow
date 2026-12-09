@@ -118,6 +118,7 @@ enum SubscriptionStatus {
 
 model Store {
   id           String   @id @default(cuid())
+  roomShape    RoomShape @default(RECT)
   name         String
   slug         String   @unique
   code         String   @unique
@@ -1716,4 +1717,11 @@ model IfoodOutbox {
 
   @@index([status, nextTryAt])
   @@index([orderId])
+}
+
+// Formato do salão 3D (paredes em volta das mesas).
+enum RoomShape {
+  RECT
+  SQUARE
+  U
 }

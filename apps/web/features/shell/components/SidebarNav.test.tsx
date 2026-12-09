@@ -24,7 +24,7 @@ describe("SidebarNav: diretório de páginas", () => {
     expect(screen.getByRole("link", { name: "Fila de impressão" })).toHaveAttribute("href", "/dashboard/impressoras/fila");
     await userEvent.clear(query);
     await userEvent.type(query, "opcoes");
-    expect(screen.getByRole("link", { name: "Grupos de opções" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Opções de produtos" })).toBeInTheDocument();
     await userEvent.type(query, "xyz");
     expect(screen.getByRole("status")).toHaveTextContent("Nenhuma página encontrada");
     await userEvent.clear(query);

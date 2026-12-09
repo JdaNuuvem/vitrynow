@@ -551,6 +551,15 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Gateway:** `PrintQueueGateway.setCustomerReceipt`, `PrintConfiguration.customerReceipt`, tipo de job `ORDER_CUSTOMER_RECEIPT` ("Comprovante do cliente" na fila). Rótulos de auditoria novos em `auditLabels.ts`.
 - **CSS:** `.print-receipt__*` em `impressoras.css` (uma coluna a partir de 800 px).
 
+## Salão 3D: formato do salão — retangular, quadrado ou em U (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **API:** `Store.roomShape` (`RECT` padrão · `SQUARE` · `U`), migration `20261209150000_salao_formato`. `GET /api/floor` devolve `roomShape`; `PUT /api/floor` aceita `roomShape` opcional (sem o campo, mantém). Constantes em `shared-types/floor.ts`: `ROOM_SHAPES`, `ROOM_SHAPE_LABEL`.
+- **Novo `features/salao/scene/roomPlan.ts`** (função pura, com teste): piso e paredes de cada formato. Quadrado estica o lado menor; o U tem um vão no meio da frente (34 % da largura × 45 % da profundidade), 8 paredes e 3 pisos.
+- **`scene/Room.tsx`** desenha a partir do `RoomPlan` (antes, só a caixa); **`SalaoCanvas.tsx`** recebe `roomShape`; **`useSalao.ts`** lê e salva o formato.
+- **`SalaoPage.tsx`:** em "Organizar salão", linha "Formato do salão" com 3 opções (Retangular · Quadrado · Em U), salva junto com "Salvar salão"; "Cancelar" volta ao formato salvo. CSS `.salao__shape*` em `salao.css`.
+## Catálogo: modo lista e "Opções de produtos" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **`catalogo/CatalogoPage.tsx` + `catalogo.css`:** botões Grade | Lista ao lado da busca; a escolha fica salva no navegador (`localStorage` "vitry-catalogo-vista"). Lista = uma linha por produto (foto 72 px, nome, descrição em 1 linha, etiquetas, preço, disponibilidade, editar, •••). Até 800 px a disponibilidade e as ações descem para uma linha própria.
+- **Nome "Grupos de opções" → "Opções de produtos"** no menu, no botão do Catálogo, no título da página, na etiqueta do card ("1 opção de produto"), no título do formulário e na Auditoria. Textos internos da página ("Nome do grupo", "Novo grupo"…) ficaram como estavam.
+- **`panelNavigation.ts` + `Topbar.tsx`:** campo opcional `shortLabel` para a barra lateral estreita ("Opções"); o nome inteiro segue como nome acessível e dica.
 ## Mesas: conta em duas colunas e divisão simplificada (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`operacao/MesasPage.tsx` + `operacao.css`:** página na largura toda; com uma mesa aberta, as mesas viram uma coluna estreita (180–230 px) e a conta ocupa o resto, em duas colunas a partir de 1100 px: "Pedidos da mesa" (com QR e ajustes) | "Fechar a conta" (fixa ao rolar). No celular segue uma coluna só.
 - **`operacao/TableCloseForm.tsx`:** sai "Pelo que cada um comeu" (o garçom não sabe de quem é cada item). Ficam 3 opções em uma linha: Uma pessoa paga · Dividir igual · Valores diferentes, com explicação curta. `splitByItems` (splitBill.ts) ficou sem uso na tela.

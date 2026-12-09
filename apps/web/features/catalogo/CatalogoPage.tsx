@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Category, Product } from "@/core/domain/catalog";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { PageHeading } from "@/shared/design/components";
@@ -16,10 +16,22 @@ import { useCatalogo } from "./hooks/useCatalogo";
 import { ProductGroupsDialog } from "./groups/ProductGroupsDialog";
 import "./catalogo.css";
 
+type CatalogView = "grid" | "list";
+const VIEW_KEY = "vitry-catalogo-vista";
+
 export function CatalogoPage() {
   const catalogo = useCatalogo();
   const role = useCurrentRole();
   const [query, setQuery] = useState("");
+  // Grade (cards com foto grande) ou lista (uma linha por produto, cabe muito mais na tela). Lembra a escolha neste navegador.
+  const [view, setView] = useState<CatalogView>("grid");
+  useEffect(() => {
+    try { if (localStorage.getItem(VIEW_KEY) === "list") setView("list"); } catch { /* sem armazenamento: fica na grade */ }
+  }, []);
+  function chooseView(next: CatalogView) {
+    setView(next);
+    try { localStorage.setItem(VIEW_KEY, next); } catch { /* ignora */ }
+  }
   const [categoryDialog, setCategoryDialog] = useState<{ kind: "edit" | "move"; category: Category } | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
   const [ordering, setOrdering] = useState(false);
@@ -58,7 +70,7 @@ export function CatalogoPage() {
       <PageHeading title="Catálogo"
         actions={<>
           {role === "OWNER" && <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/importar">Importar planilha</Link>}
-          <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/opcoes"><Icon name="products" size={18} /> Grupos de opções</Link>
+          <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/opcoes"><Icon name="products" size={18} /> Opções de produtos</Link>
         </>} />
 
       <SetupHints screen="catalogo" />
@@ -69,6 +81,10 @@ export function CatalogoPage() {
           <Icon name="search" size={18} />
           <input type="search" aria-label="Buscar produto ou categoria" placeholder="Buscar produto ou categoria" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
+        <div className="catalogo__view" role="group" aria-label="Modo de exibição">
+          <button type="button" className="catalogo__btn" aria-pressed={view === "grid"} onClick={() => chooseView("grid")}><Icon name="grid" size={16} /> Grade</button>
+          <button type="button" className="catalogo__btn" aria-pressed={view === "list"} onClick={() => chooseView("list")}><Icon name="menu" size={16} /> Lista</button>
+        </div>
         <details className="catalogo-create">
           <summary className="catalogo__btn">Nova categoria <Icon name="chevronDown" size={16} /></summary>
           <NewCategoryForm onCreate={catalogo.createCategory} />
@@ -85,7 +101,7 @@ export function CatalogoPage() {
       {!catalogo.loading && !catalogo.error && !sections.length &&
         <p className="catalogo__notice" role="status">{term ? "Nenhum produto ou categoria encontrado." : "Crie a primeira categoria para cadastrar seus produtos."}</p>}
 
-      <div className="catalogo__list">
+      <div className="catalogo__list" data-view={view}>
         {sections.map(({ category, products }, index) => (
           <CategorySection
             key={category.id}

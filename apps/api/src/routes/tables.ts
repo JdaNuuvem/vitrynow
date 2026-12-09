@@ -450,8 +450,11 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
 
   // Planta: elementos fixos do salão (as mesas e seus status vêm de GET /api/tables).
   app.get("/api/floor", { preHandler: [app.requirePanelAuth, requireFeature("floor_3d")] }, async (request) => {
-    const elements = await prisma.floorElement.findMany({ where: { storeId: request.user.storeId }, orderBy: { id: "asc" } });
-    return { elements: elements.map(({ storeId: _s, ...e }) => e) };
+    const [elements, store] = await Promise.all([
+      prisma.floorElement.findMany({ where: { storeId: request.user.storeId }, orderBy: { id: "asc" } }),
+      prisma.store.findUnique({ where: { id: request.user.storeId }, select: { roomShape: true } }),
+    ]);
+    return { elements: elements.map(({ storeId: _s, ...e }) => e), roomShape: store?.roomShape ?? "RECT" };
   });
 
   // Salvar a planta (modo edição, só o dono): posição/formato/lugares/setor das mesas e a lista COMPLETA de elementos, numa transação.
@@ -459,15 +462,16 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const { storeId, userId } = request.user;
     const parsed = floorLayoutSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
-    const { tables, elements } = parsed.data;
+    const { tables, elements, roomShape } = parsed.data;
     const owned = await prisma.table.count({ where: { storeId, id: { in: tables.map((t) => t.id) } } });
     if (owned !== tables.length) return notFound(reply);
     await prisma.$transaction(async (tx) => {
       for (const { id, ...layout } of tables) await tx.table.updateMany({ where: { id, storeId }, data: layout });
       await tx.floorElement.deleteMany({ where: { storeId } });
       if (elements.length) await tx.floorElement.createMany({ data: elements.map((e) => ({ ...e, storeId })) });
+      if (roomShape) await tx.store.update({ where: { id: storeId }, data: { roomShape } });
     });
-    logAudit({ storeId, userId, action: "floor.save", targetType: "Store", targetId: storeId, metadata: { tables: tables.length, elements: elements.length } });
+    logAudit({ storeId, userId, action: "floor.save", targetType: "Store", targetId: storeId, metadata: { tables: tables.length, elements: elements.length, ...(roomShape ? { roomShape } : {}) } });
     publishToStore(storeId, { type: "table.updated", tableId: "*" });
     return { ok: true };
   });
