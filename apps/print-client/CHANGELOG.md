@@ -3,6 +3,10 @@
 A versão do app vem de `Properties\AssemblyInfo.cs` (fonte única); `build.ps1` falha se `installer.iss` anunciar outra.
 O hash do EXE de cada release sai em `tools\build-installer.ps1` e entra no manifesto de atualização (`tools\sign-update.ps1`).
 
+## Cancelamento com alerta e mensagens claras
+- Pedido cancelado mostra um alerta vermelho na tela ("Pedido #X CANCELADO: não preparar, não entregar") com som.
+- As mensagens dizem o tipo de tíquete (pedido novo, aviso de cancelamento, 2ª via, comprovante, teste) e onde ele saiu (cozinha, balcão ou os dois).
+
 ## 1.0.0 (em desenvolvimento, ainda sem release)
 
 - Marca **Vitry**: o app aparece como "Vitry Impressão" (janela, bandeja, avisos); EXE `Vitry Impressao.exe`, instalador `Vitry-Impressao-Setup.exe`.
