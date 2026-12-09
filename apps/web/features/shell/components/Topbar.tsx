@@ -11,7 +11,7 @@ import { useStore } from "../StoreProvider";
 import { StoreAvatar } from "./StoreHeader";
 import { ShortcutPicker, useTopbarShortcuts } from "./TopbarShortcuts";
 
-const PRIMARY_IDS = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico", "relatorios"];
+const PRIMARY_IDS = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico", "relatorios", "primeiros-passos"];
 const PRIMARY_ROUTES = PRIMARY_IDS.flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
 
 export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuOpen: boolean }) {

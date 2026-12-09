@@ -78,3 +78,7 @@
   .estoque__purchase li { grid-template-columns: 28px 1fr; }
   .estoque__purchase li > :not(.estoque__purchase-n) { grid-column: 2; }
 }
+
+/* caixa de seleção fora de formulário (ex.: "Só os sem receita"): não herda a largura total dos campos */
+.estoque input[type="checkbox"], .estoque input[type="radio"] { width: auto; min-height: 0; padding: 0; }
+.estoque__check { white-space: nowrap; font-size: .875rem; font-weight: 600; }
