@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, type Material, type PointLight, type Texture } from "three";
 import { plantGeometries } from "./geometry";
 import { MATERIALS } from "./palette";
+import type { RoomPlan } from "./roomPlan";
 import {
   FLOOR_TILE_METERS, WAINSCOT_TILE_METERS, artTexture, fadeTexture, nightWindowTexture, softDiscTexture, wainscotTexture, woodFloorTexture,
 } from "./textures";
@@ -20,7 +21,7 @@ import {
 //  - Animação: as luzes acendem em ~1,5 s ao abrir e param (o salão continua só redesenhando quando algo muda).
 // Tudo gerado no código, sem baixar modelo nem textura.
 
-export type RoomBox = { x0: number; x1: number; z0: number; z1: number };
+export type { RoomBox } from "./roomPlan";
 
 const WALL_H = 2.8;
 const RAIL_H = 1.0;
@@ -186,7 +187,8 @@ function CornerPlant({ x, z, size }: { x: number; z: number; size: number }) {
 }
 
 /** O salão em volta das mesas: laje, piso, paredes, janelas, quadros, luzes e plantas. `accent` = cor da marca (borda acesa). */
-export default function Room({ box, accent, mobile }: { box: RoomBox; accent: string; mobile: boolean }) {
+export default function Room({ plan, accent, mobile }: { plan: RoomPlan; accent: string; mobile: boolean }) {
+  const { box } = plan;
   const w = box.x1 - box.x0;
   const d = box.z1 - box.z0;
   const cx = (box.x0 + box.x1) / 2;
@@ -194,27 +196,35 @@ export default function Room({ box, accent, mobile }: { box: RoomBox; accent: st
   const lights = useLightsOn();
 
   const tex = useMemo(() => {
-    const floor = woodFloorTexture();
-    floor.repeat.set(w / FLOOR_TILE_METERS, d / FLOOR_TILE_METERS);
+    const base = woodFloorTexture();
+    // uma textura por retângulo de piso (no U são três), com a repetição do tamanho dele
+    const floors = plan.floors.map((r) => {
+      const t = base.clone();
+      t.repeat.set((r.x1 - r.x0) / FLOOR_TILE_METERS, (r.z1 - r.z0) / FLOOR_TILE_METERS);
+      t.needsUpdate = true;
+      return t;
+    });
     return {
-      floor,
+      base,
+      floors,
       wainscot: wainscotTexture(),
       fade: fadeTexture(),
       glass: nightWindowTexture(),
       disc: softDiscTexture(),
       arts: [artTexture(5), artTexture(19), artTexture(42)],
     };
-  }, [w, d]);
+  }, [plan]);
   useEffect(() => () => {
-    for (const t of [tex.floor, tex.wainscot, tex.fade, tex.glass, tex.disc, ...tex.arts]) t.dispose();
+    for (const t of [tex.base, ...tex.floors, tex.wainscot, tex.fade, tex.glass, tex.disc, ...tex.arts]) t.dispose();
   }, [tex]);
 
-  const walls: { pos: [number, number]; ry: number; len: number; feature: "windows" | "art" }[] = [
-    { pos: [cx, box.z0], ry: 0, len: w, feature: "art" }, // fundo
-    { pos: [box.x0, cz], ry: Math.PI / 2, len: d, feature: "windows" }, // esquerda
-    { pos: [cx, box.z1], ry: Math.PI, len: w, feature: "windows" }, // frente (some vista de fora)
-    { pos: [box.x1, cz], ry: -Math.PI / 2, len: d, feature: "art" }, // direita
-  ];
+  // parede no referencial dela: face +z para o salão. Girar em y por atan2(nx, nz) leva o +z local à normal de dentro.
+  const walls = plan.walls.map((wl, i) => ({
+    pos: [(wl.ax + wl.bx) / 2, (wl.az + wl.bz) / 2] as [number, number],
+    ry: Math.atan2(wl.nx, wl.nz),
+    len: Math.hypot(wl.bx - wl.ax, wl.bz - wl.az),
+    feature: (i % 2 === 0 ? "art" : "windows") as "windows" | "art",
+  }));
   const inset = 0.55;
   const plants: [number, number][] = [
     [box.x0 + inset, box.z0 + inset], [box.x1 - inset, box.z0 + inset], [box.x0 + inset, box.z1 - inset], [box.x1 - inset, box.z1 - inset],
@@ -228,22 +238,29 @@ export default function Room({ box, accent, mobile }: { box: RoomBox; accent: st
         <planeGeometry args={[Math.max(w, d) * 8, Math.max(w, d) * 8]} />
         <meshStandardMaterial color={MATERIALS.void} roughness={1} />
       </mesh>
-      <mesh position={[cx, -0.17, cz]} receiveShadow>
-        <boxGeometry args={[w + 0.24, 0.3, d + 0.24]} />{/* topo 2 cm abaixo do piso: sem briga de profundidade */}
-        <meshStandardMaterial color={MATERIALS.plinth} roughness={0.7} />
-      </mesh>
-      {/* borda acesa na cor da marca contornando a laje */}
-      {([[cx, box.z0 - 0.12, w + 0.24 + rim, rim], [cx, box.z1 + 0.12, w + 0.24 + rim, rim], [box.x0 - 0.12, cz, rim, d + 0.24], [box.x1 + 0.12, cz, rim, d + 0.24]] as const).map(([x, z, sx, sz], i) => (
-        <mesh key={i} position={[x, 0.004, z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[sx, sz]} />
-          <meshBasicMaterial ref={lights.register(0.9)} color={accent} transparent toneMapped={false} />
+      {plan.floors.map((r, i) => (
+        <mesh key={`laje${i}`} position={[(r.x0 + r.x1) / 2, -0.17, (r.z0 + r.z1) / 2]} receiveShadow>
+          <boxGeometry args={[r.x1 - r.x0 + 0.24, 0.3, r.z1 - r.z0 + 0.24]} />{/* topo 2 cm abaixo do piso: sem briga de profundidade */}
+          <meshStandardMaterial color={MATERIALS.plinth} roughness={0.7} />
         </mesh>
       ))}
+      {/* borda acesa na cor da marca contornando a laje (por fora de cada parede) */}
+      {plan.walls.map((wl, i) => {
+        const [sx, sz] = wl.ax === wl.bx ? [rim, Math.abs(wl.bz - wl.az) + 0.24] : [Math.abs(wl.bx - wl.ax) + 0.24 + rim, rim];
+        return (
+          <mesh key={`borda${i}`} position={[(wl.ax + wl.bx) / 2 - wl.nx * 0.12, 0.004, (wl.az + wl.bz) / 2 - wl.nz * 0.12]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[sx, sz]} />
+            <meshBasicMaterial ref={lights.register(0.9)} color={accent} transparent toneMapped={false} />
+          </mesh>
+        );
+      })}
       {/* piso de tábuas */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0, cz]} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial map={tex.floor} roughness={0.5} envMapIntensity={0.9} />
-      </mesh>
+      {plan.floors.map((r, i) => (
+        <mesh key={`piso${i}`} rotation={[-Math.PI / 2, 0, 0]} position={[(r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2]} receiveShadow>
+          <planeGeometry args={[r.x1 - r.x0, r.z1 - r.z0]} />
+          <meshStandardMaterial map={tex.floors[i]} roughness={0.5} envMapIntensity={0.9} />
+        </mesh>
+      ))}
 
       {walls.map((wall, i) => (
         <group key={i} position={[wall.pos[0], 0, wall.pos[1]]} rotation={[0, wall.ry, 0]}>

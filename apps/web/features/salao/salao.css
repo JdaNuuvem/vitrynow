@@ -107,6 +107,14 @@
 .salao-res__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .salao-res__list li { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--ds-radius-sm); font-size: var(--ds-text-sm); }
 .salao-res__list .salao-panel__actions { grid-column: 1 / -1; }
+/* formato do salão: retangular, quadrado ou em U (ícone desenhado só com borda) */
+.salao__shape { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--ds-text-sm); cursor: pointer; }
+.salao__shape:hover { border-color: var(--line-strong); }
+.salao__shape[aria-checked="true"] { border-color: var(--color-primary); background: var(--surface-soft); font-weight: 600; }
+.salao__shape:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.salao__shape-icon { display: inline-block; width: 18px; height: 12px; border: 2px solid currentColor; border-radius: 2px; }
+.salao__shape-icon--square { width: 14px; height: 14px; }
+.salao__shape-icon--u { width: 18px; height: 14px; border-top: 0; border-radius: 0 0 3px 3px; }
 
 .salao-dialog__lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; border-top: 1px solid var(--line); padding-block-start: 8px; }
 .salao-dialog__lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; font-size: var(--ds-text-sm); }

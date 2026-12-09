@@ -1,0 +1,2 @@
+CREATE TYPE "RoomShape" AS ENUM ('RECT', 'SQUARE', 'U');
+ALTER TABLE "Store" ADD COLUMN "roomShape" "RoomShape" NOT NULL DEFAULT 'RECT';
