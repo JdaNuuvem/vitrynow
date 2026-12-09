@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "@/shared/icons/Icon";
 
 export const UNDO_TOAST_MS = 8000;
 
@@ -29,6 +30,9 @@ export function UndoToast({ text, onUndo, onDismiss, durationMs = UNDO_TOAST_MS 
       <span>{text}.</span>
       <button type="button" onClick={onUndo}>
         Desfazer
+      </button>
+      <button type="button" className="pedidos-toast__close" aria-label="Fechar aviso" onClick={onDismiss}>
+        <Icon name="close" size={18} />
       </button>
     </div>
   );

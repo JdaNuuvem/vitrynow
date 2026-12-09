@@ -56,4 +56,13 @@ describe("UndoToast (spec 02 §4)", () => {
     act(() => void vi.advanceTimersByTime(100));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it("botão de fechar dispensa o aviso na hora, sem desfazer", () => {
+    const onUndo = vi.fn();
+    const onDismiss = vi.fn();
+    render(<UndoToast text="Pedido #0007 · Em preparo" onUndo={onUndo} onDismiss={onDismiss} />);
+    act(() => screen.getByRole("button", { name: "Fechar aviso" }).click());
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onUndo).not.toHaveBeenCalled();
+  });
 });
