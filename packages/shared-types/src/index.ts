@@ -605,11 +605,24 @@ export type UpdateStoreSettingsInput = z.infer<typeof updateStoreSettingsSchema>
 
 // ---- Entregadores ----
 
+// Entregador: cadastro completo. Valores de remuneração só o DONO altera (a rota recusa para a equipe).
+export const DELIVERER_BONDS = ["PROPRIO", "TERCEIRIZADO", "OUTRO"] as const;
+export const DELIVERER_PAY_MODES = ["POR_ENTREGA", "DIARIA", "DIARIA_MAIS_ENTREGA", "PERSONALIZADO"] as const;
+const payCents = z.number().int().nonnegative().max(10_000_000);
 export const createDelivererSchema = z.object({
   name: textField({ max: 80, min: 1 }),
   phone: phoneSchema.optional(),
+  document: textField({ max: 30, min: 1 }).nullable().optional(),
+  vehicle: textField({ max: 120, min: 1 }).nullable().optional(),
+  note: textField({ max: 300, min: 1 }).nullable().optional(),
+  bond: z.enum(DELIVERER_BONDS).optional(),
+  payMode: z.enum(DELIVERER_PAY_MODES).optional(),
+  perDeliveryCents: payCents.optional(),
+  dailyCents: payCents.optional(),
+  available: z.boolean().optional(),
 });
 export type CreateDelivererInput = z.infer<typeof createDelivererSchema>;
+export const DELIVERER_PAY_FIELDS = ["payMode", "perDeliveryCents", "dailyCents"] as const;
 
 export const updateDelivererSchema = createDelivererSchema.partial().extend({
   active: z.boolean().optional(),
@@ -877,6 +890,7 @@ export const campaignSaveSchema = z.object({ revision: z.number().int().nonnegat
 
 export * from "./errorMessages";
 export * from "./stock";
+export * from "./deliveries";
 export * from "./dish3d";
 export * from "./floor";
 export * from "./onboardingGuide"; // guia de uso do painel (trilhas, textos e telas)

@@ -62,14 +62,15 @@ describe("FKs compostas por loja (API-48)", { timeout: 90_000 }, () => {
     expect(await prisma.product.count({ where: { storeId: a.storeId } })).toBe(1);
   });
 
-  it("excluir cupom ou entregador zera o vínculo dos pedidos e mantém o pedido (como antes da FK composta)", async () => {
+  it("excluir cupom zera o vínculo dos pedidos e mantém o pedido; entregador com entrega no histórico só se desativa", async () => {
     const a = await loja("a");
     await prisma.order.update({ where: { id: a.order.id }, data: { couponId: a.coupon, delivererId: a.deliverer } });
     const delCupom = await a.post(`/api/coupons/${a.coupon}/delete`, {});
     expect(delCupom.statusCode, delCupom.body).toBeLessThan(300);
+    // GESTÃO DE ENTREGAS: apagar o entregador apagaria de quem foi a entrega (e o que ele tem a receber): a exclusão é recusada
     const delEntregador = await a.post(`/api/deliverers/${a.deliverer}/delete`, {});
-    expect(delEntregador.statusCode, delEntregador.body).toBeLessThan(300);
-    expect(await prisma.order.findUniqueOrThrow({ where: { id: a.order.id } })).toMatchObject({ couponId: null, delivererId: null, totalCents: 1000 });
+    expect(delEntregador.statusCode, delEntregador.body).toBe(409);
+    expect(await prisma.order.findUniqueOrThrow({ where: { id: a.order.id } })).toMatchObject({ couponId: null, delivererId: a.deliverer, totalCents: 1000 });
   });
 
   it("apagar a loja inteira continua funcionando (cascata com as FKs compostas): sem sobra de categoria, produto, cupom, entregador, recibo ou pedido", async () => {

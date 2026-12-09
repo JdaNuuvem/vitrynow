@@ -29,6 +29,7 @@ import { assertPhoneSearchRate, HISTORY_STAFF_FULL_PHONE_DIGITS, OPEN_ORDER_STAT
 import { closedTodayIds, KANBAN_OLD_OPEN_CAP, KANBAN_TODAY_OPEN_HARD_CAP } from "./orders.kanban";
 import { safeTimeZone, startOfStoreDay } from "../../lib/storeTime";
 import { deductStockForOrder, reverseStockForOrder, type StockAlert } from "../../lib/stock";
+import { logDelivererEvent } from "../../lib/deliveries";
 import { notifyOrderStatus } from "../whatsapp/notifications";
 import { enqueueIfoodCancel, enqueueIfoodStatus, isIfoodOrder } from "../ifood/ifood.outbox";
 
@@ -541,6 +542,8 @@ export class OrderService {
     opts: { expected: OrderStatus | "ANY_ACTIVE"; noMoney?: boolean; sink?: { noticeQueued: boolean } },
   ): Promise<boolean> {
     const now = this.now();
+    // ENTREGADORES: o cancelamento tira o entregador do pedido; antes, guarda no histórico dele quem estava com a entrega.
+    const assigned = await tx.order.findUnique({ where: { id: order.id }, select: { delivererId: true, code: true } });
     const moved = await tx.order.updateMany({
       where: {
         id: order.id,
@@ -552,6 +555,7 @@ export class OrderService {
       data: { status: "CANCELADO", canceledAt: now, delivererId: null },
     });
     if (moved.count !== 1) return false;
+    if (assigned?.delivererId) await logDelivererEvent(tx, { storeId: order.storeId, delivererId: assigned.delivererId, orderId: order.id, type: "ORDER_CANCELED", data: { code: assigned.code }, userId: origin.userId ?? null });
     // ESTOQUE: pedido aceito e cancelado devolve os insumos. Se a loja disse que JÁ FOI PREPARADO, a venda é estornada mas os
     // insumos saem de novo como desperdício (PEDIDO_CANCELADO): o saldo não infla e o custo aparece nas perdas.
     await reverseStockForOrder(tx, { id: order.id, storeId: order.storeId }, now, origin.stockWasted ? { userId: origin.userId } : undefined);
