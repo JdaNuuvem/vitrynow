@@ -46,8 +46,7 @@ namespace MeuCardapio.PrintClient.Printing
 
                 int cols = TicketText.ColumnsFor(document.PaperMm);
                 var lines = TextTicketWriter.Render(document, cols);
-                int n = ++_seq;
-                var baseName = Path.Combine(_dir, n.ToString("0000", CultureInfo.InvariantCulture));
+                var baseName = NextBaseName(document.FileTag);
 
                 if (Fault == VirtualFault.DropMidJob)
                 {
@@ -63,6 +62,18 @@ namespace MeuCardapio.PrintClient.Printing
                 if (_png) WritePng(document, baseName + ".png");
                 Printed.Add(path);
             }
+        }
+
+        // Com FileTag: "0019-2a-via", e "0019-2a-via-2", "-3"... se já existir (a pasta sobrevive a reinícios, nada
+        // é sobrescrito). Sem FileTag: sequência 0001, 0002... (testes).
+        string NextBaseName(string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+                return Path.Combine(_dir, (++_seq).ToString("0000", CultureInfo.InvariantCulture));
+            foreach (var c in Path.GetInvalidFileNameChars()) tag = tag.Replace(c, '_');
+            var b = Path.Combine(_dir, tag);
+            for (int i = 2; File.Exists(b + ".txt") || File.Exists(b + "-parcial.txt"); i++) b = Path.Combine(_dir, tag + "-" + i);
+            return b;
         }
 
         // Mesmo desenho da impressora real, a 203 dpi (bobinas térmicas comuns).

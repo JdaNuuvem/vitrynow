@@ -33,6 +33,13 @@ namespace MeuCardapio.PrintClient.Services
 
         // Chamar quando o DeviceClient entrega um pedido (TicketReady). Síncrono até o papel sair.
         // Nome do tíquete para a tela e o log (o lojista entende "aviso de cancelamento", não ORDER_CANCEL_NOTICE).
+        // Nome do arquivo na impressora virtual: número do pedido + tipo, para conferir sem abrir cada um.
+        public static string FileTag(PrintableOrder order)
+        {
+            string kind = order.IsTest ? "teste" : order.CancelNotice == true ? "cancelamento" : order.CustomerReceipt == true ? "comprovante" : order.Reprint ? "2a-via" : "pedido";
+            return string.IsNullOrEmpty(order.Code) ? kind : order.Code + "-" + kind;
+        }
+
         public static string KindLabel(PrintableOrder order)
         {
             if (order.IsTest) return "teste de impressão";
@@ -57,6 +64,7 @@ namespace MeuCardapio.PrintClient.Services
                 if (TicketBuilder.IsNothingToChargeInvalid(order)) Logger.Info("AVISO: pedido #" + order.Code + ": o campo nothingToCharge chegou com valor que nao e booleano; impresso pela regra normal (cobra). Conferir no painel.");
                 if (TicketBuilder.IsEmptyZeroTicket(order)) Logger.Info("AVISO: pedido #" + order.Code + " sem itens e com total zero; impresso como SEM COBRANCA. Conferir no painel.");
                 var doc = TicketBuilder.Build(order, _paperMm(), _timeZone);
+                doc.FileTag = FileTag(order);
                 // Uma impressão por vez: o spooler/PrintDocument e a consulta WMI não são para uso concorrente, e
                 // dois tíquetes não podem se misturar. Chamado fora da thread da interface (ver MainForm).
                 bool receipt = order.CustomerReceipt == true;
