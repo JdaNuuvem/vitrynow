@@ -14,6 +14,10 @@
 
 ---
 
+## Domínios e subdomínios não carregava — APLICADO em 09/12/2026 (a pedido do dono)
+
+- `features/conta/dominios/DomainsPage.tsx`: o `fetch` usava caminho relativo (`/api/store/domains`), que cai no Next (404) e mostra "Não foi possível carregar". Agora prefixa `API_URL` de `@/lib/api`, como as outras telas.
+
 ## Produto do cardápio como adicional — APLICADO em 09/12/2026 (a pedido do dono)
 
 - No modal de produto (`AdditionalsEditor`), ao lado de "+ adicional" há um seletor "ou use um produto do cardápio". Ele preenche a primeira linha vazia (ou cria uma) com o nome e o preço do produto, que continuam editáveis.
