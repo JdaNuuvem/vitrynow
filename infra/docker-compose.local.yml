@@ -67,6 +67,15 @@ services:
       # Reels local: ligado (precisa do ffmpeg, que vai na imagem da API)
       REELS_ENABLED: "true"
       FAL_KEY: ${VITRY_LOCAL_FAL_KEY:-}
+      # Robô de WhatsApp local: Evolution API no serviço "evolution" (QR Code pelo painel, Conta > WhatsApp).
+      # A chave e o token são só deste ambiente (portas presas em 127.0.0.1); produção usa os seus.
+      EVOLUTION_API_URL: http://evolution:8080
+      EVOLUTION_API_KEY: ${VITRY_LOCAL_EVOLUTION_KEY:-vitry-local-evolution}
+      EVOLUTION_WEBHOOK_TOKEN: ${VITRY_LOCAL_EVOLUTION_WEBHOOK:-vitry-local-webhook}
+      # A Evolution chama a API pela rede interna do Docker (o 127.0.0.1 do PUBLIC_API_URL é o dela, não o da API).
+      EVOLUTION_WEBHOOK_URL: http://api:3001/api/whatsapp/webhook
+      # Sal da lista "não contatar" (LGPD): sem ele o robô não sabe quem pediu para não receber e fica calado.
+      PRIVACY_HASH_SALT: ${VITRY_LOCAL_PRIVACY_SALT:-vitry-local-privacy-salt-0123456789}
     depends_on:
       init:
         condition: service_completed_successfully
@@ -79,6 +88,45 @@ services:
       interval: 5s
       timeout: 4s
       retries: 24
+
+  # Evolution API (WhatsApp por QR Code) com banco próprio: os dados do WhatsApp não se misturam aos da loja.
+  evolution-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: evolution-local
+    volumes:
+      - evolution-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "evolution", "-d", "evolution"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  evolution:
+    image: evoapicloud/evolution-api:v2.3.8
+    environment:
+      SERVER_URL: http://127.0.0.1:${VITRY_LOCAL_EVOLUTION_PORT:-8080}
+      AUTHENTICATION_API_KEY: ${VITRY_LOCAL_EVOLUTION_KEY:-vitry-local-evolution}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:evolution-local@evolution-postgres:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: vitry_local
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      LOG_LEVEL: ERROR,WARN,INFO
+      DEL_INSTANCE: "false"
+      # O webhook de cada instância só dispara eventos ligados aqui (todos vêm desligados por padrão).
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
+    volumes:
+      - evolution-instances:/evolution/instances
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${VITRY_LOCAL_EVOLUTION_PORT:-8080}:8080"
 
   web:
     build:
@@ -104,3 +152,5 @@ services:
 volumes:
   db:
   media:
+  evolution-db:
+  evolution-instances:

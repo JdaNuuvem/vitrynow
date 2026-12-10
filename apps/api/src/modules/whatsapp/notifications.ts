@@ -18,9 +18,19 @@ export function __resetWelcomeSlotsForTests() {
 
 async function canNotify(db: PrismaClient, storeId: string, rawPhone: string): Promise<boolean> {
   if (!evolutionConfig()) return false; // modo fake: a mensagem só vai para o log em sendEvolutionText
+  if (!(await allowedByTestMode(db, storeId, rawPhone))) return false;
   const view = await getSubscriptionView(storeId);
   if (!hasFeature(view, "whatsapp_auto")) return false;
   return !(await isDoNotContact(db, storeId, rawPhone)); // RGPD/RN-PV: opt-out por telefone (lança 503 sem sal — o caller trata)
+}
+
+/** Modo teste (padrão): só os números da lista da loja recebem mensagem do robô — nunca um contato real por engano. */
+export async function allowedByTestMode(db: PrismaClient, storeId: string, rawPhone: string): Promise<boolean> {
+  const store = await db.store.findUnique({ where: { id: storeId }, select: { whatsappBotTestMode: true, whatsappBotTestNumbers: true } });
+  if (!store) return false;
+  if (!store.whatsappBotTestMode) return true;
+  const to = whatsappNumber(rawPhone);
+  return to !== null && store.whatsappBotTestNumbers.includes(to);
 }
 
 /** Mensagem de status do pedido (CONFIRMADO, EM_PREPARO, SAIU_PARA_ENTREGA, CONCLUIDO). Chamado fire-and-forget no avanço do pedido. */

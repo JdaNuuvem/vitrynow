@@ -133,13 +133,16 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const { response, cookie } = await registerStore(app, { storeName: "Burgueria do Zé", slug: "burgeria-do-ze", pix: false });
     const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
     if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
-    await prisma.store.update({ where: { id: storeId }, data: { whatsapp: "5521999999999" } });
+    // Modo teste desligado: estes testes cobrem o robô "valendo" (o modo teste tem os seus abaixo).
+    await prisma.store.update({ where: { id: storeId }, data: { whatsapp: "5521999999999", whatsappBotTestMode: false } });
     return { app, cookie, storeId, slug: "burgeria-do-ze" };
   }
 
-  const upsert = (overrides: Record<string, unknown> = {}) => ({
+  // Formato da Evolution v2: o nome da instância vem na RAIZ do evento; os dados da mensagem em data.
+  const upsert = (overrides: Record<string, unknown> = {}, instance = "x") => ({
     event: "messages.upsert",
-    data: { instance: "x", key: { remoteJid: "5521988887777@s.whatsapp.net" }, ...overrides },
+    instance,
+    data: { key: { remoteJid: "5521988887777@s.whatsapp.net" }, ...overrides },
   });
 
   it("sem a Evolution configurada o webhook não faz nada (204, sem rede)", async () => {
@@ -167,7 +170,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const token = { "x-evolution-token": "token-webhook-teste-01" };
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: { event: "connection.update", data: {} } })).statusCode).toBe(204);
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521988887777@s.whatsapp.net", fromMe: true } }) })).statusCode).toBe(204);
-    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ instance: "nao-existe" }) })).statusCode).toBe(204);
+    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, "nao-existe") })).statusCode).toBe(204);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(0));
     await app.close();
     await resetDb();
@@ -176,16 +179,17 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
   it("a 1ª mensagem do cliente responde com o cardápio; a 2ª (mesma janela) não reenvia", async () => {
     const { app, slug } = await proStoreWithWhatsapp();
     const token = { "x-evolution-token": "token-webhook-teste-01" };
-    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ instance: slug }) })).statusCode).toBe(204);
+    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) })).statusCode).toBe(204);
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(`https://evolution.exemplo/evolution/v2/message/sendText/${slug}/5521988887777`);
+    expect(url).toBe(`https://evolution.exemplo/message/sendText/${slug}`);
     expect(init?.headers).toMatchObject({ apikey: "chave-api-teste-01", "content-type": "application/json" });
-    const sent = JSON.parse(String(init?.body)) as { text: { text: string } };
-    expect(sent.text.text).toBe(`Olá! Aqui é da Burgueria do Zé.\n\nEste é o nosso cardápio online:\nhttp://localhost:3000/loja/${slug}\n\nÉ só escolher o que você quer e fazer o pedido por lá.`);
+    const sent = JSON.parse(String(init?.body)) as { number: string; text: string };
+    expect(sent.number).toBe("5521988887777");
+    expect(sent.text).toBe(`Olá! Aqui é da Burgueria do Zé.\n\nEste é o nosso cardápio online:\nhttp://localhost:3000/loja/${slug}\n\nÉ só escolher o que você quer e fazer o pedido por lá.`);
 
-    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ instance: slug }) })).statusCode).toBe(204);
+    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) })).statusCode).toBe(204);
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await app.close();
@@ -201,8 +205,9 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
 
     await notifyOrderStatus({ storeId, orderId, status: "CONFIRMADO" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toContain("/5521999998888");
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).text.text).toContain("Seu pedido T9001 foi aceito");
+    const confirmed = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { number: string; text: string };
+    expect(confirmed.number).toBe("5521999998888");
+    expect(confirmed.text).toContain("Seu pedido T9001 foi aceito");
 
     fetchMock.mockClear();
     await notifyOrderStatus({ storeId, orderId, status: "PENDENTE" });
@@ -267,7 +272,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const response = await app.inject({ method: "POST", url: `/api/orders/${orderId}/transition`, headers: { cookie: cookie! }, payload: { to: "CONFIRMADO" } });
     expect(response.statusCode).toBe(200);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(fetchMock.mock.calls[0][0]).toContain("/5521999993333");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521999993333");
     await app.close();
     await resetDb();
   });
@@ -288,7 +293,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
   it("GET /api/store/whatsapp/bot devolve o retrato de pareamento (PRO + servidor configurado)", async () => {
     const { app, cookie } = await proStoreWithWhatsapp();
     process.env.PUBLIC_API_URL = "https://api.vitrynow.com.br";
-    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ state: "open" }), { status: 200 }));
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 }));
     const response = await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } });
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toMatchObject({
@@ -336,9 +341,20 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(JSON.parse(response.body)).toEqual({ sent: true });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://evolution.exemplo/evolution/v2/message/sendText/burgeria-do-ze/5521988887777");
-    const sent = JSON.parse(String(init?.body)) as { text: { text: string } };
-    expect(sent.text.text).toBe("Olá! Este é um teste do robô de WhatsApp da Burgueria do Zé. Se você recebeu esta mensagem, o robô está funcionando.");
+    expect(url).toBe("https://evolution.exemplo/message/sendText/burgeria-do-ze");
+    const sent = JSON.parse(String(init?.body)) as { number: string; text: string };
+    expect(sent.number).toBe("5521988887777");
+    expect(sent.text).toBe("Olá! Este é um teste do robô de WhatsApp da Burgueria do Zé. Se você recebeu esta mensagem, o robô está funcionando.");
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /api/store/whatsapp/bot/test para número sem WhatsApp ⇒ 400 com aviso claro (não 502)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ status: 400, error: "Bad Request", response: { message: [{ jid: "5521988887777@s.whatsapp.net", exists: false, number: "5521988887777" }] } }), { status: 400 }));
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body)).toMatchObject({ code: "WHATSAPP_NUMBER_NOT_FOUND" });
     await app.close();
     await resetDb();
   });
@@ -367,27 +383,155 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await resetDb();
   });
 
-  it("POST /bot/connect cria a instância pelo slug e devolve o QR Code (dono + PRO)", async () => {
+  it("POST /bot/connect cria a instância pelo slug, com o webhook do robô, e devolve o QR Code (dono + PRO)", async () => {
     const { app, cookie } = await proStoreWithWhatsapp();
-    const CONNECT = "https://evolution.exemplo/evolution/v2/instance/connect/burgeria-do-ze";
-    const CREATE = "https://evolution.exemplo/evolution/v2/instance/create/burgeria-do-ze";
-    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (String(url).includes("/connect/")) {
-        const first = String(url) === CONNECT && fetchMock.mock.calls.filter(([u]) => String(u).includes("/connect/")).length === 1;
-        // 1ª leitura (verifica se já está aberta): não aberta ⇒ força a criação. 2ª leitura: devolve o QR.
-        return first
-          ? new Response(JSON.stringify({ statusCode: "close", state: "close" }), { status: 200 })
-          : new Response(JSON.stringify({ statusCode: "qrcode", qrcode: "base64qr", pairingCode: "" }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ instanceName: "burgeria-do-ze", statusCode: "SUCCESS" }), { status: 200 });
+    process.env.EVOLUTION_WEBHOOK_URL = "http://api:3001/api/whatsapp/webhook";
+    const STATE = "https://evolution.exemplo/instance/connectionState/burgeria-do-ze";
+    const CREATE = "https://evolution.exemplo/instance/create";
+    const CONNECT = "https://evolution.exemplo/instance/connect/burgeria-do-ze";
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url) === STATE) return new Response(JSON.stringify({ status: 404, error: "Not Found" }), { status: 404 });
+      if (String(url) === CONNECT) return new Response(JSON.stringify({ pairingCode: null, code: "2@abc", base64: "data:image/png;base64,QRBASE64", count: 1 }), { status: 200 });
+      return new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", status: "connecting" } }), { status: 201 });
     });
     const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body)).toMatchObject({ instanceName: "burgeria-do-ze", qrcode: "base64qr", status: "qrcode" });
+    expect(JSON.parse(response.body)).toMatchObject({ instanceName: "burgeria-do-ze", qrcode: "QRBASE64", status: "qrcode" });
+    // (a criação acima não trouxe QR: veio do connect)
     const calls = fetchMock.mock.calls.map(([url, init]) => [String(url), init as RequestInit | undefined]) as [string, RequestInit?][];
-    expect(calls.map(([url]) => url)).toEqual([CONNECT, CREATE, CONNECT]);
-    expect(calls[1][1]?.method).toBe("POST"); // só o create é POST
+    expect(calls.map(([url]) => url)).toEqual([STATE, CREATE, CONNECT]);
+    expect(calls[1][1]?.method).toBe("POST");
+    expect(JSON.parse(String(calls[1][1]?.body))).toMatchObject({
+      instanceName: "burgeria-do-ze",
+      integration: "WHATSAPP-BAILEYS",
+      webhook: { enabled: true, url: "http://api:3001/api/whatsapp/webhook", headers: { "x-evolution-token": "token-webhook-teste-01" }, events: ["MESSAGES_UPSERT"] },
+    });
     for (const [, init] of calls) expect(init?.headers).toMatchObject({ apikey: "chave-api-teste-01" });
+    delete process.env.EVOLUTION_WEBHOOK_URL;
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/connect relê o connect até o QR ficar pronto (sessão nova volta { count: 0 } no início)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    process.env.EVOLUTION_QR_RETRY_MS = "0";
+    let connects = 0;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).endsWith("/instance/connectionState/burgeria-do-ze")) return new Response(JSON.stringify({ instance: { state: "close" } }), { status: 200 });
+      if (String(url).includes("/instance/connect/")) {
+        connects++;
+        return new Response(JSON.stringify(connects < 3 ? { count: 0 } : { base64: "data:image/png;base64,NATERCEIRA", count: 1 }), { status: 200 });
+      }
+      return new Response("{}", { status: 201 });
+    });
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
+    expect(JSON.parse(response.body)).toMatchObject({ qrcode: "NATERCEIRA", status: "qrcode" });
+    expect(connects).toBe(3);
+    delete process.env.EVOLUTION_QR_RETRY_MS;
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/connect com o número já conectado não recria nem pede QR (só reaponta o webhook)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    process.env.EVOLUTION_WEBHOOK_URL = "http://api:3001/api/whatsapp/webhook";
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 }));
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toMatchObject({ qrcode: null, status: "connected" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      "https://evolution.exemplo/instance/connectionState/burgeria-do-ze",
+      "https://evolution.exemplo/webhook/set/burgeria-do-ze",
+    ]);
+    delete process.env.EVOLUTION_WEBHOOK_URL;
+    await app.close();
+    await resetDb();
+  });
+
+  it("webhook aceita cliente com id anônimo (@lid) pelo número em remoteJidAlt; grupo nunca responde", async () => {
+    const { app, slug } = await proStoreWithWhatsapp();
+    const token = { "x-evolution-token": "token-webhook-teste-01" };
+    const group = upsert({ key: { remoteJid: "120363000000000000@g.us" } }, slug);
+    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: group })).statusCode).toBe(204);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(fetchMock).not.toHaveBeenCalled();
+    const lid = upsert({ key: { remoteJid: "123456789012345@lid", remoteJidAlt: "5521977776666@s.whatsapp.net" } }, slug);
+    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: lid })).statusCode).toBe(204);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521977776666");
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/disconnect faz logout da sessão aberta; já desconectado não chama o logout", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("/connectionState/")
+        ? new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 })
+        : new Response(JSON.stringify({ status: "SUCCESS", error: false }), { status: 200 }),
+    );
+    let response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ disconnected: true });
+    const logout = fetchMock.mock.calls.find(([url]) => String(url) === "https://evolution.exemplo/instance/logout/burgeria-do-ze");
+    expect(logout?.[1]?.method).toBe("DELETE");
+
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ instance: { state: "close" } }), { status: 200 }));
+    response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://evolution.exemplo/instance/connectionState/burgeria-do-ze"]);
+    await app.close();
+    await resetDb();
+  });
+
+  it("loja nova nasce com o modo teste LIGADO e a lista vazia (o robô não fala com ninguém)", async () => {
+    const app = makeApp();
+    await app.ready();
+    const { response } = await registerStore(app, { pix: false });
+    const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
+    expect(store.whatsappBotTestMode).toBe(true);
+    expect(store.whatsappBotTestNumbers).toEqual([]);
+    await app.close();
+    await resetDb();
+  });
+
+  it("modo teste: só os números da lista recebem a boas-vindas; contato real fica sem resposta", async () => {
+    const { app, cookie, slug } = await proStoreWithWhatsapp();
+    const save = await app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/test-mode", headers: { cookie }, payload: { enabled: true, numbers: ["(21) 97777-6666"] } });
+    expect(save.statusCode).toBe(200);
+    expect(JSON.parse(save.body)).toEqual({ testMode: { enabled: true, numbers: ["5521977776666"] } });
+    const token = { "x-evolution-token": "token-webhook-teste-01" };
+    await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) }); // 5521988887777: fora da lista
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521977776666@s.whatsapp.net" } }, slug) });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521977776666");
+    const status = JSON.parse((await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } })).body);
+    expect(status.testMode).toEqual({ enabled: true, numbers: ["5521977776666"] });
+    await app.close();
+    await resetDb();
+  });
+
+  it("modo teste: aviso de pedido também respeita a lista", async () => {
+    const { app, storeId } = await proStoreWithWhatsapp();
+    await prisma.store.update({ where: { id: storeId }, data: { whatsappBotTestMode: true, whatsappBotTestNumbers: ["5521977776666"] } });
+    const order = await prisma.order.create({ data: { storeId, code: "T9101", type: "DELIVERY", status: "CONFIRMADO", customerName: "Ana", customerPhone: "21999998888" } });
+    await notifyOrderStatus({ storeId, orderId: order.id, status: "CONFIRMADO" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("PUT /bot/test-mode valida: número inválido, lista vazia com modo ligado e mais de 10 números ⇒ 400", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    const put = (payload: unknown) => app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/test-mode", headers: { cookie }, payload: payload as Record<string, unknown> });
+    expect((await put({ enabled: true, numbers: ["123"] })).statusCode).toBe(400);
+    expect((await put({ enabled: true, numbers: [] })).statusCode).toBe(400);
+    expect((await put({ enabled: true, numbers: Array.from({ length: 11 }, (_, i) => `2199999${String(i).padStart(4, "0")}`) })).statusCode).toBe(400);
+    expect((await put({ enabled: false, numbers: [] })).statusCode).toBe(200);
     await app.close();
     await resetDb();
   });
