@@ -8,6 +8,7 @@ import { canMovePayment, originsFor } from "../../lib/paymentStateMachine";
 import { activateSubscription } from "../../lib/subscription";
 import type { OrderService } from "../orders/orders.service";
 import { enqueueOrderTicket } from "../printJobs/printJobs.queue";
+import { notifyOrderStatus } from "../whatsapp/notifications";
 
 type Db = typeof prismaClient;
 
@@ -173,6 +174,8 @@ export class PaymentService {
         if (announced && "deferred" in announced) return { applied: mapped };
         if (announced) {
           this.publish(order.storeId, { type: "order.created", orderId: order.id });
+          // API-41: PIX aprovado ⇒ só agora o pedido existe para a loja: "recebemos seu pedido" (fire-and-forget).
+          void notifyOrderStatus({ storeId: order.storeId, orderId: order.id, status: "PENDENTE" }).catch(() => {});
           if (announced.queued) this.publish(order.storeId, { type: "print.available" });
           return { applied: mapped, announced: true };
         }

@@ -6,7 +6,8 @@ import { isDoNotContact } from "../privacy/doNotContact";
 import { computeStoreStatus, parseStoredSchedule } from "../storeHours/storeHours.domain";
 import { evolutionConfig, whatsappNumber } from "./evolution";
 import { enqueueWhatsApp, isRobotEcho } from "./outbox";
-import { orderStatusMessage, welcomeClosedMessage, welcomeMessage } from "./whatsappMessages";
+import { customerMessageFor, messageActorFor, moneyLineFor } from "../../lib/cancelMessages";
+import { canceledMessage, orderStatusMessage, welcomeClosedMessage, welcomeMessage } from "./whatsappMessages";
 
 // API-41: os gatilhos do robô de WhatsApp da loja. Nada aqui envia direto: tudo vai para a FILA (outbox.ts), que
 // envia em ordem e tenta de novo. Nunca lança: o WhatsApp é conveniência do cliente e não atrasa nem derruba o pedido.
@@ -50,12 +51,42 @@ export async function notifyOrderStatus(input: { storeId: string; orderId: strin
       customerName: order.customerName,
       delivererName: order.deliverer?.name ?? null,
       dishes: (order.items ?? []).map((item) => ({ productName: item.productName, quantity: item.quantity })),
+      orderType: order.type,
     });
     if (!text) return;
     if (!(await canNotify(db, input.storeId, order.customerPhone))) return;
     await enqueueWhatsApp(db, { storeId: input.storeId, to, kind: "ORDER_STATUS", orderId: order.id, dedupeKey: `order:${order.id}:${input.status}`, text });
   } catch (error) {
     console.warn(`[whatsapp] aviso do pedido ${input.orderId} (${input.status}) não entrou na fila:`, error instanceof Error ? error.message : String(error));
+  }
+}
+
+/**
+ * Pedido CANCELADO: avisa o cliente com a frase do motivo (a mesma da loja) e a linha do dinheiro quando houve pagamento.
+ * Avisos ainda na fila desse pedido ("em preparo" esperando nova tentativa) deixam de sair: não fazem mais sentido.
+ */
+export async function notifyOrderCanceled(input: { storeId: string; orderId: string; reasonCode: string | null; source: "PANEL" | "CUSTOMER" | "SYSTEM" | "WEBHOOK" }): Promise<void> {
+  try {
+    const db = prisma;
+    await db.whatsAppOutbox.updateMany({
+      where: { storeId: input.storeId, orderId: input.orderId, status: "PENDING", kind: "ORDER_STATUS", NOT: { dedupeKey: `order:${input.orderId}:CANCELADO` } },
+      data: { status: "SKIPPED", lastError: "Pedido cancelado: o aviso anterior não faz mais sentido." },
+    });
+    if (input.source === "CUSTOMER") return; // quem cancelou foi o próprio cliente, na loja: ele já sabe
+    const [order, store] = await Promise.all([
+      db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId }, include: { payment: true } }),
+      db.store.findUnique({ where: { id: input.storeId } }),
+    ]);
+    if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    if (order.awaitingPayment) return; // PIX nunca pago: o pedido não chegou a ser anunciado (a tela da loja já mostra a expiração)
+    const to = whatsappNumber(order.customerPhone);
+    if (!to) return;
+    if (!(await canNotify(db, input.storeId, order.customerPhone))) return;
+    const reason = customerMessageFor(input.reasonCode, messageActorFor(input.source));
+    const text = canceledMessage({ storeName: store.name, orderCode: order.code, customerName: order.customerName }, reason, moneyLineFor(order.payment, input.reasonCode));
+    await enqueueWhatsApp(db, { storeId: input.storeId, to, kind: "ORDER_STATUS", orderId: order.id, dedupeKey: `order:${order.id}:CANCELADO`, text });
+  } catch (error) {
+    console.warn(`[whatsapp] aviso de cancelamento do pedido ${input.orderId} não entrou na fila:`, error instanceof Error ? error.message : String(error));
   }
 }
 
