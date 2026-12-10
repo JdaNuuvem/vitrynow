@@ -20,6 +20,15 @@ export function evolutionConfig(): EvolutionConfig | null {
   return { baseUrl, apiKey, version: rawVersion === "v1" ? "v1" : "v2", webhookToken: process.env.EVOLUTION_WEBHOOK_TOKEN ?? "" };
 }
 
+/** URL que a Evolution chama a cada evento (só messages.upsert interessa). EVOLUTION_WEBHOOK_URL vence: no Docker a
+ * Evolution enxerga a API pela rede interna, não pelo endereço público. Sem nenhuma das duas, null (não configura webhook). */
+export function evolutionWebhookUrl(): string | null {
+  const explicit = (process.env.EVOLUTION_WEBHOOK_URL ?? "").trim();
+  if (explicit) return explicit;
+  const origin = (process.env.PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
+  return origin ? `${origin}/api/whatsapp/webhook` : null;
+}
+
 export function whatsappInstanceOf(storeSlug: string): string {
   return storeSlug;
 }
@@ -40,110 +49,140 @@ export function webhookTokenMatches(provided: unknown, token: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+type ConnectStatus = "qrcode" | "pairingcode" | "scanned" | "connected" | "timedout" | "unavailable";
+
+/** Uma chamada à Evolution com timeout. NUNCA lança: rede/timeout vira `null`; resposta não-JSON vira `{}`. */
+async function evolutionFetch(
+  cfg: EvolutionConfig,
+  path: string,
+  init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; timeoutMs?: number } = {},
+): Promise<{ status: number; json: Record<string, unknown> } | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? SEND_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${cfg.baseUrl}${path}`, {
+      method: init.method ?? "GET",
+      headers: init.body === undefined ? { apikey: cfg.apiKey } : { apikey: cfg.apiKey, "content-type": "application/json" },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      signal: controller.signal,
+    });
+    const json = (await response.json().catch(() => ({}))) as unknown;
+    return { status: response.status, json: typeof json === "object" && json !== null ? (json as Record<string, unknown>) : {} };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function stateOf(json: Record<string, unknown>): "open" | "close" | "connecting" | null {
+  // v2: { instance: { instanceName, state } }; v1: { state } (ou { instance: { state } } conforme a versão).
+  const nested = typeof json.instance === "object" && json.instance !== null ? (json.instance as Record<string, unknown>).state : undefined;
+  const raw = typeof nested === "string" ? nested : typeof json.state === "string" ? json.state : "";
+  const state = raw.toLowerCase();
+  return state === "open" || state === "close" || state === "connecting" ? state : null;
+}
+
 /** Estado da instância na Evolution (para a tela do painel). `null` = sem configuração, instância inexistente ou indisponível. NUNCA lança. */
 export async function getEvolutionConnectionState(instance: string): Promise<"open" | "close" | "connecting" | null> {
   const cfg = evolutionConfig();
   if (!cfg) return null;
-  const url =
-    cfg.version === "v1"
-      ? `${cfg.baseUrl}/instance/state/${encodeURIComponent(instance)}`
-      : `${cfg.baseUrl}/evolution/v2/instance/connectionState/${encodeURIComponent(instance)}`;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-    const response = await fetch(url, { headers: { apikey: cfg.apiKey }, signal: controller.signal });
-    clearTimeout(timer);
-    if (!response.ok) return null; // instância ainda não criada (404) ou instância indisponível
-    const payload = (await response.json()) as { state?: unknown };
-    const state = typeof payload.state === "string" ? payload.state.toLowerCase() : "";
-    return state === "open" || state === "close" || state === "connecting" ? state : null;
-  } catch {
-    return null;
-  }
+  const path = cfg.version === "v1" ? `/instance/state/${encodeURIComponent(instance)}` : `/instance/connectionState/${encodeURIComponent(instance)}`;
+  const res = await evolutionFetch(cfg, path);
+  if (!res || res.status !== 200) return null; // instância ainda não criada (404) ou indisponível
+  return stateOf(res.json);
 }
 
-/** Abre a conexão da instância (se existe) só para descobrir se já está aberta. `false` = sem configuração, instância
- * inexistente ou indisponível. NUNCA lança. Usado para NÃO tentar recriar uma instância que já está aberta. */
-async function evolutionInstanceIsOpen(instance: string): Promise<boolean> {
-  const cfg = evolutionConfig();
-  if (!cfg) return false;
-  const url =
-    cfg.version === "v1"
-      ? `${cfg.baseUrl}/instance/connect/${encodeURIComponent(instance)}`
-      : `${cfg.baseUrl}/evolution/v2/instance/connect/${encodeURIComponent(instance)}`;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-    const response = await fetch(url, { headers: { apikey: cfg.apiKey }, signal: controller.signal });
-    clearTimeout(timer);
-    if (!response.ok) return false;
-    const payload = (await response.json()) as { statusCode?: unknown };
-    const status = typeof payload.statusCode === "string" ? payload.statusCode : "";
-    return status.toLowerCase() === "success";
-  } catch {
-    return false;
-  }
+/** Webhook da instância: só MESSAGES_UPSERT, com o nosso token no cabeçalho (o webhook recusa quem não traz). */
+function webhookConfig(cfg: EvolutionConfig): Record<string, unknown> | null {
+  const url = evolutionWebhookUrl();
+  if (!url || !cfg.webhookToken) return null;
+  return { enabled: true, url, byEvents: false, base64: false, headers: { [WHATSAPP_WEBHOOK_HEADER]: cfg.webhookToken }, events: ["MESSAGES_UPSERT"] };
 }
 
 /**
- * Cria a instância e busca o QR Code para parear na tela do painel (API-41). Uma chamada só ao caller; nunca lança.
- * `status: "unavailable"` = servidor sem Evolution, rede falhou ou instância ainda indisponível (o painel mostra aviso).
- * `status: "connected"` = já está aberto (sem QR, o painel mostra conectado). `qrcode` vem em base64 (sem prefixo data:).
+ * Cria a instância (se ainda não existe), garante o webhook e busca o QR Code para parear na tela do painel (API-41).
+ * Nunca lança. `status: "unavailable"` = servidor sem Evolution, rede falhou ou instância indisponível (o painel mostra
+ * aviso). `status: "connected"` = já está aberta (sem QR). `qrcode` vem em base64 SEM o prefixo data: (o painel monta).
  */
-export async function provisionEvolutionQrCode(
-  instance: string,
-): Promise<{ qrcode: string | null; pairingCode: string | null; status: "qrcode" | "pairingcode" | "scanned" | "connected" | "timedout" | "unavailable" }> {
+export async function provisionEvolutionQrCode(instance: string): Promise<{ qrcode: string | null; pairingCode: string | null; status: ConnectStatus }> {
   const cfg = evolutionConfig();
   if (!cfg) return { qrcode: null, pairingCode: null, status: "unavailable" };
+  const name = encodeURIComponent(instance);
 
-  // Se já está aberta não recria: o connect abaixo só leria o estado atual (e recriar pode derrubar uma sessão ativa).
-  if (!(await evolutionInstanceIsOpen(instance))) {
-    const createUrl =
-      cfg.version === "v1"
-        ? `${cfg.baseUrl}/instance/create/${encodeURIComponent(instance)}`
-        : `${cfg.baseUrl}/evolution/v2/instance/create/${encodeURIComponent(instance)}`;
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-      await fetch(createUrl, {
-        method: "POST",
-        headers: { apikey: cfg.apiKey, "content-type": "application/json" },
-        body: JSON.stringify(cfg.version === "v1" ? { qrcode: true } : { qrcode: true, token: cfg.webhookToken || undefined }),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      // instância já criada (4xx) é ok: quem dá o QR é o conect abaixo.
-    } catch {
-      // rede caiu: segue tentando ler o QR; se também falhar, vira "unavailable".
-    }
+  if (cfg.version === "v1") return provisionV1(cfg, name);
+
+  // Já aberta: não recria nem pede QR (recriar derrubaria a sessão); só garante o webhook.
+  const current = await evolutionFetch(cfg, `/instance/connectionState/${name}`);
+  if (!current) return { qrcode: null, pairingCode: null, status: "unavailable" };
+  const webhook = webhookConfig(cfg);
+  if (current.status === 200 && stateOf(current.json) === "open") {
+    if (webhook) await evolutionFetch(cfg, `/webhook/set/${name}`, { method: "POST", body: { webhook } });
+    return { qrcode: null, pairingCode: null, status: "connected" };
+  }
+  if (current.status === 404) {
+    // Sem qrcode: true a criação é instantânea (com ele a Evolution segura a resposta ~10 s gerando o QR); o QR
+    // sai do connect abaixo. Nome repetido devolve 403 ("already in use"): corrida com outro clique, segue.
+    const created = await evolutionFetch(cfg, "/instance/create", {
+      method: "POST",
+      body: { instanceName: instance, integration: "WHATSAPP-BAILEYS", groupsIgnore: true, ...(webhook ? { webhook } : {}) },
+    });
+    if (!created) return { qrcode: null, pairingCode: null, status: "unavailable" };
+  } else if (webhook) {
+    await evolutionFetch(cfg, `/webhook/set/${name}`, { method: "POST", body: { webhook } });
   }
 
-  const url =
-    cfg.version === "v1"
-      ? `${cfg.baseUrl}/instance/connect/${encodeURIComponent(instance)}`
-      : `${cfg.baseUrl}/evolution/v2/instance/connect/${encodeURIComponent(instance)}`;
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-    const response = await fetch(url, { headers: { apikey: cfg.apiKey }, signal: controller.signal });
-    clearTimeout(timer);
-    if (!response.ok) return { qrcode: null, pairingCode: null, status: "unavailable" };
-    const payload = (await response.json()) as Record<string, unknown>;
-    const qrcode = typeof payload.qrcode === "string" && payload.qrcode ? payload.qrcode : null;
-    const pairingCode = typeof payload.pairingCode === "string" && payload.pairingCode ? payload.pairingCode : null;
-    const rawStatus = typeof payload.statusCode === "string" ? payload.statusCode.toLowerCase() : "";
-    const status: "qrcode" | "pairingcode" | "scanned" | "connected" | "timedout" | "unavailable" =
-      rawStatus === "qrcode" || rawStatus === "pairingcode" || rawStatus === "scanned" || rawStatus === "timedout" || rawStatus === "success"
-        ? rawStatus === "success"
-          ? "connected"
-          : rawStatus
-        : qrcode || pairingCode
-          ? "qrcode"
-          : "unavailable";
-    return { qrcode, pairingCode, status };
-  } catch {
-    return { qrcode: null, pairingCode: null, status: "unavailable" };
+  // A sessão nova leva um instante para gerar o QR: o connect pode voltar { count: 0 } sem código. Tenta de novo.
+  for (let attempt = 0; attempt < CONNECT_ATTEMPTS; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, connectRetryMs()));
+    const res = await evolutionFetch(cfg, `/instance/connect/${name}`, { timeoutMs: QR_TIMEOUT_MS });
+    if (!res || res.status !== 200) return { qrcode: null, pairingCode: null, status: "unavailable" };
+    if (stateOf(res.json) === "open") return { qrcode: null, pairingCode: null, status: "connected" };
+    const qr = qrFrom(res.json);
+    if (qr) return qr;
   }
+  return { qrcode: null, pairingCode: null, status: "unavailable" };
+}
+
+const CONNECT_ATTEMPTS = 4;
+/** Gerar o QR de uma sessão nova leva ~5 s na Evolution: o connect tem prazo próprio, maior que o do envio. */
+const QR_TIMEOUT_MS = 20_000;
+/** Pausa entre leituras do QR (os testes zeram por env para não esperar). */
+function connectRetryMs(): number {
+  const raw = Number(process.env.EVOLUTION_QR_RETRY_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 800;
+}
+
+/** QR (base64 sem o prefixo data:) ou código de pareamento de uma resposta da Evolution; null se ainda não há. */
+function qrFrom(value: unknown): { qrcode: string | null; pairingCode: string | null; status: ConnectStatus } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const base64 = typeof v.base64 === "string" ? v.base64.replace(/^data:image\/[a-z]+;base64,/i, "") : "";
+  const pairingCode = typeof v.pairingCode === "string" && v.pairingCode ? v.pairingCode : null;
+  if (base64) return { qrcode: base64, pairingCode, status: "qrcode" };
+  if (pairingCode) return { qrcode: null, pairingCode, status: "pairingcode" };
+  return null;
+}
+
+/** Evolution v1 (legado): cria pelo caminho com nome e lê o QR do connect. */
+async function provisionV1(cfg: EvolutionConfig, name: string): Promise<{ qrcode: string | null; pairingCode: string | null; status: ConnectStatus }> {
+  await evolutionFetch(cfg, `/instance/create/${name}`, { method: "POST", body: { qrcode: true } });
+  const res = await evolutionFetch(cfg, `/instance/connect/${name}`);
+  if (!res || res.status !== 200) return { qrcode: null, pairingCode: null, status: "unavailable" };
+  const qrcode = typeof res.json.qrcode === "string" && res.json.qrcode ? res.json.qrcode : null;
+  const pairingCode = typeof res.json.pairingCode === "string" && res.json.pairingCode ? res.json.pairingCode : null;
+  const raw = typeof res.json.statusCode === "string" ? res.json.statusCode.toLowerCase() : "";
+  if (raw === "success") return { qrcode: null, pairingCode: null, status: "connected" };
+  if (raw === "qrcode" || raw === "pairingcode" || raw === "scanned" || raw === "timedout") return { qrcode, pairingCode, status: raw };
+  return { qrcode, pairingCode, status: qrcode || pairingCode ? "qrcode" : "unavailable" };
+}
+
+/** Desconecta o número da loja (logout na Evolution). A instância fica, pronta para um QR novo. NUNCA lança. */
+export async function logoutEvolutionInstance(instance: string): Promise<boolean> {
+  const cfg = evolutionConfig();
+  if (!cfg) return false;
+  const res = await evolutionFetch(cfg, `/instance/logout/${encodeURIComponent(instance)}`, { method: "DELETE" });
+  return res !== null && res.status >= 200 && res.status < 300;
 }
 
 /**
@@ -157,28 +196,18 @@ export async function sendEvolutionText(input: { instance: string; to: string; t
     console.warn(`[whatsapp] Evolution não configurada: mensagem para ${input.to} (instância ${input.instance}) ficou só no log: ${preview}`);
     return { ok: false };
   }
-  const url =
+  const name = encodeURIComponent(input.instance);
+  const res =
     cfg.version === "v1"
-      ? `${cfg.baseUrl}/message/sendText/${encodeURIComponent(input.instance)}/${input.to}`
-      : `${cfg.baseUrl}/evolution/v2/message/sendText/${encodeURIComponent(input.instance)}/${input.to}`;
-  const body = cfg.version === "v1" ? { text: input.text } : { text: { text: input.text } };
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { apikey: cfg.apiKey, "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!response.ok) {
-      console.error(`[whatsapp] Evolution respondeu ${response.status} ao enviar para ${input.to} (instância ${input.instance})`);
-      return { ok: false };
-    }
-    return { ok: true };
-  } catch (error) {
-    console.error(`[whatsapp] falha ao chamar a Evolution (instância ${input.instance}, destino ${input.to}):`, error instanceof Error ? error.message : String(error));
+      ? await evolutionFetch(cfg, `/message/sendText/${name}/${input.to}`, { method: "POST", body: { text: input.text } })
+      : await evolutionFetch(cfg, `/message/sendText/${name}`, { method: "POST", body: { number: input.to, text: input.text } });
+  if (!res) {
+    console.error(`[whatsapp] falha ao chamar a Evolution (instância ${input.instance}, destino ${input.to})`);
     return { ok: false };
   }
+  if (res.status < 200 || res.status >= 300) {
+    console.error(`[whatsapp] Evolution respondeu ${res.status} ao enviar para ${input.to} (instância ${input.instance})`);
+    return { ok: false };
+  }
+  return { ok: true };
 }

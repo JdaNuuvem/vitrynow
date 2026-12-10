@@ -33,9 +33,11 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       const data = body.data as Record<string, unknown>;
       const key = (typeof data.key === "object" && data.key !== null ? data.key : {}) as Record<string, unknown>;
       if (key.fromMe === true) return reply.code(204).send(); // resposta da própria loja/lojista
-      const instance = data.instance;
-      const remoteJid = key.remoteJid;
-      if (typeof instance !== "string" || typeof remoteJid !== "string" || !remoteJid.endsWith("@s.whatsapp.net")) return reply.code(204).send();
+      // v2 manda o nome da instância na raiz do evento; versões antigas, dentro de data.
+      const instance = typeof body.instance === "string" ? body.instance : data.instance;
+      // Contas novas chegam como "@lid" (id anônimo): o número real vem em remoteJidAlt/senderPn. Grupo nunca.
+      const remoteJid = [key.remoteJid, key.remoteJidAlt, key.senderPn].find((jid): jid is string => typeof jid === "string" && jid.endsWith("@s.whatsapp.net"));
+      if (typeof instance !== "string" || !remoteJid) return reply.code(204).send();
       // A instância do Evolution é o SLUG da loja (whatsappInstanceOf): não existe loja com esse slug ⇒ não é nosso.
       const store = await prisma.store.findUnique({ where: { slug: instance }, select: { id: true, whatsapp: true } });
       if (!store?.whatsapp) return reply.code(204).send();
