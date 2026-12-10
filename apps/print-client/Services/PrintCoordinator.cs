@@ -32,9 +32,20 @@ namespace MeuCardapio.PrintClient.Services
         }
 
         // Chamar quando o DeviceClient entrega um pedido (TicketReady). Síncrono até o papel sair.
+        // Nome do tíquete para a tela e o log (o lojista entende "aviso de cancelamento", não ORDER_CANCEL_NOTICE).
+        public static string KindLabel(PrintableOrder order)
+        {
+            if (order.IsTest) return "teste de impressão";
+            if (order.CancelNotice == true) return "aviso de cancelamento do pedido";
+            if (order.CustomerReceipt == true) return "comprovante do cliente do pedido";
+            if (order.Reprint) return "2ª via do pedido";
+            return "pedido novo";
+        }
+
         public void Handle(PrintableOrder order)
         {
             if (order == null) return;
+            string where = "na cozinha";
             try
             {
                 // Tiquete sem itens e total zero e malformado: sai "SEM COBRANCA", mas fica registrado (o dono pode conferir no painel).
@@ -51,9 +62,10 @@ namespace MeuCardapio.PrintClient.Services
                 bool receipt = order.CustomerReceipt == true;
                 var main = receipt && Counter != null ? Counter : _target;
                 lock (_printLock) { main.Print(doc); }
+                where = main == Counter ? "no balcão" : "na cozinha";
                 if (!receipt && Counter != null && order.CancelNotice != true && !order.IsTest && !order.Reprint && CounterCopy())
                 {
-                    try { lock (_printLock) { Counter.Print(doc); } }
+                    try { lock (_printLock) { Counter.Print(doc); } where = "na cozinha e no balcão"; }
                     catch (Exception copyError) { Message?.Invoke("A via do balcão do pedido #" + order.Code + " não saiu (a cozinha recebeu): " + copyError.Message); }
                 }
             }
@@ -74,7 +86,7 @@ namespace MeuCardapio.PrintClient.Services
             // repetido no próximo ciclo.
             _device.RecordPrinted(order.OrderId);
             Task.Run(() => _device.AckPrintedAsync(order.OrderId));
-            Message?.Invoke("Impresso: pedido #" + order.Code);
+            Message?.Invoke("Impresso " + where + ": " + KindLabel(order) + " #" + order.Code);
         }
     }
 }
