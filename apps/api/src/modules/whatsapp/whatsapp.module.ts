@@ -4,7 +4,7 @@ import { clientIpOf } from "../../lib/clientIp";
 import { clientKey } from "../../lib/clientKey";
 import { requireFeature } from "../../lib/subscription";
 import { evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
-import { queueWelcome } from "./notifications";
+import { handleCustomerMessage, handleStoreMessage } from "./notifications";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
 
 // API-41: webhook do Evolution (mensagem recebida ⇒ primeira mensagem com o cardápio da loja).
@@ -32,7 +32,6 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       if (event !== "messages.upsert" || typeof body?.data !== "object" || body.data === null) return reply.code(204).send();
       const data = body.data as Record<string, unknown>;
       const key = (typeof data.key === "object" && data.key !== null ? data.key : {}) as Record<string, unknown>;
-      if (key.fromMe === true) return reply.code(204).send(); // resposta da própria loja/lojista
       // v2 manda o nome da instância na raiz do evento; versões antigas, dentro de data.
       const instance = typeof body.instance === "string" ? body.instance : data.instance;
       // Contas novas chegam como "@lid" (id anônimo): o número real vem em remoteJidAlt/senderPn. Grupo nunca.
@@ -43,7 +42,9 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       if (!store?.whatsapp) return reply.code(204).send();
       const to = whatsappNumber(remoteJid.split("@")[0]);
       if (!to) return reply.code(204).send();
-      queueWelcome(store.id, to);
+      // fromMe = saiu do número da loja: eco do robô (ignora) ou a equipe atendendo (o robô fica quieto com o cliente).
+      if (key.fromMe === true) void handleStoreMessage(store.id, to, typeof key.id === "string" ? key.id : null);
+      else void handleCustomerMessage(store.id, to);
       return reply.code(204).send();
     },
   );

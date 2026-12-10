@@ -236,7 +236,6 @@ export function WhatsAppBotPage() {
     if (!result.ok) {
       if (result.status === 401) return router.push("/login");
       if (result.status === 403) return setDisconnectError(FORBIDDEN_TEXT);
-      if (result.status === 429) return setDisconnectError("Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
       return setDisconnectError(result.error ?? "Não foi possível desconectar agora. Tente de novo.");
     }
     void reload();

@@ -210,6 +210,8 @@ model Store {
   optionGroups OptionGroup[]
   counter      StoreCounter?
   printJobs    PrintJob[]
+  whatsappOutbox   WhatsAppOutbox[]
+  whatsappContacts WhatsAppContact[]
   onboardingSteps OnboardingStep[]
   activationEvents ActivationEvent[]
   images       Image[]
@@ -1844,4 +1846,54 @@ enum RoomShape {
   RECT
   SQUARE
   U
+}
+
+// Robô de WhatsApp (API-41, etapa 1): FILA de envio. Toda mensagem do robô (boas-vindas e avisos de pedido) entra aqui
+// e o job whatsapp.outbox envia em ordem por cliente, com novas tentativas espaçadas. dedupeKey impede o mesmo aviso
+// duas vezes (ex.: "order:<id>:CONFIRMADO"). Linhas finalizadas somem depois de 30 dias (techCleanup do próprio job).
+enum WhatsAppOutboxKind {
+  WELCOME
+  ORDER_STATUS
+}
+
+enum WhatsAppOutboxStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model WhatsAppOutbox {
+  id                String               @id @default(cuid())
+  storeId           String
+  to                String // só dígitos com DDI (whatsappNumber)
+  kind              WhatsAppOutboxKind
+  orderId           String?
+  dedupeKey         String               @unique
+  text              String
+  status            WhatsAppOutboxStatus @default(PENDING)
+  attempts          Int                  @default(0)
+  availableAt       DateTime             @default(now())
+  sentAt            DateTime?
+  providerMessageId String? // key.id devolvido pela Evolution: separa o eco do robô de uma resposta da equipe
+  lastError         String?
+  createdAt         DateTime             @default(now())
+  store             Store                @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([status, availableAt])
+  @@index([storeId, to, createdAt])
+  @@index([providerMessageId])
+}
+
+// Conversa do robô com um cliente: quando o cardápio saiu pela última vez e quando a equipe respondeu à mão
+// (o robô fica quieto enquanto a loja atende). Uma linha por loja + número.
+model WhatsAppContact {
+  storeId       String
+  phone         String // só dígitos com DDI
+  lastWelcomeAt DateTime?
+  lastHumanAt   DateTime?
+  updatedAt     DateTime  @updatedAt
+  store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([storeId, phone])
 }

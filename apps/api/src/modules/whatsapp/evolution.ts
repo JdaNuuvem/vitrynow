@@ -189,7 +189,7 @@ export async function logoutEvolutionInstance(instance: string): Promise<boolean
  * Envia um texto por instância. NUNCA lança: falha vira log + `{ ok: false }` (o robô nunca atrasa nem
  * derruba o fluxo do pedido). Em modo fake (sem configuração) também não lança — só loga.
  */
-export async function sendEvolutionText(input: { instance: string; to: string; text: string }): Promise<{ ok: boolean; notOnWhatsApp?: boolean }> {
+export async function sendEvolutionText(input: { instance: string; to: string; text: string }): Promise<{ ok: boolean; notOnWhatsApp?: boolean; providerMessageId?: string | null }> {
   const cfg = evolutionConfig();
   const preview = input.text.split("\n")[0].slice(0, 80);
   if (!cfg) {
@@ -212,5 +212,6 @@ export async function sendEvolutionText(input: { instance: string; to: string; t
     console.error(`[whatsapp] Evolution respondeu ${res.status} ao enviar para ${input.to} (instância ${input.instance})${notOnWhatsApp ? ": número sem WhatsApp" : ""}`);
     return notOnWhatsApp ? { ok: false, notOnWhatsApp: true } : { ok: false };
   }
-  return { ok: true };
+  const key = res.json.key as { id?: unknown } | undefined;
+  return { ok: true, providerMessageId: typeof key?.id === "string" ? key.id : null };
 }
