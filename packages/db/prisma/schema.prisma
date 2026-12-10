@@ -138,6 +138,9 @@ model Store {
   customDomain String? @unique // nome de host em minúsculas (validado em shared-types); ÚNICO: duas lojas nunca reivindicam o mesmo domínio (SEC-14/ST-18)
   address       String? // exibido no cardápio público
   whatsapp      String? // só dígitos com DDI, ex. "5521999999999" — vira link wa.me
+  // Robô de WhatsApp em MODO TESTE (ligado por padrão): só fala com os números da lista, nunca com clientes reais.
+  whatsappBotTestMode    Boolean  @default(true)
+  whatsappBotTestNumbers String[] @default([]) // só dígitos com DDI, normalizados por whatsappNumber
   instagramUrl  String?
   facebookUrl   String?
   tiktokUrl     String?

@@ -3,7 +3,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { clientIpOf } from "../../lib/clientIp";
 import { clientKey } from "../../lib/clientKey";
 import { requireFeature } from "../../lib/subscription";
-import { evolutionConfig, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
+import { evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { queueWelcome } from "./notifications";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
 
@@ -33,9 +33,11 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       const data = body.data as Record<string, unknown>;
       const key = (typeof data.key === "object" && data.key !== null ? data.key : {}) as Record<string, unknown>;
       if (key.fromMe === true) return reply.code(204).send(); // resposta da própria loja/lojista
-      const instance = data.instance;
-      const remoteJid = key.remoteJid;
-      if (typeof instance !== "string" || typeof remoteJid !== "string" || !remoteJid.endsWith("@s.whatsapp.net")) return reply.code(204).send();
+      // v2 manda o nome da instância na raiz do evento; versões antigas, dentro de data.
+      const instance = typeof body.instance === "string" ? body.instance : data.instance;
+      // Contas novas chegam como "@lid" (id anônimo): o número real vem em remoteJidAlt/senderPn. Grupo nunca.
+      const remoteJid = [key.remoteJid, key.remoteJidAlt, key.senderPn].find((jid): jid is string => typeof jid === "string" && jid.endsWith("@s.whatsapp.net"));
+      if (typeof instance !== "string" || !remoteJid) return reply.code(204).send();
       // A instância do Evolution é o SLUG da loja (whatsappInstanceOf): não existe loja com esse slug ⇒ não é nosso.
       const store = await prisma.store.findUnique({ where: { slug: instance }, select: { id: true, whatsapp: true } });
       if (!store?.whatsapp) return reply.code(204).send();
@@ -69,6 +71,7 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       if (!store) return reply.code(404).send({ error: "loja não encontrada" });
       if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
       const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text: botTestMessage(store.name) });
+      if (result.notOnWhatsApp) return reply.code(400).send({ error: "Este número não tem WhatsApp. Confira o DDD e os dígitos.", code: "WHATSAPP_NUMBER_NOT_FOUND" });
       if (!result.ok) return reply.code(502).send({ error: "Não foi possível enviar agora. Tente de novo." });
       return { sent: true };
     },
@@ -89,6 +92,44 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       const result = await provisionInstance(storeId);
       if (result.status === "unavailable") return reply.code(502).send({ error: "Não foi possível preparar a conexão agora. Tente de novo." });
       return result;
+    },
+  );
+
+  // Modo teste: ligado, o robô só fala com os números da lista (até 10). Só o dono; sem exigir o plano (é uma trava
+  // de segurança, não um recurso). Números inválidos ⇒ 400 dizendo qual.
+  app.put(
+    "/api/store/whatsapp/bot/test-mode",
+    { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const body = request.body as Record<string, unknown> | undefined;
+      if (typeof body?.enabled !== "boolean" || !Array.isArray(body.numbers)) return reply.code(400).send({ error: "Envie se o modo teste está ligado e a lista de números." });
+      if (body.numbers.length > 10) return reply.code(400).send({ error: "Use no máximo 10 números de teste." });
+      const numbers: string[] = [];
+      for (const raw of body.numbers) {
+        const n = whatsappNumber(typeof raw === "string" ? raw : null);
+        if (!n) return reply.code(400).send({ error: `Número inválido: ${String(raw).slice(0, 30)}. Use DDD e número, ex. 21999999999.` });
+        if (!numbers.includes(n)) numbers.push(n);
+      }
+      if (body.enabled && numbers.length === 0) return reply.code(400).send({ error: "Com o modo teste ligado, informe pelo menos um número para receber as mensagens." });
+      await prisma.store.update({ where: { id: request.user.storeId }, data: { whatsappBotTestMode: body.enabled, whatsappBotTestNumbers: numbers } });
+      return { testMode: { enabled: body.enabled, numbers } };
+    },
+  );
+
+  // Desconectar: só o dono. Faz logout da sessão na Evolution (o celular deixa de aparecer em "Aparelhos conectados"
+  // e o robô para de responder e de avisar). A instância fica, pronta para um QR novo. Sem exigir o plano: quem
+  // rebaixou o plano precisa conseguir tirar o número do robô.
+  app.post(
+    "/api/store/whatsapp/bot/disconnect",
+    { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const store = await prisma.store.findUnique({ where: { id: request.user.storeId }, select: { slug: true } });
+      if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+      if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
+      const instance = whatsappInstanceOf(store.slug);
+      if ((await getEvolutionConnectionState(instance)) !== "open") return { disconnected: true }; // já estava desconectado
+      if (!(await logoutEvolutionInstance(instance))) return reply.code(502).send({ error: "Não foi possível desconectar agora. Tente de novo." });
+      return { disconnected: true };
     },
   );
 };
