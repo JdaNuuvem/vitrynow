@@ -348,6 +348,16 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await resetDb();
   });
 
+  it("POST /api/store/whatsapp/bot/test para número sem WhatsApp ⇒ 400 com aviso claro (não 502)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ status: 400, error: "Bad Request", response: { message: [{ jid: "5521988887777@s.whatsapp.net", exists: false, number: "5521988887777" }] } }), { status: 400 }));
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body)).toMatchObject({ code: "WHATSAPP_NUMBER_NOT_FOUND" });
+    await app.close();
+    await resetDb();
+  });
+
   it("POST /api/store/whatsapp/bot/test com a Evolution desligada ⇒ 503 (sem cair em rede)", async () => {
     const { app, cookie } = await proStoreWithWhatsapp();
     clearEvolutionEnv();

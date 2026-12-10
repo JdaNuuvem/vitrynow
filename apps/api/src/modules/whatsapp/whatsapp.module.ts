@@ -71,6 +71,7 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       if (!store) return reply.code(404).send({ error: "loja não encontrada" });
       if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
       const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text: botTestMessage(store.name) });
+      if (result.notOnWhatsApp) return reply.code(400).send({ error: "Este número não tem WhatsApp. Confira o DDD e os dígitos.", code: "WHATSAPP_NUMBER_NOT_FOUND" });
       if (!result.ok) return reply.code(502).send({ error: "Não foi possível enviar agora. Tente de novo." });
       return { sent: true };
     },

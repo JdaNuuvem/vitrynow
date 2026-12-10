@@ -189,7 +189,7 @@ export async function logoutEvolutionInstance(instance: string): Promise<boolean
  * Envia um texto por instância. NUNCA lança: falha vira log + `{ ok: false }` (o robô nunca atrasa nem
  * derruba o fluxo do pedido). Em modo fake (sem configuração) também não lança — só loga.
  */
-export async function sendEvolutionText(input: { instance: string; to: string; text: string }): Promise<{ ok: boolean }> {
+export async function sendEvolutionText(input: { instance: string; to: string; text: string }): Promise<{ ok: boolean; notOnWhatsApp?: boolean }> {
   const cfg = evolutionConfig();
   const preview = input.text.split("\n")[0].slice(0, 80);
   if (!cfg) {
@@ -206,8 +206,11 @@ export async function sendEvolutionText(input: { instance: string; to: string; t
     return { ok: false };
   }
   if (res.status < 200 || res.status >= 300) {
-    console.error(`[whatsapp] Evolution respondeu ${res.status} ao enviar para ${input.to} (instância ${input.instance})`);
-    return { ok: false };
+    // 400 com { exists: false }: o número não tem WhatsApp (não é falha do robô).
+    const messages = (res.json.response as { message?: unknown } | undefined)?.message;
+    const notOnWhatsApp = res.status === 400 && Array.isArray(messages) && messages.some((m) => typeof m === "object" && m !== null && (m as { exists?: unknown }).exists === false);
+    console.error(`[whatsapp] Evolution respondeu ${res.status} ao enviar para ${input.to} (instância ${input.instance})${notOnWhatsApp ? ": número sem WhatsApp" : ""}`);
+    return notOnWhatsApp ? { ok: false, notOnWhatsApp: true } : { ok: false };
   }
   return { ok: true };
 }

@@ -345,6 +345,7 @@ export const errorMessages = {
   WEIGHT_NOT_ALLOWED: ok("Este produto não é vendido por peso.", "loja", "painel"),
   WEIGHT_QUANTITY_INVALID: ok("Produto por peso vai em uma única pesagem. Ajuste o peso em vez da quantidade.", "loja", "painel"),
   WEIGHT_REQUIRED: ok("Informe o peso.", "loja", "painel"),
+  WHATSAPP_NUMBER_NOT_FOUND: ok("Este número não tem WhatsApp. Confira o DDD e os dígitos.", "painel"),
   // Entregadores: atribuição, distribuição e fechamento
   CASH_CLOSED: ok("O caixa está fechado. Abra o caixa ou escolha outra forma de pagamento.", "painel"),
   CASH_SESSION_CLOSED: ok("O caixa em que este pagamento saiu já foi fechado. Faça o acerto no caixa atual e cancele depois.", "painel"),
