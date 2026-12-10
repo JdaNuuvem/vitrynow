@@ -22,6 +22,8 @@ import { assertOrderMoneyFits, buildOrderLines } from "../lib/orderItems";
 import { getEntitlements } from "../lib/subscription";
 import { checkScheduledFor, prepMinutesFor, releaseAtFor } from "../lib/scheduling";
 import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
+import { notifyOrderStatus } from "../modules/whatsapp/notifications";
+import { sealOrderToken } from "../lib/orderLink";
 
 const COUPON_EXHAUSTED_MESSAGE = "Esse cupom acabou.";
 class CouponExhaustedError extends Error {}
@@ -262,6 +264,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
           scheduledFor,
           held,
           publicTokenHash: accessToken.hash,
+          publicTokenEnc: sealOrderToken(store.id, accessToken.token), // link do pedido no WhatsApp (lib/orderLink)
           // PIX: o registro do pagamento nasce na MESMA transação do pedido, com a chave de idempotência, ANTES de
           // falar com o provedor — se algo cair no meio, a cobrança é encontrada (e a conciliação resolve), nunca órfã.
           ...(usePix ? { payment: { create: { amountCents: totalCents, idempotencyKey: randomUUID() } } } : {}),
@@ -272,6 +275,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       if (error instanceof CouponExhaustedError) return reply.code(400).send({ error: COUPON_EXHAUSTED_MESSAGE, code: "COUPON_EXHAUSTED" });
       throw error;
     }
+    // API-41: "recebemos seu pedido" no WhatsApp. PIX do provedor espera a aprovação (payments.service avisa nessa hora).
+    if (!usePix) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: totalCents, txid: order.code });
       return reply.code(201).send({

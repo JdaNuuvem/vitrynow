@@ -15,6 +15,7 @@ import { CodedError, useDomainErrors } from "../shared/errors";
 import { assertOrderMoneyFits } from "../lib/orderItems";
 import { quoteOrder } from "../lib/quoteOrder";
 import { notifyOrderStatus } from "../modules/whatsapp/notifications";
+import { sealOrderToken } from "../lib/orderLink";
 
 // API-13 — pedido lançado no PAINEL (B2). O servidor decide TODO preço (RN-B2-01); o pedido nasce CONFIRMADO (o atendente já o aceitou), com tíquete na MESMA
 // transação (nunca pedido sem job) e `source = PAINEL`. Ignora "loja fechada", horário, pedido mínimo e modalidade desligada: a loja decide (RN-B2-04).
@@ -176,6 +177,7 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
           awaitingPayment: false,
           paidAt: receivedNow ? new Date() : null, // RN-CX-02(a): "já pago" = recebido agora
           publicTokenHash: accessToken.hash,
+          publicTokenEnc: sealOrderToken(storeId, accessToken.token), // link do pedido no WhatsApp (lib/orderLink)
           statusHistory: { create: { status: "CONFIRMADO", userId, source: "PANEL", kind: "ADVANCE" } },
         }),
         afterCommit: (created) =>

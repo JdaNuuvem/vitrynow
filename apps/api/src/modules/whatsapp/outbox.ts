@@ -23,7 +23,10 @@ export type OutboxInput = { storeId: string; to: string; kind: WhatsAppOutboxKin
 /** Enfileira (idempotente pela dedupeKey) e já tenta enviar. Retorna se entrou uma mensagem nova. Nunca lança. */
 export async function enqueueWhatsApp(db: PrismaClient, input: OutboxInput): Promise<boolean> {
   try {
-    const result = await db.whatsAppOutbox.createMany({ data: [{ ...input, orderId: input.orderId ?? null }], skipDuplicates: true });
+    // Datas pelo relógio da API (o mesmo que processOutbox usa): o DEFAULT now() do banco pode estar adiantado e
+    // deixar a mensagem "no futuro", fora do envio imediato.
+    const at = new Date();
+    const result = await db.whatsAppOutbox.createMany({ data: [{ ...input, orderId: input.orderId ?? null, availableAt: at, createdAt: at }], skipDuplicates: true });
     if (result.count > 0) kickOutbox(db);
     return result.count > 0;
   } catch (error) {

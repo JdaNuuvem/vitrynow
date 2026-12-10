@@ -6,6 +6,8 @@ import { requireFeature } from "../../lib/subscription";
 import { evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { handleCustomerMessage, handleStoreMessage } from "./notifications";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
+import { messagesView, TemplateInputError, updateGreetingInterval, updateTemplate } from "./whatsappSettings";
+import { TEMPLATE_KINDS } from "./whatsappTemplates";
 
 // API-41: webhook do Evolution (mensagem recebida ⇒ primeira mensagem com o cardápio da loja).
 // O Evolution POSTA para cá em TUDO que acontece na instância (qrcode, status, conexões…): só `messages.upsert`
@@ -131,6 +133,46 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       if ((await getEvolutionConnectionState(instance)) !== "open") return { disconnected: true }; // já estava desconectado
       if (!(await logoutEvolutionInstance(instance))) return reply.code(502).send({ error: "Não foi possível desconectar agora. Tente de novo." });
       return { disconnected: true };
+    },
+  );
+  // Personalização: as mensagens do robô, uma por gatilho (ligar/desligar, texto próprio, restaurar o padrão).
+  app.get("/api/store/whatsapp/bot/messages", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request) =>
+    messagesView(prisma, request.user.storeId),
+  );
+
+  app.put(
+    "/api/store/whatsapp/bot/messages/:kind",
+    { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const { kind } = request.params as { kind: string };
+      const found = TEMPLATE_KINDS.find((k) => k === kind);
+      if (!found) return reply.code(404).send({ error: "Mensagem não encontrada." });
+      const body = request.body as Record<string, unknown> | undefined;
+      if (typeof body?.enabled !== "boolean" || !(body.text === null || typeof body.text === "string")) {
+        return reply.code(400).send({ error: "Envie se a mensagem está ativa e o texto (ou nada, para usar o padrão)." });
+      }
+      try {
+        await updateTemplate(prisma, { storeId: request.user.storeId, userId: request.user.userId }, found, { enabled: body.enabled, text: body.text as string | null });
+      } catch (error) {
+        if (error instanceof TemplateInputError) return reply.code(400).send({ error: error.message });
+        throw error;
+      }
+      return messagesView(prisma, request.user.storeId);
+    },
+  );
+
+  app.put(
+    "/api/store/whatsapp/bot/greeting-interval",
+    { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const minutes = (request.body as Record<string, unknown> | undefined)?.minutes;
+      try {
+        await updateGreetingInterval(prisma, { storeId: request.user.storeId, userId: request.user.userId }, typeof minutes === "number" ? minutes : Number.NaN);
+      } catch (error) {
+        if (error instanceof TemplateInputError) return reply.code(400).send({ error: error.message });
+        throw error;
+      }
+      return messagesView(prisma, request.user.storeId);
     },
   );
 };

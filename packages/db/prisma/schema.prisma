@@ -141,6 +141,8 @@ model Store {
   // Robô de WhatsApp em MODO TESTE (ligado por padrão): só fala com os números da lista, nunca com clientes reais.
   whatsappBotTestMode    Boolean  @default(true)
   whatsappBotTestNumbers String[] @default([]) // só dígitos com DDI, normalizados por whatsappNumber
+  // Saudação: só sai quando o cliente volta a escrever depois de N minutos em silêncio (Personalização do robô).
+  whatsappGreetingIntervalMinutes Int @default(90)
   instagramUrl  String?
   facebookUrl   String?
   tiktokUrl     String?
@@ -212,6 +214,7 @@ model Store {
   printJobs    PrintJob[]
   whatsappOutbox   WhatsAppOutbox[]
   whatsappContacts WhatsAppContact[]
+  whatsappTemplates WhatsAppTemplate[]
   onboardingSteps OnboardingStep[]
   activationEvents ActivationEvent[]
   images       Image[]
@@ -539,6 +542,9 @@ model Order {
   id            String      @id @default(cuid())
   // NG-16: SHA-256 do token de acesso do cliente (cardápio público). O token em si só existe na resposta da criação.
   publicTokenHash String? @unique
+  // Chave do link do pedido CRIPTOGRAFADA (lib/paymentCrypto): o robô de WhatsApp manda o link de acompanhamento que abre
+  // em qualquer celular. O hash acima continua sendo o que autoriza a leitura; isto só permite remontar o link.
+  publicTokenEnc  String?
   // API-21 (RN-CX-01/02): quando o dinheiro deste pedido foi RECEBIDO. O caixa conta dinheiro só a partir daqui; null = ainda não recebido.
   paidAt        DateTime?
   cashRefundMovementId String? @unique // API-59 (RN-CX-14): DEVOLUCAO criada no caixa ATUAL ao cancelar pedido de caixa ja fechado; unico = idempotencia
@@ -1892,8 +1898,34 @@ model WhatsAppContact {
   phone         String // só dígitos com DDI
   lastWelcomeAt DateTime?
   lastHumanAt   DateTime?
+  lastCustomerAt DateTime? // última mensagem do cliente: o intervalo da saudação conta a partir dela
   updatedAt     DateTime  @updatedAt
   store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@id([storeId, phone])
+}
+
+// Personalização do robô de WhatsApp: uma linha por loja + tipo de mensagem. Sem linha = padrão ligado (exceto o que
+// o código define). text null = usa o texto padrão do servidor (whatsappTemplates.ts). Toda alteração vai para a auditoria.
+enum WhatsAppTemplateKind {
+  GREETING
+  ABSENCE
+  RECEIVED
+  CONFIRMED
+  PREPARING
+  OUT_FOR_DELIVERY
+  READY_FOR_PICKUP
+  COMPLETED
+  CANCELED
+}
+
+model WhatsAppTemplate {
+  storeId   String
+  kind      WhatsAppTemplateKind
+  enabled   Boolean
+  text      String?
+  updatedAt DateTime @updatedAt
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([storeId, kind])
 }

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { makeApp, registerStore, resetDb } from "./helpers";
-import { orderStatusMessage, welcomeMessage, type NotificationContext } from "../src/modules/whatsapp/whatsappMessages";
+import { canceledMessage, orderStatusMessage, welcomeMessage, type NotificationContext } from "../src/modules/whatsapp/whatsappMessages";
 import { storeMenuUrl } from "../src/lib/storeMenuUrl";
 import { evolutionConfig, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "../src/modules/whatsapp/evolution";
 import type { BotStatus } from "../src/modules/whatsapp/bot";
-import { handleCustomerMessage, handleStoreMessage, notifyOrderStatus } from "../src/modules/whatsapp/notifications";
+import { handleCustomerMessage, handleStoreMessage, notifyOrderCanceled, notifyOrderStatus } from "../src/modules/whatsapp/notifications";
 import { __waitOutboxForTests, OUTBOX_MAX_ATTEMPTS, ORDER_STATUS_STALE_MS, processOutbox } from "../src/modules/whatsapp/outbox";
 import { addDoNotContact } from "../src/modules/privacy/doNotContact";
 
@@ -56,8 +56,14 @@ describe("mensagens (funções puras)", () => {
     expect(orderStatusMessage("CONCLUIDO", { ...ctx, dishes: [] })).toBe("Olá, João! Seu pedido 0007. Como foi sua experiência? Sua avaliação ajuda a Burgueria do Zé a melhorar.");
   });
 
-  it("status sem aviso (pendente, pronto, cancelado) não gera mensagem", () => {
-    for (const status of ["PENDENTE", "PRONTO", "CANCELADO"] as const) expect(orderStatusMessage(status, ctx)).toBeNull();
+  it("recebido avisa que a loja ainda vai aceitar; pronto só para retirada no balcão; cancelado tem função própria", () => {
+    expect(orderStatusMessage("PENDENTE", ctx)).toContain("Recebemos seu pedido");
+    expect(orderStatusMessage("PRONTO", { ...ctx, orderType: "BALCAO" })).toContain("está pronto para retirada");
+    expect(orderStatusMessage("PRONTO", { ...ctx, orderType: "DELIVERY" })).toBeNull(); // entrega recebe "saiu para entrega"
+    expect(orderStatusMessage("PRONTO", { ...ctx, orderType: "MESA" })).toBeNull(); // na mesa o garçom leva
+    expect(orderStatusMessage("CANCELADO", ctx)).toBeNull();
+    expect(canceledMessage(ctx, "Item indisponível no momento.", null)).toMatch(/foi cancelado\. Item indisponível no momento\.$/);
+    expect(canceledMessage(ctx, "Item indisponível no momento.", "O valor foi estornado")).toMatch(/Item indisponível no momento\. O valor foi estornado\.$/);
   });
 });
 
@@ -187,7 +193,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(init?.headers).toMatchObject({ apikey: "chave-api-teste-01", "content-type": "application/json" });
     const sent = JSON.parse(String(init?.body)) as { number: string; text: string };
     expect(sent.number).toBe("5521988887777");
-    expect(sent.text).toBe(`Olá! Aqui é da Burgueria do Zé.\n\nEste é o nosso cardápio online:\nhttp://localhost:3000/loja/${slug}\n\nÉ só escolher o que você quer e fazer o pedido por lá.`);
+    expect(sent.text).toBe(`Olá! Seja bem-vindo(a) à Burgueria do Zé 👋\n\nVeja nosso cardápio e faça seu pedido por aqui:\n👉 http://localhost:3000/loja/${slug}`);
 
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) })).statusCode).toBe(204);
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -209,10 +215,10 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const confirmed = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)) as { number: string; text: string };
     expect(confirmed.number).toBe("5521999998888");
-    expect(confirmed.text).toContain("Seu pedido T9001 foi aceito");
+    expect(confirmed.text).toContain("Olá, João! Seu pedido #T9001 foi confirmado ✅");
 
     fetchMock.mockClear();
-    await notifyOrderStatus({ storeId, orderId, status: "PENDENTE" });
+    await notifyOrderStatus({ storeId, orderId, status: "CANCELADO" }); // cancelado tem aviso próprio (notifyOrderCanceled)
     await __waitOutboxForTests();
     expect(fetchMock).not.toHaveBeenCalled();
     await app.close();
@@ -582,7 +588,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const later = new Date(Date.now() + 3 * 60_000);
     await processOutbox({ db: prisma, now: later, limit: 10 });
     await processOutbox({ db: prisma, now: later, limit: 10 });
-    expect(sentTexts().map((m) => m.text)).toEqual([expect.stringContaining("foi aceito"), expect.stringContaining("O preparo")]);
+    expect(sentTexts().map((m) => m.text)).toEqual([expect.stringContaining("foi confirmado"), expect.stringContaining("está sendo preparado")]);
     await app.close();
     await resetDb();
   });
@@ -618,7 +624,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await resetDb();
   });
 
-  it("cardápio: uma vez a cada 12 h por cliente (gravado no banco, sobrevive a reinício)", async () => {
+  it("saudação: só quando o cliente volta depois do intervalo da loja (90 min padrão, gravado no banco)", async () => {
     const { app, storeId } = await proStoreWithWhatsapp();
     const t0 = new Date();
     expect(await handleCustomerMessage(storeId, "5521988887777", t0)).toBe(true);
@@ -673,8 +679,70 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await handleCustomerMessage(storeId, "5521988887777");
     await __waitOutboxForTests();
     const [message] = sentTexts();
-    expect(message.text).toContain("No momento não estamos recebendo pedidos.");
+    expect(message.text).toContain("No momento estamos fechados.");
     expect(message.text).toContain("/loja/burgeria-do-ze");
+    await app.close();
+    await resetDb();
+  });
+
+  // — Etapa 2: recebido, pronto para retirada e cancelado —
+  it("cancelado pela loja: avisa com a frase do motivo e descarta o aviso anterior ainda na fila", async () => {
+    const { app, cookie, storeId, orderId } = await proStoreWithOrder();
+    fetchMock.mockImplementation(async () => new Response("fora do ar", { status: 503 }));
+    await notifyOrderStatus({ storeId, orderId, status: "CONFIRMADO" }); // fica na fila esperando nova tentativa
+    await __waitOutboxForTests();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ key: { id: "msg-ok" } }), { status: 200 }));
+    fetchMock.mockClear();
+    const res = await app.inject({ method: "POST", url: `/api/orders/${orderId}/cancel`, headers: { cookie }, payload: { reason: { code: "ITEM_EM_FALTA" } } });
+    expect(res.statusCode).toBe(200);
+    await vi.waitFor(async () => expect(await prisma.whatsAppOutbox.count({ where: { dedupeKey: `order:${orderId}:CANCELADO` } })).toBe(1));
+    await __waitOutboxForTests();
+    expect(await prisma.whatsAppOutbox.findUniqueOrThrow({ where: { dedupeKey: `order:${orderId}:CONFIRMADO` } })).toMatchObject({ status: "SKIPPED" });
+    const texts = sentTexts().map((m) => m.text);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain("✖ Seu pedido #T9301 foi cancelado.\nMotivo: Item indisponível no momento.");
+    await app.close();
+    await resetDb();
+  });
+
+  it("cancelado pelo próprio cliente: não avisa (ele já sabe); PIX nunca pago também não", async () => {
+    const { app, storeId, orderId } = await proStoreWithOrder();
+    await notifyOrderCanceled({ storeId, orderId, reasonCode: "CLIENTE_DESISTIU", source: "CUSTOMER" });
+    await prisma.order.update({ where: { id: orderId }, data: { awaitingPayment: true } });
+    await notifyOrderCanceled({ storeId, orderId, reasonCode: "PAGAMENTO_NAO_APROVADO", source: "SYSTEM" });
+    await __waitOutboxForTests();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await prisma.whatsAppOutbox.count()).toBe(0);
+    await app.close();
+    await resetDb();
+  });
+
+  it("pronto: avisa a retirada no balcão; entrega e mesa não", async () => {
+    const { app, storeId } = await proStoreWithWhatsapp();
+    const make = (code: string, type: "BALCAO" | "DELIVERY") => prisma.order.create({ data: { storeId, code, type, status: "PRONTO", customerName: "Rui", customerPhone: "21999990002" } });
+    const balcao = await make("T9401", "BALCAO");
+    const entrega = await make("T9402", "DELIVERY");
+    await notifyOrderStatus({ storeId, orderId: balcao.id, status: "PRONTO" });
+    await notifyOrderStatus({ storeId, orderId: entrega.id, status: "PRONTO" });
+    await __waitOutboxForTests();
+    expect(sentTexts().map((m) => m.text)).toEqual([expect.stringContaining("T9401 está pronto para retirada")]);
+    await app.close();
+    await resetDb();
+  });
+
+  it("pedido feito pela loja pública: chega o 'recebemos seu pedido'", async () => {
+    const { app, storeId, slug } = await proStoreWithWhatsapp();
+    const category = await prisma.category.create({ data: { storeId, name: "Lanches" } });
+    const product = await prisma.product.create({ data: { storeId, categoryId: category.id, name: "X-Burger", priceCents: 2500 } });
+    const res = await app.inject({
+      method: "POST",
+      url: `/stores/${slug}/orders`,
+      payload: { type: "BALCAO", customerName: "Lia", customerPhone: "21999990003", items: [{ productId: product.id, quantity: 1 }], paymentMethod: "DINHEIRO" },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    await vi.waitFor(async () => expect(await prisma.whatsAppOutbox.count()).toBe(1));
+    await __waitOutboxForTests();
+    expect(sentTexts()[0]).toMatchObject({ number: "5521999990003", text: expect.stringContaining("Recebemos seu pedido") });
     await app.close();
     await resetDb();
   });
@@ -709,6 +777,71 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(result.statusCode).toBe(402);
     expect(JSON.parse(result.body)).toMatchObject({ code: "FEATURE_LOCKED", feature: "whatsapp_auto" });
     expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("saudação: o intervalo conta da ÚLTIMA mensagem do cliente (conversa contínua nunca recebe de novo)", async () => {
+    const { app, storeId } = await proStoreWithWhatsapp();
+    const t0 = new Date();
+    const at = (min: number) => new Date(t0.getTime() + min * 60_000);
+    expect(await handleCustomerMessage(storeId, "5521988887777", t0)).toBe(true);
+    expect(await handleCustomerMessage(storeId, "5521988887777", at(60))).toBe(false);
+    expect(await handleCustomerMessage(storeId, "5521988887777", at(120))).toBe(false); // 60 min desde a última
+    expect(await handleCustomerMessage(storeId, "5521988887777", at(211))).toBe(true); // 91 min de silêncio
+    await app.close();
+    await resetDb();
+  });
+
+  it("Personalização: texto próprio, desligar e restaurar o padrão mudam o que o robô envia (e ficam na auditoria)", async () => {
+    const { app, cookie, storeId } = await proStoreWithWhatsapp();
+    await prisma.order.create({ data: { storeId, code: "T7001", type: "DELIVERY", status: "CONFIRMADO", customerName: "Maria Souza", customerPhone: "21999998888" } });
+    const orderId = (await prisma.order.findFirstOrThrow()).id;
+
+    const view = await app.inject({ method: "GET", url: "/api/store/whatsapp/bot/messages", headers: { cookie } });
+    expect(view.statusCode).toBe(200);
+    const body = JSON.parse(view.body) as { greetingIntervalMinutes: number; items: { kind: string; enabled: boolean; custom: boolean }[] };
+    expect(body.greetingIntervalMinutes).toBe(90);
+    expect(body.items.map((i) => i.kind)).toEqual(["GREETING", "ABSENCE", "RECEIVED", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "READY_FOR_PICKUP", "COMPLETED", "CANCELED"]);
+    expect(body.items.every((i) => i.enabled && !i.custom)).toBe(true);
+
+    const put = (payload: unknown) => app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/messages/CONFIRMED", headers: { cookie }, payload });
+    expect((await put({ enabled: true, text: "Oi {nome}, o {pedido} foi aceito! {motivo}" })).statusCode).toBe(400); // variável de outra mensagem
+    expect((await put({ enabled: true, text: "   " })).statusCode).toBe(400);
+    expect((await put({ enabled: true, text: "Oi {nome}, o {pedido} foi aceito!" })).statusCode).toBe(200);
+    await notifyOrderStatus({ storeId, orderId, status: "CONFIRMADO" });
+    await __waitOutboxForTests();
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).text).toBe("Oi Maria, o #T7001 foi aceito!");
+
+    fetchMock.mockClear();
+    expect((await app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/messages/PREPARING", headers: { cookie }, payload: { enabled: false, text: null } })).statusCode).toBe(200);
+    await notifyOrderStatus({ storeId, orderId, status: "EM_PREPARO" });
+    await __waitOutboxForTests();
+    expect(fetchMock).not.toHaveBeenCalled(); // desligada: não sai
+
+    const restored = await put({ enabled: true, text: null });
+    expect((JSON.parse(restored.body) as { items: { kind: string; custom: boolean }[] }).items.find((i) => i.kind === "CONFIRMED")?.custom).toBe(false);
+    expect((await app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/messages/NAO_EXISTE", headers: { cookie }, payload: { enabled: true, text: null } })).statusCode).toBe(404);
+
+    expect((await app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/greeting-interval", headers: { cookie }, payload: { minutes: 0 } })).statusCode).toBe(400);
+    expect((await app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/greeting-interval", headers: { cookie }, payload: { minutes: 30 } })).statusCode).toBe(200);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: storeId } })).whatsappGreetingIntervalMinutes).toBe(30);
+
+    await vi.waitFor(async () => {
+      expect(await prisma.auditLog.count({ where: { storeId, action: "whatsapp.message_updated" } })).toBe(3);
+      expect(await prisma.auditLog.count({ where: { storeId, action: "whatsapp.greeting_interval_updated" } })).toBe(1);
+    });
+    await app.close();
+    await resetDb();
+  });
+
+  it("link do pedido: o aviso leva o endereço de acompanhamento com o token do cliente", async () => {
+    const { app, storeId, slug } = await proStoreWithWhatsapp();
+    const { sealOrderToken } = await import("../src/lib/orderLink");
+    const order = await prisma.order.create({ data: { storeId, code: "T7002", type: "DELIVERY", status: "EM_PREPARO", customerName: "Ana", customerPhone: "21999998888", publicTokenEnc: sealOrderToken(storeId, "token-do-cliente") } });
+    await notifyOrderStatus({ storeId, orderId: order.id, status: "EM_PREPARO" });
+    await __waitOutboxForTests();
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).text).toContain(`Acompanhe: http://localhost:3000/loja/${slug}/pedido/${order.id}#token-do-cliente`);
     await app.close();
     await resetDb();
   });
