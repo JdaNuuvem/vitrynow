@@ -13,6 +13,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "ifood.resume": "retomou os pedidos do iFood",
   "ifood.cancel_requested": "pediu ao iFood o cancelamento de um pedido",
   "ifood.cancel_failed": "teve o cancelamento recusado pelo iFood",
+  // Robô de WhatsApp
+  "whatsapp.message_updated": "mudou uma mensagem do robô de WhatsApp",
+  "whatsapp.greeting_interval_updated": "mudou o intervalo da saudação do robô de WhatsApp",
   // Cardápio
   "catalog.import.preview": "enviou planilha de produtos",
   "catalog.import.confirm": "publicou produtos da planilha",

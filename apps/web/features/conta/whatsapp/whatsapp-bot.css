@@ -240,3 +240,31 @@
 .whatsappbot__testmode textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); background: var(--surface); color: var(--ink); resize: vertical; }
 .whatsappbot__switch { display: flex; gap: 10px; align-items: center; margin: 10px 0; font-weight: 600; }
 .whatsappbot__switch input { width: 18px; height: 18px; accent-color: currentColor; }
+
+/* Personalização das mensagens: abas à esquerda, editor à direita (empilha no celular). */
+.botmsg { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 16px; padding: 16px; border: 1px solid var(--line-strong); border-radius: var(--ds-radius-md); background: color-mix(in srgb, var(--ink) 4%, var(--surface)); }
+.botmsg__title { margin: 0 0 6px; font-size: 1.4rem; font-weight: 500; color: var(--ink); }
+.botmsg__lead { margin: 0 0 16px; color: var(--ink-soft); line-height: 1.45; }
+.botmsg__tabs { list-style: none; margin: 0; padding: 0; }
+.botmsg__tabs li + li { border-top: 1px solid var(--line-strong); }
+.botmsg__tab { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 14px 16px; border: 0; border-radius: var(--ds-radius-sm); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.botmsg__tab:hover { background: var(--surface); }
+.botmsg__tab.is-active { background: var(--surface); color: var(--warn); font-weight: 600; }
+.botmsg__tab.is-off span:first-child { color: var(--ink-soft); }
+.botmsg__tab small { margin-left: auto; color: var(--ink-soft); font-size: 0.75rem; }
+.botmsg__editor { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--ds-radius-md); background: var(--surface); }
+.botmsg__name { margin: 0; font-size: 1.3rem; font-weight: 500; color: var(--ink); }
+.botmsg__hint { margin: 0; color: var(--ink-soft); }
+.botmsg__interval { display: grid; gap: 4px; max-width: 280px; }
+.botmsg__interval input { width: 120px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); font: inherit; }
+.botmsg__interval small { color: var(--ink-soft); }
+.botmsg__chat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.botmsg__chat-label { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); }
+.botmsg__bubble { max-width: 420px; margin: 0; padding: 8px 12px; border-radius: var(--ds-radius-sm); background: color-mix(in srgb, var(--ink) 6%, var(--surface)); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.botmsg__bubble--in { align-self: flex-end; background: color-mix(in srgb, var(--ok) 18%, var(--surface)); }
+.botmsg__custom { display: grid; gap: 6px; font-weight: 600; color: var(--ink); }
+.botmsg__custom textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); font: inherit; font-weight: 400; resize: vertical; }
+.botmsg__vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 0.85rem; }
+.botmsg__var { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-family: monospace; cursor: pointer; }
+.botmsg__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) { .botmsg { grid-template-columns: 1fr; } }

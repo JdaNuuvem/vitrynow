@@ -23,6 +23,7 @@ import { getEntitlements } from "../lib/subscription";
 import { checkScheduledFor, prepMinutesFor, releaseAtFor } from "../lib/scheduling";
 import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
 import { notifyOrderStatus } from "../modules/whatsapp/notifications";
+import { sealOrderToken } from "../lib/orderLink";
 
 const COUPON_EXHAUSTED_MESSAGE = "Esse cupom acabou.";
 class CouponExhaustedError extends Error {}
@@ -263,6 +264,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
           scheduledFor,
           held,
           publicTokenHash: accessToken.hash,
+          publicTokenEnc: sealOrderToken(store.id, accessToken.token), // link do pedido no WhatsApp (lib/orderLink)
           // PIX: o registro do pagamento nasce na MESMA transação do pedido, com a chave de idempotência, ANTES de
           // falar com o provedor — se algo cair no meio, a cobrança é encontrada (e a conciliação resolve), nunca órfã.
           ...(usePix ? { payment: { create: { amountCents: totalCents, idempotencyKey: randomUUID() } } } : {}),
