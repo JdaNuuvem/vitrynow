@@ -267,4 +267,4 @@
 .botmsg__vars { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 0.85rem; }
 .botmsg__var { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-family: monospace; cursor: pointer; }
 .botmsg__actions { display: flex; gap: 8px; flex-wrap: wrap; }
-@media (max-width: 760px) { .botmsg { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .botmsg { grid-template-columns: 1fr; } }
