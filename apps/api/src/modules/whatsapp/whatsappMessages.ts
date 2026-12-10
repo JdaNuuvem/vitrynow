@@ -28,6 +28,19 @@ export function welcomeMessage(storeName: string, menuUrl: string): string {
   ].join("\n");
 }
 
+/** Loja fechada: avisa quando abre (texto pronto do horário da loja) e já deixa o cardápio para o cliente olhar. */
+export function welcomeClosedMessage(storeName: string, menuUrl: string, statusText: string): string {
+  const when = statusText.trim().replace(/\.$/, "");
+  return [
+    `Olá! Aqui é da ${storeName}.`,
+    "",
+    `No momento não estamos recebendo pedidos. ${when}.`,
+    "",
+    "Você já pode olhar o cardápio:",
+    menuUrl,
+  ].join("\n");
+}
+
 export function acceptedMessage(ctx: NotificationContext): string {
   return `${greeting(ctx.customerName)} Seu pedido ${ctx.orderCode} foi aceito pela ${ctx.storeName}. Assim que começar o preparo, avisamos você por aqui.`;
 }

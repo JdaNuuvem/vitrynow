@@ -13,6 +13,7 @@ import { subscriptionTransitionJob } from "./subscriptionTransition";
 import { dish3dPollJob } from "./dish3dPoll";
 import { reelsConvertJob } from "./reelsConvert";
 import { ifoodPollJob, ifoodSyncJob } from "./ifood";
+import { whatsappOutboxJob } from "./whatsappOutbox";
 import type { Job } from "./types";
 
 /**
@@ -20,7 +21,7 @@ import type { Job } from "./types";
  * chave em `lockKeys.ts`; o teste de contrato (tests/jobs/registry.test.ts) confere nome, lock
  * único, intervalo e limite.
  */
-export const registeredJobs: Job[] = [techCleanupJob, queueWatchJob, paymentExpireJob, paymentReconcileJob, refundRetryJob, mpTokenRefreshJob, menuRevalidateJob, subscriptionNoticesJob, scheduleReleaseJob, subscriptionTransitionJob, dish3dPollJob, reelsConvertJob, ifoodPollJob, ifoodSyncJob];
+export const registeredJobs: Job[] = [techCleanupJob, queueWatchJob, paymentExpireJob, paymentReconcileJob, refundRetryJob, mpTokenRefreshJob, menuRevalidateJob, subscriptionNoticesJob, scheduleReleaseJob, subscriptionTransitionJob, dish3dPollJob, reelsConvertJob, ifoodPollJob, ifoodSyncJob, whatsappOutboxJob];
 
 export function createJobRunner(options: JobRunnerOptions & { db: PrismaClient }, jobs: Job[] = registeredJobs): JobRunner {
   const runner = new JobRunner(options);

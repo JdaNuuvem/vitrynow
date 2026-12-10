@@ -118,6 +118,12 @@ export class PrivacyService {
       // SQL direto de propósito: anonimizar não é atividade do pedido e não pode mexer em `updatedAt`.
       await tx.$executeRaw`UPDATE "Order" SET "customerName" = NULL, "customerPhone" = NULL, "address" = NULL, "notes" = NULL, "internalNote" = NULL, "anonymizedAt" = ${utc(this.now())} WHERE "storeId" = ${actor.storeId} AND "id" IN (${Prisma.join(ids)})`;
       await tx.orderItem.updateMany({ where: { orderId: { in: ids } }, data: { notes: null } });
+      // Robô de WhatsApp: a fila e a conversa guardam o número; saem junto (o opt-out acima impede novas mensagens).
+      const robotPhones = [...new Set(withData.map((m) => m.phoneDigits).flatMap((d) => (d.startsWith("55") ? [d] : [d, "55" + d])))];
+      if (robotPhones.length) {
+        await tx.whatsAppOutbox.deleteMany({ where: { storeId: actor.storeId, to: { in: robotPhones } } });
+        await tx.whatsAppContact.deleteMany({ where: { storeId: actor.storeId, phone: { in: robotPhones } } });
+      }
       // O texto livre da equipe no histórico (pode ter nome ou telefone) sai; o `reasonCode` FICA, então o relatório de cancelamentos não muda.
       await tx.orderStatusHistory.updateMany({ where: { orderId: { in: ids }, reasonText: { not: null } }, data: { reasonText: null } });
       // Auditoria na MESMA transação: ou apaga e registra, ou nada. Sem o dado removido (nem telefone, nem nome): só quantidade, período e motivo.
