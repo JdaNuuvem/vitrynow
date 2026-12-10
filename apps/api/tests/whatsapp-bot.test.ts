@@ -462,6 +462,28 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await resetDb();
   });
 
+  it("POST /bot/disconnect faz logout da sessão aberta; já desconectado não chama o logout", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("/connectionState/")
+        ? new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 })
+        : new Response(JSON.stringify({ status: "SUCCESS", error: false }), { status: 200 }),
+    );
+    let response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ disconnected: true });
+    const logout = fetchMock.mock.calls.find(([url]) => String(url) === "https://evolution.exemplo/instance/logout/burgeria-do-ze");
+    expect(logout?.[1]?.method).toBe("DELETE");
+
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ instance: { state: "close" } }), { status: 200 }));
+    response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://evolution.exemplo/instance/connectionState/burgeria-do-ze"]);
+    await app.close();
+    await resetDb();
+  });
+
   it("POST /bot/connect com a Evolution desligada ⇒ 503 (sem cair em rede)", async () => {
     const { app, cookie } = await proStoreWithWhatsapp();
     clearEvolutionEnv();

@@ -74,6 +74,8 @@ services:
       EVOLUTION_WEBHOOK_TOKEN: ${VITRY_LOCAL_EVOLUTION_WEBHOOK:-vitry-local-webhook}
       # A Evolution chama a API pela rede interna do Docker (o 127.0.0.1 do PUBLIC_API_URL é o dela, não o da API).
       EVOLUTION_WEBHOOK_URL: http://api:3001/api/whatsapp/webhook
+      # Sal da lista "não contatar" (LGPD): sem ele o robô não sabe quem pediu para não receber e fica calado.
+      PRIVACY_HASH_SALT: ${VITRY_LOCAL_PRIVACY_SALT:-vitry-local-privacy-salt-0123456789}
     depends_on:
       init:
         condition: service_completed_successfully
@@ -116,6 +118,8 @@ services:
       CACHE_LOCAL_ENABLED: "true"
       LOG_LEVEL: ERROR,WARN,INFO
       DEL_INSTANCE: "false"
+      # O webhook de cada instância só dispara eventos ligados aqui (todos vêm desligados por padrão).
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
     volumes:
       - evolution-instances:/evolution/instances
     depends_on:

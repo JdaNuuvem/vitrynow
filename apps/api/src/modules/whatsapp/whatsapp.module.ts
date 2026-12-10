@@ -3,7 +3,7 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { clientIpOf } from "../../lib/clientIp";
 import { clientKey } from "../../lib/clientKey";
 import { requireFeature } from "../../lib/subscription";
-import { evolutionConfig, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
+import { evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { queueWelcome } from "./notifications";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
 
@@ -92,6 +92,23 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       const result = await provisionInstance(storeId);
       if (result.status === "unavailable") return reply.code(502).send({ error: "Não foi possível preparar a conexão agora. Tente de novo." });
       return result;
+    },
+  );
+
+  // Desconectar: só o dono. Faz logout da sessão na Evolution (o celular deixa de aparecer em "Aparelhos conectados"
+  // e o robô para de responder e de avisar). A instância fica, pronta para um QR novo. Sem exigir o plano: quem
+  // rebaixou o plano precisa conseguir tirar o número do robô.
+  app.post(
+    "/api/store/whatsapp/bot/disconnect",
+    { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const store = await prisma.store.findUnique({ where: { id: request.user.storeId }, select: { slug: true } });
+      if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+      if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
+      const instance = whatsappInstanceOf(store.slug);
+      if ((await getEvolutionConnectionState(instance)) !== "open") return { disconnected: true }; // já estava desconectado
+      if (!(await logoutEvolutionInstance(instance))) return reply.code(502).send({ error: "Não foi possível desconectar agora. Tente de novo." });
+      return { disconnected: true };
     },
   );
 };

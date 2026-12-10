@@ -73,6 +73,8 @@ export function WhatsAppBotPage() {
   const [qrExpired, setQrExpired] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
   const [busyConnect, setBusyConnect] = useState(false);
+  const [busyDisconnect, setBusyDisconnect] = useState(false);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const version = useRef(0);
   const qrBornAt = useRef<number | null>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -191,6 +193,22 @@ export function WhatsAppBotPage() {
     }
   }
 
+  async function disconnect() {
+    if (busyDisconnect) return;
+    if (!window.confirm("Desconectar o WhatsApp do robô? Ele para de responder aos clientes e de avisar os pedidos até você conectar de novo.")) return;
+    setBusyDisconnect(true);
+    setDisconnectError(null);
+    const result = await api<{ disconnected: true }>("/api/store/whatsapp/bot/disconnect", { method: "POST" });
+    setBusyDisconnect(false);
+    if (!result.ok) {
+      if (result.status === 401) return router.push("/login");
+      if (result.status === 403) return setDisconnectError(FORBIDDEN_TEXT);
+      if (result.status === 429) return setDisconnectError("Muitas tentativas seguidas. Aguarde um minuto e tente de novo.");
+      return setDisconnectError(result.error ?? "Não foi possível desconectar agora. Tente de novo.");
+    }
+    void reload();
+  }
+
   if (!payload && loadError) {
     return (
       <main className="whatsappbot">
@@ -261,7 +279,13 @@ export function WhatsAppBotPage() {
                 {!payload.serverConfigured ? (
                   <p className="whatsappbot__lead">O robô ainda não foi configurado no servidor. Assim que estiver ativo, o botão de conexão aparece aqui — fale com o suporte se não aparecer.</p>
                 ) : payload.connection.state === "open" ? (
-                  <p className="whatsappbot__connected">WhatsApp conectado. O robô já responde aos clientes e avisa os pedidos.</p>
+                  <>
+                    <p className="whatsappbot__connected">WhatsApp conectado. O robô já responde aos clientes e avisa os pedidos.</p>
+                    {disconnectError && <p className="whatsappbot__error">{disconnectError}</p>}
+                    <Button type="button" variant="quiet" busy={busyDisconnect} onClick={() => void disconnect()}>
+                      Desconectar WhatsApp
+                    </Button>
+                  </>
                 ) : (
                   <>
                     <p className="whatsappbot__hint">Para conectar, escaneie um QR Code com o celular usado como WhatsApp da loja.</p>

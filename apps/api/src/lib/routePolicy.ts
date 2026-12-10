@@ -81,6 +81,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "DELETE /api/store/domains/:id": "blocked", // remover domínio é configuração
   "POST /api/store/whatsapp/bot/test": "blocked", // API-41: teste do robô de WhatsApp é ação de configuração (como o teste de impressora)
   "POST /api/store/whatsapp/bot/connect": "blocked", // API-41: parear/conectar o robô (cria a instância Evolution + QR) é configuração
+  "POST /api/store/whatsapp/bot/disconnect": "blocked", // API-41: desconectar o número da loja do robô é configuração
   "PUT /api/store/ifood": "blocked", // iFood: ligar a loja é configuração
   "PATCH /api/store/ifood": "blocked", // iFood: pausar/retomar o recebimento de pedidos de lá
   "DELETE /api/store/ifood": "allowed", // iFood: desligar sempre pode (a loja em Consulta para de ficar online lá)
