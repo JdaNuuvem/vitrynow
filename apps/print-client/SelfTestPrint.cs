@@ -902,6 +902,15 @@ namespace MeuCardapio.PrintClient
                 var png58 = Directory.GetFiles(dir, "0001.png").FirstOrDefault();
                 var png80 = Directory.GetFiles(dir, "0002.png").FirstOrDefault();
                 Check("impressora virtual: grava .txt e .png de cada tiquete", png58 != null && png80 != null && File.Exists(Path.Combine(dir, "0001.txt")) && File.Exists(Path.Combine(dir, "0002.txt")));
+                var named = new VirtualPrintTarget(Path.Combine(dir, "nomes"));
+                var d1 = Build(Basic()); d1.FileTag = "0019-2a-via"; named.Print(d1);
+                var d2 = Build(Basic()); d2.FileTag = "0019-2a-via"; named.Print(d2);
+                var again = new VirtualPrintTarget(Path.Combine(dir, "nomes")); // programa reaberto: não sobrescreve
+                var d3 = Build(Basic()); d3.FileTag = "0019-2a-via"; again.Print(d3);
+                Check("impressora virtual: arquivo com numero e tipo, sem sobrescrever", File.Exists(Path.Combine(dir, "nomes", "0019-2a-via.txt")) && File.Exists(Path.Combine(dir, "nomes", "0019-2a-via-2.txt")) && File.Exists(Path.Combine(dir, "nomes", "0019-2a-via-3.txt")));
+                var cancel = new PrintableOrder { Code = "0018", CancelNotice = true };
+                var reprint = new PrintableOrder { Code = "0019", Reprint = true };
+                Check("impressora virtual: tag por tipo", MeuCardapio.PrintClient.Services.PrintCoordinator.FileTag(cancel) == "0018-cancelamento" && MeuCardapio.PrintClient.Services.PrintCoordinator.FileTag(reprint) == "0019-2a-via" && MeuCardapio.PrintClient.Services.PrintCoordinator.FileTag(new PrintableOrder { Code = "0020" }) == "0020-pedido");
                 using (var a = new Bitmap(png58)) using (var b = new Bitmap(png80))
                 {
                     Check("impressora virtual: PNG tem a largura da bobina a 203 dpi (58 mm = 464 px, 80 mm = 640 px)", Math.Abs(a.Width - 464) <= 1 && Math.Abs(b.Width - 640) <= 1);

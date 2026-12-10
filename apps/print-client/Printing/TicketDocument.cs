@@ -26,6 +26,8 @@ namespace MeuCardapio.PrintClient.Printing
     {
         // Largura da bobina em mm (58 ou 80 na prática).
         public int PaperMm = 58;
+        // Nome curto para a impressora virtual gravar o arquivo (ex.: "0019-2a-via"). A impressora real ignora.
+        public string FileTag;
         public readonly List<TicketLine> Lines = new List<TicketLine>();
 
         public TicketDocument Add(TicketLine line) { Lines.Add(line); return this; }
