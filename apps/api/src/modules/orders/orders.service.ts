@@ -30,7 +30,7 @@ import { closedTodayIds, KANBAN_OLD_OPEN_CAP, KANBAN_TODAY_OPEN_HARD_CAP } from 
 import { safeTimeZone, startOfStoreDay } from "../../lib/storeTime";
 import { deductStockForOrder, reverseStockForOrder, type StockAlert } from "../../lib/stock";
 import { logDelivererEvent } from "../../lib/deliveries";
-import { notifyOrderStatus } from "../whatsapp/notifications";
+import { notifyOrderCanceled, notifyOrderStatus } from "../whatsapp/notifications";
 import { enqueueIfoodCancel, enqueueIfoodStatus, isIfoodOrder } from "../ifood/ifood.outbox";
 
 type Db = typeof prismaClient;
@@ -591,6 +591,8 @@ export class OrderService {
     this.publish(order.storeId, { type: "order.updated", orderId: order.id });
     if (noticeQueued) this.publish(order.storeId, { type: "print.available" }); // o aviso já está gravado (mesma transação)
     if (order.printedAt) this.publish(order.storeId, { type: "order.cancel_notice", orderId: order.id });
+    // API-41: aviso de WhatsApp do cancelamento (fire-and-forget; nunca lança).
+    void notifyOrderCanceled({ storeId: order.storeId, orderId: order.id, reasonCode: origin.reason.code, source: origin.source }).catch(() => {});
     this.audit.log({
       storeId: order.storeId,
       userId: origin.userId,

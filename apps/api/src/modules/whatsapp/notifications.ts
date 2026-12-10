@@ -1,23 +1,25 @@
-import { prisma, type PrismaClient } from "@meucardapio/db";
+import { prisma, type PrismaClient, type WhatsAppTemplateKind } from "@meucardapio/db";
 import type { OrderStatus } from "@meucardapio/db";
+import { customerMessageFor, messageActorFor, moneyLineFor } from "../../lib/cancelMessages";
+import { orderTrackingUrl } from "../../lib/orderLink";
 import { getSubscriptionView, hasFeature } from "../../lib/subscription";
 import { storeMenuUrl } from "../../lib/storeMenuUrl";
 import { isDoNotContact } from "../privacy/doNotContact";
-import { evolutionConfig, sendEvolutionText, whatsappInstanceOf, whatsappNumber } from "./evolution";
-import { orderStatusMessage, welcomeMessage } from "./whatsappMessages";
+import { computeStoreStatus, parseStoredSchedule } from "../storeHours/storeHours.domain";
+import { evolutionConfig, whatsappNumber } from "./evolution";
+import { enqueueWhatsApp, isRobotEcho } from "./outbox";
+import { renderForStore } from "./whatsappSettings";
+import { firstName } from "./whatsappTemplates";
 
-// API-41: os dois gatilhos do robô de WhatsApp da loja. Tudo aqui é FIRE-AND-FORGET e nunca lança:
-// o WhatsApp é conveniência do cliente, então nenhuma falha dele atrasa nem derruba o fluxo do pedido.
+// API-41: os gatilhos do robô de WhatsApp da loja. Nada aqui envia direto: tudo vai para a FILA (outbox.ts), que
+// envia em ordem e tenta de novo. O TEXTO vem da Personalização da loja (whatsappSettings/whatsappTemplates).
+// Nunca lança: o WhatsApp é conveniência do cliente e não atrasa nem derruba o pedido.
 
-const WELCOME_COOLDOWN_MS = 30 * 60 * 1000; // primeira mensagem por cliente/loja: só de novo daqui a 30 min
-const welcomeSlots = new Map<string, number>(); // `${storeId}:${numero}` -> timestamp do último envio
-
-export function __resetWelcomeSlotsForTests() {
-  welcomeSlots.clear();
-}
+/** Depois que alguém da loja responde à mão, o robô fica quieto com esse cliente por este tempo. */
+export const HUMAN_QUIET_MS = 2 * 60 * 60_000;
 
 async function canNotify(db: PrismaClient, storeId: string, rawPhone: string): Promise<boolean> {
-  if (!evolutionConfig()) return false; // modo fake: a mensagem só vai para o log em sendEvolutionText
+  if (!evolutionConfig()) return false; // sem Evolution não há para onde enviar
   if (!(await allowedByTestMode(db, storeId, rawPhone))) return false;
   const view = await getSubscriptionView(storeId);
   if (!hasFeature(view, "whatsapp_auto")) return false;
@@ -33,59 +35,154 @@ export async function allowedByTestMode(db: PrismaClient, storeId: string, rawPh
   return to !== null && store.whatsappBotTestNumbers.includes(to);
 }
 
-/** Mensagem de status do pedido (CONFIRMADO, EM_PREPARO, SAIU_PARA_ENTREGA, CONCLUIDO). Chamado fire-and-forget no avanço do pedido. */
+/** Qual mensagem cada status do pedido dispara. PRONTO só para retirada no balcão (entrega recebe "saiu"; mesa, o garçom leva). */
+export function templateForStatus(status: OrderStatus, orderType: "DELIVERY" | "BALCAO" | "MESA"): WhatsAppTemplateKind | null {
+  switch (status) {
+    case "PENDENTE":
+      return "RECEIVED";
+    case "CONFIRMADO":
+      return "CONFIRMED";
+    case "EM_PREPARO":
+      return "PREPARING";
+    case "SAIU_PARA_ENTREGA":
+      return "OUT_FOR_DELIVERY";
+    case "PRONTO":
+      return orderType === "BALCAO" ? "READY_FOR_PICKUP" : null;
+    case "CONCLUIDO":
+      return "COMPLETED";
+    default:
+      return null; // CANCELADO tem gatilho próprio (precisa do motivo): notifyOrderCanceled
+  }
+}
+
+type OrderForMessage = { id: string; storeId: string; code: string; customerName: string | null; publicTokenEnc: string | null };
+function orderValues(store: { name: string; slug: string }, order: OrderForMessage) {
+  return {
+    nome: firstName(order.customerName),
+    loja: store.name,
+    pedido: order.code.startsWith("#") ? order.code : `#${order.code}`,
+    link_cardapio: storeMenuUrl({ slug: store.slug }),
+    link_pedido: orderTrackingUrl({ storeId: order.storeId, slug: store.slug, orderId: order.id, publicTokenEnc: order.publicTokenEnc }),
+  };
+}
+
+/** Aviso de status do pedido: entra na fila uma vez por status, com o texto da Personalização (ou nada, se desligado). */
 export async function notifyOrderStatus(input: { storeId: string; orderId: string; status: OrderStatus }): Promise<void> {
   try {
     const db = prisma;
     const [order, store] = await Promise.all([
-      db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId }, include: { items: true, deliverer: true } }),
+      db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId } }),
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
     if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    const kind = templateForStatus(input.status, order.type);
+    if (!kind) return;
     const to = whatsappNumber(order.customerPhone);
     if (!to) return;
     if (!(await canNotify(db, input.storeId, order.customerPhone))) return;
-    const text = orderStatusMessage(input.status, {
-      storeName: store.name,
-      orderCode: order.code,
-      customerName: order.customerName,
-      delivererName: order.deliverer?.name ?? null,
-      dishes: (order.items ?? []).map((item) => ({ productName: item.productName, quantity: item.quantity })),
-    });
+    const text = await renderForStore(db, input.storeId, kind, orderValues(store, order));
     if (!text) return;
-    await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text });
+    await enqueueWhatsApp(db, { storeId: input.storeId, to, kind: "ORDER_STATUS", orderId: order.id, dedupeKey: `order:${order.id}:${input.status}`, text });
   } catch (error) {
-    console.warn(`[whatsapp] notificação do pedido ${input.orderId} (${input.status}) não saiu:`, error instanceof Error ? error.message : String(error));
+    console.warn(`[whatsapp] aviso do pedido ${input.orderId} (${input.status}) não entrou na fila:`, error instanceof Error ? error.message : String(error));
   }
 }
 
-/** Marca a primeira mensagem do cliente nesta janela (síncrono: dedupe mesmo com eventos simultâneos). */
-function takeWelcomeSlot(key: string): boolean {
-  const now = Date.now();
-  for (const [slotKey, sentAt] of welcomeSlots) if (now - sentAt > WELCOME_COOLDOWN_MS) welcomeSlots.delete(slotKey); // sem crescimento sem fim
-  const last = welcomeSlots.get(key);
-  if (last !== undefined && now - last < WELCOME_COOLDOWN_MS) return false;
-  welcomeSlots.set(key, now);
-  return true;
-}
-
-/** Primeira mensagem do cliente: responde com o cardápio uma vez por cliente/loja na janela. Retorna se disparou. */
-export function queueWelcome(storeId: string, to: string): boolean {
-  if (!takeWelcomeSlot(`${storeId}:${to}`)) return false;
-  void deliverWelcome(storeId, to);
-  return true;
-}
-
-async function deliverWelcome(storeId: string, to: string): Promise<void> {
+/**
+ * Pedido CANCELADO: {motivo} é a frase FIXA do motivo (a mesma da loja) + a linha do dinheiro quando houve pagamento.
+ * Avisos ainda na fila desse pedido ("em preparo" esperando nova tentativa) deixam de sair: não fazem mais sentido.
+ */
+export async function notifyOrderCanceled(input: { storeId: string; orderId: string; reasonCode: string | null; source: "PANEL" | "CUSTOMER" | "SYSTEM" | "WEBHOOK" }): Promise<void> {
   try {
     const db = prisma;
-    if (!evolutionConfig()) return; // fake mode: nada a entregar (o log já sai no sendEvolutionText, quando configurado)
-    const store = await db.store.findUnique({ where: { id: storeId } });
-    if (!store || !store.whatsapp) return;
-    if (!(await canNotify(db, storeId, to))) return;
-    const text = welcomeMessage(store.name, storeMenuUrl({ slug: store.slug }));
-    await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text });
+    await db.whatsAppOutbox.updateMany({
+      where: { storeId: input.storeId, orderId: input.orderId, status: "PENDING", kind: "ORDER_STATUS", NOT: { dedupeKey: `order:${input.orderId}:CANCELADO` } },
+      data: { status: "SKIPPED", lastError: "Pedido cancelado: o aviso anterior não faz mais sentido." },
+    });
+    if (input.source === "CUSTOMER") return; // quem cancelou foi o próprio cliente, na loja: ele já sabe
+    const [order, store] = await Promise.all([
+      db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId }, include: { payment: true } }),
+      db.store.findUnique({ where: { id: input.storeId } }),
+    ]);
+    if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    if (order.awaitingPayment) return; // PIX nunca pago: o pedido não chegou a ser anunciado (a tela da loja já mostra a expiração)
+    const to = whatsappNumber(order.customerPhone);
+    if (!to) return;
+    if (!(await canNotify(db, input.storeId, order.customerPhone))) return;
+    const reason = customerMessageFor(input.reasonCode, messageActorFor(input.source)).trim();
+    const money = moneyLineFor(order.payment, input.reasonCode);
+    const motivo = money ? `${reason} ${money.trim().replace(/\.?$/, ".")}` : reason;
+    const text = await renderForStore(db, input.storeId, "CANCELED", { ...orderValues(store, order), motivo });
+    if (!text) return;
+    await enqueueWhatsApp(db, { storeId: input.storeId, to, kind: "ORDER_STATUS", orderId: order.id, dedupeKey: `order:${order.id}:CANCELADO`, text });
   } catch (error) {
-    console.warn(`[whatsapp] primeira mensagem da loja ${storeId} não respondeu:`, error instanceof Error ? error.message : String(error));
+    console.warn(`[whatsapp] aviso de cancelamento do pedido ${input.orderId} não entrou na fila:`, error instanceof Error ? error.message : String(error));
+  }
+}
+
+/**
+ * Mensagem do CLIENTE chegou. Saudação (loja aberta) ou Ausência (fechada) só quando o cliente volta a escrever depois de
+ * ficar em silêncio pelo intervalo da loja (whatsappGreetingIntervalMinutes) e ninguém da equipe respondeu à mão nas
+ * últimas HUMAN_QUIET_MS. Leitura e marcação da conversa travadas na linha (FOR UPDATE): mensagens simultâneas do mesmo
+ * cliente geram uma resposta só. Retorna se enfileirou.
+ */
+export async function handleCustomerMessage(storeId: string, to: string, now: Date = new Date()): Promise<boolean> {
+  try {
+    const db = prisma;
+    const store = await db.store.findUnique({ where: { id: storeId } });
+    if (!store || !store.whatsapp) return false;
+    if (!(await canNotify(db, storeId, to))) return false;
+    const intervalMs = store.whatsappGreetingIntervalMinutes * 60_000;
+    const greet = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`INSERT INTO "WhatsAppContact" ("storeId", "phone", "updatedAt") VALUES (${storeId}, ${to}, ${now}) ON CONFLICT ("storeId", "phone") DO NOTHING`;
+      const [contact] = await tx.$queryRaw<{ lastCustomerAt: Date | null; lastHumanAt: Date | null }[]>`
+        SELECT "lastCustomerAt", "lastHumanAt" FROM "WhatsAppContact" WHERE "storeId" = ${storeId} AND "phone" = ${to} LIMIT 1 FOR UPDATE`;
+      const silentLongEnough = !contact?.lastCustomerAt || now.getTime() - contact.lastCustomerAt.getTime() >= intervalMs;
+      const teamQuiet = !contact?.lastHumanAt || now.getTime() - contact.lastHumanAt.getTime() >= HUMAN_QUIET_MS;
+      const answer = silentLongEnough && teamQuiet;
+      await tx.whatsAppContact.update({
+        where: { storeId_phone: { storeId, phone: to } },
+        data: { lastCustomerAt: now, ...(answer ? { lastWelcomeAt: now } : {}) },
+      });
+      return answer;
+    });
+    if (!greet) return false;
+    const status = computeStoreStatus({
+      schedule: parseStoredSchedule(store.schedule),
+      timezone: store.timezone,
+      now,
+      acceptingOrders: store.acceptingOrders,
+      pausedUntil: store.pausedUntil,
+      closedUntil: store.closedUntil,
+      busyUntil: store.busyUntil,
+    });
+    const open = status.status === "ABERTO";
+    const text = await renderForStore(db, storeId, open ? "GREETING" : "ABSENCE", {
+      loja: store.name,
+      link_cardapio: storeMenuUrl({ slug: store.slug }),
+      quando_abre: open ? "" : status.message.trim().replace(/\.?$/, "."),
+    });
+    if (!text) return false;
+    return enqueueWhatsApp(db, { storeId, to, kind: "WELCOME", dedupeKey: `welcome:${storeId}:${to}:${now.getTime()}`, text });
+  } catch (error) {
+    console.warn(`[whatsapp] resposta ao cliente da loja ${storeId} não entrou na fila:`, error instanceof Error ? error.message : String(error));
+    return false;
+  }
+}
+
+/** Mensagem que SAIU do número da loja (fromMe): se não foi o robô, é a equipe atendendo — o robô fica quieto. */
+export async function handleStoreMessage(storeId: string, to: string, providerMessageId: string | null, now: Date = new Date()): Promise<boolean> {
+  try {
+    const db = prisma;
+    if (await isRobotEcho(db, storeId, to, providerMessageId, now)) return false;
+    await db.whatsAppContact.upsert({
+      where: { storeId_phone: { storeId, phone: to } },
+      create: { storeId, phone: to, lastHumanAt: now },
+      update: { lastHumanAt: now },
+    });
+    return true;
+  } catch (error) {
+    console.warn(`[whatsapp] resposta da equipe da loja ${storeId} não foi registrada:`, error instanceof Error ? error.message : String(error));
+    return false;
   }
 }

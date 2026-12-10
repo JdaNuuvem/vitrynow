@@ -1,15 +1,15 @@
 "use client";
 
-import { announceErrorFix } from "@/features/onboarding/ErrorFixToast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
-import { API_URL } from "@/lib/api";
 import { phoneDigits } from "@/shared/format/phone";
 import { Icon } from "@/shared/icons/Icon";
 import "./whatsapp-bot.css";
+import { api } from "./botApi";
+import { BotMessagesPanel } from "./BotMessagesPanel";
 import { HowTo } from "@/features/onboarding/HowTo";
 
 // API-41: painel do Robô de WhatsApp do lojista (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3k).
@@ -24,30 +24,6 @@ type BotStatus = {
   connection: { state: "open" | "close" | "connecting" | null; number: string | null };
   testMode?: { enabled: boolean; numbers: string[] };
 };
-type ApiResult<T> = { ok: boolean; status: number; data?: T; error?: string; code?: string };
-
-async function api<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
-  // Caminho relativo iria para o servidor do site (404): a API é outra origem.
-  const response = await fetch(`${API_URL}${url}`, {
-    credentials: "include",
-    ...init,
-    headers: init?.body ? { "content-type": "application/json", ...(init.headers ?? {}) } : undefined,
-  });
-  let payload: Record<string, unknown> | null = null;
-  try {
-    payload = (await response.json()) as Record<string, unknown>;
-  } catch {
-    payload = null;
-  }
-  if (!response.ok) {
-    const error = typeof payload?.error === "string" ? payload.error : "Não foi possível falar com o servidor. Tente de novo.";
-    const code = typeof payload?.code === "string" ? payload.code : undefined;
-    announceErrorFix(code, error); // "Como resolver" (ex.: plano vencido), igual ao resto do painel
-    return { ok: false, status: response.status, error, code };
-  }
-  return { ok: true, status: response.status, data: payload as T };
-}
-
 const FORBIDDEN_TEXT = "Essa ação é restrita ao dono da loja.";
 
 function overallBadge(status: BotStatus): { tone: "neutral" | "success" | "warning" | "danger" | "info"; label: string } {
@@ -329,6 +305,8 @@ export function WhatsAppBotPage() {
                 {testModeSaved && <p className="whatsappbot__connected">Salvo.</p>}
                 <Button type="button" variant="primary" busy={busyTestMode} onClick={() => void saveTestMode()}>Salvar modo teste</Button>
               </Panel>
+
+              {canEdit && <BotMessagesPanel />}
 
               <Panel title="Conectar o WhatsApp da loja" className="whatsappbot__pairing">
                 {!payload.serverConfigured ? (
