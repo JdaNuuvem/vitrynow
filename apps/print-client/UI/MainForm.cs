@@ -213,6 +213,7 @@ namespace MeuCardapio.PrintClient.UI
                 BeginInvoke(new Action(() => { SetStatus(text); Toast(text); }));
             };
             App.Device.OrderPending += () => BeginInvoke(new Action(OnOrderPending));
+            App.Device.OrderCanceled += code => BeginInvoke(new Action(() => OnOrderCanceled(code)));
             App.Device.PrintProblemsChanged += list => BeginInvoke(new Action(() => ShowPrintProblems(list)));
             App.Device.KeyRevoked += () => BeginInvoke(new Action(ShowKeyRevoked));
             App.Device.KeyRestored += () => BeginInvoke(new Action(() => { _revokedText = null; RefreshProblemLabel(); }));
@@ -272,10 +273,18 @@ namespace MeuCardapio.PrintClient.UI
             ShowAlert("Novo pedido!", "Já foi para a impressora da cozinha.");
         }
 
-        void ShowAlert(string title, string subtitle)
+        // Cancelamento: alerta vermelho e mais longo (a cozinha pode já estar preparando). Toca o som mesmo com o papel saindo.
+        void OnOrderCanceled(string code)
+        {
+            if (!AppSettings.Current.ReceiveAlerts) { Logger.Info("Pedido #" + code + " cancelado: alerta desligado nas configurações"); return; }
+            Logger.Info("Pedido #" + code + " cancelado: alerta exibido");
+            ShowAlert("Pedido #" + code + " CANCELADO", "Não preparar. Não entregar.", true);
+        }
+
+        void ShowAlert(string title, string subtitle, bool danger = false)
         {
             // O balão fica vivo até o timer dele fechar (antes era descartado na mesma linha em que aparecia: R12).
-            var n = new NotifyForm(title, subtitle);
+            var n = new NotifyForm(title, subtitle, danger);
             n.FormClosed += (s2, e2) => n.Dispose();
             n.Show();
             App.Audio.Play(AppSettings.Current.DropdownIndex, AppSettings.Current.CustomSound, AppSettings.Current.SoundVolume);

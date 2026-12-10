@@ -68,6 +68,8 @@ namespace MeuCardapio.PrintClient.Services
         public const int WsCloseRevoked = 4401;
 
         public event Action OrderPending;
+        // Aviso de cancelamento chegou para imprimir: a tela mostra um alerta próprio (vermelho) com o número do pedido.
+        public event Action<string> OrderCanceled;
         public event Action<PrintableOrder> TicketReady;
         public event Action<string> StatusChanged;
         // Lista de rótulos dos pedidos sem imprimir ("#1042"); disparado só quando a lista muda
@@ -559,6 +561,7 @@ namespace MeuCardapio.PrintClient.Services
             ticket.SourceOrderId = ticket.OrderId; // id real do pedido (so para o alerta central)
             ticket.OrderId = key; // a chave do ledger/ack é o JOB (original e 2ª via do mesmo pedido são jobs diferentes)
             if (kind == PrintJobDto.KindKitchen && _ledger.ShouldAlert(key)) OrderPending?.Invoke();
+            if (kind == PrintJobDto.KindCancelNotice && _ledger.ShouldAlert(key)) OrderCanceled?.Invoke(ticket.Code);
             TicketReady?.Invoke(ticket);
 
             // Espera resolver (impresso, falhou ou watchdog). Se a lease vencer com o job ainda em impressão, para: o servidor
