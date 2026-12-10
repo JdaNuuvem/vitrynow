@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, Field, PageHeading, Panel, StateMessage, StatusBadge } from "@/shared/design/components";
+import { API_URL } from "@/lib/api";
 import { phoneDigits } from "@/shared/format/phone";
 import { Icon } from "@/shared/icons/Icon";
 import "./whatsapp-bot.css";
@@ -25,7 +26,8 @@ type BotStatus = {
 type ApiResult<T> = { ok: boolean; status: number; data?: T; error?: string; code?: string };
 
 async function api<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
-  const response = await fetch(url, {
+  // Caminho relativo iria para o servidor do site (404): a API é outra origem.
+  const response = await fetch(`${API_URL}${url}`, {
     credentials: "include",
     ...init,
     headers: init?.body ? { "content-type": "application/json", ...(init.headers ?? {}) } : undefined,
