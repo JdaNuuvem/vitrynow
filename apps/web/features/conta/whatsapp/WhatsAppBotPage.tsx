@@ -22,6 +22,7 @@ type BotStatus = {
   instanceName: string;
   pairing: { url: string | null; headerName: string; token: string | null };
   connection: { state: "open" | "close" | "connecting" | null; number: string | null };
+  testMode?: { enabled: boolean; numbers: string[] };
 };
 type ApiResult<T> = { ok: boolean; status: number; data?: T; error?: string; code?: string };
 
@@ -74,6 +75,11 @@ export function WhatsAppBotPage() {
   const [connectError, setConnectError] = useState<string | null>(null);
   const [busyConnect, setBusyConnect] = useState(false);
   const [busyDisconnect, setBusyDisconnect] = useState(false);
+  const [testModeOn, setTestModeOn] = useState(true);
+  const [testNumbers, setTestNumbers] = useState("");
+  const [testModeError, setTestModeError] = useState<string | null>(null);
+  const [testModeSaved, setTestModeSaved] = useState(false);
+  const [busyTestMode, setBusyTestMode] = useState(false);
   const [disconnectError, setDisconnectError] = useState<string | null>(null);
   const version = useRef(0);
   const qrBornAt = useRef<number | null>(null);
@@ -193,6 +199,33 @@ export function WhatsAppBotPage() {
     }
   }
 
+  // O texto da lista acompanha o que o servidor devolveu (recarregar a página mostra o que está valendo).
+  useEffect(() => {
+    if (!payload?.testMode) return;
+    setTestModeOn(payload.testMode.enabled);
+    setTestNumbers(payload.testMode.numbers.join("\n"));
+  }, [payload?.testMode]);
+
+  async function saveTestMode() {
+    if (busyTestMode) return;
+    setBusyTestMode(true);
+    setTestModeError(null);
+    setTestModeSaved(false);
+    const numbers = testNumbers.split(/[\n,;]+/).map((n) => n.trim()).filter(Boolean);
+    const result = await api<{ testMode: { enabled: boolean; numbers: string[] } }>("/api/store/whatsapp/bot/test-mode", {
+      method: "PUT",
+      body: JSON.stringify({ enabled: testModeOn, numbers }),
+    });
+    setBusyTestMode(false);
+    if (!result.ok) {
+      if (result.status === 401) return router.push("/login");
+      if (result.status === 403) return setTestModeError(FORBIDDEN_TEXT);
+      return setTestModeError(result.error ?? "Não foi possível salvar agora. Tente de novo.");
+    }
+    setTestNumbers(result.data!.testMode.numbers.join("\n"));
+    setTestModeSaved(true);
+  }
+
   async function disconnect() {
     if (busyDisconnect) return;
     if (!window.confirm("Desconectar o WhatsApp do robô? Ele para de responder aos clientes e de avisar os pedidos até você conectar de novo.")) return;
@@ -274,6 +307,29 @@ export function WhatsAppBotPage() {
                   Cadastre o número do WhatsApp em <Link href="/dashboard/conta">Minha loja</Link> antes de conectar o robô.
                 </StateMessage>
               )}
+
+              <Panel title="Modo teste" className="whatsappbot__testmode">
+                <p className="whatsappbot__hint">
+                  Com o modo teste ligado, o robô só responde e só avisa os números abaixo. Use enquanto testa: os contatos reais do
+                  WhatsApp conectado não recebem nada.
+                </p>
+                <label className="whatsappbot__switch">
+                  <input type="checkbox" checked={testModeOn} onChange={(event) => { setTestModeOn(event.target.checked); setTestModeSaved(false); }} />
+                  <span>{testModeOn ? "Modo teste ligado: só os números da lista" : "Modo teste desligado: o robô responde a todos os clientes"}</span>
+                </label>
+                <Field id="whatsappbot-test-numbers" label="Números de teste (um por linha, com DDD)">
+                  <textarea
+                    id="whatsappbot-test-numbers"
+                    rows={3}
+                    value={testNumbers}
+                    placeholder={"21999999999\n21988888888"}
+                    onChange={(event) => { setTestNumbers(event.target.value); setTestModeSaved(false); }}
+                  />
+                </Field>
+                {testModeError && <p className="whatsappbot__error">{testModeError}</p>}
+                {testModeSaved && <p className="whatsappbot__connected">Salvo.</p>}
+                <Button type="button" variant="primary" busy={busyTestMode} onClick={() => void saveTestMode()}>Salvar modo teste</Button>
+              </Panel>
 
               <Panel title="Conectar o WhatsApp da loja" className="whatsappbot__pairing">
                 {!payload.serverConfigured ? (

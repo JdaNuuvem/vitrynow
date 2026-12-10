@@ -95,6 +95,27 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
+  // Modo teste: ligado, o robô só fala com os números da lista (até 10). Só o dono; sem exigir o plano (é uma trava
+  // de segurança, não um recurso). Números inválidos ⇒ 400 dizendo qual.
+  app.put(
+    "/api/store/whatsapp/bot/test-mode",
+    { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const body = request.body as Record<string, unknown> | undefined;
+      if (typeof body?.enabled !== "boolean" || !Array.isArray(body.numbers)) return reply.code(400).send({ error: "Envie se o modo teste está ligado e a lista de números." });
+      if (body.numbers.length > 10) return reply.code(400).send({ error: "Use no máximo 10 números de teste." });
+      const numbers: string[] = [];
+      for (const raw of body.numbers) {
+        const n = whatsappNumber(typeof raw === "string" ? raw : null);
+        if (!n) return reply.code(400).send({ error: `Número inválido: ${String(raw).slice(0, 30)}. Use DDD e número, ex. 21999999999.` });
+        if (!numbers.includes(n)) numbers.push(n);
+      }
+      if (body.enabled && numbers.length === 0) return reply.code(400).send({ error: "Com o modo teste ligado, informe pelo menos um número para receber as mensagens." });
+      await prisma.store.update({ where: { id: request.user.storeId }, data: { whatsappBotTestMode: body.enabled, whatsappBotTestNumbers: numbers } });
+      return { testMode: { enabled: body.enabled, numbers } };
+    },
+  );
+
   // Desconectar: só o dono. Faz logout da sessão na Evolution (o celular deixa de aparecer em "Aparelhos conectados"
   // e o robô para de responder e de avisar). A instância fica, pronta para um QR novo. Sem exigir o plano: quem
   // rebaixou o plano precisa conseguir tirar o número do robô.

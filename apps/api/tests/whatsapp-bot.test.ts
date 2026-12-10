@@ -133,7 +133,8 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const { response, cookie } = await registerStore(app, { storeName: "Burgueria do Zé", slug: "burgeria-do-ze", pix: false });
     const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
     if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
-    await prisma.store.update({ where: { id: storeId }, data: { whatsapp: "5521999999999" } });
+    // Modo teste desligado: estes testes cobrem o robô "valendo" (o modo teste tem os seus abaixo).
+    await prisma.store.update({ where: { id: storeId }, data: { whatsapp: "5521999999999", whatsappBotTestMode: false } });
     return { app, cookie, storeId, slug: "burgeria-do-ze" };
   }
 
@@ -480,6 +481,57 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie } });
     expect(response.statusCode).toBe(200);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://evolution.exemplo/instance/connectionState/burgeria-do-ze"]);
+    await app.close();
+    await resetDb();
+  });
+
+  it("loja nova nasce com o modo teste LIGADO e a lista vazia (o robô não fala com ninguém)", async () => {
+    const app = makeApp();
+    await app.ready();
+    const { response } = await registerStore(app, { pix: false });
+    const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
+    expect(store.whatsappBotTestMode).toBe(true);
+    expect(store.whatsappBotTestNumbers).toEqual([]);
+    await app.close();
+    await resetDb();
+  });
+
+  it("modo teste: só os números da lista recebem a boas-vindas; contato real fica sem resposta", async () => {
+    const { app, cookie, slug } = await proStoreWithWhatsapp();
+    const save = await app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/test-mode", headers: { cookie }, payload: { enabled: true, numbers: ["(21) 97777-6666"] } });
+    expect(save.statusCode).toBe(200);
+    expect(JSON.parse(save.body)).toEqual({ testMode: { enabled: true, numbers: ["5521977776666"] } });
+    const token = { "x-evolution-token": "token-webhook-teste-01" };
+    await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) }); // 5521988887777: fora da lista
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521977776666@s.whatsapp.net" } }, slug) });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521977776666");
+    const status = JSON.parse((await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } })).body);
+    expect(status.testMode).toEqual({ enabled: true, numbers: ["5521977776666"] });
+    await app.close();
+    await resetDb();
+  });
+
+  it("modo teste: aviso de pedido também respeita a lista", async () => {
+    const { app, storeId } = await proStoreWithWhatsapp();
+    await prisma.store.update({ where: { id: storeId }, data: { whatsappBotTestMode: true, whatsappBotTestNumbers: ["5521977776666"] } });
+    const order = await prisma.order.create({ data: { storeId, code: "T9101", type: "DELIVERY", status: "CONFIRMADO", customerName: "Ana", customerPhone: "21999998888" } });
+    await notifyOrderStatus({ storeId, orderId: order.id, status: "CONFIRMADO" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
+  it("PUT /bot/test-mode valida: número inválido, lista vazia com modo ligado e mais de 10 números ⇒ 400", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    const put = (payload: unknown) => app.inject({ method: "PUT", url: "/api/store/whatsapp/bot/test-mode", headers: { cookie }, payload: payload as Record<string, unknown> });
+    expect((await put({ enabled: true, numbers: ["123"] })).statusCode).toBe(400);
+    expect((await put({ enabled: true, numbers: [] })).statusCode).toBe(400);
+    expect((await put({ enabled: true, numbers: Array.from({ length: 11 }, (_, i) => `2199999${String(i).padStart(4, "0")}`) })).statusCode).toBe(400);
+    expect((await put({ enabled: false, numbers: [] })).statusCode).toBe(200);
     await app.close();
     await resetDb();
   });

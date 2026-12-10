@@ -14,6 +14,7 @@ export type BotStatus = {
   instanceName: string;
   pairing: { url: string | null; headerName: string; token: string | null };
   connection: { state: BotConnectionState; number: string | null };
+  testMode: { enabled: boolean; numbers: string[] };
 };
 
 /** Origem pública da API (a URL do webhook que o lojista aponta na instância dele). Sem env, null. */
@@ -24,7 +25,7 @@ function publicApiOrigin(): string | null {
 
 export async function getBotStatus(storeId: string): Promise<BotStatus> {
   const [store, view] = await Promise.all([
-    prisma.store.findUnique({ where: { id: storeId }, select: { slug: true, whatsapp: true } }),
+    prisma.store.findUnique({ where: { id: storeId }, select: { slug: true, whatsapp: true, whatsappBotTestMode: true, whatsappBotTestNumbers: true } }),
     getSubscriptionView(storeId),
   ]);
   const cfg = evolutionConfig();
@@ -44,6 +45,7 @@ export async function getBotStatus(storeId: string): Promise<BotStatus> {
       token: cfg?.webhookToken ? cfg.webhookToken : null,
     },
     connection: { state, number },
+    testMode: { enabled: store?.whatsappBotTestMode ?? true, numbers: store?.whatsappBotTestNumbers ?? [] },
   };
 }
 
