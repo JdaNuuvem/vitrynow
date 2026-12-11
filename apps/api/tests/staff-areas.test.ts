@@ -12,10 +12,6 @@ describe("funções e áreas da equipe", () => {
   beforeAll(async () => {
     await app.ready();
   });
-  afterAll(async () => {
-    await app.close();
-    await prisma.$disconnect();
-  });
   beforeEach(async () => {
     await resetDb();
   });
@@ -83,4 +79,22 @@ describe("funções e áreas da equipe", () => {
     const { cookie: caio } = await login(app, "caio@t.com", "provisoria1");
     expect((await app.inject({ method: "PUT", url: `/api/users/${id}/access`, headers: { cookie: caio! }, payload: { staffFunction: "GERENTE", areas: [...STAFF_AREAS] } })).statusCode).toBe(403);
   });
+});
+
+describe("funcionário sem função (criado ou rebaixado fora da tela Equipe)", () => {
+  it("mantém o acesso de antes das funções: todas as áreas", async () => {
+    await resetDb();
+    const { cookie: owner, credentials } = await registerStore(app);
+    await app.inject({ method: "GET", url: "/auth/me", headers: { cookie: owner! } });
+    await prisma.user.updateMany({ where: { email: credentials.email }, data: { role: "STAFF" } });
+    const { cookie } = await login(app, credentials.email, credentials.password);
+    const me = JSON.parse((await app.inject({ method: "GET", url: "/auth/me", headers: { cookie: cookie! } })).body);
+    expect(me.user.areas).toEqual([...STAFF_AREAS]);
+    expect((await app.inject({ method: "GET", url: "/api/cashier/current", headers: { cookie: cookie! } })).statusCode).toBe(200);
+  });
+});
+
+afterAll(async () => {
+  await app.close();
+  await prisma.$disconnect();
 });

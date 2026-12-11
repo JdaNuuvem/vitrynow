@@ -39,8 +39,10 @@ const staffAreaGate: FastifyPluginAsync = async (app) => {
     const rule = methods.map((method) => STAFF_ROUTE_AREAS[staffAreaKey(method, route.url)]).find((value) => value !== undefined)
       ?? STAFF_ROUTE_AREAS[staffAreaKey("GET", route.url)];
     for (const method of methods) registry.push({ method: method.toUpperCase(), url: route.url, rule: STAFF_ROUTE_AREAS[staffAreaKey(method, route.url)] });
-    const gate = areaGate(rule);
-    route.preHandler = [...hooks.slice(0, panelAt + 1), gate as never, ...hooks.slice(panelAt + 1)] as never;
+    // Depois do portão da assinatura (registrado antes, também logo após a autenticação): loja suspensa responde
+    // "suspensa" antes de "fora do seu acesso".
+    const at = Math.min(panelAt + 2, hooks.length);
+    route.preHandler = [...hooks.slice(0, at), areaGate(rule) as never, ...hooks.slice(at)] as never;
   });
 };
 
