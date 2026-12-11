@@ -1,5 +1,5 @@
 import fp from "fastify-plugin";
-import { panelRoleSchema, type PanelRole } from "@meucardapio/shared-types";
+import { panelRoleSchema, STAFF_AREAS, type PanelRole } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
 import fastifyJwt from "@fastify/jwt";
 import fastifyCookie from "@fastify/cookie";
@@ -110,7 +110,9 @@ const authPlugin: FastifyPluginAsync = async (app) => {
       return reply.code(403).send({ error: "A loja está suspensa pela plataforma. Fale com o suporte.", code: "STORE_SUSPENDED" });
     }
 
-    request.user = { userId: user.id, storeId: user.storeId, role: user.role, sid: payload.sid, areas: user.staffAreas, staffFunction: user.staffFunction };
+    // Funcionário sem função (criado ou rebaixado fora da tela Equipe) mantém o acesso de antes das funções: todas as áreas.
+    const areas = user.staffFunction ? user.staffAreas : [...STAFF_AREAS];
+    request.user = { userId: user.id, storeId: user.storeId, role: user.role, sid: payload.sid, areas, staffFunction: user.staffFunction };
 
     if (sessionNeedsRenewal(payload, nowSeconds)) {
       reply.setCookie(SESSION_COOKIE, signSession(app, user, { authTime: payload.auth_time, sid: payload.sid }), sessionCookieOptions());

@@ -39,7 +39,10 @@ describe("UsersService — equipe", () => {
   it("convida STAFF por padrão e guarda só o hash da senha", async () => {
     const { service, created } = setup([owner]);
     await service.invite("store-1", { email: "novo@x.com", password: "provisoria1" });
-    expect(created[0]).toEqual({ storeId: "store-1", email: "novo@x.com", passwordHash: "hash(provisoria1)", role: "STAFF" });
+    expect(created[0]).toEqual({
+      storeId: "store-1", email: "novo@x.com", passwordHash: "hash(provisoria1)", role: "STAFF",
+      displayName: null, staffFunction: "GERENTE", staffAreas: ["PEDIDOS", "MESAS", "CARDAPIO", "CAIXA", "ESTOQUE", "ENTREGAS", "RELATORIOS"],
+    });
   });
 
   it("e-mail já cadastrado é 409 e nada é criado", async () => {
