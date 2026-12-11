@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { statusLabel, TYPE_LABELS } from "@/core/domain/orderLabels";
 import { detailItemTotal, type OrderDetail } from "@/core/domain/orderDetail";
-import type { Deliverer, Order } from "@/core/domain/orders";
+import { isIfoodOrder, type Deliverer, type IfoodOrderData, type Order } from "@/core/domain/orders";
 import { formatCents } from "@/shared/format/money";
 import { CANCEL_REASONS } from "../cancelReasons";
 import type { CardAction } from "../orderActions";
@@ -90,6 +90,8 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
           </span>
         ))}
         {!order.printedAt && order.status !== "CANCELADO" && <span className="pedidos-card__badge pedidos-card__badge--warn">Não impresso</span>}
+        {isIfoodOrder(order) && <span className="pedidos-card__ifood">iFood{order.external?.displayId ? ` #${order.external.displayId}` : ""}</span>}
+        {order.external?.data?.isTest && <span className="pedidos-card__badge pedidos-card__badge--warn">Pedido de teste</span>}
       </div>
 
       <section aria-labelledby="det-cliente">
@@ -225,6 +227,8 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
         {payment.highlight && <p className="pedido-detalhe__change">{payment.highlight}</p>}
       </section>
 
+      {order.external?.data && <IfoodDetails data={order.external.data} />}
+
       {isDelivery && (
         <section aria-labelledby="det-entregador">
           <h3 id="det-entregador">Entregador</h3>
@@ -278,5 +282,43 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
         />
       </div>
     </div>
+  );
+}
+
+// iFood (homologação): forma de pagamento com bandeira, o que cobrar na entrega e troco; cupons e quem paga cada um.
+const IFOOD_METHOD: Record<string, string> = {
+  CASH: "Dinheiro", PIX: "Pix", CREDIT: "Crédito", DEBIT: "Débito", MEAL_VOUCHER: "Vale-refeição", FOOD_VOUCHER: "Vale-alimentação",
+  GIFT_CARD: "Vale-presente", DIGITAL_WALLET: "Carteira digital", OTHER: "Outro",
+};
+const IFOOD_SPONSOR: Record<string, string> = { IFOOD: "iFood", MERCHANT: "Loja", EXTERNAL: "Parceiro", CHAIN: "Rede" };
+
+function IfoodDetails({ data }: { data: IfoodOrderData }) {
+  return (
+    <section aria-labelledby="det-ifood">
+      <h3 id="det-ifood">Pagamento e cupons do iFood</h3>
+      {data.payments.map((p, index) => (
+        <p key={index} className="pedido-detalhe__strong">
+          {p.type === "OFFLINE" ? "Cobrar na entrega: " : "Pago no iFood: "}
+          {IFOOD_METHOD[p.method] ?? p.method}
+          {p.brand ? ` ${p.brand}` : ""} {formatCents(p.valueCents)}
+        </p>
+      ))}
+      {data.payments
+        .filter((p) => p.changeForCents && p.changeForCents > p.valueCents)
+        .map((p, index) => (
+          <p key={`troco-${index}`} className="pedido-detalhe__change">
+            Troco para {formatCents(p.changeForCents!)}: levar {formatCents(p.changeForCents! - p.valueCents)}
+          </p>
+        ))}
+      {data.benefits.map((b, index) => (
+        <p key={`cupom-${index}`}>
+          Cupom de {formatCents(b.valueCents)}
+          {b.sponsors.length > 0 && ` — pago por ${b.sponsors.map((s) => `${IFOOD_SPONSOR[s.name] ?? s.name} (${formatCents(s.valueCents)})`).join(" + ")}`}
+        </p>
+      ))}
+      {data.pickupCode && <p>Código de coleta: <strong>{data.pickupCode}</strong></p>}
+      {data.deliveredBy && <p className="pedido-detalhe__help">Entrega feita {data.deliveredBy === "IFOOD" ? "pelo entregador do iFood" : "pela loja"}.</p>}
+      {data.localizer && <p className="pedido-detalhe__help">Para falar com o cliente pelo iFood, use o localizador {data.localizer}.</p>}
+    </section>
   );
 }

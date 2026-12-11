@@ -105,6 +105,13 @@ export function usePedidos() {
       const body = buildCancelBody(draft, acknowledgeClosedCash);
       const result = await runProtected("refund", (options) => ordersGateway.cancel(order.id, body, options));
       if (!result.ok) return { kind: "error", message: fail(result) };
+      if (result.data.ifoodCancelRequested) {
+        // Pedido do iFood: o cancelamento é PEDIDO ao iFood; o pedido segue aberto até o iFood confirmar (aí cancela sozinho).
+        setUndoOffer(null);
+        setNotice("Cancelamento pedido ao iFood. O pedido fica aberto até o iFood confirmar.");
+        await reload();
+        return { kind: "done" };
+      }
       if (result.data.refund === "PENDING") {
         void reload();
         return { kind: "refund-pending" };

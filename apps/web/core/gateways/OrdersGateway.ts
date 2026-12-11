@@ -7,7 +7,7 @@ import type { HistoryQuery, HistoryResponse } from "../domain/orderHistory";
 
 // Resposta de cancelar/estornar (contrato B3 §2.2): `refund` só vem quando havia dinheiro online.
 // "DONE" = estorno aceito e pedido cancelado; "PENDING" (HTTP 202) = estorno ainda não aceito, o pedido NÃO mudou.
-export type CancelResult = { order: Order; refund?: "DONE" | "PENDING" };
+export type CancelResult = { order: Order; refund?: "DONE" | "PENDING"; ifoodCancelRequested?: true };
 
 export type CancelBody = {
   reason: { code: string; text?: string; customerMessage?: string };
