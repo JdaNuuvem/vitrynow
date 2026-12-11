@@ -662,3 +662,10 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - Migração: `20261210220000_planos_basico_premium`.
 - `/dashboard/planos`: o cartão do Premium mostra "Tudo do Básico, mais:" e lista só os extras.
 - Textos que falavam "plano Pro" agora dizem "planos pagos" (robô do WhatsApp, onboarding, fechamento de mesa, Reels) ou "plano Premium" (salão 3D).
+
+## Menu enxuto: páginas irmãs viram abas (11/12/2026) — JÁ APLICADO no web, a pedido do dono
+- `PANEL_TAB_GROUPS` em `core/navigation/panelNavigation.ts`: cada grupo é UM item no menu lateral e ganha abas no topo da página (`features/shell/components/PageTabs.tsx`, renderizado no `DashboardShell`).
+- Grupos: Impressão (Impressoras, Fila de impressão), Entregas (Entregadores, Áreas de entrega), Produtos (Produtos, Opções, Importar), Aparência do cardápio (Aparência, Campanha), Relatórios (Relatórios, Lucro e margens), Configurar a loja (Cadastro da loja, Primeiros passos, Por que não aparece?), Minha loja (Minha loja, Horários e preparo, Domínios), Segurança (Equipe, Auditoria, Privacidade).
+- Os endereços não mudaram. Quem só enxerga uma página do grupo (ex.: funcionário com só PEDIDOS vê a Fila) vê o nome da própria página e nenhuma aba.
+- Ao digitar na busca do menu, aparecem as páginas exatas (ex.: "reimprimir" → Fila de impressão).
+- `isRouteActive` considera ativo o item do grupo em qualquer aba (vale também para o topo e a barra inferior).

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
-import { isRouteActive, PAGE_GROUPS, type PanelRoute } from "@/core/navigation/panelNavigation";
+import { isRouteActive, PAGE_GROUPS, panelMenuEntries, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { Icon } from "@/shared/icons/Icon";
 import { buildSearchIndex, searchEntries } from "@/features/busca/searchIndex";
 import { usePlanStatus } from "@/features/planos/usePlanStatus";
@@ -15,6 +15,9 @@ export function SidebarNav({ onNavigate, routes }: { onNavigate: () => void; rou
   const plan = usePlanStatus();
   const index = useMemo(() => buildSearchIndex(routes), [routes]);
   const matches = new Set(searchEntries(index, query).map((entry) => entry.id));
+  // Buscando, mostra a página exata; sem busca, um item por grupo de abas.
+  const searching = query.trim() !== "";
+  const entries = useMemo(() => (searching ? routes.map((route) => ({ ...route, members: [route] })) : panelMenuEntries(routes)), [routes, searching]);
 
   return (
     <nav aria-label="Páginas do painel" className="shell-nav-stack">
@@ -24,7 +27,7 @@ export function SidebarNav({ onNavigate, routes }: { onNavigate: () => void; rou
       </label>
       <div className="shell-page-groups">
         {PAGE_GROUPS.map((title) => {
-          const pages = routes.filter((route) => route.group === title && matches.has(route.id));
+          const pages = entries.filter((entry) => entry.group === title && entry.members.some((member) => matches.has(member.id)));
           if (!pages.length) return null;
           return (
             <section className="shell-nav-group" key={title}>
