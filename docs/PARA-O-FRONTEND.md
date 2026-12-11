@@ -442,6 +442,12 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   3. Cancelar pedido do iFood: com 202 + `ifoodCancelRequested`, mostrar "Cancelamento pedido ao iFood" em vez de "Pedido cancelado".
   4. Minha loja (`ContaPage`): um link para `/dashboard/conta/ifood`, como o do WhatsApp.
   5. Aceitar em até 8 minutos: destaque de tempo nos pedidos `IFOOD` pendentes (o iFood cancela depois disso).
+- **APLICADO em 10/12/2026 (a pedido do dono), as 5 propostas:**
+  - `core/domain/orders.ts`: `source`, `external`, `IfoodOrderData`, `isIfoodOrder`, `IFOOD_ACCEPT_LIMIT_MIN`; `CancelResult.ifoodCancelRequested`.
+  - `OrderCard`: selo "iFood #displayId" e faixa "Aceite em até N min ou o iFood cancela" no PENDENTE.
+  - `OrderDetailView`: selo, "Pedido de teste" e a seção "Pagamento e cupons do iFood" (bandeira, cobrar na entrega, troco, cupom e quem paga, código de coleta, localizador).
+  - `usePedidos.cancel`: com `ifoodCancelRequested` mostra "Cancelamento pedido ao iFood. O pedido fica aberto até o iFood confirmar."
+  - `ContaPage`: atalho "iFood" (dono). CSS em `pedidos-acoes.css` (só tokens).
 
 
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)

@@ -197,3 +197,29 @@ describe("OrderCard: entregador", () => {
     expect(screen.getByLabelText("Entregador do pedido 0042")).toBeInTheDocument();
   });
 });
+
+describe("OrderCard: pedido do iFood (homologação §3t)", () => {
+  const ifood = { source: "IFOOD", external: { provider: "IFOOD" as const, displayId: "7821" } };
+
+  it("mostra o selo iFood com o número de lá e o prazo para aceitar", () => {
+    setup({ ...ifood, createdAt: minutesAgo(3) });
+    expect(screen.getByText("iFood #7821")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Aceite em até 5 min ou o iFood cancela");
+  });
+
+  it("prazo esgotado pede o aceite agora; aceito, o prazo some", () => {
+    setup({ ...ifood, createdAt: minutesAgo(9) });
+    expect(screen.getByRole("status")).toHaveTextContent("Prazo do iFood esgotado: aceite agora");
+  });
+
+  it("depois de aceito não há prazo; pedido de outra origem não tem selo", () => {
+    setup({ ...ifood, status: "CONFIRMADO", statusChangedAt: minutesAgo(1) });
+    expect(screen.queryByText(/Aceite em até/)).toBeNull();
+    expect(screen.getByText("iFood #7821")).toBeInTheDocument();
+  });
+
+  it("pedido da loja não mostra nada do iFood", () => {
+    setup();
+    expect(screen.queryByText(/iFood/)).toBeNull();
+  });
+});
