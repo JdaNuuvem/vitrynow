@@ -64,6 +64,7 @@ import jobsPlugin from "./jobs/plugin";
 import pixAvailabilityPlugin from "./plugins/pixAvailability";
 import storePaymentRoutes from "./modules/storePayments/storePayments.module";
 import subscriptionGate from "./plugins/subscriptionGate";
+import staffAreaGate from "./plugins/staffAreaGate";
 import storeHoursRoutes from "./modules/storeHours/storeHours.module";
 import optionGroupRoutes from "./modules/optionGroups/optionGroups.module";
 import { assertStorageBootConfig } from "./lib/objectStorage";
@@ -151,6 +152,8 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(jobsPlugin);
   // Portão da assinatura (Consulta/Suspensão): precisa vir ANTES de qualquer rota, pois age no `onRoute`.
   app.register(subscriptionGate);
+  // Áreas do funcionário (EQUIPE-FUNCOES): também no `onRoute`, antes das rotas.
+  app.register(staffAreaGate);
   app.register(pixAvailabilityPlugin);
   app.register(menuRevalidationPlugin);
 

@@ -142,6 +142,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "report.export": "baixou relatório",
   // Equipe, plano e privacidade
   "user.delete": "removeu usuário da equipe",
+  "user.access_changed": "mudou a função ou as áreas de alguém da equipe",
   "user.display_name": "mudou o nome de usuário da equipe",
   "user.two_factor_on": "ligou a verificação em duas etapas",
   "user.two_factor_off": "desligou a verificação em duas etapas",

@@ -6,7 +6,7 @@ import type { HttpResult, RequestOptions } from "../http/HttpClient";
 // SSOT D4: papéis do painel vêm de shared-types (os mesmos da API).
 export type { PanelRole } from "@meucardapio/shared-types/constants";
 import type { PanelRole } from "@meucardapio/shared-types/constants";
-export type CurrentUser = { userId: string; storeId: string; role: PanelRole };
+export type CurrentUser = { userId: string; storeId: string; role: PanelRole; areas?: string[]; staffFunction?: string | null };
 
 export interface AuthGateway {
   me(): Promise<HttpResult<{ user: CurrentUser }>>;

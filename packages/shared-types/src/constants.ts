@@ -41,3 +41,41 @@ export const isStoreTimezone = (value: unknown): value is StoreTimezone => typeo
 
 export const PANEL_ROLES = ["OWNER", "STAFF"] as const;
 export type PanelRole = (typeof PANEL_ROLES)[number];
+
+// ---- Funções e áreas da equipe (EQUIPE-FUNCOES) ----
+// O funcionário (STAFF) só usa as ÁREAS marcadas para ele. A FUNÇÃO é um ponto de partida que já marca as áreas; o dono pode
+// ajustar pessoa a pessoa. O dono (OWNER) usa tudo. O servidor bloqueia por área (plugins/staffAreaGate); o painel só esconde.
+export const STAFF_AREAS = ["PEDIDOS", "MESAS", "CARDAPIO", "CAIXA", "ESTOQUE", "ENTREGAS", "RELATORIOS"] as const;
+export type StaffArea = (typeof STAFF_AREAS)[number];
+export const isStaffArea = (value: unknown): value is StaffArea => typeof value === "string" && (STAFF_AREAS as readonly string[]).includes(value);
+
+export const STAFF_AREA_LABELS: Record<StaffArea, { label: string; hint: string }> = {
+  PEDIDOS: { label: "Pedidos", hint: "Quadro de pedidos, novo pedido, histórico, Pix e fila de impressão" },
+  MESAS: { label: "Mesas e salão", hint: "Mesas, QR, salão, reservas e pedidos na mesa" },
+  CARDAPIO: { label: "Cardápio", hint: "Produtos, opções, cupons, reels e aparência" },
+  CAIXA: { label: "Caixa", hint: "Abrir e fechar o caixa, sangria e suprimento" },
+  ESTOQUE: { label: "Estoque", hint: "Ingredientes, receitas, compras e perdas" },
+  ENTREGAS: { label: "Entregas", hint: "Entregadores, entregas e áreas de entrega" },
+  RELATORIOS: { label: "Relatórios", hint: "Início com o faturamento e os relatórios de vendas" },
+};
+
+export const STAFF_FUNCTIONS = ["GARCOM", "COZINHA", "CAIXA", "ENTREGADOR", "GERENTE"] as const;
+export type StaffFunction = (typeof STAFF_FUNCTIONS)[number];
+export const isStaffFunction = (value: unknown): value is StaffFunction => typeof value === "string" && (STAFF_FUNCTIONS as readonly string[]).includes(value);
+
+export const STAFF_FUNCTION_PRESETS: Record<StaffFunction, { label: string; areas: readonly StaffArea[] }> = {
+  GARCOM: { label: "Garçom", areas: ["MESAS", "PEDIDOS"] },
+  COZINHA: { label: "Cozinha", areas: ["PEDIDOS", "ESTOQUE"] },
+  CAIXA: { label: "Caixa", areas: ["CAIXA", "PEDIDOS", "MESAS"] },
+  ENTREGADOR: { label: "Entregador", areas: ["ENTREGAS"] },
+  GERENTE: { label: "Gerente", areas: STAFF_AREAS },
+};
+
+/** Áreas na ordem canônica e sem repetição (o que o banco guarda). */
+export const normalizeStaffAreas = (areas: readonly string[]): StaffArea[] => STAFF_AREAS.filter((area) => areas.includes(area));
+
+/** As áreas são exatamente as da função? Se não, o painel mostra "personalizado". */
+export const matchesStaffPreset = (fn: StaffFunction, areas: readonly string[]): boolean => {
+  const preset = STAFF_FUNCTION_PRESETS[fn].areas;
+  return preset.length === normalizeStaffAreas(areas).length && preset.every((area) => areas.includes(area));
+};
