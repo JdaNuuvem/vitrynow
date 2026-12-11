@@ -24,6 +24,7 @@ import { SetupHints } from "@/features/onboarding/SetupHints";
 import { StaffLimitNote } from "@/features/onboarding/StaffLimitNote";
 import { SetupWizardGate } from "@/features/onboarding/comecar/SetupWizardGate";
 import "@/shared/styles/panel-tokens.css";
+import { PageTabs } from "./components/PageTabs";
 import "./shell.css";
 
 const PLANS_HREF = "/dashboard/planos";
@@ -49,6 +50,7 @@ function ShellLayout({ children, routes, role }: { children: ReactNode; routes: 
       <div className="shell-content" ref={contentRef}>
         <Topbar onOpenMenu={openMenu} menuOpen={menuOpen} />
         <div className="shell-global-hints"><SetupHints screen="global" /><StaffLimitNote pathname={pathname} role={role} /></div>
+        <PageTabs routes={routes} />
         {children}
         <ErrorFixToast />
         <SetupWizardGate role={role} />

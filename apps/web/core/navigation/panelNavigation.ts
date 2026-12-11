@@ -79,6 +79,61 @@ export function availablePanelRoutes(role: PanelRole | null, privacyAvailable: b
   return routes;
 }
 
+/**
+ * Páginas irmãs que aparecem como UM item no menu e viram abas no topo da página.
+ * Os endereços continuam os mesmos; a busca segue achando cada página pelo nome.
+ */
+export type PanelTabGroup = { id: string; label: string; tooltip: string; icon: IconName; members: readonly string[] };
+
+export const PANEL_TAB_GROUPS: readonly PanelTabGroup[] = [
+  { id: "impressao", label: "Impressão", tooltip: "Impressoras e fila de impressão", icon: "printer", members: ["impressoras", "fila"] },
+  { id: "entregas", label: "Entregas", tooltip: "Entregadores e áreas de entrega", icon: "delivery", members: ["entregadores", "zonas"] },
+  { id: "produtos", label: "Produtos", tooltip: "Produtos, opções e importação", icon: "products", members: ["catalogo", "opcoes", "importar"] },
+  { id: "aparencia", label: "Aparência do cardápio", tooltip: "Cores, banner e campanha do cardápio", icon: "settings", members: ["aparencia", "campanha"] },
+  { id: "relatorios", label: "Relatórios", tooltip: "Relatórios de vendas, lucro e margens", icon: "reports", members: ["relatorios", "lucro"] },
+  { id: "configurar", label: "Configurar a loja", tooltip: "Cadastro da loja, primeiros passos e o que impede o cliente de pedir", icon: "check", members: ["comecar", "primeiros-passos", "por-que-nao-aparece"] },
+  { id: "dados-loja", label: "Minha loja", tooltip: "Dados, horários e domínios da loja", icon: "store", members: ["conta", "horarios", "dominios"] },
+  { id: "seguranca", label: "Segurança", tooltip: "Equipe, auditoria e privacidade", icon: "team", members: ["equipe", "auditoria", "privacidade"] },
+];
+
+export function tabGroupOf(routeId: string): PanelTabGroup | undefined {
+  return PANEL_TAB_GROUPS.find((group) => group.members.includes(routeId));
+}
+
+const ALL_ROUTES = (): PanelRoute[] => [...PANEL_ROUTES, PRIVACY_ROUTE, CAMPAIGN_ROUTE];
+
+/** Uma página do grupo vale como ativa em qualquer aba do mesmo grupo. */
 export function isRouteActive(route: PanelRoute, pathname: string): boolean {
-  return route.href === pathname;
+  if (route.href === pathname) return true;
+  const group = tabGroupOf(route.id);
+  return !!group && ALL_ROUTES().some((other) => other.href === pathname && group.members.includes(other.id));
+}
+
+export type PanelMenuEntry = PanelRoute & { members: PanelRoute[] };
+
+/** Itens do menu: cada grupo vira um item (com o nome do grupo quando há mais de uma página visível). */
+export function panelMenuEntries(routes: readonly PanelRoute[]): PanelMenuEntry[] {
+  const entries: PanelMenuEntry[] = [];
+  const done = new Set<string>();
+  for (const route of routes) {
+    const group = tabGroupOf(route.id);
+    if (!group) { entries.push({ ...route, members: [route] }); continue; }
+    if (done.has(group.id)) continue;
+    done.add(group.id);
+    const members = group.members.flatMap((id) => routes.filter((r) => r.id === id));
+    const first = members[0];
+    entries.push(members.length > 1
+      ? { ...first, label: group.label, shortLabel: undefined, tooltip: group.tooltip, icon: group.icon, group: route.group, members }
+      : { ...first, members });
+  }
+  return entries;
+}
+
+/** Abas da página aberta, se ela faz parte de um grupo com mais de uma página visível. */
+export function pageTabsFor(pathname: string, routes: readonly PanelRoute[]): { group: PanelTabGroup; tabs: PanelRoute[] } | null {
+  const current = routes.find((route) => route.href === pathname);
+  const group = current && tabGroupOf(current.id);
+  if (!group) return null;
+  const tabs = group.members.flatMap((id) => routes.filter((r) => r.id === id));
+  return tabs.length > 1 ? { group, tabs } : null;
 }

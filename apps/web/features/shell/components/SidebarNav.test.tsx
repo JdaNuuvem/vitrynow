@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { availablePanelRoutes, CAMPAIGN_ROUTE, PANEL_ROUTES, PRIVACY_ROUTE } from "@/core/navigation/panelNavigation";
+import { availablePanelRoutes, CAMPAIGN_ROUTE, PANEL_ROUTES, panelMenuEntries, PRIVACY_ROUTE } from "@/core/navigation/panelNavigation";
 import { SidebarNav } from "./SidebarNav";
 import { Bottombar } from "./Bottombar";
 
@@ -9,11 +9,15 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard/pedidos" }));
 vi.mock("@/features/planos/usePlanStatus", () => ({ usePlanStatus: () => null }));
 
 describe("SidebarNav: diretório de páginas", () => {
-  it("todo link do painel tem nome acessível igual ao rótulo da rota", () => {
+  it("todo item do menu tem nome acessível igual ao rótulo; páginas irmãs viram um item só", () => {
     render(<SidebarNav routes={PANEL_ROUTES} onNavigate={vi.fn()} />);
-    for (const route of PANEL_ROUTES) {
-      expect(screen.getByRole("link", { name: route.label })).toHaveAttribute("href", route.href);
+    const entries = panelMenuEntries(PANEL_ROUTES);
+    for (const entry of entries) {
+      expect(screen.getByRole("link", { name: entry.label })).toHaveAttribute("href", entry.href);
     }
+    expect(screen.getAllByRole("link")).toHaveLength(entries.length);
+    expect(screen.getByRole("link", { name: "Impressão" })).toHaveAttribute("href", "/dashboard/impressoras");
+    expect(screen.queryByRole("link", { name: "Fila de impressão" })).toBeNull();
   });
 
   it("encontra páginas por palavra-chave sem acento e recupera os grupos após limpar a busca", async () => {
@@ -28,7 +32,7 @@ describe("SidebarNav: diretório de páginas", () => {
     await userEvent.type(query, "xyz");
     expect(screen.getByRole("status")).toHaveTextContent("Nenhuma página encontrada");
     await userEvent.clear(query);
-    expect(screen.getAllByRole("link")).toHaveLength(PANEL_ROUTES.length);
+    expect(screen.getAllByRole("link")).toHaveLength(panelMenuEntries(PANEL_ROUTES).length);
   });
 
   it("oferece os destinos liberados para o perfil e as integrações disponíveis", () => {
