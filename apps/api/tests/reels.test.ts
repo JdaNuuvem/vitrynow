@@ -73,7 +73,7 @@ describe("Reels: envio, fila e conversão", () => {
 
   it("plano sem o recurso: 402 FEATURE_LOCKED; sem login: 401", async () => {
     await build();
-    const { cookie } = await ctx({ plan: "BASICO" });
+    const { cookie } = await ctx({ plan: "RESTRITO" });
     const res = await app.inject({ method: "GET", url: "/api/reels", headers: { cookie } });
     expect(res.statusCode).toBe(402);
     expect(json(res)).toMatchObject({ code: "FEATURE_LOCKED", feature: "reels" });

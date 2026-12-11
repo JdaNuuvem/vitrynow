@@ -115,8 +115,8 @@ describe("API-45 — relatórios avançados", () => {
     expect(r.body).not.toContain("11900000001"); // telefone nunca sai
   });
 
-  it("fora do PRO: 402 FEATURE_LOCKED; STAFF: 403", async () => {
-    const basico = await registerStore(app, { plan: "BASICO" });
+  it("fora do plano: 402 FEATURE_LOCKED; STAFF: 403", async () => {
+    const basico = await registerStore(app, { plan: "RESTRITO" });
     const r = await app.inject({ method: "GET", url: "/api/reports/advanced", headers: { cookie: basico.cookie! } });
     expect([r.statusCode, json(r).code]).toEqual([402, "FEATURE_LOCKED"]);
     const pro = await registerStore(app);

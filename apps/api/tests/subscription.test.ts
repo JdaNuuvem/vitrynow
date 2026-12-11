@@ -118,17 +118,14 @@ describe("assinatura (integração)", () => {
     expect(plan.daysLeft).toBe(14);
   });
 
-  it("lista só o BASICO enquanto o PRO está inativo (CA-B10-07)", async () => {
+  it("lista o Básico e o Premium, em ordem", async () => {
     const { cookie } = await registerStore(app, { plan: "BASICO" });
     const plans = JSON.parse((await app.inject({ method: "GET", url: "/api/plans", headers: { cookie: cookie! } })).body).plans;
-    expect(plans.map((p: { code: string }) => p.code)).toEqual(["BASICO"]);
-    expect(plans[0].limits).toEqual({ maxUsers: 1, maxPrinters: 1 });
+    expect(plans.map((p: { code: string }) => p.code)).toEqual(["BASICO", "PRO"]);
+    expect(plans.map((p: { priceCents: number }) => p.priceCents)).toEqual([18000, 25000]);
   });
 
-  it("bloqueia equipe (multi_user) com o teste vencido e libera ao assinar o plano Pro via webhook", async () => {
-    // O PRO fica inativo até lançar (ADR-0003 §2.6); aqui o ligamos só para exercitar o fluxo de pagamento.
-    await prisma.plan.update({ where: { code: "PRO" }, data: { active: true } });
-    onTestEnd(() => prisma.plan.update({ where: { code: "PRO" }, data: { active: false } }));
+  it("bloqueia equipe (multi_user) com o teste vencido e libera ao assinar o plano Premium via webhook", async () => {
     const { cookie } = await registerStore(app, { plan: "BASICO" });
     await prisma.subscription.updateMany({ data: { trialEndsAt: new Date(Date.now() - DAY) } });
 
@@ -155,19 +152,21 @@ describe("assinatura (integração)", () => {
     expect(allowed.statusCode).toBe(201);
   });
 
-  it("recusa o checkout do PRO enquanto ele está inativo (404)", async () => {
+  it("recusa o checkout de um plano inativo (404)", async () => {
+    await prisma.plan.update({ where: { code: "PRO" }, data: { active: false } });
+    onTestEnd(() => prisma.plan.update({ where: { code: "PRO" }, data: { active: true } }));
     const { cookie } = await registerStore(app, { plan: "BASICO" });
     const checkout = await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: cookie! }, payload: { planCode: "PRO" } });
     expect(checkout.statusCode).toBe(404);
   });
 
-  it("plano Básico não inclui equipe, e cancelar mantém o acesso até o fim do período", async () => {
+  it("plano Básico inclui equipe, e cancelar mantém o acesso até o fim do período", async () => {
     const { cookie } = await registerStore(app, { plan: "BASICO" });
     await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: cookie! }, payload: { planCode: "BASICO" } });
     await signedWebhook("mp-sub-1");
 
-    const blocked = await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: staffPayload });
-    expect(blocked.statusCode).toBe(402);
+    const allowed = await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: staffPayload });
+    expect(allowed.statusCode).toBe(201);
 
     const cancel = await app.inject({ method: "POST", url: "/api/store/subscription/cancel", headers: { cookie: cookie! } });
     expect(cancel.statusCode).toBe(200);

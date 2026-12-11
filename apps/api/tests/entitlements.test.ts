@@ -150,7 +150,7 @@ describe("contrato de recursos (CA-B10-08, ADR-0003 §2.6)", () => {
       expect(typeof FEATURE_REGISTRY[feature].released).toBe("boolean");
       expect(["BASICO", "PRO"]).toContain(FEATURE_REGISTRY[feature].tier);
     }
-    expect(FEATURES.filter((f) => FEATURE_REGISTRY[f].tier === "BASICO")).toEqual(["table_qr"]);
+    expect(FEATURES.filter((f) => FEATURE_REGISTRY[f].tier === "PRO").sort()).toEqual(["dish_3d", "floor_3d"]);
   });
 
   it("nenhum plano gravado no banco libera recurso que não foi entregue", async () => {
@@ -163,12 +163,17 @@ describe("contrato de recursos (CA-B10-08, ADR-0003 §2.6)", () => {
     }
   });
 
-  it("planos padrão: BASICO ativo com 1 usuário e 1 impressora; PRO inativo", async () => {
+  it("planos padrão: Básico R$ 180 sem limites; Premium R$ 250 com o 3D", async () => {
     const basico = await prisma.plan.findUniqueOrThrow({ where: { code: "BASICO" } });
     const proPlan = await prisma.plan.findUniqueOrThrow({ where: { code: "PRO" } });
     expect(basico.active).toBe(true);
-    expect(basico.limits).toEqual({ maxUsers: 1, maxPrinters: 1 });
-    expect(proPlan.active).toBe(false);
+    expect(basico.limits).toEqual({ maxUsers: null, maxPrinters: null });
+    expect(basico.priceCents).toBe(18000);
+    expect(proPlan.active).toBe(true);
+    expect(proPlan.name).toBe("Premium");
+    expect(proPlan.priceCents).toBe(25000);
+    expect(proPlan.features).toEqual(expect.arrayContaining(["floor_3d", "dish_3d"]));
+    expect(basico.features).not.toContain("floor_3d");
   });
 });
 
@@ -192,21 +197,23 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   const interest = (cookie: string | undefined, feature: unknown) =>
     app.inject({ method: "POST", url: "/api/store/feature-interest", headers: cookie ? { cookie } : {}, payload: { feature } });
 
-  it("GET /api/store/subscription traz fase, limites e acesso; o teste não libera equipe", async () => {
+  it("GET /api/store/subscription traz fase, limites e acesso; o teste vale o Básico (sem 3D)", async () => {
     const { cookie } = await registerStore(app, { plan: "BASICO" });
     const body = JSON.parse((await app.inject({ method: "GET", url: "/api/store/subscription", headers: { cookie: cookie! } })).body);
     expect(body.subscription).toMatchObject({
       state: "trial",
       phase: "TRIAL",
-      features: ["table_qr"], // QR de mesa já entregue faz parte do BASICO; equipe (multi_user) continua fora
-      limits: { maxUsers: 1, maxPrinters: 1 },
+      limits: { maxUsers: null, maxPrinters: null },
       readOnlyEndsAt: null,
       access: { publicOrders: true, panelWrite: true },
     });
+    expect(body.subscription.features).toContain("multi_user");
+    expect(body.subscription.features).not.toContain("floor_3d");
+    expect(body.subscription.features).not.toContain("dish_3d");
   });
 
   it("CA-B10-02: BASICO aceita a 1ª chave de impressora e recusa a 2ª com 402 LIMIT_REACHED", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     expect((await createToken(cookie!)).statusCode).toBe(200);
 
     const second = await createToken(cookie!, "Outro PC");
@@ -216,7 +223,7 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   });
 
   it("chave revogada não conta: revogar libera criar outra", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     const first = JSON.parse((await createToken(cookie!)).body).token;
     expect((await createToken(cookie!)).statusCode).toBe(402);
 
@@ -226,15 +233,15 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   });
 
   it("o limite é por loja: a chave de uma loja não consome a vaga de outra", async () => {
-    const a = await registerStore(app, { plan: "BASICO" });
-    const b = await registerStore(app, { plan: "BASICO" });
+    const a = await registerStore(app, { plan: "RESTRITO" });
+    const b = await registerStore(app, { plan: "RESTRITO" });
     expect((await createToken(a.cookie!)).statusCode).toBe(200);
     expect((await createToken(b.cookie!)).statusCode).toBe(200);
     expect((await createToken(a.cookie!)).statusCode).toBe(402);
   });
 
   it("plano sem limite (PRO) cria quantas chaves quiser", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     const subscription = await prisma.subscription.findFirstOrThrow();
     await activateSubscription({ subscriptionId: subscription.id, planCode: "PRO" });
 
@@ -245,7 +252,7 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
     const original = await prisma.plan.findUniqueOrThrow({ where: { code: "PRO" } });
     await prisma.plan.update({ where: { code: "PRO" }, data: { limits: { maxUsers: 3, maxPrinters: null } } });
     try {
-      const { cookie } = await registerStore(app, { plan: "BASICO" });
+      const { cookie } = await registerStore(app, { plan: "RESTRITO" });
       const subscription = await prisma.subscription.findFirstOrThrow();
       await activateSubscription({ subscriptionId: subscription.id, planCode: "PRO" });
 
@@ -274,7 +281,7 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   });
 
   it("SEC-21: a janela do limite se fecha sempre (402, sucesso, erro): 30 pedidos seguidos não travam", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     for (let i = 0; i < 30; i++) {
       const response = await createToken(cookie!, `PC ${i}`);
       expect(response.statusCode, `tentativa ${i}`).toBe(i === 0 ? 200 : 402);
@@ -282,23 +289,23 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   });
 
   it("CA-B10-04: 'Quero ser avisado' 3 vezes grava 1 registro por loja e recurso", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
-    for (let i = 0; i < 3; i++) expect((await interest(cookie, "scheduled_orders")).statusCode).toBe(200);
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
+    for (let i = 0; i < 3; i++) expect((await interest(cookie, "floor_3d")).statusCode).toBe(200);
     expect(await prisma.featureInterest.count()).toBe(1);
 
-    expect((await interest(cookie, "whatsapp_auto")).statusCode).toBe(200);
+    expect((await interest(cookie, "dish_3d")).statusCode).toBe(200);
     expect(await prisma.featureInterest.count()).toBe(2);
 
-    const other = await registerStore(app, { plan: "BASICO" });
-    expect((await interest(other.cookie, "scheduled_orders")).statusCode).toBe(200);
+    const other = await registerStore(app, { plan: "RESTRITO" });
+    expect((await interest(other.cookie, "floor_3d")).statusCode).toBe(200);
     expect(await prisma.featureInterest.count()).toBe(3);
   });
 
   it("aviso de interesse: recurso desconhecido ⇒ 400, sem login ⇒ 401, plano que já inclui ⇒ 409", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     expect((await interest(cookie, "inventado")).statusCode).toBe(400);
     expect((await interest(cookie, undefined)).statusCode).toBe(400);
-    expect((await interest(undefined, "scheduled_orders")).statusCode).toBe(401);
+    expect((await interest(undefined, "floor_3d")).statusCode).toBe(401);
 
     const subscription = await prisma.subscription.findFirstOrThrow();
     await activateSubscription({ subscriptionId: subscription.id, planCode: "PRO" });
@@ -309,7 +316,7 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   });
 
   it("aviso de interesse só vale para recurso do PRO: recurso do BASICO (table_qr) ⇒ 409 e nada é gravado", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     const response = await interest(cookie, "table_qr");
     expect(response.statusCode).toBe(409);
     expect(JSON.parse(response.body).code).toBe("FEATURE_ALREADY_AVAILABLE");
@@ -317,7 +324,7 @@ describe("limite de impressoras e aviso de interesse (integração)", () => {
   });
 
   it("402 de recurso trancado traz a chave em `feature` e em `details.feature`", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     const response = await app.inject({
       method: "POST",
       url: "/api/users",

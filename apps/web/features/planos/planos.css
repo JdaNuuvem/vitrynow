@@ -351,3 +351,7 @@
     padding: 24px 16px 120px;
   }
 }
+
+/* Premium: destaca que é o Básico + 3D. */
+.planos-offer.is-upgrade:not(.is-current) { border-color: var(--brand-guava); }
+.planos-offer__includes { margin: 0; color: var(--ink-soft); font-size: .875rem; font-weight: 600; }

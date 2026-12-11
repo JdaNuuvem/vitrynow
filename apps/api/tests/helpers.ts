@@ -121,9 +121,23 @@ export async function connectPixAccount(storeId: string, seller = `vendedor-${st
   });
 }
 
+/**
+ * Plano SÓ DE TESTE, inativo (fora da vitrine): só o QR da mesa, 1 usuário e 1 impressora. Desde os planos de 10/12/2026 o Básico
+ * real libera quase tudo; este plano mantém testável o mecanismo de recurso trancado (402 FEATURE_LOCKED) e de limite.
+ */
+export const RESTRICTED_PLAN_CODE = "TESTE_RESTRITO";
+export async function ensureRestrictedPlan() {
+  await prisma.plan.upsert({
+    where: { code: RESTRICTED_PLAN_CODE },
+    create: { code: RESTRICTED_PLAN_CODE, name: "Restrito (teste)", priceCents: 100, features: ["table_qr"], limits: { maxUsers: 1, maxPrinters: 1 }, active: false, position: 99 },
+    update: {},
+  });
+  return RESTRICTED_PLAN_CODE;
+}
+
 export async function registerStore(
   app: ReturnType<typeof makeApp>,
-  overrides: Partial<{ storeName: string; slug: string; code: string; email: string; password: string; pix: boolean; unverified: boolean; plan: "BASICO" | "PRO" }> = {},
+  overrides: Partial<{ storeName: string; slug: string; code: string; email: string; password: string; pix: boolean; unverified: boolean; plan: "BASICO" | "PRO" | "RESTRITO" }> = {},
 ) {
   storeSeq += 1;
   const body = {
@@ -146,7 +160,8 @@ export async function registerStore(
   // API-08 (lote 1): a loja de teste nasce em PRO, pois `multi_user` e trancado no BASICO (402); `plan: "BASICO"` testa os limites.
   if (overrides.plan !== "BASICO" && response.statusCode === 201) {
     const sid = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
-    if (sid) await activateSubscription({ subscriptionId: (await prisma.subscription.findFirstOrThrow({ where: { storeId: sid } })).id, planCode: "PRO" });
+    const planCode = overrides.plan === "RESTRITO" ? await ensureRestrictedPlan() : "PRO";
+    if (sid) await activateSubscription({ subscriptionId: (await prisma.subscription.findFirstOrThrow({ where: { storeId: sid } })).id, planCode });
   }
   return { response, cookie, credentials: body };
 }

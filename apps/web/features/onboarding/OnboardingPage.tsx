@@ -112,7 +112,7 @@ export function OnboardingPage() {
                           {before.length > 0 && <p className="setup__before">Melhor fazer antes: {before.join(", ")}.</p>}
                           {step.available
                             ? <span className={`setup__status setup__status--${step.status.toLowerCase()}`}>{statusLabel[step.status]}</span>
-                            : <span className="setup__status">Disponível no plano PRO</span>}
+                            : <span className="setup__status">Disponível nos planos pagos</span>}
                         </div>
                         <div className="setup__actions">
                           {step.available
