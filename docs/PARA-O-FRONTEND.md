@@ -402,6 +402,12 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
   - `ContaPage`: atalho "iFood" (dono). CSS em `pedidos-acoes.css` (só tokens).
 
 
+## 3u. Equipe com funções e áreas (10/12/2026) — APLICADO a pedido do dono
+- **Tela Equipe** (`features/equipe`): cartões por pessoa; cadastro com nome, função e áreas; "Mudar acesso" por funcionário (`AccessPicker`).
+- **Menu e shell:** `PanelRoute.area` em `core/navigation/panelNavigation.ts`, filtro `staffSeesRoute`; `DashboardShell` usa `useCurrentAccess` (papel + áreas de `/auth/me`) e envolve as páginas em `StaffAreaGuard` (aviso de "fora do seu acesso"; Início sem Relatórios vai para a primeira página liberada).
+- **API:** `PUT /api/users/:id/access { staffFunction, areas }` (dono); `POST /api/users` aceita `displayName`, `staffFunction`, `areas`; `/auth/me` traz `areas` e `staffFunction`. Funcionário fora da área: 403 `STAFF_AREA_FORBIDDEN`.
+- Funções e áreas: `STAFF_FUNCTIONS`, `STAFF_AREAS`, `STAFF_FUNCTION_PRESETS` em `@meucardapio/shared-types/constants`.
+
 ## 4. Mudanças do backend desde a última sincronização (para saber o que a API já oferece)
 - **Tíquete v4** (`printableOrderSchema`): `round`, `requestedBy`, `customerRemoved` — impressos pelo print-client; nada a fazer no web.
 - **Catálogo de erros** (§2) e `docs/textos-de-erro-para-revisar.md`.

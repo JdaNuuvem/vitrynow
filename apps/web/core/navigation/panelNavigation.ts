@@ -1,4 +1,5 @@
 import type { PanelRole } from "@/core/gateways/AuthGateway";
+import type { StaffArea } from "@meucardapio/shared-types/constants";
 import type { IconName } from "@/shared/icons/Icon";
 
 export const PAGE_GROUPS = ["Atendimento", "Cardápio", "Entrega e impressão", "Financeiro", "Minha loja", "Administração"] as const;
@@ -12,34 +13,36 @@ export type PanelRoute = {
   icon: IconName;
   group: typeof PAGE_GROUPS[number];
   ownerOnly?: boolean;
+  /** Área da equipe (EQUIPE-FUNCOES): o funcionário só vê a página se tiver a área. Sem área = qualquer funcionário. */
+  area?: StaffArea;
   keywords: string[];
 };
 
 export const PANEL_ROUTES: readonly PanelRoute[] = [
-  { id: "inicio", group: "Atendimento", label: "Início", tooltip: "Início", href: "/dashboard", icon: "home", keywords: ["resumo", "home", "faturamento", "painel"] },
-  { id: "pedidos", group: "Atendimento", label: "Pedidos", tooltip: "Pedidos", href: "/dashboard/pedidos", icon: "orders", keywords: ["kanban", "vendas", "pedido", "cozinha"] },
-  { id: "novo-pedido", group: "Atendimento", label: "Novo pedido", tooltip: "Registrar um pedido no painel", href: "/dashboard/pedidos/novo", icon: "orders", keywords: ["balcão", "pedido manual", "venda"] },
-  { id: "agendados", group: "Atendimento", label: "Pedidos agendados", tooltip: "Consultar pedidos agendados", href: "/dashboard/pedidos/agendados", icon: "clock", keywords: ["agenda", "horário", "programados"] },
-  { id: "historico", group: "Atendimento", label: "Histórico", tooltip: "Consultar o histórico de pedidos", href: "/dashboard/pedidos/historico", icon: "clock", keywords: ["pedido", "vendas", "anteriores"] },
-  { id: "mesas", group: "Atendimento", label: "Mesas e QR", tooltip: "Gerenciar mesas e códigos QR", href: "/dashboard/mesas", icon: "mesa", keywords: ["salão", "qr code", "atendimento à mesa"] },
-  { id: "salao", group: "Atendimento", label: "Salão 3D", tooltip: "Mapa 3D das mesas com status em tempo real", href: "/dashboard/salao", icon: "mesa", keywords: ["mapa", "mesas", "3d", "planta", "garçom", "conta"] },
-  { id: "catalogo", group: "Cardápio", label: "Produtos", tooltip: "Produtos", href: "/dashboard/catalogo", icon: "products", keywords: ["cardápio", "categoria", "preço", "item", "adicionais"] },
+  { id: "inicio", area: "RELATORIOS", group: "Atendimento", label: "Início", tooltip: "Início", href: "/dashboard", icon: "home", keywords: ["resumo", "home", "faturamento", "painel"] },
+  { id: "pedidos", area: "PEDIDOS", group: "Atendimento", label: "Pedidos", tooltip: "Pedidos", href: "/dashboard/pedidos", icon: "orders", keywords: ["kanban", "vendas", "pedido", "cozinha"] },
+  { id: "novo-pedido", area: "PEDIDOS", group: "Atendimento", label: "Novo pedido", tooltip: "Registrar um pedido no painel", href: "/dashboard/pedidos/novo", icon: "orders", keywords: ["balcão", "pedido manual", "venda"] },
+  { id: "agendados", area: "PEDIDOS", group: "Atendimento", label: "Pedidos agendados", tooltip: "Consultar pedidos agendados", href: "/dashboard/pedidos/agendados", icon: "clock", keywords: ["agenda", "horário", "programados"] },
+  { id: "historico", area: "PEDIDOS", group: "Atendimento", label: "Histórico", tooltip: "Consultar o histórico de pedidos", href: "/dashboard/pedidos/historico", icon: "clock", keywords: ["pedido", "vendas", "anteriores"] },
+  { id: "mesas", area: "MESAS", group: "Atendimento", label: "Mesas e QR", tooltip: "Gerenciar mesas e códigos QR", href: "/dashboard/mesas", icon: "mesa", keywords: ["salão", "qr code", "atendimento à mesa"] },
+  { id: "salao", area: "MESAS", group: "Atendimento", label: "Salão 3D", tooltip: "Mapa 3D das mesas com status em tempo real", href: "/dashboard/salao", icon: "mesa", keywords: ["mapa", "mesas", "3d", "planta", "garçom", "conta"] },
+  { id: "catalogo", area: "CARDAPIO", group: "Cardápio", label: "Produtos", tooltip: "Produtos", href: "/dashboard/catalogo", icon: "products", keywords: ["cardápio", "categoria", "preço", "item", "adicionais"] },
   { id: "importar", group: "Cardápio", ownerOnly: true, label: "Importar produtos", tooltip: "Importar produtos de uma planilha", href: "/dashboard/catalogo/importar", icon: "products", keywords: ["planilha", "arquivo", "csv", "importação", "catálogo"] },
-  { id: "opcoes", group: "Cardápio", label: "Opções de produtos", shortLabel: "Opções", tooltip: "Gerenciar escolhas e variações dos produtos", href: "/dashboard/catalogo/opcoes", icon: "settings", keywords: ["adicionais", "produto", "variações", "complementos", "cardápio"] },
+  { id: "opcoes", area: "CARDAPIO", group: "Cardápio", label: "Opções de produtos", shortLabel: "Opções", tooltip: "Gerenciar escolhas e variações dos produtos", href: "/dashboard/catalogo/opcoes", icon: "settings", keywords: ["adicionais", "produto", "variações", "complementos", "cardápio"] },
   { id: "pratos-3d", group: "Cardápio", ownerOnly: true, label: "Pratos 3D", tooltip: "Modelo 3D do prato a partir de fotos", href: "/dashboard/pratos-3d", icon: "image", keywords: ["3d", "realidade aumentada", "ar", "foto", "modelo", "girar prato"] },
-  { id: "reels", group: "Cardápio", label: "Reels", tooltip: "Vídeos curtos dos pratos no cardápio", href: "/dashboard/reels", icon: "image", keywords: ["vídeo", "video", "reels", "stories", "instagram", "tiktok"] },
-  { id: "estoque", group: "Cardápio", label: "Estoque", tooltip: "Opcional: ingredientes, receitas dos pratos, compras e perdas", href: "/dashboard/estoque", icon: "stock", keywords: ["insumo", "ficha técnica", "compra", "perda", "desperdício", "estragado", "contagem", "carne"] },
-  { id: "cupons", group: "Cardápio", label: "Cupons", tooltip: "Cupons", href: "/dashboard/cupons", icon: "coupons", keywords: ["desconto", "promoção", "código"] },
-  { id: "aparencia", group: "Cardápio", label: "Aparência do cardápio", tooltip: "Editar cores e banner do cardápio", href: "/dashboard/conta/aparencia", icon: "settings", keywords: ["cardapio", "cor", "cores", "capa", "banner", "personalizar"] },
-  { id: "entregadores", group: "Entrega e impressão", label: "Entregadores", tooltip: "Entregadores", href: "/dashboard/entregadores", icon: "delivery", keywords: ["motoboy", "cadastrar motoboy", "entrega", "delivery"] },
-  { id: "zonas", group: "Entrega e impressão", label: "Áreas de entrega", tooltip: "Configurar os bairros de entrega", href: "/dashboard/conta/entrega", icon: "delivery", keywords: ["zonas", "bairros", "taxas", "frete"] },
+  { id: "reels", area: "CARDAPIO", group: "Cardápio", label: "Reels", tooltip: "Vídeos curtos dos pratos no cardápio", href: "/dashboard/reels", icon: "image", keywords: ["vídeo", "video", "reels", "stories", "instagram", "tiktok"] },
+  { id: "estoque", area: "ESTOQUE", group: "Cardápio", label: "Estoque", tooltip: "Opcional: ingredientes, receitas dos pratos, compras e perdas", href: "/dashboard/estoque", icon: "stock", keywords: ["insumo", "ficha técnica", "compra", "perda", "desperdício", "estragado", "contagem", "carne"] },
+  { id: "cupons", area: "CARDAPIO", group: "Cardápio", label: "Cupons", tooltip: "Cupons", href: "/dashboard/cupons", icon: "coupons", keywords: ["desconto", "promoção", "código"] },
+  { id: "aparencia", area: "CARDAPIO", group: "Cardápio", label: "Aparência do cardápio", tooltip: "Editar cores e banner do cardápio", href: "/dashboard/conta/aparencia", icon: "settings", keywords: ["cardapio", "cor", "cores", "capa", "banner", "personalizar"] },
+  { id: "entregadores", area: "ENTREGAS", group: "Entrega e impressão", label: "Entregadores", tooltip: "Entregadores", href: "/dashboard/entregadores", icon: "delivery", keywords: ["motoboy", "cadastrar motoboy", "entrega", "delivery"] },
+  { id: "zonas", area: "ENTREGAS", group: "Entrega e impressão", label: "Áreas de entrega", tooltip: "Configurar os bairros de entrega", href: "/dashboard/conta/entrega", icon: "delivery", keywords: ["zonas", "bairros", "taxas", "frete"] },
   { id: "impressoras", group: "Entrega e impressão", ownerOnly: true, label: "Impressoras", tooltip: "Impressoras", href: "/dashboard/impressoras", icon: "printer", keywords: ["impressão", "chave", "térmica", "tíquete"] },
-  { id: "fila", group: "Entrega e impressão", label: "Fila de impressão", tooltip: "Consultar tíquetes na fila de impressão", href: "/dashboard/impressoras/fila", icon: "printer", keywords: ["impressora", "tíquete", "cozinha", "reimprimir"] },
-  { id: "caixa", group: "Financeiro", label: "Caixa", tooltip: "Controle de caixa", href: "/dashboard/caixa", icon: "wallet", keywords: ["abrir caixa", "fechar caixa", "sangria", "suprimento"] },
-  { id: "pix", group: "Financeiro", label: "Pix pendentes", tooltip: "Conferir pagamentos Pix pendentes", href: "/dashboard/pedidos/pix", icon: "payments", keywords: ["pagamentos", "cobrança", "verificar", "confirmação"] },
+  { id: "fila", area: "PEDIDOS", group: "Entrega e impressão", label: "Fila de impressão", tooltip: "Consultar tíquetes na fila de impressão", href: "/dashboard/impressoras/fila", icon: "printer", keywords: ["impressora", "tíquete", "cozinha", "reimprimir"] },
+  { id: "caixa", area: "CAIXA", group: "Financeiro", label: "Caixa", tooltip: "Controle de caixa", href: "/dashboard/caixa", icon: "wallet", keywords: ["abrir caixa", "fechar caixa", "sangria", "suprimento"] },
+  { id: "pix", area: "PEDIDOS", group: "Financeiro", label: "Pix pendentes", tooltip: "Conferir pagamentos Pix pendentes", href: "/dashboard/pedidos/pix", icon: "payments", keywords: ["pagamentos", "cobrança", "verificar", "confirmação"] },
   { id: "pagamentos", group: "Financeiro", ownerOnly: true, label: "Pagamentos", tooltip: "Configurar os pagamentos da loja", href: "/dashboard/pagamentos", icon: "payments", keywords: ["pix", "mercado pago", "cobrança"] },
   { id: "lucro", group: "Financeiro", ownerOnly: true, label: "Lucro e margens", tooltip: "Lucro real, custo e margem de cada prato", href: "/dashboard/lucro", icon: "profit", keywords: ["lucro", "cmv", "margem", "custo", "dre", "prejuízo"] },
-  { id: "relatorios", group: "Financeiro", label: "Relatórios", tooltip: "Relatórios", href: "/dashboard/relatorios", icon: "reports", keywords: ["vendas", "faturamento", "ticket médio", "mais vendidos"] },
+  { id: "relatorios", area: "RELATORIOS", group: "Financeiro", label: "Relatórios", tooltip: "Relatórios", href: "/dashboard/relatorios", icon: "reports", keywords: ["vendas", "faturamento", "ticket médio", "mais vendidos"] },
   { id: "conta", group: "Minha loja", label: "Minha loja", tooltip: "Dados e configurações da loja", href: "/dashboard/conta", icon: "store", keywords: ["horários", "endereço", "whatsapp", "logo", "plano", "senha"] },
   { id: "horarios", group: "Minha loja", label: "Horários e preparo", tooltip: "Horários, pausas e tempo de preparo", href: "/dashboard/conta/horarios", icon: "clock", keywords: ["funcionamento", "abertura", "fechamento", "pausar", "preparo"] },
   { id: "dominios", group: "Minha loja", label: "Domínios", tooltip: "Subdomínio da plataforma e domínios próprios da loja (verificação TXT no DNS)", href: "/dashboard/conta/dominios", icon: "store", keywords: ["domínio", "dominio", "subdomínio", "dns", "txt", "endereço da loja"] },
@@ -63,8 +66,14 @@ export const CAMPAIGN_ROUTE: PanelRoute = {
   href: "/dashboard/conta/campanha", icon: "image", keywords: ["destaque", "banner", "promocional", "publicar"],
 };
 
-export function availablePanelRoutes(role: PanelRole | null, privacyAvailable: boolean, campaignAvailable: boolean) {
-  const routes = PANEL_ROUTES.filter((route) => !route.ownerOnly || role === "OWNER");
+/** O funcionário com estas áreas pode abrir a página? Áreas desconhecidas (ainda carregando) não escondem nada: o servidor recusa sozinho. */
+export function staffSeesRoute(route: Pick<PanelRoute, "area">, role: PanelRole | null, areas: readonly string[] | null): boolean {
+  if (role !== "STAFF" || !areas || !route.area) return true;
+  return areas.includes(route.area);
+}
+
+export function availablePanelRoutes(role: PanelRole | null, privacyAvailable: boolean, campaignAvailable: boolean, areas: readonly string[] | null = null) {
+  const routes = PANEL_ROUTES.filter((route) => (!route.ownerOnly || role === "OWNER") && staffSeesRoute(route, role, areas));
   if (role === "OWNER" && privacyAvailable) routes.push(PRIVACY_ROUTE);
   if (role === "OWNER" && campaignAvailable) routes.push(CAMPAIGN_ROUTE);
   return routes;

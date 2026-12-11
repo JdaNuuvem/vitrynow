@@ -34,7 +34,7 @@ describe("InviteStaffCard: senha mínima de 10 (SEC-29)", () => {
     const { onInvite } = setup();
     await fill("ana@loja.com", "1234567890");
     await userEvent.click(screen.getByRole("button", { name: "Adicionar funcionário" }));
-    expect(onInvite).toHaveBeenCalledWith("ana@loja.com", "1234567890");
+    expect(onInvite).toHaveBeenCalledWith({ email: "ana@loja.com", password: "1234567890", displayName: null, staffFunction: "GARCOM", areas: ["PEDIDOS", "MESAS"] });
     expect((screen.getByLabelText("Senha do funcionário") as HTMLInputElement).value).toBe("");
     // o campo limpo depois do sucesso NÃO vira erro de senha curta
     expect(screen.queryByText(PASSWORD_TOO_SHORT_MESSAGE)).not.toBeInTheDocument();
@@ -52,5 +52,27 @@ describe("InviteStaffCard: senha mínima de 10 (SEC-29)", () => {
     setup("E-mail já cadastrado.");
     expect(screen.getByText("E-mail já cadastrado.")).toBeInTheDocument();
     expect(screen.queryByText(PASSWORD_TOO_SHORT_MESSAGE)).not.toBeInTheDocument();
+  });
+});
+
+describe("InviteStaffCard: nome e acesso no cadastro (EQUIPE-FUNCOES)", () => {
+  it("a função marca as áreas; dá para ajustar área por área; sem área não cadastra", async () => {
+    const { onInvite } = setup();
+    await userEvent.type(screen.getByLabelText("Nome"), "Ana");
+    await fill("ana@loja.com", "1234567890");
+    await userEvent.selectOptions(screen.getByLabelText("Função"), "ENTREGADOR");
+    expect((screen.getByRole("checkbox", { name: /Entregas/ }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: /Pedidos/ }) as HTMLInputElement).checked).toBe(false);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Pedidos/ }));
+    expect(screen.getByText("Acesso personalizado para esta pessoa.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Pedidos/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /Entregas/ }));
+    expect(screen.getByRole("button", { name: "Adicionar funcionário" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Caixa/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar funcionário" }));
+    expect(onInvite).toHaveBeenCalledWith({ email: "ana@loja.com", password: "1234567890", displayName: "Ana", staffFunction: "ENTREGADOR", areas: ["CAIXA"] });
   });
 });
