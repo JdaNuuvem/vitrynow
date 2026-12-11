@@ -79,7 +79,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
   function parts(): PaymentPart[] {
     if (mode === "ONE") return [{ ...single, amount: "" }];
     const paying = people.map((p, i) => ({ ...p, amount: centsToInput(split.shares[i] ?? 0), cents: split.shares[i] ?? 0 })).filter((p) => p.cents > 0);
-    // só uma pessoa com valor = pagamento único (não precisa do plano PRO)
+    // só uma pessoa com valor = pagamento único (não precisa de plano pago)
     if (paying.length === 1) return [{ ...paying[0], amount: "" }];
     return paying.map(({ cents: _c, ...p }) => p);
   }
@@ -173,7 +173,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
           {problem ?? `Divisão fechada: a soma dá ${formatCents(total)}.`}
         </p>
       ) : null}
-      {splitting ? <p className="operacao__muted">Pagar em mais de uma forma é do plano PRO. Dinheiro em qualquer parte exige o caixa aberto.</p> : null}
+      {splitting ? <p className="operacao__muted">Pagar em mais de uma forma está nos planos pagos. Dinheiro em qualquer parte exige o caixa aberto.</p> : null}
       {account.pendingOrders > 0 ? <p className="operacao__warning">Aceite ou recuse os {account.pendingOrders} pedido(s) pendente(s) antes de receber.</p> : null}
       {error ? <p className="operacao__message" role="alert">{error}</p> : null}
       <button className="ds-button ds-button--primary conta-fechar__receber" type="submit" disabled={busy || !ready}>Receber {formatCents(Math.max(0, total))}</button>

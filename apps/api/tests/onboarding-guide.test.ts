@@ -22,7 +22,7 @@ describe("guia de uso (trilhas) e ordem do cardápio", () => {
     await prisma.$disconnect();
   });
 
-  const setup = async (slug: string, plan?: "BASICO" | "PRO") => {
+  const setup = async (slug: string, plan?: "RESTRITO" | "PRO") => {
     const r = await registerStore(app, { slug, code: slug.toUpperCase().slice(0, 8), plan });
     const storeId = json(r.response).store.id as string;
     return { cookie: r.cookie!, storeId };
@@ -72,7 +72,7 @@ describe("guia de uso (trilhas) e ordem do cardápio", () => {
   });
 
   it("recurso fora do plano vem indisponível e não conta no progresso da trilha", async () => {
-    const basico = await setup("guia-basico", "BASICO");
+    const basico = await setup("guia-basico", "RESTRITO");
     const pro = await setup("guia-pro");
     const grow = (body: { guide: Guide }) => body.guide.find((t) => t.id === "GROW")!;
     const b = grow(await get(basico.cookie));

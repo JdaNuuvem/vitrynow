@@ -70,10 +70,11 @@ export function PlanosPage() {
       {plans.length > 0 ? <section aria-labelledby="plan-offers">
         <h2 className="planos__subtitle" id="plan-offers">Planos disponíveis</h2>
         <div className="planos__offers">
-          {plans.map((plan) => (
+          {plans.map((plan, index) => (
             <PlanOfferCard
               key={plan.code}
               plan={plan}
+              previous={index > 0 ? plans[index - 1] : undefined}
               isCurrent={subscription?.planCode === plan.code && (subscription.state === "active" || subscription.state === "canceled")}
               busy={checkout.starting}
               onSubscribe={owner ? subscribe : undefined}

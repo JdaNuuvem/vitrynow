@@ -642,3 +642,11 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - **`estoque/components/RecipeEditor.tsx`** (mesmas props, mesma API, mesmo salvar): tabela com colunas Ingrediente · Quantidade · Custo, linhas numeradas e alinhadas (quantidade e unidade num campo só); custo de cada linha e selo "sem custo"; um ingrediente já usado não aparece de novo na escolha; Enter na última quantidade adiciona a próxima linha; receita vazia já abre com uma linha; quantidade inválida fica marcada na linha. Resumo em cartões (Custo · Preço · Lucro bruto) com barra do % do custo no preço (até 35% saudável, até 45% atenção, acima alto — só referência visual) e aviso nomeando os ingredientes sem compra. Saiu a linha "Consumo por unidade" (repetia a tabela). Quem não é dono vê tudo bloqueado.
 - **Novo `estoque/recipeMath.ts`** (puro, testado): custo da linha e faixa do custo. CSS `.receita__*` em `estoque.css`.
 - Testes: `recipeMath.test.ts` e `components/RecipeEditor.test.tsx`.
+
+## Planos: Básico R$ 180 e Premium R$ 250 (10/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Básico (BASICO, R$ 180/mês):** todos os recursos, menos o 3D; sem limite de usuários nem de impressoras.
+- **Premium (código PRO, R$ 250/mês):** tudo do Básico, mais o Salão 3D (`floor_3d`) e o Prato 3D (`dish_3d`). Agora fica ativo e aparece na tela de planos.
+- O teste grátis vale o que o Básico tem.
+- Migração: `20261210220000_planos_basico_premium`.
+- `/dashboard/planos`: o cartão do Premium mostra "Tudo do Básico, mais:" e lista só os extras.
+- Textos que falavam "plano Pro" agora dizem "planos pagos" (robô do WhatsApp, onboarding, fechamento de mesa, Reels) ou "plano Premium" (salão 3D).

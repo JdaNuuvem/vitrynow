@@ -4,13 +4,22 @@ import { activeStoreTimezone, formatInStoreTimezone } from "@/shared/format/stor
 // Nome de cada recurso de plano (códigos de apps/api/src/lib/features.ts). Código sem nome aqui NÃO aparece cru na tela:
 // vira "Outros recursos do plano" (ver featureLabel).
 export const FEATURE_LABELS: Record<string, string> = {
-  multi_user: "Usuários da equipe com acesso limitado",
+  multi_user: "Equipe com funções e permissões",
   table_qr: "Pedidos pelo QR Code da mesa",
   tab_service: "Conta da mesa com pagamento dividido",
   scheduled_orders: "Pedidos agendados",
   advanced_reports: "Relatórios avançados",
-  whatsapp_auto: "Mensagens automáticas no WhatsApp",
+  whatsapp_auto: "Robô de WhatsApp com mensagens automáticas",
+  reels: "Reels dos pratos no cardápio",
+  floor_3d: "Salão 3D: mapa das mesas em tempo real",
+  dish_3d: "Prato 3D: o cliente gira o prato no cardápio",
 };
+
+/** O que um plano tem a mais que o anterior (o Premium mostra "Tudo do Básico, mais:"). */
+export function extraFeatures(plan: { features: string[] }, previous: { features: string[] } | undefined): string[] {
+  if (!previous) return plan.features;
+  return plan.features.filter((feature) => !previous.features.includes(feature));
+}
 export const UNKNOWN_FEATURE_LABEL = "Outros recursos do plano";
 
 export const BASELINE_FEATURES = ["Cardápio online e pedidos", "Painel de pedidos em tempo real", "Controle de caixa e relatórios"];

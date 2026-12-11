@@ -129,7 +129,7 @@ describe("painel de Reels", () => {
     expect(row("Torta de maçã").getByRole("button", { name: "Enviar vídeo" })).toBeEnabled();
   });
 
-  it.each([[402, "Os Reels fazem parte do plano PRO"], [404, "Os Reels ainda não estão ligados"]] as const)(
+  it.each([[402, "Os Reels fazem parte dos planos pagos"], [404, "Os Reels ainda não estão ligados"]] as const)(
     "exibe o bloqueio %i e não oferece mutações", async (status, title) => {
       request.mockImplementation(async () => json({ error: "Indisponível" }, status));
       render(<ReelsPage />);

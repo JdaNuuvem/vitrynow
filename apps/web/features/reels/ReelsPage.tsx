@@ -119,7 +119,7 @@ export function ReelsPage() {
       <main className="reels-panel">
         <PageHeading title="Reels" />
         {locked === "plan" ? (
-          <StateMessage tone="info" title="Os Reels fazem parte do plano PRO" action={<Link className="ds-button ds-button--primary" href="/dashboard/planos">Ver planos</Link>}>
+          <StateMessage tone="info" title="Os Reels fazem parte dos planos pagos" action={<Link className="ds-button ds-button--primary" href="/dashboard/planos">Ver planos</Link>}>
             Mostre seus pratos em vídeos curtos, como nas redes sociais, direto no cardápio.
           </StateMessage>
         ) : (

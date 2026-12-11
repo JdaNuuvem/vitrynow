@@ -234,7 +234,7 @@ describe("API-24 — receber a mesa", () => {
   });
 
   it("DIVIDIR A CONTA fora do PRO: 402 FEATURE_LOCKED e nada gravado; uma forma só continua livre", async () => {
-    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const { cookie } = await registerStore(app, { plan: "RESTRITO" });
     const mesa = json(await app.inject({ method: "POST", url: "/api/tables", headers: { cookie: cookie! }, payload: { label: "1" } })).table as { id: string };
     const r = await app.inject({ method: "POST", url: `/api/tables/${mesa.id}/receive`, headers: { cookie: cookie! }, payload: { payments: [{ method: "PIX", amountCents: 100 }, { method: "DEBITO", amountCents: 100 }] } });
     expect([r.statusCode, json(r).code, json(r).feature]).toEqual([402, "FEATURE_LOCKED", "tab_service"]);
