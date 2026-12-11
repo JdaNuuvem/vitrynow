@@ -49,7 +49,7 @@ describe("API-40 — pedido agendado (integração)", () => {
   });
   const json = (r: { body: string }) => JSON.parse(r.body);
 
-  async function loja(plan: "PRO" | "BASICO" = "PRO") {
+  async function loja(plan: "PRO" | "RESTRITO" = "PRO") {
     const { cookie, response } = await registerStore(app, { plan });
     const store = json(response).store as { id: string; slug: string };
     const cat = json(await app.inject({ method: "POST", url: "/api/catalog/categories", headers: { cookie: cookie! }, payload: { name: "C" } })).category.id;
@@ -110,7 +110,7 @@ describe("API-40 — pedido agendado (integração)", () => {
 
   it("cardápio público diz se a loja agenda (`store.scheduling`), sem citar plano", async () => {
     const pro = await loja();
-    const basico = await loja("BASICO");
+    const basico = await loja("RESTRITO");
     const menu = async (l: Loja) => json(await app.inject({ method: "GET", url: `/stores/${l.store.slug}/menu` })).store;
     expect((await menu(pro)).scheduling).toBe(true);
     expect((await menu(basico)).scheduling).toBe(false);
@@ -118,7 +118,7 @@ describe("API-40 — pedido agendado (integração)", () => {
   });
 
   it("fora do PRO: 409 SCHEDULING_UNAVAILABLE sem citar plano; nada gravado", async () => {
-    const l = await loja("BASICO");
+    const l = await loja("RESTRITO");
     const r = await pedir(l, { scheduledFor: inMin(120).toISOString() });
     expect([r.statusCode, json(r).code]).toEqual([409, "SCHEDULING_UNAVAILABLE"]);
     expect(json(r).error).not.toMatch(/plano|PRO/i);

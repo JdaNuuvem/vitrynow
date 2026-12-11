@@ -128,7 +128,7 @@ export function SalaoPage() {
     return (
       <main className="salao">
         <PageHeading title="Salão 3D" />
-        <StateMessage tone="info" title="O salão 3D faz parte do plano PRO" action={<Link className="ds-button ds-button--primary" href="/dashboard/planos">Ver planos</Link>}>
+        <StateMessage tone="info" title="O salão 3D faz parte do plano Premium" action={<Link className="ds-button ds-button--primary" href="/dashboard/planos">Ver planos</Link>}>
           Veja as mesas do seu salão em 3D, com o status de cada uma em tempo real.
         </StateMessage>
       </main>

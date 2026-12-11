@@ -230,7 +230,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     {
       const app = makeApp();
       await app.ready();
-      await registerStore(app, { plan: "BASICO", pix: false });
+      await registerStore(app, { plan: "RESTRITO", pix: false });
       const storeId = (await prisma.store.findFirstOrThrow()).id;
       await prisma.store.update({ where: { id: storeId }, data: { whatsapp: "5521999999999" } });
       await prisma.order.create({ data: { storeId, code: "T9002", type: "DELIVERY", status: "CONFIRMADO", customerName: "Ana", customerPhone: "21999997777" } });
@@ -324,7 +324,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
   it("GET /api/store/whatsapp/bot sinaliza recurso fora do plano (BASICO) e sem número de loja", async () => {
     const app = makeApp();
     await app.ready();
-    const { response, cookie } = await registerStore(app, { plan: "BASICO", pix: false });
+    const { response, cookie } = await registerStore(app, { plan: "RESTRITO", pix: false });
     const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
     if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
     const result = await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } });
@@ -384,7 +384,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
   it("POST /api/store/whatsapp/bot/test em loja BASICO ⇒ 402 FEATURE_LOCKED (recurso PRO)", async () => {
     const app = makeApp();
     await app.ready();
-    const { response, cookie } = await registerStore(app, { plan: "BASICO", pix: false });
+    const { response, cookie } = await registerStore(app, { plan: "RESTRITO", pix: false });
     const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
     if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
     const result = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
@@ -770,7 +770,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
   it("POST /bot/connect em loja BASICO ⇒ 402 FEATURE_LOCKED (recurso PRO)", async () => {
     const app = makeApp();
     await app.ready();
-    const { response, cookie } = await registerStore(app, { plan: "BASICO", pix: false });
+    const { response, cookie } = await registerStore(app, { plan: "RESTRITO", pix: false });
     const storeId = (JSON.parse(response.body) as { store?: { id?: string } }).store?.id;
     if (!cookie || !storeId) throw new Error(`cadastro de teste falhou: ${response.statusCode} ${response.body.slice(0, 300)}`);
     const result = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie } });

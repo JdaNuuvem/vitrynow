@@ -155,7 +155,7 @@ export function WhatsAppBotPage() {
     if (!result.ok) {
       if (result.status === 401) return router.push("/login");
       if (result.status === 403) return setConnectError(result.code === "READ_ONLY" ? "A loja está em modo de consulta. Atualize o plano para conectar o robô." : FORBIDDEN_TEXT);
-      if (result.status === 402) return setConnectError("Este recurso está no plano PRO. Atualize seu plano para conectar o robô.");
+      if (result.status === 402) return setConnectError("O robô de WhatsApp faz parte dos planos pagos. Assine um plano para conectar o robô.");
       if (result.status === 429) return setConnectError("Muitos pedidos de conexão seguidos. Aguarde um minuto e tente de novo.");
       return setConnectError(result.error ?? "Não foi possível preparar a conexão agora.");
     }
@@ -272,8 +272,8 @@ export function WhatsAppBotPage() {
           </Panel>
 
           {!payload.feature.available ? (
-            <StateMessage tone="warning" title="Este recurso está no plano PRO" action={<Link className="ds-button ds-button--secondary" href="/dashboard/planos">Ver planos</Link>}>
-              O robô de WhatsApp faz parte do plano PRO. Atualize seu plano para receber pedidos e enviar atualizações automaticamente.
+            <StateMessage tone="warning" title="O robô faz parte dos planos pagos" action={<Link className="ds-button ds-button--secondary" href="/dashboard/planos">Ver planos</Link>}>
+              O robô de WhatsApp está nos planos Básico e Premium. Assine para responder os clientes e avisar os pedidos automaticamente.
             </StateMessage>
           ) : (
             <>
