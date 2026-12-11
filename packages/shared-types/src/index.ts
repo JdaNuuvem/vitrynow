@@ -19,7 +19,7 @@ export const phoneSchema = z
 export const orderTypeSchema = z.enum(["MESA", "DELIVERY", "BALCAO"]);
 
 // ---- Status do pedido e papeis do painel (SSOT D3/D4): listas em ./constants (sem zod, o web importa direto) ----
-import { ORDER_STATUSES, PANEL_ROLES, STORE_TIMEZONES } from "./constants";
+import { ORDER_STATUSES, PANEL_ROLES, STAFF_AREAS, STAFF_FUNCTIONS, STORE_TIMEZONES } from "./constants";
 export * from "./constants";
 export * from "./quote"; // SSOT D5: cotação do pedido (servidor decide, vitrine prevê)
 export const panelRoleSchema = z.enum(PANEL_ROLES);
@@ -155,7 +155,17 @@ export const createStaffUserSchema = z.object({
   email: emailField,
   password: newPasswordField,
   role: z.enum(["OWNER", "STAFF"]).optional(),
+  // Equipe com funções: nome de exibição e o acesso já no cadastro. Sem função = Gerente (todas as áreas), como antes.
+  displayName: z.string().trim().min(1).max(40).nullable().optional(),
+  staffFunction: z.enum(STAFF_FUNCTIONS).optional(),
+  areas: z.array(z.enum(STAFF_AREAS)).max(STAFF_AREAS.length).optional(),
 });
+
+/** Acesso de um funcionário (PUT /api/users/:id/access): a função e as áreas marcadas (pelo menos uma). */
+export const staffAccessSchema = z
+  .object({ staffFunction: z.enum(STAFF_FUNCTIONS), areas: z.array(z.enum(STAFF_AREAS)).min(1).max(STAFF_AREAS.length) })
+  .strict();
+export type StaffAccessInput = z.infer<typeof staffAccessSchema>;
 export type CreateStaffUserInput = z.infer<typeof createStaffUserSchema>;
 
 export const changePasswordSchema = z.object({

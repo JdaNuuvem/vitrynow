@@ -607,3 +607,4 @@ body:has(.shell-sidebar:not([hidden])) { overflow: hidden; }
   .shell-search-hint kbd { border: 1px solid var(--line); padding: 2px 5px; border-radius: 4px; font: inherit; font-size: .7rem; color: var(--ink-soft); }
   .shell-pages-trigger { background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
 }
+.staff-area-guard { max-width: 720px; margin: 40px auto; padding: 0 16px; }

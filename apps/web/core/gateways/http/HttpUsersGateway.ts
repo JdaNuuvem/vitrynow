@@ -1,6 +1,7 @@
 import type { HttpClient, RequestOptions } from "../../http/HttpClient";
 import type { UsersGateway } from "../UsersGateway";
-import type { TeamUser } from "../../domain/users";
+import type { StaffArea, StaffFunction } from "@meucardapio/shared-types/constants";
+import type { NewStaffInput, TeamUser } from "../../domain/users";
 
 export class HttpUsersGateway implements UsersGateway {
   constructor(private readonly http: HttpClient) {}
@@ -9,8 +10,12 @@ export class HttpUsersGateway implements UsersGateway {
     return this.http.get<{ users: TeamUser[] }>("/api/users");
   }
 
-  inviteStaff(email: string, password: string) {
-    return this.http.post("/api/users", { email, password, role: "STAFF" });
+  inviteStaff(input: NewStaffInput) {
+    return this.http.post("/api/users", { ...input, role: "STAFF" });
+  }
+
+  updateAccess(id: string, access: { staffFunction: StaffFunction; areas: StaffArea[] }) {
+    return this.http.put<{ user: TeamUser }>(`/api/users/${encodeURIComponent(id)}/access`, access);
   }
 
   remove(id: string, options?: RequestOptions) {

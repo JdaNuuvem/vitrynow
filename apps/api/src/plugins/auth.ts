@@ -25,6 +25,9 @@ export interface PanelUser {
   storeId: string;
   role: PanelRole;
   sid?: string;
+  /** Áreas que o funcionário usa (EQUIPE-FUNCOES). O dono ignora; relido do banco a cada requisição, como o papel. */
+  areas?: string[];
+  staffFunction?: string | null;
 }
 
 declare module "@fastify/jwt" {
@@ -95,7 +98,7 @@ const authPlugin: FastifyPluginAsync = async (app) => {
 
     // Usuário e lista de revogação (logout deste aparelho) na mesma ida ao banco, ambos por chave primária.
     const [user, revoked] = await Promise.all([
-      prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, storeId: true, role: true, tokenVersion: true, store: { select: { platformSuspendedAt: true } } } }),
+      prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, storeId: true, role: true, tokenVersion: true, staffFunction: true, staffAreas: true, store: { select: { platformSuspendedAt: true } } } }),
       prisma.revokedSession.findUnique({ where: { sid: payload.sid }, select: { sid: true } }),
     ]);
     if (revoked) return deny("SESSION_REVOKED");
@@ -107,7 +110,7 @@ const authPlugin: FastifyPluginAsync = async (app) => {
       return reply.code(403).send({ error: "A loja está suspensa pela plataforma. Fale com o suporte.", code: "STORE_SUSPENDED" });
     }
 
-    request.user = { userId: user.id, storeId: user.storeId, role: user.role, sid: payload.sid };
+    request.user = { userId: user.id, storeId: user.storeId, role: user.role, sid: payload.sid, areas: user.staffAreas, staffFunction: user.staffFunction };
 
     if (sessionNeedsRenewal(payload, nowSeconds)) {
       reply.setCookie(SESSION_COOKIE, signSession(app, user, { authTime: payload.auth_time, sid: payload.sid }), sessionCookieOptions());

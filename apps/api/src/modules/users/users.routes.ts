@@ -1,7 +1,7 @@
 import { panelRoleSchema } from "@meucardapio/shared-types";
 import { clientIpOf } from "../../lib/clientIp";
 import type { FastifyPluginAsync } from "fastify";
-import { changePasswordSchema, createStaffUserSchema, memberDisplayNameSchema } from "@meucardapio/shared-types";
+import { changePasswordSchema, createStaffUserSchema, memberDisplayNameSchema, staffAccessSchema } from "@meucardapio/shared-types";
 import { logAudit } from "../../lib/audit";
 import { clientKey } from "../../lib/clientKey";
 import { mfaProofAccepted, requireMfa } from "../../lib/mfaGate";
@@ -56,6 +56,14 @@ export function buildUserRoutes(service: UsersService): FastifyPluginAsync {
       logAudit({ storeId: request.user.storeId, userId: request.user.userId, action: "user.display_name", targetType: "User", targetId: id });
       return { ok: true };
     });
+    // Função e áreas do funcionário (dono). Vale na hora: o acesso é relido do banco a cada requisição.
+    app.put("/api/users/:id/access", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const parsed = staffAccessSchema.safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: "Escolha a função e pelo menos uma área.", code: "VALIDATION_ERROR" });
+      return { user: await service.updateAccess(request.user, id, parsed.data) };
+    });
+
     app.post(
       "/api/users/:id/delete",
       { preHandler: [app.requirePanelAuth, app.requireOwner, requireMfa("delete_user")] },

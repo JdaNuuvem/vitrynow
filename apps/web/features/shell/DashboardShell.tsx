@@ -9,7 +9,8 @@ import { SearchProvider } from "@/features/busca/SearchProvider";
 import { FeatureUpgradeProvider } from "@/features/planos/FeatureUpgradeContext";
 import { PlanStatusProvider } from "@/features/planos/usePlanStatus";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
-import { useCurrentRole } from "@/core/session/useCurrentRole";
+import { useCurrentAccess } from "@/core/session/useCurrentAccess";
+import { StaffAreaGuard } from "./StaffAreaGuard";
 import type { PanelRole } from "@/core/gateways/AuthGateway";
 import { availablePanelRoutes, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { campaignEnabled } from "@/features/conta/campanha/campaignGateways";
@@ -58,7 +59,7 @@ function ShellLayout({ children, routes, role }: { children: ReactNode; routes: 
 }
 
 function PanelNavigation({ children }: { children: ReactNode }) {
-  const role = useCurrentRole();
+  const { role, areas } = useCurrentAccess();
   const [privacyAvailable, setPrivacyAvailable] = useState(false);
   useEffect(() => {
     if (role !== "OWNER") return;
@@ -66,12 +67,14 @@ function PanelNavigation({ children }: { children: ReactNode }) {
     capabilities.get("/api/privacy/status").then((result) => { if (active) setPrivacyAvailable(result.ok); });
     return () => { active = false; };
   }, [role]);
-  const routes = useMemo(() => availablePanelRoutes(role, privacyAvailable, campaignEnabled), [role, privacyAvailable]);
+  const routes = useMemo(() => availablePanelRoutes(role, privacyAvailable, campaignEnabled, areas), [role, privacyAvailable, areas]);
   return (
     <SearchProvider routes={routes}>
       <HelpProvider>
         <SecurityConfirmProvider>
-          <ShellLayout routes={routes} role={role}>{children}</ShellLayout>
+          <ShellLayout routes={routes} role={role}>
+            <StaffAreaGuard role={role} areas={areas} routes={routes}>{children}</StaffAreaGuard>
+          </ShellLayout>
         </SecurityConfirmProvider>
       </HelpProvider>
     </SearchProvider>

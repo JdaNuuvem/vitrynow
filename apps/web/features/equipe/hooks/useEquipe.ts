@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import type { TeamUser } from "@/core/domain/users";
+import type { StaffArea, StaffFunction } from "@meucardapio/shared-types/constants";
+import type { NewStaffInput, TeamUser } from "@/core/domain/users";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useFeatureUpgrade } from "@/features/planos/FeatureUpgradeContext";
 import { useSecurityConfirm } from "@/features/seguranca/SecurityConfirmProvider";
@@ -38,9 +39,9 @@ export function useEquipe() {
 
   // Devolve true se convidou, pra o formulário saber se pode limpar os campos.
   const invite = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
+    async (input: NewStaffInput): Promise<boolean> => {
       setError(null);
-      const result = await usersGateway.inviteStaff(email, password);
+      const result = await usersGateway.inviteStaff(input);
       if (!result.ok) {
         // Plano sem "multi_user": em vez de erro seco, oferece a assinatura.
         if (result.code === FEATURE_LOCKED_CODE) openUpgrade("multi_user");
@@ -64,5 +65,16 @@ export function useEquipe() {
     [usersGateway, reload, runProtected],
   );
 
-  return { users, forbidden, error, loadError, reload, invite, remove };
+  // Função e áreas de um funcionário: vale na próxima ação dele (o servidor relê a cada requisição). Devolve o erro ou null.
+  const updateAccess = useCallback(
+    async (id: string, access: { staffFunction: StaffFunction; areas: StaffArea[] }): Promise<string | null> => {
+      const result = await usersGateway.updateAccess(id, access);
+      if (!result.ok) return result.error;
+      setUsers((current) => current?.map((user) => (user.id === id ? result.data.user : user)) ?? current);
+      return null;
+    },
+    [usersGateway],
+  );
+
+  return { users, forbidden, error, loadError, reload, invite, remove, updateAccess };
 }

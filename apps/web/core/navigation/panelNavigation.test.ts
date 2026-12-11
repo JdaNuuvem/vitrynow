@@ -21,3 +21,15 @@ describe("Índice de páginas do painel", () => {
     expect(hrefs.sort()).toEqual(staticPages(dashboard, "/dashboard").sort());
   });
 });
+
+describe("menu por área da equipe (EQUIPE-FUNCOES)", () => {
+  it("o funcionário só vê as páginas das áreas dele; o dono vê tudo; áreas ainda carregando não escondem nada", () => {
+    const garcom = availablePanelRoutes("STAFF", false, false, ["MESAS", "PEDIDOS"]).map((route) => route.id);
+    expect(garcom).toEqual(expect.arrayContaining(["pedidos", "mesas", "salao", "conta"]));
+    expect(garcom).not.toEqual(expect.arrayContaining(["caixa"]));
+    expect(garcom).not.toContain("inicio"); // faturamento é Relatórios
+    expect(garcom).not.toContain("catalogo");
+    expect(availablePanelRoutes("OWNER", false, false, []).map((route) => route.id)).toContain("caixa");
+    expect(availablePanelRoutes("STAFF", false, false, null)).toEqual(availablePanelRoutes("STAFF", false, false));
+  });
+});

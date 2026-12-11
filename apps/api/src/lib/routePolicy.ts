@@ -167,6 +167,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/media/images": "blocked", // API-18: upload e cadastro
   "POST /api/media/images/:id/delete": "blocked",
   "POST /api/users/:id/name": "blocked", // nome de exibição da equipe
+  "PUT /api/users/:id/access": "blocked", // EQUIPE-FUNCOES: função e áreas do funcionário é configuração
   "PUT /api/stock/settings": "blocked", // limite do alerta de perda alta
   "PUT /api/floor": "blocked", // SALÃO 3D: salvar a planta
   "POST /api/tables/:id/waiter": "finish", // SALÃO 3D: garçom da mesa (operação do salão)

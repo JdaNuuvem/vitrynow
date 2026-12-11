@@ -120,6 +120,7 @@ export const errorMessages = {
   FILE_TOO_LARGE: ok("O arquivo é grande demais. Envie um arquivo menor.", "painel"),
   FILTER_INVALID: api("Filtro inválido.", "painel"),
   FORBIDDEN_ROLE: api("Você não tem permissão para esta ação.", "painel"),
+  STAFF_AREA_FORBIDDEN: api("Seu acesso não inclui esta parte do painel. Peça ao dono da loja.", "painel"),
   IDEMPOTENCY_KEY_INVALID: ok("Não foi possível enviar. Atualize a página e tente de novo.", "loja", "painel"),
   IDEMPOTENCY_KEY_REUSED: api("Esta requisição já foi usada com outros dados.", "loja", "painel"),
   INVALID_KIND: ok("Tipo de imagem não aceito. Use foto de produto, logo ou capa.", "painel"),
