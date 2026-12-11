@@ -497,3 +497,27 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* iFood (§3t, homologação): selo com o número do pedido de lá e o prazo de 8 min para aceitar. */
+.pedidos-card__ifood {
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+}
+.pedidos-card__ifood-timer {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pedidos-card__ifood-timer.is-urgent {
+  background: var(--danger-bg);
+  color: var(--danger);
+}

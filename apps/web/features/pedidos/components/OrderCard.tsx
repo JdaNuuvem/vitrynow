@@ -1,7 +1,7 @@
 "use client";
 
 import { statusLabel, TYPE_LABELS } from "@/core/domain/orderLabels";
-import { ORDER_STATUSES, type Deliverer, type Order } from "@/core/domain/orders";
+import { IFOOD_ACCEPT_LIMIT_MIN, isIfoodOrder, ORDER_STATUSES, type Deliverer, type Order } from "@/core/domain/orders";
 import { PAYMENT_LABELS } from "@/features/caixa/paymentLabels";
 import { formatCents } from "@/shared/format/money";
 import { Icon, type IconName } from "@/shared/icons/Icon";
@@ -61,6 +61,8 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
   // "Receber → Dinheiro": só quando ainda falta receber (pago online já aparece no selo de pagamento)
   const paid = order.payment?.status === "APROVADO" || !!order.paidAt;
   const payLabel = !paid && order.paymentMethod ? (PAYMENT_LABELS[order.paymentMethod as keyof typeof PAYMENT_LABELS] ?? null) : null;
+  const ifood = isIfoodOrder(order);
+  const acceptLeft = ifood && order.status === "PENDENTE" && minutes !== null ? Math.max(0, IFOOD_ACCEPT_LIMIT_MIN - minutes) : null;
 
   return (
     <article className="pedidos-card" aria-label={`Pedido ${order.code}`} data-order-id={order.id} data-urgency={level}>
@@ -95,7 +97,13 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
           <span>{TYPE_LABELS[order.type] ?? order.type}</span>
         </span>
         <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
+        {ifood && <span className="pedidos-card__ifood">iFood{order.external?.displayId ? ` #${order.external.displayId}` : ""}</span>}
       </div>
+      {acceptLeft !== null && (
+        <p className={`pedidos-card__ifood-timer${acceptLeft <= 3 ? " is-urgent" : ""}`} role="status">
+          {acceptLeft > 0 ? `Aceite em até ${acceptLeft} min ou o iFood cancela` : "Prazo do iFood esgotado: aceite agora"}
+        </p>
+      )}
       <div className="pedidos-card__body">
         {shownItems.length > 0 && <ul className="pedidos-card__items" aria-label="Itens do pedido">
           {shownItems.map((item, index) => <li key={order.items[index].id}>{item}</li>)}

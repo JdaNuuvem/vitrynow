@@ -74,7 +74,27 @@ export type Order = {
   // foi impresso na cozinha. A API de hoje NÃO manda estes campos (Turing): sem eles nenhuma faixa aparece.
   printMode?: "LEGACY" | "QUEUE";
   printedAt?: string | null;
+  // iFood: origem do pedido e número que o cliente vê no app de lá (§3t). Pedidos de outras origens não trazem `external`.
+  source?: string;
+  external?: { provider: "IFOOD"; displayId: string | null; data?: IfoodOrderData | null };
 };
+
+// Detalhe do pedido do iFood (só no GET do detalhe): pagamento, cupons e quem paga — critérios de homologação.
+export type IfoodOrderData = {
+  displayId: string | null;
+  deliveredBy: "IFOOD" | "MERCHANT" | null;
+  pickupCode: string | null;
+  localizer: string | null;
+  isTest: boolean;
+  payments: { method: string; type: string; valueCents: number; brand: string | null; changeForCents: number | null }[];
+  prepaidCents: number;
+  pendingCents: number;
+  benefits: { target: string; valueCents: number; sponsors: { name: string; valueCents: number }[] }[];
+};
+
+/** O iFood cancela sozinho o pedido não aceito em 8 minutos. */
+export const IFOOD_ACCEPT_LIMIT_MIN = 8;
+export const isIfoodOrder = (order: { source?: string; external?: { provider: string } }) => order.source === "IFOOD" || order.external?.provider === "IFOOD";
 
 export type Deliverer = { id: string; name: string; phone: string | null; active: boolean };
 

@@ -23,6 +23,7 @@ export function ContaPage() {
   const role = useCurrentRole();
   const links = [...storeLinks];
   if (role === "OWNER") {
+    links.push({ href: "/dashboard/conta/ifood", label: "iFood", description: "Receber os pedidos do iFood no painel.", icon: "delivery" });
     links.push({ href: "/dashboard/pagamentos", label: "Recebimento por Pix", description: "Conta Mercado Pago da loja.", icon: "payments" });
     if (campaignEnabled || process.env.NODE_ENV === "development") links.push({
       href: campaignEnabled ? "/dashboard/conta/campanha" : "/dev/campanha", label: "Campanha do cardápio",
