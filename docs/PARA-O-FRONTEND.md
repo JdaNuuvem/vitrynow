@@ -14,6 +14,21 @@
 
 ---
 
+## Atalhos do menu de cima seguem o menu enxuto — APLICADO em 12/12/2026 (a pedido do dono)
+
+- `features/shell/components/TopbarShortcuts.tsx`: a lista do "+" usa `panelMenuEntries` (igual à lateral). Páginas irmãs viram um item só (ex.: "Impressão" no lugar de Impressoras + Fila de impressão).
+- `features/shell/topbarShortcuts.ts`: `parseShortcuts`/`readShortcuts` ganharam `normalize` opcional; atalho antigo de página que virou aba (ex.: "fila") passa a valer pelo item do grupo. Testes em `TopbarShortcuts.test.tsx`.
+
+## Domínios e subdomínios não carregava — APLICADO em 09/12/2026 (a pedido do dono)
+
+- `features/conta/dominios/DomainsPage.tsx`: o `fetch` usava caminho relativo (`/api/store/domains`), que cai no Next (404) e mostra "Não foi possível carregar". Agora prefixa `API_URL` de `@/lib/api`, como as outras telas.
+
+## Produto do cardápio como adicional — APLICADO em 09/12/2026 (a pedido do dono)
+
+- No modal de produto (`AdditionalsEditor`), ao lado de "+ adicional" há um seletor "ou use um produto do cardápio". Ele preenche a primeira linha vazia (ou cria uma) com o nome e o preço do produto, que continuam editáveis.
+- É uma cópia: o banco não guarda o vínculo (`ProductAdditional` só tem nome e preço). Produtos que já são adicionais e o próprio produto em edição ficam fora da lista.
+- `CatalogoPage` monta `menuProducts` e passa por `CategorySection` até `ProductForm`. Teste novo: `AdditionalsEditor.test.tsx`.
+
 ## Domínios e subdomínios não carregava — APLICADO em 09/12/2026 (a pedido do dono)
 
 - `features/conta/dominios/DomainsPage.tsx`: o `fetch` usava caminho relativo (`/api/store/domains`), que cai no Next (404) e mostra "Não foi possível carregar". Agora prefixa `API_URL` de `@/lib/api`, como as outras telas.
