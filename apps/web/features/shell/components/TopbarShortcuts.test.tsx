@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { PANEL_ROUTES } from "@/core/navigation/panelNavigation";
-import { MAX_SHORTCUTS, parseShortcuts } from "../topbarShortcuts";
+import { MAX_SHORTCUTS, parseShortcuts, SHORTCUTS_KEY } from "../topbarShortcuts";
 import { ShortcutPicker, useTopbarShortcuts } from "./TopbarShortcuts";
 
 const FIXED = ["inicio", "pedidos"];
@@ -47,5 +47,25 @@ describe("atalhos do menu de cima", () => {
     }
     expect(screen.getByText("O menu está cheio. Tire um atalho para pôr outro.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Relatórios/ })).toBeDisabled();
+  });
+
+  afterEach(() => window.localStorage.removeItem(SHORTCUTS_KEY));
+
+  it("segue o menu enxuto: páginas irmãs viram um item só, com o nome do grupo", async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar atalho no menu" }));
+    expect(screen.getByRole("button", { name: /^Impressão/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Fila de impressão/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Áreas de entrega/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Entregas/ })).toBeInTheDocument();
+  });
+
+  it("atalho antigo de uma página que virou aba passa a valer pelo item do grupo", () => {
+    window.localStorage.setItem(SHORTCUTS_KEY, JSON.stringify(["fila", "impressoras", "estoque"]));
+    render(<Harness />);
+    const menu = screen.getByRole("navigation", { name: "menu" });
+    expect(menu).toHaveTextContent("Impressão");
+    expect(menu).toHaveTextContent("Estoque");
+    expect(screen.getAllByRole("link")).toHaveLength(2);
   });
 });
