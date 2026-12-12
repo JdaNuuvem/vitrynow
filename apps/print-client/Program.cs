@@ -29,8 +29,9 @@ namespace MeuCardapio.PrintClient
                 if (!instance.IsOwner)
                 {
                     Logger.Info("Segunda instância recusada: o aplicativo já está aberto");
-                    // Iniciado pelo Windows (/autostart) sai calado; aberto pelo usuário avisa onde está.
-                    if (Array.IndexOf(args, "/autostart") < 0)
+                    // Iniciado pelo Windows (/autostart) sai calado; aberto pelo usuário traz a janela do app aberto
+                    // (só avisa se não conseguir, ex.: o app está aberto em outro usuário do Windows).
+                    if (Array.IndexOf(args, "/autostart") < 0 && !SingleInstance.SignalShow())
                         MessageBox.Show("O " + Brand.AppTitle + " já está aberto neste computador (procure o ícone perto do relógio, na bandeja do Windows).",
                             Brand.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
