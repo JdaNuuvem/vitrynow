@@ -32,7 +32,7 @@
 .reels-dialog .ui-modal__scrim { background: rgb(0 0 0 / .86); }
 .reels-dialog .ui-modal__panel {
   max-width: min(100%, calc((100dvh - 32px) * .67)); max-height: 100%;
-  border-radius: 20px; background: black; color: white;
+  border-radius: 20px; background: black; color: white; overflow: hidden;
 }
 .reels-viewer {
   position: relative; isolation: isolate; height: min(860px, calc(100dvh - 32px)); overflow: hidden;
