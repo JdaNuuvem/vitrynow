@@ -126,10 +126,8 @@ caso "REVALIDATE_SECRET vazio: só aviso (o ISR de 30 s atualiza o cardápio)" 0
 caso "REVALIDATE_SECRET forte passa" 0 "REVALIDATE_SECRET com 41 caracteres" "$(base; echo REVALIDATE_SECRET=$S5)"
 caso "REVALIDATE_SECRET curto reprova mesmo sem --prod" 1 "REVALIDATE_SECRET curto" "$(base; echo REVALIDATE_SECRET=curto123)"
 caso "REVALIDATE_SECRET igual a outro segredo reprova" 1 "REVALIDATE_SECRET têm o MESMO valor" "$(base; echo REVALIDATE_SECRET=$S1)"
-# --- INF-19/C4: ADMIN_TOKEN fraco reprova sempre; vazio é permitido
-caso "ADMIN_TOKEN curto reprova mesmo sem --prod" 1 "ADMIN_TOKEN curto" "$(base; echo ADMIN_TOKEN=curto123)"
-caso "ADMIN_TOKEN forte passa" 0 "" "$(base; echo ADMIN_TOKEN=$S5)"
-caso "ADMIN_TOKEN vazio passa" 0 "" "$(base; echo ADMIN_TOKEN=)"
+# --- API-25: ADMIN_TOKEN foi aposentado (nenhuma rota usa); o check-env não olha mais para ele
+caso "ADMIN_TOKEN (aposentado) não reprova mais" 0 "" "$(base; echo ADMIN_TOKEN=curto123)"
 # --- NG-08: captcha do pedido público (off | turnstile; as DUAS chaves com turnstile; fake nunca)
 caso "captcha desligado (padrão) passa" 0 "CAPTCHA_MODE=off" "$(base)"
 caso "captcha turnstile com as duas chaves passa" 0 "NEXT_PUBLIC_TURNSTILE_SITE_KEY preenchida" "$(base; echo CAPTCHA_MODE=turnstile; echo TURNSTILE_SECRET_KEY=0x4AAAsecreta; echo NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAsite)"

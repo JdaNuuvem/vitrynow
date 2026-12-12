@@ -52,8 +52,9 @@
 	request_header -x-internal-service-secret
 	request_header -x-visitor-ip
 
-	# Rotas administrativas da plataforma (x-admin-token) NÃO ficam na internet pública: só pela rede
-	# interna ou por túnel SSH até a API (ST-18). Para publicar um aviso, use o runbook.
+	# /api/admin/* (x-admin-token) foi APOSENTADO na API-25: nenhuma rota da API responde mais aí.
+	# O bloqueio fica como defesa (se alguém recriar algo nesse caminho, continua fora da internet
+	# pública) e o smoke (seção 5) confere. Avisos são publicados pelo back-office (/api/platform/notices).
 	handle /api/admin/* {
 		respond "not found" 404
 	}
