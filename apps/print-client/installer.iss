@@ -7,7 +7,7 @@
 ; Nada aqui vem de um serviço de terceiro: tools\scan-identity.ps1 confere isso no EXE, no instalador e no código.
 ; Assinatura de código (Authenticode, PC-13): tools\sign-code.ps1, chamado pelo build-installer.ps1 quando há certificado.
 
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppExeName "Vitry Impressao.exe"
 #define AppTitle "Vitry Impressão"
 #define OldExeName "MeuCardapio - Impressao.exe"
