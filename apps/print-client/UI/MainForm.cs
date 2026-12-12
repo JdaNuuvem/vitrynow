@@ -107,13 +107,16 @@ namespace MeuCardapio.PrintClient.UI
             _tray.Icon = Icon ?? SystemIcons.Application;
             _tray.Visible = !App.AutoStart;
             var menu = new ContextMenuStrip();
-            menu.Items.Add(App.AutoStart ? "Mostrar" : "Minimizar", null, (s, e) => Show());
+            menu.Items.Add("Abrir", null, (s, e) => RestoreFromTray());
             menu.Items.Add("Configurar chave...", null, (s, e) => OpenSetup());
             menu.Items.Add("Verificar atualizações", null, (s, e) => { _manualUpdateCheck = true; Task.Run(() => Updater.CheckForUpdate()); });
             _installItem = new ToolStripMenuItem("Instalar atualização...", null, (s, e) => PromptInstallUpdate()) { Visible = false };
             menu.Items.Add(_installItem);
-            menu.Items.Add("Sair", null, (s, e) => Close());
+            menu.Items.Add("Sair", null, (s, e) => { _exiting = true; Close(); });
             _tray.ContextMenuStrip = menu;
+            // Duplo clique (ou clique no balão) no ícone da bandeja abre a janela.
+            _tray.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) RestoreFromTray(); };
+            _tray.BalloonTipClicked += (s, e) => RestoreFromTray();
 
             Updater.StatusChanged += text => BeginInvoke(new Action(() => Toast(text)));
             Updater.UpdateReady += r => BeginInvoke(new Action(() => OnUpdateReady(r)));
@@ -402,9 +405,21 @@ namespace MeuCardapio.PrintClient.UI
 
         void Toast(string msg) { _toast.Text = msg; Relayout(); }
 
+        bool _exiting;
+
+        /// <summary>Traz a janela de volta da bandeja: mostra, tira do minimizado e põe na frente.</summary>
+        void RestoreFromTray()
+        {
+            Show();
+            ShowInTaskbar = true;
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            Activate();
+            BringToFront();
+        }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (!App.AutoStart && e.CloseReason == CloseReason.UserClosing)
+            if (!_exiting && !App.AutoStart && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
                 Hide();
