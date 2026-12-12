@@ -284,7 +284,8 @@ export const errorMessages = {
   ORDER_ALREADY_ACCEPTED: ok("A loja já aceitou o pedido. Para mudar algo, fale com ela.", "loja"),
   ORDER_ALREADY_RECEIVED: ok("Este pedido já foi recebido na mesa e não pode ser cancelado.", "painel"),
   ORDER_AWAITING_PAYMENT: ok("O pedido aguarda o pagamento e ainda não foi para a cozinha.", "painel"),
-  ORDER_CANCELED: api("Pedido cancelado: não há o que reimprimir.", "painel"),
+  ORDER_CANCELED: api("Pedido cancelado: não há o que reimprimir (painel) ou é preciso pedir de novo (loja).", "painel", "loja"),
+  ORDER_IN_PROGRESS: e("Seu pedido ainda está sendo registrado. Aguarde alguns segundos.", "loja"), // S-05: 2º envio com a mesma chave antes de o PIX sair
   ORDER_STATE_CHANGED: api("O pedido mudou. Atualize a tela.", "painel"),
   ORDER_VALUE_TOO_HIGH: ok("O pedido passou do valor máximo. Divida em pedidos menores.", "loja", "painel"),
   OTHER: ok("A impressora deu um erro desconhecido.", "painel", "impressao"),

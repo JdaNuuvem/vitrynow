@@ -47,7 +47,12 @@ const paymentRoutes: FastifyPluginAsync = async (app) => {
     if (!order) return reply.code(404).send({ error: "Pedido não encontrado.", code: "ORDER_NOT_FOUND" });
     const payment = order.payment;
     if (!payment) return reply.code(409).send({ error: "Este pedido não tem pagamento online.", code: "NOT_AWAITING_PAYMENT" });
-    if (payment.status === "APROVADO") return { result: "PAID" as const };
+    if (payment.status === "APROVADO") {
+      // S-01: já pago aqui, mas o pedido pode não ter ido para a cozinha (efeitos interrompidos): "Conferir" também conserta isso.
+      // Falha aqui não muda a resposta (o dinheiro entrou); o job payment.verify tenta de novo.
+      await paymentService.resumeOrderEffects(payment.id).catch((error: unknown) => request.log.error({ err: error }, "payment/check: falha ao reaplicar os efeitos do pagamento"));
+      return { result: "PAID" as const };
+    }
     if (payment.status !== "PENDENTE") return reply.code(409).send({ error: "Este pedido não está aguardando pagamento.", code: "NOT_AWAITING_PAYMENT" });
     if (limited(`payment-check:${order.id}`, 1)) return tooMany(reply);
     if (!payment.providerPaymentId) return { result: "UNVERIFIED" as const };
@@ -61,7 +66,9 @@ const paymentRoutes: FastifyPluginAsync = async (app) => {
     return { result: after?.status === "APROVADO" ? ("PAID" as const) : ("NOT_PAID" as const) };
   });
 
-  app.post("/api/payments/webhook", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request, reply) => {
+  // S-08: as notificações de TODAS as lojas chegam dos mesmos IPs do provedor; 60/min estrangulava o pico do jantar (429 ⇒ reenvio com
+  // atraso ⇒ cliente esperando). A porta de verdade é a assinatura HMAC; o teto só segura abuso grosseiro.
+  app.post("/api/payments/webhook", { config: { rateLimit: { max: 1200, timeWindow: "1 minute" } } }, async (request, reply) => {
     const body = (request.body ?? {}) as { type?: string; action?: string; data?: { id?: string | number } };
     const providerPaymentId = body.data?.id;
     if (!providerPaymentId || (body.type && body.type !== "payment")) {

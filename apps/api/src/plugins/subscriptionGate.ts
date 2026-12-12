@@ -12,6 +12,7 @@ import {
 } from "../lib/routePolicy";
 import { getEntitlements, getRequestEntitlements } from "../lib/subscription";
 import { storeHoursService } from "../modules/storeHours/storeHours.module";
+import { isStorefrontReplay } from "../lib/orderIdempotency";
 
 // Portão central da assinatura (ADR-0003 §2.3, B17, CA-B17-08): impõe Consulta e Suspensão a TODA rota
 // pela tabela de `lib/routePolicy.ts`, sem `if` espalhado. Funciona no `onRoute`: cada rota com
@@ -89,8 +90,10 @@ const deviceGate = async (request: FastifyRequest, reply: FastifyReply) => {
 const publicOrderGate = async (request: FastifyRequest, reply: FastifyReply) => {
   const { slug } = request.params as { slug?: string };
   if (!slug) return undefined;
-  const store = await prisma.store.findUnique({ where: { slug }, select: { id: true } });
+  const store = await prisma.store.findUnique({ where: { slug }, select: { id: true, platformSuspendedAt: true } });
   if (!store) return undefined; // a rota responde 404
+  // S-06: suspensa pela plataforma ⇒ nenhum pedido público (o QR da mesa também): a equipe não consegue agir sobre ele (painel bloqueado).
+  if (store.platformSuspendedAt) return reply.code(409).send({ error: "A loja não está aceitando pedidos no momento.", code: "STORE_SUSPENDED" });
   const { access } = await getEntitlements(store.id);
   // RN-B5-01: a assinatura (Consulta/Suspensão) vence todos os outros motivos.
   if (!access.publicOrders) return reply.code(409).send({ error: INACTIVE_MESSAGE, code: "SUBSCRIPTION_INACTIVE" });
@@ -98,6 +101,8 @@ const publicOrderGate = async (request: FastifyRequest, reply: FastifyReply) => 
   const body = request.body as { scheduledFor?: unknown } | undefined;
   // Só na rota do cardápio: no QR da mesa o campo não existe e não pode furar o horário.
   if (request.routeOptions.url === "/stores/:slug/orders" && typeof body?.scheduledFor === "string") return undefined;
+  // S-05/C2: repetição de um pedido que JÁ existe (a resposta se perdeu na rede) não é pedido novo: a rota devolve o mesmo pedido mesmo com a loja fechada agora.
+  if (request.routeOptions.url === "/stores/:slug/orders" && (await isStorefrontReplay(store.id, request.headers))) return undefined;
   const hours = await storeHoursService.publicStatus(slug);
   if (hours && hours.status.status !== "ABERTO") {
     const { reason, nextOpenAt, message } = hours.status;

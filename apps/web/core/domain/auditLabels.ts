@@ -83,6 +83,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "payment.orphan_extra_cancel_failed": "não conseguiu cancelar pagamento em dobro (automático)",
   "payment.orphan_not_found": "pagamento sem pedido não encontrado (automático)",
   "payment.orphan_unverifiable": "pagamento sem pedido não pôde ser conferido (automático)",
+  "payment.effects_resumed": "pagamento já aprovado: o pedido foi liberado agora (automático)",
+  "payment.cancel_retried": "cobrança de pedido cancelado foi fechada de novo (automático)",
   // Mesas e salão
   "table.create": "criou mesa",
   "table.update": "alterou mesa",

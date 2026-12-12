@@ -2,7 +2,7 @@ import { isSoldOutNow } from "../lib/soldOut";
 import { minOrderMessage, couponMinOrderMessage, deliveryZoneStatus, zoneMinOrderMessage } from "@meucardapio/shared-types";
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
-import { prisma } from "@meucardapio/db";
+import { Prisma, prisma } from "@meucardapio/db";
 import { createOrderSchema, pixBrCode } from "@meucardapio/shared-types";
 import { storePixState } from "../lib/storePix";
 import { quoteOrder } from "../lib/quoteOrder";
@@ -24,6 +24,7 @@ import { checkScheduledFor, prepMinutesFor, releaseAtFor } from "../lib/scheduli
 import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
 import { notifyOrderStatus } from "../modules/whatsapp/notifications";
 import { sealOrderToken } from "../lib/orderLink";
+import { idempotencyKeyOf, orderBodyHash, storefrontOrderToken } from "../lib/orderIdempotency";
 
 const COUPON_EXHAUSTED_MESSAGE = "Esse cupom acabou.";
 class CouponExhaustedError extends Error {}
@@ -34,6 +35,47 @@ export const PUBLIC_ORDERS_PER_STORE_PER_MINUTE = 60;
 export const MAX_PENDING_PER_PHONE = 3;
 export const CAPTCHA_AT_PENDING = 2; // com captcha ligado, a partir do 2º pedido pendente do telefone
 const PENDING_WINDOW_MS = 30 * 60 * 1000;
+
+type Replay = { status: number; body: Record<string, unknown> };
+
+// S-05/C2: repetição do MESMO pedido (a resposta se perdeu na rede e o cliente reenviou com a mesma chave). Devolve o pedido já gravado, com o mesmo
+// token e o mesmo PIX; nunca cria outro. `null` = a chave ainda não foi usada nesta loja (segue a criação normal).
+async function replayStorefrontOrder(storeId: string, key: string, rawBody: unknown): Promise<Replay | null> {
+  const existing = await prisma.order.findUnique({
+    where: { storeId_manualKey: { storeId, manualKey: key } },
+    select: {
+      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true,
+      payment: { select: { providerPaymentId: true, pixQrCode: true, pixQrCodeBase64: true, expiresAt: true } },
+    },
+  });
+  if (!existing) return null;
+  const parsed = createOrderSchema.safeParse(rawBody);
+  // Corpo diferente com a mesma chave: não devolve nada do pedido (rota pública), só avisa.
+  if (existing.source !== "CLIENTE" || !parsed.success || existing.manualBodyHash !== orderBodyHash("storefront-order-body-v1", parsed.data)) {
+    return { status: 409, body: { error: "Este pedido já foi enviado. Atualize a página para fazer um novo.", code: "IDEMPOTENCY_KEY_REUSED" } };
+  }
+  if (existing.status === "CANCELADO") return { status: 409, body: { error: "Este pedido foi cancelado. Faça o pedido de novo.", code: "ORDER_CANCELED" } };
+  // PIX ainda sendo gerado pela primeira tentativa (as duas chegaram juntas): o cliente tenta de novo em instantes.
+  if (existing.payment && !existing.payment.providerPaymentId) {
+    return { status: 409, body: { error: "Seu pedido ainda está sendo registrado. Aguarde alguns segundos.", code: "ORDER_IN_PROGRESS" } };
+  }
+  const base = {
+    orderId: existing.id, code: existing.code, token: storefrontOrderToken(storeId, key).token, totalCents: existing.totalCents, discountCents: existing.discountCents,
+    ...(existing.scheduledFor ? { scheduledFor: existing.scheduledFor } : {}), replay: true,
+  };
+  if (existing.payment) {
+    return { status: 200, body: { ...base, payment: { pixQrCode: existing.payment.pixQrCode, pixQrCodeBase64: existing.payment.pixQrCodeBase64, expiresAt: existing.payment.expiresAt } } };
+  }
+  if (existing.paymentMethod === "PIX") {
+    const pixState = await storePixState({ id: storeId });
+    const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
+    if (pixKey) {
+      const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: existing.totalCents, txid: existing.code });
+      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: null, receiverName: pixKey.receiverName } } };
+    }
+  }
+  return { status: 200, body: base };
+}
 
 const storefrontRoutes: FastifyPluginAsync = async (app) => {
   useDomainErrors(app);
@@ -52,6 +94,13 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const { slug } = request.params as { slug: string };
     const store = await prisma.store.findUnique({ where: { slug } });
     if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    // S-05/C2: repetição do mesmo pedido ANTES dos tetos e do "loja fechada": reenviar depois de uma queda de rede não é um pedido novo.
+    const idempotencyKey = idempotencyKeyOf(request.headers);
+    if (idempotencyKey === null) return reply.code(400).send({ error: "Idempotency-Key inválida.", code: "IDEMPOTENCY_KEY_INVALID" });
+    if (idempotencyKey) {
+      const replayed = await replayStorefrontOrder(store.id, idempotencyKey, request.body);
+      if (replayed) return reply.code(replayed.status).send(replayed.body);
+    }
     if (store.platformSuspendedAt) {
       return reply.code(409).send({ error: "A loja não está aceitando pedidos no momento.", code: "STORE_SUSPENDED" });
     }
@@ -232,8 +281,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const pixState = paymentMethod === "PIX" ? await storePixState({ id: store.id }) : null;
     const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
     const usePix = paymentMethod === "PIX" && !pixKey;
-    // NG-16: o cliente recebe este token UMA vez; só o hash vai ao banco.
-    const accessToken = newOrderToken();
+    // NG-16: o cliente recebe este token UMA vez; só o hash vai ao banco. Com chave de idempotência, o token é derivado dela (a repetição devolve o mesmo).
+    const accessToken = idempotencyKey ? storefrontOrderToken(store.id, idempotencyKey) : newOrderToken();
 
     let order;
     try {
@@ -265,6 +314,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
           held,
           publicTokenHash: accessToken.hash,
           publicTokenEnc: sealOrderToken(store.id, accessToken.token), // link do pedido no WhatsApp (lib/orderLink)
+          ...(idempotencyKey ? { manualKey: idempotencyKey, manualBodyHash: orderBodyHash("storefront-order-body-v1", input) } : {}),
           // PIX: o registro do pagamento nasce na MESMA transação do pedido, com a chave de idempotência, ANTES de
           // falar com o provedor — se algo cair no meio, a cobrança é encontrada (e a conciliação resolve), nunca órfã.
           ...(usePix ? { payment: { create: { amountCents: totalCents, idempotencyKey: randomUUID() } } } : {}),
@@ -273,6 +323,11 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       });
     } catch (error) {
       if (error instanceof CouponExhaustedError) return reply.code(400).send({ error: COUPON_EXHAUSTED_MESSAGE, code: "COUPON_EXHAUSTED" });
+      // Duas tentativas com a mesma chave ao mesmo tempo: a segunda perde no índice único e recebe o pedido da primeira.
+      if (idempotencyKey && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const replayed = await replayStorefrontOrder(store.id, idempotencyKey, request.body);
+        if (replayed) return reply.code(replayed.status).send(replayed.body);
+      }
       throw error;
     }
     // API-41: "recebemos seu pedido" no WhatsApp. PIX do provedor espera a aprovação (payments.service avisa nessa hora).

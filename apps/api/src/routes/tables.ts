@@ -233,12 +233,21 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       prisma.order.findMany({
         where: accountWhere(storeId, group.ids),
         orderBy: { createdAt: "asc" },
-        select: { id: true, code: true, status: true, totalCents: true, createdAt: true, customerName: true, items: { select: { productName: true, quantity: true, unitPriceCents: true } } },
+        select: { id: true, code: true, status: true, totalCents: true, createdAt: true, customerName: true, items: { select: { productName: true, quantity: true, unitPriceCents: true, additionals: { select: { name: true, priceCents: true } } } } },
       }),
       prisma.order.count({ where: { storeId, tableId: { in: group.ids }, receiptId: null, status: "PENDENTE" } }),
     ]);
     const tables = group.ids.map((tableId, i) => ({ id: tableId, label: group.labels[i] }));
-    return { table, tables, orders, pendingOrders, totalCents: orders.reduce((sum, o) => sum + o.totalCents, 0) };
+    // C9: a linha vem com o TOTAL (unitário + adicionais legados, × quantidade; RN-B8-03) e os nomes dos adicionais: as linhas somam a conta.
+    const withLines = orders.map((order) => ({
+      ...order,
+      items: order.items.map(({ additionals, ...item }) => ({
+        ...item,
+        additionals: additionals.map((additional) => additional.name),
+        lineTotalCents: (item.unitPriceCents + additionals.reduce((sum, additional) => sum + additional.priceCents, 0)) * item.quantity,
+      })),
+    }));
+    return { table, tables, orders: withLines, pendingOrders, totalCents: orders.reduce((sum, o) => sum + o.totalCents, 0) };
   });
 
   // RECEBER A MESA (API-24/42/43; RN-MB-03/04/05, ADR-0012): soma a conta no SERVIDOR e grava UM Receipt, marcando os pedidos.

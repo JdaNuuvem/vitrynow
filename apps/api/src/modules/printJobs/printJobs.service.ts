@@ -99,6 +99,16 @@ export class PrintJobService {
            WHERE "storeId" = ${storeId} AND "status" = 'CLAIMED' AND "leaseUntil" <= ${NOW} AND "attempts" >= "maxAttempts"
           RETURNING "id", "lastErrorCode"`;
 
+        // 2b) S-04: tíquete de pedido CANCELADO que voltou à fila (falha do dispositivo ou lease vencida) não sai mais: o aviso de cancelamento já
+        //     foi para a cozinha e imprimir o pedido de novo faria a cozinha preparar um pedido cancelado.
+        await tx.$executeRaw`
+          UPDATE "PrintJob" j
+             SET "status" = 'CANCELED', "leaseUntil" = NULL, "updatedAt" = ${NOW}
+            FROM "Order" o
+           WHERE j."storeId" = ${storeId} AND o."id" = j."orderId" AND o."status" = 'CANCELADO'
+             AND j."kind" IN ('ORDER_KITCHEN', 'ORDER_REPRINT', 'ORDER_CUSTOMER_RECEIPT')
+             AND (j."status" = 'PENDING' OR (j."status" = 'CLAIMED' AND j."leaseUntil" <= ${NOW}))`;
+
         // 3) Próximo job: PENDING já liberado (availableAt) ou CLAIMED com lease vencida (outro dono caiu). Um único UPDATE
         //    com SKIP LOCKED: dois consumidores concorrentes nunca pegam o mesmo job.
         const lease = leaseSeconds();
