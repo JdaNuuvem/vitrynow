@@ -26,6 +26,19 @@ namespace MeuCardapio.PrintClient.Services
             return new SingleInstance(m, created);
         }
 
+        // Sinal "mostre a janela": quem abre o atalho com o app já aberto acorda a instância que está rodando
+        // (mesma sessão do Windows), em vez de só avisar e sair.
+        public const string ShowSignalName = @"Local\MeuCardapioPrintClient-Show-7C2D4B3E";
+
+        public static EventWaitHandle CreateShowSignal() { return new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignalName); }
+
+        // true = a instância aberta recebeu o pedido para aparecer.
+        public static bool SignalShow()
+        {
+            try { using (var h = EventWaitHandle.OpenExisting(ShowSignalName)) return h.Set(); }
+            catch { return false; }
+        }
+
         public void Dispose()
         {
             try { if (_owned) _mutex.ReleaseMutex(); } catch { }

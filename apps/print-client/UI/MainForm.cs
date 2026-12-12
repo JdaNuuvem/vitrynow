@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Linq;
 using System.Drawing;
@@ -105,7 +106,7 @@ namespace MeuCardapio.PrintClient.UI
             WireAppEvents();
 
             _tray.Icon = Icon ?? SystemIcons.Application;
-            _tray.Visible = !App.AutoStart;
+            _tray.Visible = true; // sempre na bandeja: é por ele que se abre a janela (duplo clique)
             var menu = new ContextMenuStrip();
             menu.Items.Add("Abrir", null, (s, e) => RestoreFromTray());
             menu.Items.Add("Configurar chave...", null, (s, e) => OpenSetup());
@@ -123,6 +124,13 @@ namespace MeuCardapio.PrintClient.UI
             Updater.PendingLost += () => BeginInvoke(new Action(() => _installItem.Visible = false));
 
             if (App.AutoStart) WindowState = FormWindowState.Minimized;
+
+            // Atalho aberto de novo com o app já rodando: a segunda cópia manda este sinal e a janela aparece.
+            _showSignal = SingleInstance.CreateShowSignal();
+            ThreadPool.RegisterWaitForSingleObject(_showSignal, (state, timedOut) =>
+            {
+                if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(RestoreFromTray));
+            }, null, -1, false);
 
             Shown += (s, e) =>
             {
@@ -406,6 +414,7 @@ namespace MeuCardapio.PrintClient.UI
         void Toast(string msg) { _toast.Text = msg; Relayout(); }
 
         bool _exiting;
+        EventWaitHandle _showSignal;
 
         /// <summary>Traz a janela de volta da bandeja: mostra, tira do minimizado e põe na frente.</summary>
         void RestoreFromTray()
@@ -413,13 +422,21 @@ namespace MeuCardapio.PrintClient.UI
             Show();
             ShowInTaskbar = true;
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            if (IsIconic(Handle)) ShowWindow(Handle, SW_RESTORE); // minimizada pelo Windows sem o WinForms saber
             Activate();
             BringToFront();
+            SetForegroundWindow(Handle);
         }
+
+        const int SW_RESTORE = 9;
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            if (!_exiting && !App.AutoStart && e.CloseReason == CloseReason.UserClosing)
+            // Fechar no X só esconde (o app segue imprimindo e o ícone da bandeja abre de novo); "Sair" encerra.
+            if (!_exiting && e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
                 Hide();
