@@ -14,6 +14,16 @@
 
 ---
 
+## Modais que cortavam os botões em tela baixa — APLICADO em 12/12/2026 (a pedido do dono)
+
+- **Varredura:** 38 páginas do painel + a loja, em 360 px, 768 px, 1280×600 e 1440 px, com 30 modais abertos (Novo produto, Editar produto, opções, cupom, entregador, ingrediente, bairro, Pratos 3D). Nenhuma página rola para os lados.
+- **Defeito achado:** o modal do bairro (Entregas) cortava "Cancelar" e "Salvar bairro" no celular e em notebook baixo (o painel do modal tinha `overflow: hidden` e o formulário não rolava).
+- **Correções:**
+  - `shared/ui/ui.css`: `.ui-modal__panel` passa de `overflow: hidden` para `overflow-x: hidden; overflow-y: auto` (+ `overscroll-behavior: contain`). Quem já rola por dentro não muda; quem transbordava passa a rolar em vez de esconder o fim.
+  - `features/loja/reels/reels.css`: o visor de Reels mantém `overflow: hidden` explícito (não deve rolar).
+  - `features/conta/entrega/zones.css`: o formulário do bairro rola por dentro e a barra Cancelar/Salvar fica presa no fim (sticky).
+- **Depois:** a mesma varredura (360×740, 360×560 e 1280×600) não acha nenhum botão inalcançável.
+
 ## Menu em 6 portas — APLICADO em 12/12/2026 (a pedido do dono: "facilitar para burro usar")
 
 - **Por quê:** eram 39 páginas, 8 seções fixas no topo e 27 itens em "Todas as páginas". Agora o topo tem 6 portas por tarefa e cada porta mostra as páginas dela logo abaixo. Nenhuma página foi escondida e os endereços não mudaram.
