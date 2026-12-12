@@ -86,6 +86,7 @@ export function availablePanelRoutes(role: PanelRole | null, privacyAvailable: b
 export type PanelTabGroup = { id: string; label: string; tooltip: string; icon: IconName; members: readonly string[] };
 
 export const PANEL_TAB_GROUPS: readonly PanelTabGroup[] = [
+  { id: "pedidos", label: "Pedidos", tooltip: "Pedidos, novo pedido e pedidos agendados", icon: "orders", members: ["pedidos", "novo-pedido", "agendados"] },
   { id: "impressao", label: "Impressão", tooltip: "Impressoras e fila de impressão", icon: "printer", members: ["impressoras", "fila"] },
   { id: "entregas", label: "Entregas", tooltip: "Entregadores e áreas de entrega", icon: "delivery", members: ["entregadores", "zonas"] },
   { id: "produtos", label: "Produtos", tooltip: "Produtos, opções e importação", icon: "products", members: ["catalogo", "opcoes", "importar"] },

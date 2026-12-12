@@ -29,6 +29,16 @@
 - É uma cópia: o banco não guarda o vínculo (`ProductAdditional` só tem nome e preço). Produtos que já são adicionais e o próprio produto em edição ficam fora da lista.
 - `CatalogoPage` monta `menuProducts` e passa por `CategorySection` até `ProductForm`. Teste novo: `AdditionalsEditor.test.tsx`.
 
+## Domínios e subdomínios não carregava — APLICADO em 09/12/2026 (a pedido do dono)
+
+- `features/conta/dominios/DomainsPage.tsx`: o `fetch` usava caminho relativo (`/api/store/domains`), que cai no Next (404) e mostra "Não foi possível carregar". Agora prefixa `API_URL` de `@/lib/api`, como as outras telas.
+
+## Produto do cardápio como adicional — APLICADO em 09/12/2026 (a pedido do dono)
+
+- No modal de produto (`AdditionalsEditor`), ao lado de "+ adicional" há um seletor "ou use um produto do cardápio". Ele preenche a primeira linha vazia (ou cria uma) com o nome e o preço do produto, que continuam editáveis.
+- É uma cópia: o banco não guarda o vínculo (`ProductAdditional` só tem nome e preço). Produtos que já são adicionais e o próprio produto em edição ficam fora da lista.
+- `CatalogoPage` monta `menuProducts` e passa por `CategorySection` até `ProductForm`. Teste novo: `AdditionalsEditor.test.tsx`.
+
 ## Capa da loja no carrossel de destaques — APLICADO em 09/12/2026 (a pedido do dono)
 
 - Desde 03/12, havendo pratos em destaque, `StoreHeader` troca a capa (`coverImageUrl`) pelo carrossel e a capa sumia.
@@ -670,7 +680,7 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 
 ## Menu enxuto: páginas irmãs viram abas (11/12/2026) — JÁ APLICADO no web, a pedido do dono
 - `PANEL_TAB_GROUPS` em `core/navigation/panelNavigation.ts`: cada grupo é UM item no menu lateral e ganha abas no topo da página (`features/shell/components/PageTabs.tsx`, renderizado no `DashboardShell`).
-- Grupos: Impressão (Impressoras, Fila de impressão), Entregas (Entregadores, Áreas de entrega), Produtos (Produtos, Opções, Importar), Aparência do cardápio (Aparência, Campanha), Relatórios (Relatórios, Lucro e margens), Configurar a loja (Cadastro da loja, Primeiros passos, Por que não aparece?), Minha loja (Minha loja, Horários e preparo, Domínios), Segurança (Equipe, Auditoria, Privacidade).
+- Grupos: Pedidos (Pedidos, Novo pedido, Pedidos agendados), Impressão (Impressoras, Fila de impressão), Entregas (Entregadores, Áreas de entrega), Produtos (Produtos, Opções, Importar), Aparência do cardápio (Aparência, Campanha), Relatórios (Relatórios, Lucro e margens), Configurar a loja (Cadastro da loja, Primeiros passos, Por que não aparece?), Minha loja (Minha loja, Horários e preparo, Domínios), Segurança (Equipe, Auditoria, Privacidade).
 - Os endereços não mudaram. Quem só enxerga uma página do grupo (ex.: funcionário com só PEDIDOS vê a Fila) vê o nome da própria página e nenhuma aba.
 - Ao digitar na busca do menu, aparecem as páginas exatas (ex.: "reimprimir" → Fila de impressão).
 - `isRouteActive` considera ativo o item do grupo em qualquer aba (vale também para o topo e a barra inferior).
