@@ -28,6 +28,9 @@
 .zones-editor__pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 .zones .zones-editor__check { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 44px; }
 .zones-editor .zones-actions { margin-top: 16px; justify-content: flex-end; }
+/* O formulário do bairro rola por dentro do modal; Cancelar/Salvar ficam presos no fim (antes sumiam no celular). */
+.zones-editor { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.zones-editor > .zones-actions { position: sticky; bottom: -16px; z-index: 1; margin: 16px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface); }
 /* O campo de dinheiro tem um estilo global (Caixa) com borda própria: aqui a borda fica só no input. */
 .zones .money-input, .zones-editor .money-input { display: flex; gap: 8px; align-items: center; width: 100%; padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; }
 /* Foco: só o campo ganha o anel (o contorno global do Caixa em volta do "R$" ficava duplicado). */
