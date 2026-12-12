@@ -146,4 +146,17 @@ describe("salão 3D — integração", () => {
     expect(row.askBillAt).toBeNull();
     expect(row.status).toBe("FREE");
   });
+
+  it("pedido do QR aguardando aprovação já conta o tempo da mesa (a partir do pedido)", async () => {
+    const l = await loja();
+    await app.inject({ method: "POST", url: "/api/store/qr-settings", headers: { cookie: l.owner }, payload: { qrOrderingEnabled: true, qrOrdersNeedApproval: true } });
+    const t = await mesa(l, "08");
+    expect((await lista(l))[0].openedAt).toBeNull();
+
+    const order = await app.inject({ method: "POST", url: `/stores/${l.store.slug}/tables/${t.qrToken}/orders`, payload: { items: [{ productId: l.productId, quantity: 1 }] } });
+    expect(order.statusCode).toBe(201);
+    const pending = await prisma.order.findFirstOrThrow({ where: { tableId: t.id } });
+    expect(pending.status).toBe("PENDENTE");
+    expect((await lista(l))[0].openedAt).toBe(pending.createdAt.toISOString());
+  });
 });

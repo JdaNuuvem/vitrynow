@@ -87,7 +87,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const [store, tables, pending, account] = await Promise.all([
       prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { slug: true, qrOrderingEnabled: true, qrOrdersNeedApproval: true, serviceFeePercent: true } }),
       prisma.table.findMany({ where: { storeId }, orderBy: [{ position: "asc" }, { label: "asc" }], include: { waiter: { select: { id: true, email: true, displayName: true } } } }),
-      prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, status: "PENDENTE" }, _count: { _all: true } }),
+      prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, status: "PENDENTE" }, _count: { _all: true }, _min: { createdAt: true } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, paidAt: null, awaitingPayment: false, status: { in: [...SALE_STATUSES] } }, _count: { _all: true }, _sum: { totalCents: true }, _min: { createdAt: true } }),
     ]);
     // próxima reserva de cada mesa (de 15 min atrás até as próximas 24 h)
@@ -100,6 +100,9 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const nextBy = new Map<string, (typeof upcoming)[number]>();
     for (const r of upcoming) if (r.tableId && !nextBy.has(r.tableId)) nextBy.set(r.tableId, r);
     const pendingBy = new Map(pending.map((p) => [p.tableId, p._count._all]));
+    // "aberta desde" = 1º item lançado na mesa, inclusive pedido do QR ainda aguardando aprovação
+    const pendingSince = new Map(pending.map((p) => [p.tableId, p._min.createdAt]));
+    const firstOf = (...dates: (Date | null | undefined)[]) => dates.filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
     const accountBy = new Map(account.map((a) => [a.tableId, { count: a._count._all, totalCents: a._sum.totalCents ?? 0, openedAt: a._min.createdAt }]));
     // JUNTAR MESAS: o grupo tem UM status (as mesas juntas aparecem iguais): avisos de qualquer uma, pedidos e pessoas somados.
     const leaderOf = (t: { id: string; joinedToId: string | null }) => t.joinedToId ?? t.id;
@@ -129,7 +132,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         const alone = tableStatusOf({ active: t.active, pendingOrders, accountOrders, callWaiterAt: t.callWaiterAt, askBillAt: t.askBillAt, reservedSoon, guests: t.guests });
         const group = groupInput.get(leaderOf(t))!;
         const status = t.active ? tableStatusOf(group) : alone;
-        return { ...tableView(t, store.slug), pendingOrders, accountOrders, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: acc?.openedAt?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString() } : null };
+        return { ...tableView(t, store.slug), pendingOrders, accountOrders, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString() } : null };
       }),
     };
   });
