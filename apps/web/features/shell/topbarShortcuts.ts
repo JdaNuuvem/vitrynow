@@ -5,16 +5,16 @@ export const SHORTCUTS_KEY = "vitry.topbar.atalhos";
 export const MAX_SHORTCUTS = 4;
 
 /** Lê a lista guardada, descartando lixo, repetidos e páginas que este usuário não pode abrir (ex.: o funcionário). */
-export function parseShortcuts(raw: string | null, allowed: ReadonlySet<string>): string[] {
+export function parseShortcuts(raw: string | null, allowed: ReadonlySet<string>, normalize: (id: string) => string = (id) => id): string[] {
   let value: unknown;
   try { value = raw ? JSON.parse(raw) : []; } catch { return []; }
   if (!Array.isArray(value)) return [];
-  const ids = value.filter((id): id is string => typeof id === "string" && allowed.has(id));
+  const ids = value.filter((id): id is string => typeof id === "string").map(normalize).filter((id) => allowed.has(id));
   return [...new Set(ids)].slice(0, MAX_SHORTCUTS);
 }
 
-export function readShortcuts(allowed: ReadonlySet<string>): string[] {
-  try { return parseShortcuts(window.localStorage.getItem(SHORTCUTS_KEY), allowed); } catch { return []; }
+export function readShortcuts(allowed: ReadonlySet<string>, normalize?: (id: string) => string): string[] {
+  try { return parseShortcuts(window.localStorage.getItem(SHORTCUTS_KEY), allowed, normalize); } catch { return []; }
 }
 
 export function writeShortcuts(ids: readonly string[]) {

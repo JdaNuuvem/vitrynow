@@ -14,6 +14,11 @@
 
 ---
 
+## Atalhos do menu de cima seguem o menu enxuto — APLICADO em 12/12/2026 (a pedido do dono)
+
+- `features/shell/components/TopbarShortcuts.tsx`: a lista do "+" usa `panelMenuEntries` (igual à lateral). Páginas irmãs viram um item só (ex.: "Impressão" no lugar de Impressoras + Fila de impressão).
+- `features/shell/topbarShortcuts.ts`: `parseShortcuts`/`readShortcuts` ganharam `normalize` opcional; atalho antigo de página que virou aba (ex.: "fila") passa a valer pelo item do grupo. Testes em `TopbarShortcuts.test.tsx`.
+
 ## Domínios e subdomínios não carregava — APLICADO em 09/12/2026 (a pedido do dono)
 
 - `features/conta/dominios/DomainsPage.tsx`: o `fetch` usava caminho relativo (`/api/store/domains`), que cai no Next (404) e mostra "Não foi possível carregar". Agora prefixa `API_URL` de `@/lib/api`, como as outras telas.

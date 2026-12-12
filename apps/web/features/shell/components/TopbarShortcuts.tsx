@@ -1,17 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { PAGE_GROUPS, type PanelRoute } from "@/core/navigation/panelNavigation";
+import { PAGE_GROUPS, panelMenuEntries, tabGroupOf, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { Icon } from "@/shared/icons/Icon";
 import { MAX_SHORTCUTS, readShortcuts, writeShortcuts } from "../topbarShortcuts";
 import "./topbar-shortcuts.css";
 
 /** Atalhos extras do menu de cima: lê e grava a escolha do usuário. `fixedIds` = seções que já estão sempre na barra. */
-export function useTopbarShortcuts(routes: readonly PanelRoute[], fixedIds: readonly string[]) {
+export function useTopbarShortcuts(allRoutes: readonly PanelRoute[], fixedIds: readonly string[]) {
   const [ids, setIds] = useState<string[]>([]);
+  // Mesmo menu enxuto da lateral: páginas irmãs (ex.: Impressoras + Fila) viram UM atalho, com o nome do grupo.
+  const routes = useMemo(() => panelMenuEntries(allRoutes), [allRoutes]);
   const allowed = useMemo(() => new Set(routes.map((route) => route.id).filter((id) => !fixedIds.includes(id))), [routes, fixedIds]);
   // Lê depois de montar (o servidor não tem localStorage) e de novo quando muda o que este usuário pode abrir.
-  useEffect(() => { setIds(readShortcuts(allowed)); }, [allowed]);
+  // Atalho antigo de uma página que agora é aba (ex.: "fila") passa a valer pelo item do grupo ("impressoras").
+  useEffect(() => {
+    const entryOf = (id: string) => routes.find((route) => route.members.some((member) => member.id === id))?.id ?? id;
+    setIds(readShortcuts(allowed, entryOf));
+  }, [allowed, routes]);
 
   const save = useCallback((next: string[]) => { setIds(next); writeShortcuts(next); }, []);
   const add = useCallback((id: string) => { if (!ids.includes(id) && ids.length < MAX_SHORTCUTS) save([...ids, id]); }, [ids, save]);
