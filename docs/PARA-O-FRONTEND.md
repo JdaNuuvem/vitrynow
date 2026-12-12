@@ -14,6 +14,25 @@
 
 ---
 
+## Menu em 6 portas — APLICADO em 12/12/2026 (a pedido do dono: "facilitar para burro usar")
+
+- **Por quê:** eram 39 páginas, 8 seções fixas no topo e 27 itens em "Todas as páginas". Agora o topo tem 6 portas por tarefa e cada porta mostra as páginas dela logo abaixo. Nenhuma página foi escondida e os endereços não mudaram.
+- **As portas (`PAGE_GROUPS` em `core/navigation/panelNavigation.ts`):**
+  - **Início:** Início; Configurar a loja (Cadastro, Primeiros passos, Por que não aparece?).
+  - **Pedidos:** Pedidos (com Novo pedido e Agendados); Histórico; Pix pendentes; Impressão (Impressoras e Fila).
+  - **Cardápio:** Produtos (com Opções e Importar); Cupons; Aparência (com Campanha); Reels; Pratos 3D; Estoque.
+  - **Mesas:** Mesas e QR; Salão 3D.
+  - **Dinheiro:** Caixa; Relatórios (com Lucro e margens); Pagamentos.
+  - **Minha loja:** Dados da loja (com Domínios); Horários e preparo; Entregas; Equipe (com Auditoria e Privacidade); Robô de WhatsApp; iFood; Plano.
+- **Mudou em `panelNavigation.ts`:** o `group` de cada página passou a ser a porta; "Horários" saiu do grupo de abas de Dados da loja (virou item próprio); o grupo Segurança se chama "Equipe". Novas funções: `panelSections`, `currentSection`, `routeForPath` (subpágina, ex.: editar produto, acha a porta pelo endereço mais próximo).
+- **Telas:**
+  - `Topbar.tsx`: no lugar das 8 seções fixas, as 6 portas (abrem na primeira página liberada; porta sem página liberada some). Os atalhos do "+" continuam.
+  - `SectionNav.tsx` + `section-nav.css` (novos): barra das páginas da porta, abaixo do topo, em todos os tamanhos de tela (no celular rola para o lado). As abas antigas (`PageTabs`) continuam embaixo dela para as páginas irmãs.
+  - `Bottombar.tsx` (celular): Início, Pedidos e Cardápio como portas (marca a porta em qualquer página dela).
+  - `DashboardShell.tsx`: só inclui o `SectionNav` antes do `PageTabs`.
+  - "Todas as páginas" agrupa pelas mesmas 6 portas (vem do `group`).
+- **Testes:** `panelSections.test.ts` e `SectionNav.test.tsx` (novos); Bottombar em `SidebarNav.test.tsx`.
+
 ## Atalhos do menu de cima seguem o menu enxuto — APLICADO em 12/12/2026 (a pedido do dono)
 
 - `features/shell/components/TopbarShortcuts.tsx`: a lista do "+" usa `panelMenuEntries` (igual à lateral). Páginas irmãs viram um item só (ex.: "Impressão" no lugar de Impressoras + Fila de impressão).

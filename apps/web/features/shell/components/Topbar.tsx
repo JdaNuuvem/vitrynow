@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { isRouteActive, PANEL_ROUTES } from "@/core/navigation/panelNavigation";
+import { useMemo } from "react";
+import { currentSection, isRouteActive, panelSections } from "@/core/navigation/panelNavigation";
 import { useHelp } from "@/features/ajuda/HelpWidget";
 import { useSearch } from "@/features/busca/SearchProvider";
 import { Icon } from "@/shared/icons/Icon";
@@ -11,14 +12,16 @@ import { useStore } from "../StoreProvider";
 import { StoreAvatar } from "./StoreHeader";
 import { ShortcutPicker, useTopbarShortcuts } from "./TopbarShortcuts";
 
-const PRIMARY_IDS = ["inicio", "pedidos", "mesas", "catalogo", "caixa", "historico", "relatorios", "primeiros-passos"];
-const PRIMARY_ROUTES = PRIMARY_IDS.flatMap((id) => PANEL_ROUTES.filter((route) => route.id === id));
 
 export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuOpen: boolean }) {
   const pathname = usePathname();
   const store = useStore();
   const { openSearch, routes } = useSearch();
-  const shortcuts = useTopbarShortcuts(routes, PRIMARY_IDS);
+  // As 6 portas (Início, Pedidos, Cardápio, Mesas, Dinheiro, Minha loja); cada uma abre na primeira página dela.
+  const sections = useMemo(() => panelSections(routes), [routes]);
+  const doorIds = useMemo(() => sections.map((section) => section.entries[0].id), [sections]);
+  const current = currentSection(pathname, routes);
+  const shortcuts = useTopbarShortcuts(routes, doorIds);
   const { openHelp, opened, unreadCount } = useHelp();
 
   return (
@@ -28,8 +31,15 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
           <VitryBrand inverse />
         </Link>
         <nav className="shell-tabs" aria-label="Seções principais">
-          {[...PRIMARY_ROUTES, ...shortcuts.extras].map((route) => (
-            <Link key={route.id} href={route.href} className={route.id === "relatorios" ? "shell-tabs__reports" : undefined}
+          {sections.map((section) => (
+            <Link key={section.name} href={section.href} aria-current={current?.name === section.name ? "page" : undefined}
+              title={section.entries.map((entry) => entry.label).join(", ")}>
+              <Icon name={section.icon} size={18} />
+              {section.name}
+            </Link>
+          ))}
+          {shortcuts.extras.map((route) => (
+            <Link key={route.id} href={route.href}
               aria-current={isRouteActive(route, pathname) ? "page" : undefined}
               aria-label={route.shortLabel ? route.label : undefined} title={route.shortLabel ? route.label : undefined}>
               <Icon name={route.icon} size={18} />

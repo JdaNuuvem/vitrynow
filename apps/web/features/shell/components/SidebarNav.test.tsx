@@ -77,4 +77,11 @@ describe("Bottombar: botão 'Menu completo'", () => {
     await userEvent.click(screen.getByRole("button", { name: "Menu completo" }));
     expect(onOpenMenu).toHaveBeenCalledTimes(1);
   });
+
+  it("mostra as portas Início, Pedidos e Cardápio, marcando a porta da página aberta", () => {
+    render(<Bottombar onOpenMenu={vi.fn()} onNavigate={vi.fn()} />);
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Início", "Pedidos", "Cardápio"]);
+    expect(screen.getByRole("link", { name: "Pedidos" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Cardápio" })).toHaveAttribute("href", "/dashboard/catalogo");
+  });
 });
