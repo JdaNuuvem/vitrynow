@@ -195,3 +195,23 @@ O `saude.sh` só mostra; o `alerta.sh` roda o `saude.sh` e **manda mensagem** qu
 - **Dados:** **nunca** copie o banco de produção para o staging (dados de cliente, LGPD). Crie lojas de teste pelo próprio cadastro ou com `scripts/qa/seed-platform-fixture.cjs`.
 - **Ensaiar restauração aqui:** o staging é o lugar para treinar a §5c (baixar do off-site e restaurar) com um bucket só de staging.
 - **Testes dos scripts de infra:** `bash scripts/run-infra-tests.sh` (no Windows: `docker run --rm -v "$PWD:/w" -w /w bash:5.2 bash scripts/run-infra-tests.sh`): check-env, saude, alerta e deploy.
+
+## 18. Deploy pelo Coolify (13/12/2026)
+
+O Coolify só orquestra: puxa o Git, monta as imagens, guarda as variáveis e mostra logs. **Quem atende a internet é o Caddy do projeto**, como no deploy manual. O proxy do Coolify fica desligado, porque o Caddy faz o que ele não faz: HTTPS on-demand por loja (§8b), limite de taxa e bloqueio de `/api/platform`, `/api/admin` e `/api/internal`.
+
+- **Servidor:** *Servers → Proxy*: **Stop Proxy** e tipo **None**. Sem isso o Traefik ocupa a 80/443 e o Caddy não sobe. O painel do Coolify continua na porta 8000.
+- **Aplicação:** *Docker Compose* a partir do repositório público, com **Base Directory** `/infra` e **Docker Compose Location** `/docker-compose.yml`. Os caminhos do compose (`context: ..`) são relativos à pasta `infra/`.
+- **Preserve repository during deployment:** **ligado**. O Coolify copia só o conteúdo de `infra/` para `/data/coolify/applications/<uuid>/`, de onde saem o `./Caddyfile` e a pasta `./backups`. Os scripts de backup vão **embutidos** na imagem (`infra/backup/Dockerfile`), porque `../scripts` fica fora dessa cópia.
+- **Build arguments:** **Managed manually in Dockerfile** (`inject_build_args_to_dockerfile=false`). No modo automático o Coolify injeta TODAS as variáveis como `ARG`, inclusive segredos, e `ARG` fica no histórico da imagem. Os Dockerfiles já declaram o que precisam (só os `NEXT_PUBLIC_*` da web, que são públicos).
+- **Variáveis:** as mesmas do `.env.example`. Valide antes com `infra/check-env.sh` num arquivo local e cole no Coolify. Vazio = padrão do compose (`${VAR:-padrão}`). Os obrigatórios (`${VAR:?}`) barram o deploy.
+- **Rede extra do Coolify:** ele liga TODOS os serviços a uma rede `<uuid>` além das do compose. Três consequências, já tratadas no compose:
+  - o Caddy chama a API por `api-borda`, apelido que só existe na rede de borda, para chegar com o IP do `TRUST_PROXY_CIDR`;
+  - a web usa `HOSTNAME=0.0.0.0`, senão o Next escuta num IP só;
+  - o Postgres ganha uma segunda rede, que não é interna. Ele não é publicado no host e tem senha forte, mas o isolamento da rede `data` não vale sob o Coolify.
+- **Comandos no servidor:** *Servers → Terminal* (root no host). Estado: `docker ps --filter name=<uuid>`.
+- **Primeira conta da plataforma (ADMIN):** no terminal do servidor, com um ESPAÇO no início para a senha não ir ao histórico do shell:
+  ` docker exec -e PLATFORM_ADMIN_EMAIL=<e-mail> -e PLATFORM_ADMIN_PASSWORD='<12+ caracteres>' -e PLATFORM_ADMIN_ROLE=ADMIN $(docker ps -qf name=api-<uuid>) ./node_modules/.bin/tsx scripts/create-platform-admin.ts`
+  O mesmo comando redefine a senha de uma conta que já existe.
+- **Back-office (`/plataforma`) pela internet: NÃO funciona como está.** As telas chamam `/api/platform/*` pelo domínio público (`NEXT_PUBLIC_API_URL`), e o Caddy devolve 404 a esse caminho para quem vem de fora (decisão da API-25). Falta decidir o acesso: liberar por IP de origem no Caddy, um site só para o back-office acessível por túnel, ou abrir o caminho e confiar no login + MFA da plataforma.
+- **O que o Coolify NÃO faz por você:** `deploy.sh` (backup antes da migração, `check-env --prod`) e `alerta.sh` no cron não rodam. Antes de dado real de cliente, ligue a cópia off-site (§5c), um canal de alerta (§16c) e o e-mail (§6b).
