@@ -63,6 +63,13 @@
 	# orquestrador que liga os serviços a uma segunda rede (o Coolify faz isso) deixaria o Docker escolher a rede, e a API
 	# veria o Caddy por um IP fora do TRUST_PROXY_CIDR: todo cliente viraria "o IP do Caddy" e o limite por IP valeria
 	# para todos juntos. Pelo apelido, o Caddy sempre chega à API pela borda, com o IP fixo em que ela confia.
+	# /api/internal/* é só da infraestrutura (hoje: o ask de certificado, que o Caddy faz DIRETO na API pela rede de borda,
+	# sem passar por estes handlers). A API confere só "conexão de IP privado", e o IP do próprio Caddy é privado: sem este
+	# bloqueio qualquer visitante consultaria a rota através do proxy (visto no deploy de 13/12; o smoke confere na seção 5).
+	handle /api/internal/* {
+		respond "not found" 404
+	}
+
 	# API-25: o back-office da plataforma (/api/platform/*) também fica fora da internet pública: só rede interna ou túnel SSH.
 	handle /api/platform/* {
 		respond "not found" 404
