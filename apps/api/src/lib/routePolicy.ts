@@ -225,6 +225,7 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "GET /stores/:slug/menu": "public-menu",
   "GET /stores/:slug/orders/:orderId/payment-status": "public-allowed",
   "POST /stores/:slug/orders/:orderId/cancel": "public-allowed",
+  "POST /stores/:slug/orders/:orderId/payment-proof": "public-allowed", // comprovante do Pix pela chave fixa (pedido já feito)
   // API-19: o cliente acompanha o pedido que já fez, também com a loja em Consulta/Suspensão (decisão do Atlas).
   "GET /stores/:slug/orders/:orderId/tracking": "public-allowed",
   // API-22 (mesa/QR): o QR segue a mesma regra do cardapio publico (RN-A-02): loja suspensa nao recebe pedido.

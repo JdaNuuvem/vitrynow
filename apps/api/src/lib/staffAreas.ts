@@ -103,6 +103,7 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   "GET /api/orders/scheduled": P,
   "POST /api/orders/:id/payment/check": P,
   "POST /api/orders/:id/pix-received": P,
+  "GET /api/orders/:id/payment-proof": P,
   "POST /api/orders/:id/refund/abandon": P,
   "POST /api/orders/:id/refund/manual": P,
   "POST /api/orders/:id/refund/retry": P,

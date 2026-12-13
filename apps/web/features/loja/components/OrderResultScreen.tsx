@@ -47,6 +47,8 @@ export function OrderResultScreen({
   cancelled,
   pixData,
   pixKey = null,
+  proofSent = false,
+  onSendProof,
   paymentConfirmed,
   paymentFailedMessage,
   cancelError,
@@ -70,6 +72,10 @@ export function OrderResultScreen({
   pixData: PixPayment | null;
   /** Pix pela chave da loja: mostra o "copia e cola" no recibo; quem confirma o dinheiro é a loja. */
   pixKey?: PixKeyPayment | null;
+  /** Pix pela chave fixa: comprovante já enviado. */
+  proofSent?: boolean;
+  /** Envia o comprovante; devolve a mensagem de erro ou null. */
+  onSendProof?: (file: File) => Promise<string | null>;
   paymentConfirmed: boolean;
   paymentFailedMessage: string | null;
   cancelError: string | null;
@@ -331,7 +337,7 @@ export function OrderResultScreen({
         </div>
       )}
 
-      {pixKey && !cancelled && <PixKeyPayBox pix={pixKey} totalCents={totalCents} code={code} wide={wide} />}
+      {pixKey && !cancelled && <PixKeyPayBox pix={pixKey} totalCents={totalCents} code={code} wide={wide} proofSent={proofSent} onSendProof={onSendProof} />}
       {readTracking && !trackingUnavailable && <OrderTrackingPanel read={readTracking} chatLink={chatLink} timeZone={timeZone} />}
       {summary && <Receipt summary={summary} />}
       <button type="button" onClick={onBack} className="loja__cta">

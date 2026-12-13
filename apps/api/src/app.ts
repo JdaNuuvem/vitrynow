@@ -10,6 +10,7 @@ import { withTextTooLongCode } from "./lib/textErrors";
 import healthRoutes from "./routes/health";
 import authRoutes from "./routes/auth";
 import storefrontRoutes from "./routes/storefront";
+import paymentProofRoutes from "./routes/paymentProof";
 import tableRoutes from "./routes/tables";
 import scheduledOrderRoutes from "./routes/scheduledOrders";
 import stockRoutes from "./routes/stock";
@@ -177,6 +178,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(healthRoutes);
   app.register(authRoutes);
   app.register(storefrontRoutes);
+  app.register(paymentProofRoutes);
   app.register(tableRoutes);
   app.register(orderRoutes);
   app.register(scheduledOrderRoutes);

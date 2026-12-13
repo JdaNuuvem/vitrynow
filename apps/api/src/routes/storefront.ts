@@ -276,11 +276,12 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         return reply.code(400).send({ error: "O valor para troco precisa cobrir o total do pedido." });
       }
     }
-    // Pix pela CHAVE da loja (sem Mercado Pago): pedido normal, já vai para a cozinha; o cliente recebe o "copia e cola" com o valor
-    // e a equipe confirma o dinheiro no pedido ("Pix recebido"). Com Mercado Pago conectado, segue a cobrança automática abaixo.
+    // Pix pela CHAVE da loja (sem pagamento online): o cliente recebe o "copia e cola" com o valor e ENVIA O COMPROVANTE; só então o
+    // pedido vai para a loja (routes/paymentProof). A equipe ainda confere o dinheiro ("Pix recebido"). Com Mercado Pago, cobrança automática abaixo.
     const pixState = paymentMethod === "PIX" ? await storePixState({ id: store.id }) : null;
     const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
     const usePix = paymentMethod === "PIX" && !pixKey;
+    const proofRequired = !!pixKey;
     // NG-16: o cliente recebe este token UMA vez; só o hash vai ao banco. Com chave de idempotência, o token é derivado dela (a repetição devolve o mesmo).
     const accessToken = idempotencyKey ? storefrontOrderToken(store.id, idempotencyKey) : newOrderToken();
 
@@ -291,7 +292,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         storeId: store.id,
         items: itemsData,
         coupon: coupon ? { id: coupon.id, ignoreLimit: false, exhaustedError: () => new CouponExhaustedError() } : null,
-        release: !usePix && !held, // PIX: tíquete e eventos só depois do pagamento aprovado; agendado: só quando o job soltar
+        release: !usePix && !proofRequired && !held, // PIX: tíquete e eventos só depois do pagamento aprovado; agendado: só quando o job soltar
         fields: () => ({
           type: input.type,
           customerName: input.customerName?.normalize("NFC"), // NFC na gravação: nome vindo de Apple (NFD) é achado pela busca (QA-28 H3)
@@ -309,7 +310,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
           paymentMethod,
           changeForCents: zeroTotal ? undefined : input.changeForCents,
           couponId: coupon?.id,
-          awaitingPayment: usePix,
+          awaitingPayment: usePix || proofRequired,
+          paymentProofRequired: proofRequired,
           scheduledFor,
           held,
           publicTokenHash: accessToken.hash,
@@ -331,12 +333,12 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       throw error;
     }
     // API-41: "recebemos seu pedido" no WhatsApp. PIX do provedor espera a aprovação (payments.service avisa nessa hora).
-    if (!usePix) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
+    if (!usePix && !proofRequired) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: totalCents, txid: order.code });
       return reply.code(201).send({
         orderId: order.id, code: order.code, token: accessToken.token, totalCents, discountCents, ...(scheduledFor ? { scheduledFor } : {}),
-        payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: null, receiverName: pixKey.receiverName },
+        payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: null, receiverName: pixKey.receiverName, proofRequired: true },
       });
     }
     if (!usePix) {
@@ -411,6 +413,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         : null;
     return {
       awaitingPayment: order.awaitingPayment,
+      // Pix pela chave fixa: o pedido só vai para a loja depois do comprovante (o cliente vê o pedido de envio até mandar).
+      paymentProof: order.paymentProofRequired ? { sent: order.paymentProofAt !== null } : null,
       paymentStatus,
       orderStatus: order.status,
       terminal,

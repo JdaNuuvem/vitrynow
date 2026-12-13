@@ -61,6 +61,8 @@ export type Order = {
   /** Pix pela chave da loja: preenchido quando a equipe confirma "Pix recebido". */
   paidAt?: string | null;
   awaitingPayment?: boolean;
+  /** Pix pela chave fixa (loja sem pagamento online): comprovante enviado pelo cliente; null = pedido sem essa exigência. */
+  paymentProof?: { sentAt: string | null; mime: string | null } | null;
   allowedTransitions?: AllowedTransition[];
   blocked?: BlockedTransition[];
   // Desfazer: o dono (OWNER) não tem prazo (`undoUntil` null e `canUndo` true); a equipe tem 2 min.

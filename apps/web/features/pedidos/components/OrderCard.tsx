@@ -97,6 +97,7 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
           <span>{TYPE_LABELS[order.type] ?? order.type}</span>
         </span>
         <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
+        {order.paymentProof?.sentAt && <span className="pedidos-card__proof" title="O cliente enviou o comprovante do Pix">Comprovante</span>}
         {ifood && <span className="pedidos-card__ifood">iFood{order.external?.displayId ? ` #${order.external.displayId}` : ""}</span>}
       </div>
       {acceptLeft !== null && (
