@@ -14,6 +14,18 @@
 
 ---
 
+## Gestão na Plataforma — tela NOVA + 1 toque no existente (13/12/2026, a pedido do dono)
+
+- **Tela nova:** `/plataforma/gestao` (`app/plataforma/(interno)/gestao/page.tsx` + `features/plataforma/gestao/*`), só para a equipe ADMIN da plataforma (mostra receita). Mostra:
+  - **MRR em destaque** (pagantes em dia × preço do plano), ticket médio e ARR;
+  - **cartões:** recebido no mês (com a variação contra o mês anterior), previsão dos próximos 30 dias, devendo (em Consulta), suspensas por falta de pagamento, perto de vencer (janela de 3, 7, 15 ou 30 dias), em teste (com a conversão de 90 dias), renovação de 90 dias e recebido em 12 meses;
+  - **recebido por mês** (12 meses, com dica no mouse ou nas setas e botão "Ver tabela");
+  - **lojas por situação**, **receita por plano** e **como a previsão é calculada** (com as suposições escritas);
+  - **Clientes** em abas (Devendo, Perto de vencer, Em teste, Pagantes, Inativas, Bloqueadas, Todas), com busca, vencimento ("venceu há 3 dias"), último pagamento, total pago e botão de WhatsApp com a mensagem pronta (`whatsappHref`, SSOT D9).
+- **Toque no existente:** `features/plataforma/PlatformShell.tsx` ganhou o item "Gestão" no menu da plataforma (entre Lojas e Avisos), visível só para ADMIN.
+- **API:** `GET /api/platform/business?dueDays=` e `GET /api/platform/business/accounts?group=&dueDays=&q=&page=` (ADMIN; SUPPORT recebe 403; cada consulta vai para a auditoria). A situação de cada loja é calculada só no servidor (`apps/api/src/lib/business/platformBusiness.ts`); a lista de situações e abas está em `@meucardapio/shared-types` (`BUSINESS_SITUATIONS`, `BUSINESS_GROUPS`); os rótulos ficam no web (`gestao/businessModel.ts`).
+- **Estilo:** `features/plataforma/gestao/gestao.css`, só tokens; cor de situação sempre com ícone e texto; gráfico de uma série com barras finas.
+
 ## Entrada da plataforma com app autenticador — APLICADO em 13/12/2026 (a pedido do dono: "aberto com login + código e 2fa")
 
 - **Por quê:** o back-office (`/plataforma`) passou a ser aberto à internet. A entrada da equipe agora tem TRÊS etapas: senha → código do e-mail → código do **app autenticador** (obrigatório). Só a última etapa abre a sessão.
