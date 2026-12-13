@@ -1,0 +1,114 @@
+/* GESTÃO (/plataforma/gestao). Só tokens (D8: nada de #hex). Cor de situação sempre com ícone + texto (chip);
+   números e rótulos em tinta de texto; gráfico de uma série só (cor primária), barras finas com topo arredondado. */
+
+.gs-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.gs-filters .platform-field { min-width: 200px; }
+.gs-updated { color: var(--ink-soft); font-size: .86rem; min-height: 40px; display: inline-flex; align-items: center; }
+.gs-note { margin: 0; color: var(--ink-soft); font-size: .86rem; line-height: 1.5; }
+.gs-muted { color: var(--ink-soft); font-weight: 500; }
+.gs-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* número principal da tela: um só (MRR) */
+.gs-hero { display: grid; gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.gs-hero__label { font-size: .88rem; font-weight: 650; color: var(--ink-soft); }
+.gs-hero__value { font-size: 3.25rem; font-weight: 780; line-height: 1.05; color: var(--ink); overflow-wrap: anywhere; }
+.gs-hero__hint { font-size: .88rem; color: var(--ink-soft); line-height: 1.45; }
+
+/* cartões: rótulo, valor, comparação com período nomeado */
+.gs-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.gs-tile { height: 100%; display: grid; align-content: start; gap: 4px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.gs-tile__label { font-size: .8rem; font-weight: 650; color: var(--ink-soft); }
+.gs-tile__value { font-size: 1.5rem; font-weight: 760; color: var(--ink); line-height: 1.15; }
+.gs-tile__delta { font-size: .8rem; font-weight: 700; color: var(--ink); }
+.gs-tile__hint { font-size: .78rem; color: var(--ink-soft); line-height: 1.4; }
+
+/* chip de situação: ícone + texto, cor do token de situação */
+.gs-chip { display: inline-flex; align-items: center; gap: 4px; width: max-content; max-width: 100%; padding: 2px 8px; border-radius: 999px; font-size: .74rem; font-weight: 700; line-height: 1.5;
+  border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-chip svg { flex: none; }
+.gs-chip--ok { color: var(--ok); background: var(--ok-bg); }
+.gs-chip--warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-line); }
+.gs-chip--fail { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-line); }
+.gs-chip--idle { color: var(--ink-soft); background: var(--surface-soft); }
+.gs-chip--note { color: var(--info-ink); background: var(--info-bg); }
+
+.gs-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.gs-layout--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* recebido por mês */
+.gs-chart__head { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.gs-chart__head h2 { margin-bottom: 2px; }
+.gs-legend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ink-soft); font-size: .8rem; }
+.gs-legend__bar { width: 10px; height: 10px; border-radius: 3px; background: var(--color-primary); }
+.gs-legend__bar--partial { margin-left: 8px; background: color-mix(in srgb, var(--color-primary) 45%, var(--surface)); }
+.gs-plot { position: relative; padding: 24px 0 0 84px; border-radius: 8px; }
+.gs-plot:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.gs-grid { position: absolute; left: 84px; right: 0; height: 0; border-top: 1px dashed var(--line); pointer-events: none; }
+.gs-grid span { position: absolute; right: calc(100% + 8px); top: -.65em; font-size: .72rem; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gs-grid--top { top: 24px; }
+.gs-grid--mid { top: calc(24px + 90px); }
+.gs-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.gs-bars__col { display: grid; grid-template-rows: 180px auto; justify-items: center; border-radius: 6px; }
+.gs-bars__col--active { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.gs-bars__track { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line-strong); }
+.gs-bars__bar { flex: none; display: block; width: min(24px, 60%); background: var(--color-primary); border-radius: 4px 4px 0 0; }
+.gs-bars__bar--partial { background: color-mix(in srgb, var(--color-primary) 45%, var(--surface)); }
+.gs-bars__label { flex: none; margin-bottom: 3px; font-size: .72rem; font-weight: 700; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gs-bars__month { padding-top: 6px; font-size: .72rem; color: var(--ink-soft); white-space: nowrap; }
+/* dica AO LADO da coluna (não cobre a barra em foco): à direita na metade esquerda do gráfico, à esquerda na outra */
+.gs-tip { position: absolute; top: 0; left: calc(84px + (100% - 84px) * var(--x, 0)); display: grid; gap: 2px; min-width: 200px; padding: 8px 10px;
+  border-radius: 8px; background: var(--ink); color: var(--surface); font-size: .78rem; line-height: 1.4; pointer-events: none; font-variant-numeric: tabular-nums; }
+.gs-tip--right { transform: translateX(6px); }
+.gs-tip--left { transform: translateX(calc(-100% - 6px)); }
+
+/* lojas por situação */
+.gs-situations { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gs-situations li { display: grid; grid-template-columns: minmax(0, 1fr) 72px 36px; align-items: center; gap: 10px; }
+.gs-situations__track { height: 8px; border-radius: 4px; background: var(--surface-soft); overflow: hidden; }
+.gs-situations__track span { display: block; height: 100%; background: var(--color-primary); border-radius: 0 4px 4px 0; }
+
+/* previsão */
+.gs-forecast { margin: 0; display: grid; }
+.gs-forecast > div { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.gs-forecast dt { font-weight: 650; color: var(--ink); }
+.gs-forecast dd { margin: 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.45; }
+.gs-forecast dd strong { color: var(--ink); }
+.gs-forecast .gs-forecast__total { border-bottom: 0; }
+.gs-forecast__total dd strong { font-size: 1.1rem; }
+.gs-assumptions { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink-soft); font-size: .84rem; line-height: 1.45; }
+
+/* clientes */
+.gs-accounts__panel { display: grid; gap: 12px; min-width: 0; }
+.gs-tabs { display: flex; gap: 4px; padding: 4px; max-width: 100%; overflow-x: auto; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; }
+.gs-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-soft);
+  font: inherit; font-size: .9rem; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.gs-tab:hover { color: var(--ink); }
+.gs-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent); }
+.gs-tab:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.gs-tab__count { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--surface-soft); color: var(--ink); font-size: .76rem; text-align: center; font-variant-numeric: tabular-nums; }
+.gs-tab[aria-selected="false"] .gs-tab__count { background: var(--surface); }
+.gs-accounts .platform-filter { grid-template-columns: minmax(0, 1fr) auto auto; }
+/* tabela larga: rola dentro da caixa (DataTable) em vez de espremer as colunas no celular */
+.gs-accounts .ds-table { min-width: 900px; }
+.gs-contact { display: inline-flex !important; align-items: center; gap: 6px; white-space: nowrap; }
+
+@media (max-width: 1099px) {
+  .gs-layout, .gs-layout--even { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 800px) {
+  .gs-plot { padding-left: 64px; }
+  .gs-grid { left: 64px; }
+  .gs-tip { position: static; transform: none; min-width: 0; margin-top: 10px; }
+  .gs-bars__label { display: none; }
+  .gs-bars__col:nth-child(even) .gs-bars__month { visibility: hidden; }
+  .gs-forecast > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .gs-forecast dt { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .gs-filters { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .gs-filters .platform-field { min-width: 0; }
+  .gs-hero__value { font-size: 3rem; }
+  .gs-tile__value { font-size: 1.3rem; }
+  .gs-accounts .platform-filter { grid-template-columns: minmax(0, 1fr); }
+  .gs-situations li { grid-template-columns: minmax(0, 1fr) 48px 28px; }
+}

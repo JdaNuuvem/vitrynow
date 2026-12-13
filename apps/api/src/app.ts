@@ -72,6 +72,7 @@ import { assertStorageBootConfig } from "./lib/objectStorage";
 import menuRevalidationPlugin from "./plugins/menuRevalidation";
 import routeMetricsPlugin from "./plugins/routeMetrics";
 import platformHealthRoutes from "./routes/platformHealth";
+import platformBusinessRoutes from "./routes/platformBusiness";
 
 export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = {}) {
   captchaMode(); // NG-08: modo inválido, ou `fake` fora de dev/teste, derruba o boot
@@ -215,6 +216,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(noticeRoutes);
   app.register(platformRoutes);
   app.register(platformHealthRoutes);
+  app.register(platformBusinessRoutes);
   app.register(mfaRoutes);
   app.register(twoFactorRoutes);
   app.register(deliveryZoneRoutes);
