@@ -6,11 +6,11 @@
 	# host pode ter certificado (GET acrescentando `?domain=<host>` sozinho, sem cabeçalho, timeout 10 s; 2xx = emitir,
 	# demais = negar o handshake). Quem decide é a API consultando o banco: subdomínio da ZONA da plataforma liberado
 	# sempre; domínio próprio só se VERIFIED em StoreDomain. O endpoint só responde a conexão da rede interna do Docker
-	# (api:3001 não é publicada fora; quem decide é a API). Sem o `permission` aqui, CADDY emitiria para QUALQUER SNI que
+	# (api-borda:3001 não é publicada fora; quem decide é a API). Sem o `permission` aqui, CADDY emitiria para QUALQUER SNI que
 	# chegasse à borda. Emissão e renovação são limitadas por si pelo certmagic (um pedido por domínio por vez + cache);
 	# `interval`/`burst` deixaram de existir no 2.11.
 	on_demand_tls {
-		permission http http://api:3001/api/internal/tls-ask
+		permission http http://api-borda:3001/api/internal/tls-ask
 	}
 
 	# INF-19 / C1 (Nightingale, Sun Tzu): o log de ERRO padrão do Caddy (`http.log.error`, que existe MESMO sem diretiva `log`) grava o
@@ -59,6 +59,17 @@
 		respond "not found" 404
 	}
 
+	# Upstream da API = `api-borda`, apelido que só existe na rede de BORDA (docker-compose.yml). Com o nome `api`, um
+	# orquestrador que liga os serviços a uma segunda rede (o Coolify faz isso) deixaria o Docker escolher a rede, e a API
+	# veria o Caddy por um IP fora do TRUST_PROXY_CIDR: todo cliente viraria "o IP do Caddy" e o limite por IP valeria
+	# para todos juntos. Pelo apelido, o Caddy sempre chega à API pela borda, com o IP fixo em que ela confia.
+	# /api/internal/* é só da infraestrutura (hoje: o ask de certificado, que o Caddy faz DIRETO na API pela rede de borda,
+	# sem passar por estes handlers). A API confere só "conexão de IP privado", e o IP do próprio Caddy é privado: sem este
+	# bloqueio qualquer visitante consultaria a rota através do proxy (visto no deploy de 13/12; o smoke confere na seção 5).
+	handle /api/internal/* {
+		respond "not found" 404
+	}
+
 	# API-25: o back-office da plataforma (/api/platform/*) também fica fora da internet pública: só rede interna ou túnel SSH.
 	handle /api/platform/* {
 		respond "not found" 404
@@ -70,7 +81,7 @@
 	# NÃO adicione `trusted_proxies` aqui sem revisão de segurança. Verificado por
 	# scripts/smoke-stack.sh (cabeçalho forjado não chega à API).
 	handle /api/* {
-		reverse_proxy api:3001
+		reverse_proxy api-borda:3001
 	}
 	# INF-19 / SEC-34 (R-1 da Nightingale): o limite de login da API é por IP (8/min); quem usa MUITAS origens (ou um /48 inteiro de IPv6) enche a faixa de hash (SEC-34)
 	# sem passar do limite de nenhuma. Este limite fica na ENTRADA e AGREGA por origem: IPv4 = o próprio IP; IPv6 = o prefixo /48 (um atacante com um /48 tem 2^80 endereços).
@@ -88,16 +99,16 @@
 			}
 			sweep_interval 1m
 		}
-		reverse_proxy api:3001
+		reverse_proxy api-borda:3001
 	}
 	handle /stores/* {
-		reverse_proxy api:3001
+		reverse_proxy api-borda:3001
 	}
 	handle /ws/* {
-		reverse_proxy api:3001
+		reverse_proxy api-borda:3001
 	}
 	handle /health {
-		reverse_proxy api:3001
+		reverse_proxy api-borda:3001
 	}
 	# Fotos do cardápio em DISCO LOCAL (ADR-0017). O volume é montado SOMENTE LEITURA em /srv/uploads. Só serve o formato exato que a API gera
 	# (stores/<loja>/<uuid>-<largura>.webp): qualquer outro caminho (listagem, ".." , %2e, outra extensão, maiúsculas) é 404. Sem `browse`: nunca lista pasta.

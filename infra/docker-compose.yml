@@ -56,7 +56,12 @@ services:
     restart: "no"
 
   api:
-    networks: [default, data]   # default = rede de borda (Caddy, web, internet para MP/e-mail); data = banco
+    networks:
+      default:                  # rede de borda (Caddy, web, internet para MP/e-mail)
+        # O Caddy chama a API por este apelido, que só existe NESTA rede: assim ele chega sempre pela borda, com o IP
+        # fixo do TRUST_PROXY_CIDR, mesmo quando o orquestrador liga o serviço a outra rede (Coolify; ver Caddyfile).
+        aliases: [api-borda]
+      data: {}                  # banco
     build: *api-build
     image: meucardapio-api:${APP_VERSION:-local}
     restart: unless-stopped
@@ -169,6 +174,10 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      # O servidor standalone do Next escuta no endereço de HOSTNAME, que o Docker preenche com o id do container: com mais
+      # de uma rede (o Coolify liga a dele) ele escutava num IP só, o healthcheck (127.0.0.1) falhava e o Caddy podia cair
+      # na rede errada. 0.0.0.0 = todas as interfaces, como no Dockerfile oficial do Next. A porta continua só no `expose`.
+      HOSTNAME: 0.0.0.0
       # Chamadas servidor-a-servidor do cardápio (SSR/ISR) vão direto à API pela rede interna: sem isto o padrão do código é
       # http://localhost:3001, que dentro deste container NÃO é a API (o cardápio cairia no plano B do navegador sem avisar).
       API_INTERNAL_URL: http://api:3001
@@ -241,7 +250,12 @@ services:
   # Prova de restauração: scripts/backup/restore-verify.sh.
   postgres-backup:
     networks: [data]
-    image: postgres:16-alpine
+    build:
+      context: ..
+      dockerfile: infra/backup/Dockerfile   # postgres oficial + scripts/backup em /scripts (ver o Dockerfile)
+      args:
+        BASE_IMAGE: postgres:16-alpine
+    image: meucardapio-backup:${APP_VERSION:-local}
     restart: unless-stopped
     logging: *default-logging
     depends_on:
@@ -261,7 +275,6 @@ services:
     volumes:
       - ./backups:/backups
       - uploads_data:/uploads:ro   # fotos entram no backup (backup-uploads.sh), leitura apenas
-      - ../scripts/backup:/scripts:ro
     entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
     healthcheck:
       test: ["CMD", "/bin/sh", "/scripts/healthcheck.sh"]
@@ -276,7 +289,12 @@ services:
   # Restaurar: scripts/backup/offsite-restore.sh (RUNBOOK-infra §5c). Regras do .env: check-env.sh.
   backup-offsite:
     profiles: [offsite]
-    image: rclone/rclone:1.68.2
+    build:
+      context: ..
+      dockerfile: infra/backup/Dockerfile   # rclone oficial + scripts/backup em /scripts
+      args:
+        BASE_IMAGE: rclone/rclone:1.68.2
+    image: meucardapio-backup-offsite:${APP_VERSION:-local}
     restart: unless-stopped
     logging: *default-logging
     cap_drop: [ALL]
@@ -302,7 +320,6 @@ services:
     volumes:
       - ./backups:/backups:ro
       - offsite_state:/state
-      - ../scripts/backup:/scripts:ro
     entrypoint: ["/bin/sh", "/scripts/offsite-loop.sh"]
     healthcheck:
       test: ["CMD", "/bin/sh", "/scripts/offsite-healthcheck.sh"]

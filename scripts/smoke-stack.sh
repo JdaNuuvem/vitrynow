@@ -116,6 +116,8 @@ for p in "/api/admin/notices" "/API/ADMIN/notices" "/api/Admin/notices" "//api/a
   case "$c" in 404|400|405|421|000) ;; *) leak="$leak $p=$c";; esac
 done
 [ -z "$leak" ] && check ok "15 variações de caminho de /api/admin/* (caixa, //, %61, ../, ;, %00) não chegam ao handler" || check fail "variações que passaram do Caddy:$leak"
+b="$(curl -s -w '|%{http_code}' "http://127.0.0.1:$PORT/api/internal/tls-ask?domain=x.exemplo.invalid")"
+[ "$b" = "not found|404" ] && check ok "GET /api/internal/tls-ask barrado no Caddy ($b): o ask de certificado é só do Caddy, direto na API" || check fail "tls-ask alcançou a API pela internet: $b"
 
 echo "== 6 X-Forwarded-For forjado não chega ao backend"
 # o eco (node:24-alpine) pode demorar a abrir a porta: espera até 30 s por uma resposta não vazia
