@@ -442,6 +442,36 @@ describe("API-12 — PrintJob", () => {
     for (const proibido of ["Ana Secreta", "11987654321", "sem cebola"]) expect(dump, proibido).not.toContain(proibido);
   });
 
+  it("S-04: cancelado com o tíquete NA impressora e a impressora falha (ack FAILED) ⇒ o tíquete NÃO volta; só sai o aviso", async () => {
+    const ctx = await setup();
+    const token = await ctx.mkToken("PC");
+    const id = await order(ctx);
+    const kitchen = json(await claim(token)).job;
+    const cancel = await app.inject({ method: "POST", url: `/api/orders/${id}/cancel`, headers: { cookie: ctx.owner }, payload: { reason: { code: "ITEM_EM_FALTA" } } });
+    expect(cancel.statusCode).toBe(200);
+    expect((await ack(token, kitchen.id, { status: "FAILED", code: "NO_PAPER" })).statusCode).toBe(200);
+    await releaseBackoff(kitchen.id);
+
+    const next = json(await claim(token)).job;
+    expect(next.kind).toBe("ORDER_CANCEL_NOTICE");
+    await ack(token, next.id, { status: "PRINTED" });
+    expect(json(await claim(token)).job).toBeNull();
+    expect((await prisma.printJob.findUniqueOrThrow({ where: { id: kitchen.id } })).status).toBe("CANCELED");
+  });
+
+  it("S-04: cancelado com o tíquete NA impressora e a lease vence ⇒ outra impressora não reimprime o pedido", async () => {
+    const ctx = await setup();
+    const a = await ctx.mkToken("A");
+    const b = await ctx.mkToken("B");
+    const id = await order(ctx);
+    const kitchen = json(await claim(a)).job;
+    await app.inject({ method: "POST", url: `/api/orders/${id}/cancel`, headers: { cookie: ctx.owner }, payload: { reason: { code: "ITEM_EM_FALTA" } } });
+    await pastLease(kitchen.id);
+    const next = json(await claim(b)).job;
+    expect(next.kind).toBe("ORDER_CANCEL_NOTICE");
+    expect((await prisma.printJob.findUniqueOrThrow({ where: { id: kitchen.id } })).status).toBe("CANCELED");
+  });
+
   it("C-1 (Nightingale): aviso falha DENTRO da saga de estorno ⇒ pagamento e pedido intactos (PENDENTE, nada dobrado); 'Tentar estorno' conclui com 1 aviso e o provedor é chamado UMA só vez", async () => {
     const ctx = await setup();
     const token = await ctx.mkToken("PC");

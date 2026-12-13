@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RESYNC_EVENT } from "../RealtimeGateway";
+import { OFFLINE_RESYNC_MS, RETRY_MAX_MS, WebSocketRealtimeGateway, retryDelayMs } from "./WebSocketRealtimeGateway";
+
+// Socket falso: a gente decide quando abre, chega mensagem ou cai.
+class FakeSocket {
+  static all: FakeSocket[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  closed = false;
+  constructor(public url: string) {
+    FakeSocket.all.push(this);
+  }
+  close() {
+    this.closed = true;
+    this.onclose?.();
+  }
+  open() { this.onopen?.(); }
+  drop() { this.onclose?.(); }
+  send(data: unknown) { this.onmessage?.({ data: JSON.stringify(data) }); }
+}
+const last = () => FakeSocket.all[FakeSocket.all.length - 1];
+
+describe("WebSocketRealtimeGateway: reconexão (C1)", () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("espera crescente de 1 s até 30 s, com sorteio dentro da metade de cima", () => {
+    expect(retryDelayMs(0, () => 0)).toBe(500);
+    expect(retryDelayMs(0, () => 1)).toBe(1_000);
+    expect(retryDelayMs(3, () => 1)).toBe(8_000);
+    expect(retryDelayMs(20, () => 1)).toBe(RETRY_MAX_MS);
+  });
+
+  it("repassa as mensagens; caiu ⇒ reconecta sozinho e avisa para recarregar (RESYNC) ao voltar", async () => {
+    const onEvent = vi.fn();
+    const stop = new WebSocketRealtimeGateway().subscribe(onEvent);
+    last().open();
+    last().send({ type: "order.created" });
+    expect(onEvent).toHaveBeenLastCalledWith({ type: "order.created" });
+    expect(onEvent).not.toHaveBeenCalledWith(RESYNC_EVENT); // 1ª conexão não é "volta"
+
+    last().drop();
+    expect(FakeSocket.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeSocket.all).toHaveLength(2);
+    last().open();
+    expect(onEvent).toHaveBeenLastCalledWith(RESYNC_EVENT);
+    stop();
+  });
+
+  it("fora do ar por muito tempo: continua tentando e avisa a cada 30 s para as telas recarregarem pelo HTTP", async () => {
+    const onEvent = vi.fn();
+    const stop = new WebSocketRealtimeGateway().subscribe(onEvent);
+    last().open();
+    last().drop();
+    for (let i = 0; i < 6; i += 1) {
+      await vi.advanceTimersByTimeAsync(RETRY_MAX_MS);
+      last().drop(); // cada tentativa falha
+    }
+    expect(FakeSocket.all.length).toBeGreaterThan(5);
+    expect(onEvent.mock.calls.filter(([event]) => event === RESYNC_EVENT).length).toBeGreaterThanOrEqual(5);
+    // voltou: o aviso periódico para
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS);
+    last().open();
+    const count = onEvent.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(OFFLINE_RESYNC_MS * 3);
+    expect(onEvent.mock.calls.length).toBe(count);
+    stop();
+  });
+
+  it("aba visível de novo: tenta na hora, sem esperar o recuo", async () => {
+    const stop = new WebSocketRealtimeGateway().subscribe(vi.fn());
+    last().open();
+    last().drop();
+    await vi.advanceTimersByTimeAsync(1_000);
+    last().drop(); // agora a próxima tentativa seria em ~2 s
+    const before = FakeSocket.all.length;
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(FakeSocket.all.length).toBe(before + 1);
+    stop();
+  });
+
+  it("sair da tela fecha o socket e não reconecta nem avisa mais nada", async () => {
+    const onEvent = vi.fn();
+    const stop = new WebSocketRealtimeGateway().subscribe(onEvent);
+    last().open();
+    stop();
+    expect(last().closed).toBe(true);
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS * 4);
+    expect(FakeSocket.all).toHaveLength(1);
+    expect(onEvent).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event("online"));
+    expect(FakeSocket.all).toHaveLength(1);
+  });
+});

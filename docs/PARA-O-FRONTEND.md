@@ -14,6 +14,40 @@
 
 ---
 
+## Pedidos de ponta a ponta (auditoria de rotas) — APLICADO em 12/12/2026 (a pedido do dono: "tudo funcionando 100%")
+
+- **Por quê:** auditoria de todas as rotas do pedido, da chegada à finalização, no cliente e no servidor. Os achados de tela abaixo foram corrigidos; o lado servidor (pagamento, impressão, idempotência) está no mesmo PR.
+- **Tempo real que não reconectava (crítico):**
+  - `core/gateways/http/WebSocketRealtimeGateway.ts`: o socket do painel agora reconecta sozinho (espera de 1 s a 30 s, com sorteio), tenta na hora quando a aba volta a ficar visível ou a rede volta, e fecha de verdade ao sair da tela. Antes, depois de um deploy, queda de Wi-Fi, tablet dormindo ou fim da sessão, o quadro parava de receber pedidos até recarregar a página.
+  - `core/gateways/RealtimeGateway.ts`: evento NOVO do próprio painel, `RESYNC_EVENT` (`realtime.resync`) + `isResync()`. Vai para quem ouve ao reconectar e a cada 30 s enquanto estiver fora; quem ouve recarrega pelo HTTP.
+  - Passaram a recarregar no `RESYNC`: `useEntregadores`, `useEstoque`, `MesasPage`, `useSalao` (mesas e planta), `ScheduledOrdersPage`. O `usePedidos` já recarregava em qualquer evento.
+- **Quadro de pedidos (`features/pedidos/hooks/usePedidos.ts`):**
+  - Recargas fora de ordem: só a mais nova vale (contador); a resposta velha que chega depois não volta o quadro no tempo.
+  - Eventos: só o que muda o quadro recarrega (`affectsBoard`: `order.*`, `payment.*`, `table.*`, `print.printed`, RESYNC); rajada vira UMA recarga (300 ms). Antes cada `print.claimed`/`stock.low`/`ping` fazia um GET completo.
+  - "Aceitar" com dois toques: o pedido segue ocupado até o quadro mostrar o novo estado (antes o 2º toque dava "Este pedido já mudou").
+  - Entregador recusado pelo servidor (pedido ainda não aceito, fora do turno, inativo) aparece no aviso da página; antes o select só voltava. `assignDeliverer` devolve `true/false`.
+  - `boardVersion` (novo): conta as recargas do quadro.
+- **Detalhe de pedido fora do quadro (`PedidosPage.tsx`):** agendado retido e PIX aguardando não vêm no quadro; o detalhe deles recarrega a cada recarga do quadro (`refreshKey` = `fora-do-quadro:<boardVersion>`). Antes ficava parado no estado antigo depois de "Aceitar".
+- **Cancelar pedido de caixa já fechado (`CancelOrderDialog.tsx`, `PedidosPage.tsx`, `historico/HistoricoPage.tsx`):** quando a API responde `CASH_CLOSED_ACK_REQUIRED`, a folha mostra "Este pedido em dinheiro é de um caixa que já foi fechado…" com a caixa "Entendo que isso altera o caixa já fechado"; só envia marcada e manda `acknowledgeClosedCash: true`. Antes não havia como confirmar. Novo resultado `needs-cash-ack` em `CancelOutcome`.
+- **Loja online: pedido duplicado depois de queda de rede:**
+  - `features/loja/orderAttempt.ts` (novo): chave da tentativa. Mesmo conteúdo depois de uma falha de rede reusa a chave; resposta definitiva encerra.
+  - `useOrderFlow.ts` manda a chave; `HttpStorefrontGateway.placeOrder` a envia em `Idempotency-Key`. O servidor devolve o MESMO pedido (mesmo token e mesmo PIX) em vez de criar outro.
+- **Acompanhar pedido na loja (`OrderTrackingPanel.tsx`):** depois do 1º "Acompanhar pedido", atualiza sozinho a cada 25 s até o pedido terminar (aba oculta não consulta; falha passageira não mostra erro).
+- **Conta da mesa (`MesasPage.tsx`, `TableCloseForm.tsx`):** cada linha mostra o total com os adicionais e os nomes deles (`lineTotalCents` e `additionals`, novos na resposta de `GET /api/tables/:id/account`). Antes as linhas não somavam o total da conta.
+- **Testes novos:** `WebSocketRealtimeGateway.test.ts`, `usePedidos.flow.test.tsx`, `CancelOrderDialog.cash.test.tsx`, `orderAttempt.test.ts`, `useOrderFlow.attempt.test.tsx`, `OrderTrackingPanel.test.tsx`.
+- **PROPOSTAS (não aplicadas, decidir com o dono):**
+  - Som e destaque de pedido novo no painel (hoje não há aviso sonoro; quem não olha a tela não vê o pedido).
+  - Selo "Sem conexão em tempo real" no topo enquanto o socket estiver fora (o gateway já sabe; falta a tela).
+  - Produto vendido por peso: não há como pedir pela loja, QR ou manual (falta a entrada de peso). Esconder até existir.
+  - Select de entregador: desabilitar enquanto o pedido está PENDENTE e marcar quem está fora do turno.
+
+## Saúde do sistema na Plataforma — tela NOVA + 1 toque no existente (12/12/2026, a pedido do dono)
+
+- **Tela nova:** `/plataforma/saude` (`app/plataforma/(interno)/saude/page.tsx` + `features/plataforma/saude/*`), só para a equipe ADMIN da plataforma. Quatro visões: **Caminho do pedido** (fluxograma do cardápio ao fim, cada caixa com as rotas reais, os números do banco e o nível), **Requisição** (o caminho de toda requisição: rota, limite, login, permissão, validação, lógica, banco, resposta, com os desvios 404/429/401/403/4xx/5xx/abortada), **Servidor** (memória, event loop, CPU, banco, tempo real e trabalhos automáticos) e **Rotas** (tabela de todas as rotas com tráfego). Ao lado: alertas com "o que fazer" e eventos recentes com o código para achar no log.
+- **Toque no existente:** `features/plataforma/PlatformShell.tsx` ganhou o item "Saúde do sistema" no menu da plataforma, visível só para ADMIN.
+- **API:** `GET /api/platform/health?window=15m|1h|24h` (ADMIN; SUPPORT recebe 403). Sem dado pessoal: só o modelo da rota, contagens, latência e nome de loja.
+- **Estilo:** `features/plataforma/saude/health.css`, só tokens (cor de situação sempre com ícone e texto).
+
 ## Modais que cortavam os botões em tela baixa — APLICADO em 12/12/2026 (a pedido do dono)
 
 - **Varredura:** 38 páginas do painel + a loja, em 360 px, 768 px, 1280×600 e 1440 px, com 30 modais abertos (Novo produto, Editar produto, opções, cupom, entregador, ingrediente, bairro, Pratos 3D). Nenhuma página rola para os lados.
@@ -305,7 +339,7 @@ Sugestão: botão "Importar planilha" no Catálogo → enviar arquivo → prévi
 O backend entregou o robô de WhatsApp da loja (recurso PRO `whatsapp_auto`, entregue em 29/11): ao receber a primeira mensagem, ele responde com o link do cardápio da loja; e avisa os status do pedido (aceito, preparo, saiu para entrega com nome do entregador, concluído pedindo a avaliação). As mensagens são texto fixo do servidor (mesma convenção de `lib/cancelMessages.ts`), em pt-BR, sem emoji.
 - Como funciona: o dono conecta o WhatsApp da loja numa instância própria de Evolution API; **uma instância por loja, batizada com o SLUG da loja**. O webhook da instância aponta para `POST <PUBLIC_API_URL>/api/whatsapp/webhook` com um token comum (`EVOLUTION_WEBHOOK_TOKEN`). Sem credencial configurada no servidor, tudo roda em modo fake (as mensagens só vão para o log).
 - Pré-requisitos que a loja precisa ter: número de WhatsApp configurado no painel (campo existente em Dados da loja) e plano PRO.
-- **Sugestão de tela (nova, seu padrão):** uma aba/seção "Robô de WhatsApp" com: status (ligado/desligado conforme configuração do servidor), instruções de pareamento (criar instância com nome = slug da loja, apontar o webhook com o token) e um botão "Testar envio" (`POST /api/store/whatsapp/test` — ainda não existe; proponho adicionar se a tela pedir). Se preferir, a tela pode ser só informativa (instruções + status).
+- **Sugestão de tela (nova, seu padrão):** uma aba/seção "Robô de WhatsApp" com: status (ligado/desligado conforme configuração do servidor), instruções de pareamento (criar instância com nome = slug da loja, apontar o webhook com o token) e um botão "Testar envio" (`POST /api/store/whatsapp/bot/test`: já existe e a tela "Robô de WhatsApp" usa). Se preferir, a tela pode ser só informativa (instruções + status).
 - Nada mudou nas telas existentes. O cartão do plano PRO passa a listar "WhatsApp automático" (o rótulo já existe no seu `FEATURE_LABELS`? Se não, o código é `whatsapp_auto` — ver `planPresentation.ts`).
 
 ## 3l. Domínios e subdomínios da loja (29/11/2026, autorizado) — tela NOVA criada + 1 item de navegação

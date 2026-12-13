@@ -43,6 +43,7 @@ export class PaymentService {
     // Falha de rede/provedor aqui propaga ⇒ 5xx ⇒ o provedor reenvia (§6.1 item 6).
     let remote: ProviderPayment;
     let queriedStore: string | null = null;
+    let queriedAccount: string | null = null; // S-16: conta da loja usada na consulta pela dica (gravada ao anexar a cobrança)
     if (known) {
       queriedStore = known.order.storeId;
       remote = await (await gatewayOfPayment(known, known.order.storeId)).getPayment(providerPaymentId);
@@ -51,7 +52,9 @@ export class PaymentService {
       if (!store) return "UNKNOWN_PAYMENT"; // dica inexistente: 200 sem efeito, nunca 4xx que vire oráculo
       queriedStore = store.id;
       try {
-        remote = await (await gatewayForStore(store.id)).getPayment(providerPaymentId);
+        const gateway = await gatewayForStore(store.id);
+        remote = await gateway.getPayment(providerPaymentId);
+        queriedAccount = gateway.accountId;
       } catch (error) {
         // Erro TIPADO (nunca regex sobre texto): conta da dica sem PIX ou pagamento que não é dela ⇒ 200 sem efeito, nunca 5xx (o MP repetiria).
         if (error instanceof PaymentNotFoundError || error instanceof PixUnavailableError) return "UNKNOWN_PAYMENT";
@@ -67,7 +70,7 @@ export class PaymentService {
       }
     }
 
-    const orderPayment = await this.findOrderPayment(providerPaymentId, remote);
+    const orderPayment = await this.findOrderPayment(providerPaymentId, remote, queriedStore && queriedAccount ? { storeId: queriedStore, accountId: queriedAccount } : undefined);
     if (orderPayment) {
       // Consultamos com o token de UMA loja: o pedido tem que ser dessa mesma loja (sem cruzar lojas por uma dica forjada).
       if (queriedStore) {
@@ -86,14 +89,17 @@ export class PaymentService {
   // ───────────── Localizar o pagamento local ─────────────
   // A notificação pode chegar ANTES de gravarmos o id do provedor (ou a gravação pode ter caído depois do
   // aceite — cobrança "órfã", SEC-17). Nesse caso a referência externa (= id do pedido) liga os dois lados.
-  private async findOrderPayment(providerPaymentId: string, remote: ProviderPayment): Promise<Payment | null> {
+  // S-16: anexada pela dica da loja, a cobrança guarda também a CONTA que a criou; sem isso, cancelar/estornar depois usava o token da plataforma e falhava.
+  // A busca fica presa à loja consultada (a cobrança de uma conta nunca é anexada ao pedido de outra loja).
+  private async findOrderPayment(providerPaymentId: string, remote: ProviderPayment, via?: { storeId: string; accountId: string }): Promise<Payment | null> {
     const known = await this.db.payment.findUnique({ where: { providerPaymentId } });
     if (known) return known;
     const reference = remote.externalReference;
     if (!reference) return null;
-    const pending = await this.db.payment.findFirst({ where: { orderId: reference, providerPaymentId: null } });
+    const pending = await this.db.payment.findFirst({ where: { orderId: reference, providerPaymentId: null, ...(via ? { storeId: via.storeId } : {}) } });
     if (!pending || !this.matchesLocal(remote, pending.amountCents, pending.orderId)) return null;
-    const attached = await this.db.payment.updateMany({ where: { id: pending.id, providerPaymentId: null }, data: { providerPaymentId } });
+    const account = via && !pending.paymentAccountId ? { paymentAccountId: via.accountId } : {};
+    const attached = await this.db.payment.updateMany({ where: { id: pending.id, providerPaymentId: null }, data: { providerPaymentId, ...account } });
     return attached.count === 1 ? this.db.payment.findUnique({ where: { id: pending.id } }) : this.db.payment.findUnique({ where: { providerPaymentId } });
   }
 
@@ -133,7 +139,9 @@ export class PaymentService {
       audit("payment.unknown_status", { remoteStatus: remote.status ?? null });
       return "UNKNOWN_STATUS";
     }
-    if (mapped === payment.status) return "NOOP";
+    // S-01: o provedor repete o status que JÁ gravamos. Quase sempre é entrega duplicada (nada a fazer), mas pode ser a reentrega depois de uma
+    // falha ENTRE gravar o pagamento e aplicar os efeitos no pedido (a transação do pedido caiu): aí os efeitos são reaplicados, uma vez só.
+    if (mapped === payment.status) return this.resumeOrderEffects(payment.id);
 
     // Estorno nosso em andamento e o provedor já mostra "refunded": quem conclui é a saga (cancela o pedido
     // junto). Trocar o status aqui deixaria o pedido ativo com o dinheiro devolvido.
@@ -152,6 +160,33 @@ export class PaymentService {
     if (moved.count !== 1) return "NOOP";
 
     return this.orderEffects(order, payment, mapped);
+  }
+
+  /**
+   * S-01: reaplica o que falta no PEDIDO quando o pagamento já está no status final do provedor, mas o pedido não acompanhou (a transação do pedido
+   * caiu depois de o pagamento ser gravado). Usado pela reentrega do webhook, pelo "Conferir pagamento" e pela varredura `payment.verify`.
+   * Idempotente: os efeitos de `orderEffects` são UPDATEs condicionais (awaitingPayment=true) e o tíquete tem dedupe; o estorno tardio passa pela
+   * saga, que só vira APROVADO → ESTORNO_PENDENTE uma vez. Não toca estorno manual (`refundManualAt`) nem estorno já pedido (`refundRequestedAt`).
+   */
+  async resumeOrderEffects(paymentId: string): Promise<WebhookOutcome> {
+    const payment = await this.db.payment.findUnique({ where: { id: paymentId } });
+    if (!payment) return "NOOP";
+    const order = await this.db.order.findUnique({ where: { id: payment.orderId }, select: { id: true, storeId: true, status: true, awaitingPayment: true } });
+    if (!order) return "NOOP";
+    const resumed = () =>
+      this.audit.log({ storeId: order.storeId, action: "payment.effects_resumed", targetType: "Payment", targetId: payment.id, metadata: { paymentStatus: payment.status, orderStatus: order.status } });
+    if (payment.status === "APROVADO") {
+      const unannounced = order.awaitingPayment && order.status !== "CANCELADO";
+      const lateRefund = order.status === "CANCELADO" && !payment.refundRequestedAt && !payment.refundManualAt;
+      if (!unannounced && !lateRefund) return "NOOP";
+      resumed();
+      return this.orderEffects(order, payment, "APROVADO");
+    }
+    if ((payment.status === "REJEITADO" || payment.status === "EXPIRADO" || payment.status === "CANCELADO") && order.awaitingPayment && order.status !== "CANCELADO") {
+      resumed();
+      return this.orderEffects(order, payment, payment.status);
+    }
+    return "NOOP";
   }
 
   // Efeitos de negócio — só para quem venceu a transição.

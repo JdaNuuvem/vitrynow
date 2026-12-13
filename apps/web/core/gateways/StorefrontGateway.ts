@@ -9,7 +9,7 @@ export interface StorefrontGateway {
   getOrderTracking?(slug: string, orderId: string, token: string): Promise<HttpResult<OrderTracking>>;
   getDeliveryZones?(slug: string): Promise<HttpResult<DeliveryZones>>;
   /** `captchaToken`: prova do captcha quando a API pediu (CAPTCHA_REQUIRED). */
-  placeOrder(slug: string, input: PlaceOrderInput, options?: { captchaToken?: string }): Promise<HttpResult<PlacedOrderResponse>>;
+  placeOrder(slug: string, input: PlaceOrderInput, options?: { captchaToken?: string; idempotencyKey?: string }): Promise<HttpResult<PlacedOrderResponse>>;
   // NG-16: as duas rotas exigem o token do pedido (cabeçalho x-order-token); sem ele a API responde 404.
   cancelOrder(slug: string, orderId: string, token: string): Promise<HttpResult<unknown>>;
   getPaymentStatus(slug: string, orderId: string, token: string): Promise<HttpResult<PaymentStatusResponse>>;

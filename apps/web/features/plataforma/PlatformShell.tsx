@@ -87,6 +87,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
         <nav className="platform-nav" aria-label="Navegação da plataforma">
           <Link href="/plataforma" aria-current={pathname === "/plataforma" || pathname.startsWith("/plataforma/lojas/") ? "page" : undefined}>Lojas</Link>
           <Link href="/plataforma/avisos" aria-current={pathname === "/plataforma/avisos" ? "page" : undefined}>Avisos</Link>
+          {session.role === "ADMIN" && <Link href="/plataforma/saude" aria-current={pathname === "/plataforma/saude" ? "page" : undefined}>Saúde do sistema</Link>}
         </nav>
         <main className="platform-content">
           {error && <p className="platform-message platform-message--error" role="alert">{error}</p>}

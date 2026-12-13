@@ -125,6 +125,14 @@ describe("API-40 — pedido agendado (integração)", () => {
     expect(await prisma.order.count()).toBe(0);
   });
 
+  it("S-17: agendado já CONCLUÍDO antes da hora não é anunciado nem impresso na hora de soltar", async () => {
+    const l = await loja();
+    const id = json(await pedir(l, { scheduledFor: inMin(60).toISOString() })).orderId as string;
+    await prisma.order.update({ where: { id }, data: { status: "CONCLUIDO" } });
+    expect((await soltar(inMin(200))).processed).toBe(0);
+    expect(await prisma.printJob.count({ where: { orderId: id } })).toBe(0);
+  });
+
   it("não solta: pedido cancelado nem pedido aguardando PIX; PIX aprovado continua retido até o horário", async () => {
     const l = await loja();
     const cancelado = json(await pedir(l, { scheduledFor: inMin(60).toISOString() })).orderId as string;

@@ -119,7 +119,7 @@ describe("PIX por loja no checkout (P-1)", () => {
     const payment = await prisma.payment.findUniqueOrThrow({ where: { orderId } });
     const providerId = payment.providerPaymentId!;
     FakePixGateway.approve(providerId);
-    await prisma.payment.update({ where: { id: payment.id }, data: { providerPaymentId: null } }); // a gravação caiu: o id do provedor ainda não está conosco
+    await prisma.payment.update({ where: { id: payment.id }, data: { providerPaymentId: null, paymentAccountId: null } }); // a gravação caiu: nem o id do provedor nem a conta estão conosco
 
     // dica da loja ERRADA: consulta com o token da loja B, que não enxerga o pagamento da A ⇒ nada acontece
     expect((await assinado(providerId, b.storeId)).statusCode).toBe(200);
@@ -129,6 +129,7 @@ describe("PIX por loja no checkout (P-1)", () => {
     const done = await prisma.payment.findUniqueOrThrow({ where: { id: payment.id } });
     expect(done.status).toBe("APROVADO");
     expect(done.providerPaymentId).toBe(providerId);
+    expect(done.paymentAccountId).toBe(a.account!.id); // S-16: a conta que criou a cobrança (estorno/cancelamento depois usam o token certo)
   });
 
   it("sem dica e sem pagamento conhecido: o 404 do provedor na conta da PLATAFORMA vira 200 (UNKNOWN_PAYMENT), nunca 5xx (o MP repetiria); falha de rede segue 503", async () => {

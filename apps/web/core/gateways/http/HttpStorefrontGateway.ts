@@ -21,9 +21,14 @@ export class HttpStorefrontGateway implements StorefrontGateway {
     return this.http.get<DeliveryZones>(`/stores/${slug}/delivery-zones`);
   }
 
-  placeOrder(slug: string, input: PlaceOrderInput, options: { captchaToken?: string } = {}) {
+  placeOrder(slug: string, input: PlaceOrderInput, options: { captchaToken?: string; idempotencyKey?: string } = {}) {
     // NG-08: com risco (cliente com pedidos pendentes) a API pede a prova do captcha neste cabeçalho.
-    const headers = options.captchaToken ? { headers: { [CAPTCHA_HEADER]: options.captchaToken } } : undefined;
+    // S-05/C2: a chave da tentativa; reenviar depois de uma queda de rede devolve o MESMO pedido (features/loja/orderAttempt.ts).
+    const extra = {
+      ...(options.captchaToken ? { [CAPTCHA_HEADER]: options.captchaToken } : {}),
+      ...(options.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
+    };
+    const headers = Object.keys(extra).length > 0 ? { headers: extra } : undefined;
     return this.http.post<PlacedOrderResponse>(`/stores/${slug}/orders`, {
       type: input.type,
       customerName: input.customerName,

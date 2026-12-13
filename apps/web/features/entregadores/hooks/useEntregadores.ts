@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DelivererProfile } from "@/core/domain/deliveries";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { usePanelServices } from "@/core/services/PanelServices";
+import { isResync } from "@/core/gateways/RealtimeGateway";
 
 // Estado da tela de entregadores. Recarrega sozinho quando um pedido muda (entrega aceita, saiu, concluída, cancelada).
 // `version` sobe a cada recarga: as abas que buscam os próprios dados (entregas, pagamentos) recarregam junto.
@@ -34,7 +35,7 @@ export function useEntregadores() {
     void reload();
     let timer: number | undefined;
     const stop = realtime.subscribe((event) => {
-      if (event?.type !== "order.updated" && event?.type !== "order.created") return;
+      if (!isResync(event) && event?.type !== "order.updated" && event?.type !== "order.created") return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void reload(), 400); // várias mudanças seguidas = uma recarga
     });

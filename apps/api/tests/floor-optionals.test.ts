@@ -95,6 +95,17 @@ describe("salão 3D — opcionais", () => {
     expect(await row(l)).toMatchObject({ status: "FREE", guests: null, accountCents: 0 });
   });
 
+  it("C9: a conta da mesa traz o TOTAL de cada linha (com o adicional) e o nome do adicional: as linhas somam a conta", async () => {
+    const l = await loja();
+    const extra = await prisma.productAdditional.create({ data: { productId: l.productId, storeId: l.store.id, name: "Borda", priceCents: 350 } });
+    const res = await app.inject({ method: "POST", url: "/api/orders", headers: { cookie: l.staff }, payload: { type: "MESA", tableId: l.table.id, items: [{ productId: l.productId, quantity: 2, additionalIds: [extra.id] }] } });
+    expect(res.statusCode).toBe(201);
+    const account = json(await app.inject({ method: "GET", url: `/api/tables/${l.table.id}/account`, headers: { cookie: l.staff } }));
+    const [line] = account.orders[0].items;
+    expect(line).toMatchObject({ productName: "Chopp", quantity: 2, unitPriceCents: 1650, additionals: ["Borda"], lineTotalCents: (1650 + 350) * 2 });
+    expect(account.orders.flatMap((o: { items: { lineTotalCents: number }[] }) => o.items).reduce((sum: number, i: { lineTotalCents: number }) => sum + i.lineTotalCents, 0)).toBe(account.totalCents);
+  });
+
   it("reservas: mesa fica Reservada perto do horário; horário sobreposto = 409; Chegou põe as pessoas na mesa", async () => {
     const l = await loja();
     const soon = new Date(Date.now() + 20 * 60_000).toISOString();

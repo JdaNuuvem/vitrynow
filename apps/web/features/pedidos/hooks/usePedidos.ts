@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { statusLabel } from "@/core/domain/orderLabels";
 import type { Deliverer, Order } from "@/core/domain/orders";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { usePanelServices } from "@/core/services/PanelServices";
+import { isResync, type RealtimeEvent } from "@/core/gateways/RealtimeGateway";
 import { useSecurityConfirm } from "@/features/seguranca/SecurityConfirmProvider";
 import { buildCancelBody, type CancelDraft } from "../cancelReasons";
 import { hiddenOpenCount } from "../hiddenOpen";
@@ -23,7 +24,19 @@ export type CancelOutcome =
   | { kind: "done" }
   // Estorno ainda não aceito (HTTP 202): o pedido CONTINUA como está; a folha fica aberta com "Tentar de novo".
   | { kind: "refund-pending" }
+  // C5: pedido em dinheiro de um caixa JÁ FECHADO. O dono precisa confirmar que entende o efeito no caixa; a folha pede e reenvia.
+  | { kind: "needs-cash-ack"; message: string }
   | { kind: "error"; message: string };
+
+// C7: só o que muda o quadro dispara recarga (impressão reclamada, alerta de estoque, caixa e ping não mudam nada aqui).
+// `print.printed` entra: o pedido ganha `printedAt`, que a folha de cancelamento usa.
+export function affectsBoard(event?: RealtimeEvent): boolean {
+  const type = event?.type;
+  if (!type || isResync(event)) return true;
+  return type.startsWith("order.") || type.startsWith("payment.") || type.startsWith("table.") || type === "print.printed";
+}
+// Vários eventos seguidos (pedido novo → tíquete → impresso) viram UMA recarga.
+export const RELOAD_DEBOUNCE_MS = 300;
 
 export function usePedidos() {
   const router = useRouter();
@@ -37,12 +50,19 @@ export function usePedidos() {
   const [notice, setNotice] = useState<string | null>(null);
   const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // C6: conta as recargas bem-sucedidas do quadro. O detalhe de um pedido que NÃO está no quadro (agendado retido, PIX aguardando)
+  // usa este número para recarregar depois de uma ação ou evento; antes ele ficava parado no estado antigo.
+  const [boardVersion, setBoardVersion] = useState(0);
 
   // Carregando é diferente de vazio: antes da 1ª resposta a tela NÃO pode dizer "Nenhum pedido aqui".
   const [loadState, setLoadState] = useState<LoadState>("loading");
 
+  // C7: recargas em paralelo podem responder fora de ordem; só a mais nova vale (uma resposta velha não volta o quadro no tempo).
+  const loadSeq = useRef(0);
   const reload = useCallback(async () => {
+    const seq = ++loadSeq.current;
     const result = await ordersGateway.list();
+    if (seq !== loadSeq.current) return;
     if (!result.ok) {
       if (result.status === 401) router.push("/login");
       // Falha depois de já ter mostrado pedidos: mantém a última lista; só a 1ª carga vira erro.
@@ -52,14 +72,28 @@ export function usePedidos() {
     setOrders(result.data.orders);
     setOpenHidden(hiddenOpenCount(result.data));
     setLoadState("ready");
+    setBoardVersion((version) => version + 1);
   }, [ordersGateway, router]);
 
   useEffect(() => {
     reload();
-    deliverersGateway.list().then((result) => {
-      if (result.ok) setDeliverers(result.data.deliverers);
+    const loadDeliverers = () =>
+      deliverersGateway.list().then((result) => {
+        if (result.ok) setDeliverers(result.data.deliverers);
+      });
+    void loadDeliverers();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = realtime.subscribe((event) => {
+      if (!affectsBoard(event)) return;
+      if (isResync(event)) void loadDeliverers();
+      clearTimeout(timer);
+      timer = setTimeout(() => void reload(), RELOAD_DEBOUNCE_MS);
     });
-    return realtime.subscribe(reload);
+    return () => {
+      clearTimeout(timer);
+      loadSeq.current += 1; // resposta que chegar depois de sair da tela é descartada
+      stop();
+    };
   }, [reload, deliverersGateway, realtime]);
 
   // Falha de uma ação: mostra o texto certo e, se o pedido mudou por outro lado, recarrega.
@@ -79,9 +113,13 @@ export function usePedidos() {
       setNotice(null);
       setBusyId(order.id);
       const result = await ordersGateway.transition(order.id, action.to);
-      setBusyId(null);
-      if (!result.ok) return setNotice(fail(result));
+      if (!result.ok) {
+        setBusyId(null);
+        return setNotice(fail(result));
+      }
+      // C8: o botão só volta a valer DEPOIS de o quadro mostrar o novo estado (senão um 2º toque manda a transição velha e dá 409).
       await reload();
+      setBusyId(null);
       setUndoOffer(result.data.order.canUndo ? { orderId: order.id, text: `${orderLabel(order.code)} · ${statusLabel(action.to)}` } : null);
     },
     [ordersGateway, reload, fail],
@@ -104,6 +142,7 @@ export function usePedidos() {
     async (order: Order, draft: CancelDraft, acknowledgeClosedCash = false): Promise<CancelOutcome> => {
       const body = buildCancelBody(draft, acknowledgeClosedCash);
       const result = await runProtected("refund", (options) => ordersGateway.cancel(order.id, body, options));
+      if (!result.ok && result.code === "CASH_CLOSED_ACK_REQUIRED" && !acknowledgeClosedCash) return { kind: "needs-cash-ack", message: result.error };
       if (!result.ok) return { kind: "error", message: fail(result) };
       if (result.data.ifoodCancelRequested) {
         // Pedido do iFood: o cancelamento é PEDIDO ao iFood; o pedido segue aberto até o iFood confirmar (aí cancela sozinho).
@@ -133,12 +172,20 @@ export function usePedidos() {
     [ordersGateway, reload, fail, runProtected],
   );
 
+  // C4: a recusa do servidor (pedido ainda não aceito, entregador fora do turno ou inativo) aparece no aviso da página; antes o select
+  // só "voltava" sem explicação. Devolve se deu certo, para quem chamou poder reagir.
   const assignDeliverer = useCallback(
-    async (order: Order, delivererId: string) => {
-      await ordersGateway.assignDeliverer(order.id, delivererId || null);
-      reload();
+    async (order: Order, delivererId: string): Promise<boolean> => {
+      setNotice(null);
+      const result = await ordersGateway.assignDeliverer(order.id, delivererId || null);
+      if (!result.ok) {
+        setNotice(fail(result));
+        return false;
+      }
+      await reload();
+      return true;
     },
-    [ordersGateway, reload],
+    [ordersGateway, reload, fail],
   );
 
   return {
@@ -149,6 +196,7 @@ export function usePedidos() {
       setLoadState("loading");
       void reload();
     },
+    boardVersion,
     deliverers,
     notice,
     undoOffer,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TABLE_STATUS_LABEL, type TableStatus } from "@meucardapio/shared-types";
 import { statusLabel } from "@/core/domain/orderLabels";
 import { usePanelServices } from "@/core/services/PanelServices";
+import { isResync } from "@/core/gateways/RealtimeGateway";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { formatCents } from "@/shared/format/money";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -122,7 +123,7 @@ export function MesasPage() {
         : event.kind === "ASK_BILL" ? "pediu a conta" : "tem vários pedidos pendentes";
       setRequest({ tableId: event.tableId, text });
     }
-    if (!event?.type || event.type.startsWith("order.")) {
+    if (!event?.type || isResync(event) || event.type.startsWith("order.")) {
       void reload();
       void loadAccount();
     } else if (event.type === "table.alert" || event.type === "table.updated") void reload();
@@ -342,7 +343,7 @@ export function MesasPage() {
                   <strong className="mesas-pedidos__total">{formatCents(order.totalCents)}</strong>
                 </div>
                 {order.items?.length ? <ul className="mesas-pedidos__itens">
-                  {order.items.map((item, i) => <li key={i}><span>{item.quantity}× {item.productName}</span><span>{formatCents(item.unitPriceCents * item.quantity)}</span></li>)}
+                  {order.items.map((item, i) => <li key={i}><span>{item.quantity}× {item.productName}{item.additionals?.length ? ` (+ ${item.additionals.join(", ")})` : ""}</span><span>{formatCents(item.lineTotalCents ?? item.unitPriceCents * item.quantity)}</span></li>)}
                 </ul> : null}
               </li>)}
             </ul> : <p className="operacao__muted">Nenhum pedido em aberto.</p>}

@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **341 códigos: 268 aprovados, 57 com o texto da API (decidido), 16 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **344 códigos: 269 aprovados, 58 com o texto da API (decidido), 17 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -26,6 +26,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `TWO_FACTOR_SETUP_MISSING` | painel | Comece de novo: peça um QR novo para ligar a verificação. | |
 | `TWO_FACTOR_OFF` | painel | A verificação em duas etapas não está ligada. | |
 | `CANCELADO_NO_IFOOD` | painel | O pedido foi cancelado no iFood. | |
+| `ORDER_IN_PROGRESS` | loja | Seu pedido ainda está sendo registrado. Aguarde alguns segundos. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 
@@ -46,6 +47,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `FEATURE_LOCKED` | painel | Recurso não incluído no seu plano. |
 | `FILTER_INVALID` | painel | Filtro inválido. |
 | `FORBIDDEN_ROLE` | painel | Você não tem permissão para esta ação. |
+| `STAFF_AREA_FORBIDDEN` | painel | Seu acesso não inclui esta parte do painel. Peça ao dono da loja. |
 | `IDEMPOTENCY_KEY_REUSED` | loja, painel | Esta requisição já foi usada com outros dados. |
 | `INVALID_TRANSITION` | painel | Não é possível mudar o pedido para este status. |
 | `ITEM_UNAVAILABLE` | loja | Um item do pedido não está disponível. |
@@ -77,7 +79,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `CATEGORY_LIMIT_REACHED` | painel | A loja atingiu o máximo de categorias. |
 | `NOT_REFUND_PENDING` | painel | Este estorno não tem um cancelamento associado. |
 | `OPTION_GROUP_INVALID` | painel | Grupo de opções inválido. |
-| `ORDER_CANCELED` | painel | Pedido cancelado: não há o que reimprimir. |
+| `ORDER_CANCELED` | painel, loja | Pedido cancelado: não há o que reimprimir (painel) ou é preciso pedir de novo (loja). |
 | `ORDER_STATE_CHANGED` | painel | O pedido mudou. Atualize a tela. |
 | `PERIOD_INVALID` | painel | Informe a data inicial e a final. |
 | `PERIOD_TOO_LONG` | painel | O período escolhido é longo demais. |
@@ -349,6 +351,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `WEIGHT_NOT_ALLOWED` | loja, painel | Este produto não é vendido por peso. |
 | `WEIGHT_QUANTITY_INVALID` | loja, painel | Produto por peso vai em uma única pesagem. Ajuste o peso em vez da quantidade. |
 | `WEIGHT_REQUIRED` | loja, painel | Informe o peso. |
+| `WHATSAPP_NUMBER_NOT_FOUND` | painel | Este número não tem WhatsApp. Confira o DDD e os dígitos. |
 | `CASH_CLOSED` | painel | O caixa está fechado. Abra o caixa ou escolha outra forma de pagamento. |
 | `CASH_SESSION_CLOSED` | painel | O caixa em que este pagamento saiu já foi fechado. Faça o acerto no caixa atual e cancele depois. |
 | `DELIVERER_INACTIVE` | painel | Este entregador está desativado. Reative o cadastro para usar. |
