@@ -16,7 +16,8 @@ type Props = {
   order: Order;
   // O estorno é do dono: a API já só oferece "refund" a quem pode, esta janela só descreve o efeito.
   refund: boolean;
-  onConfirm: (draft: CancelDraft) => Promise<CancelOutcome>;
+  // `acknowledgeClosedCash`: o dono marcou que entende o efeito no caixa já fechado (só depois de a API pedir, C5).
+  onConfirm: (draft: CancelDraft, acknowledgeClosedCash?: boolean) => Promise<CancelOutcome>;
   onRetryRefund: () => Promise<CancelOutcome>;
   onClose: () => void;
 };
@@ -32,6 +33,10 @@ export function CancelOrderDialog({ order, refund, onConfirm, onRetryRefund, onC
   // Estorno já pedido: vem do pedido (reabrir a folha cai direto em "Tentar estorno") OU de uma tentativa feita nesta folha.
   const [attemptPending, setAttemptPending] = useState(false);
   const refundPending = isRefundPending(order) || attemptPending;
+  // C5: a API pediu a confirmação do caixa fechado; o envio só segue com a caixa marcada.
+  const [cashAckNeeded, setCashAckNeeded] = useState(false);
+  const [cashAck, setCashAck] = useState(false);
+  const blockedByCash = cashAckNeeded && !cashAck;
 
   const refusing = order.status === "PENDENTE";
   const verb = refusing ? "Recusar" : "Cancelar";
@@ -53,6 +58,10 @@ export function CancelOrderDialog({ order, refund, onConfirm, onRetryRefund, onC
     setBusy(false);
     if (outcome.kind === "done") return onClose();
     if (outcome.kind === "refund-pending") return setAttemptPending(true);
+    if (outcome.kind === "needs-cash-ack") {
+      setCashAckNeeded(true);
+      return setError(null);
+    }
     setError(outcome.message);
   }
 
@@ -64,7 +73,7 @@ export function CancelOrderDialog({ order, refund, onConfirm, onRetryRefund, onC
           event.preventDefault();
           if (busy) return;
           if (refundPending) return void run(onRetryRefund);
-          if (validation.ok) void run(() => onConfirm(draft));
+          if (validation.ok && !blockedByCash) void run(() => (cashAckNeeded ? onConfirm(draft, cashAck) : onConfirm(draft)));
         }}
       >
         <h2 id={titleId}>{title}</h2>
@@ -136,6 +145,15 @@ export function CancelOrderDialog({ order, refund, onConfirm, onRetryRefund, onC
           </label>
         )}
 
+        {cashAckNeeded && !refundPending && (
+          <div role="alert" className="cancel-dialog__alert">
+            <p>Este pedido em dinheiro é de um caixa que já foi fechado. Cancelar agora muda o total desse caixa.</p>
+            <label className="cancel-dialog__label">
+              <input type="checkbox" checked={cashAck} disabled={busy} onChange={(event) => setCashAck(event.target.checked)} /> Entendo que isso altera o caixa já fechado
+            </label>
+          </div>
+        )}
+
         {/* GRW-15: a frase é fixa por motivo e o dono não edita; aqui ele só vê o que o cliente verá. */}
         {phrase && (
           <p className="cancel-dialog__customer">
@@ -149,7 +167,7 @@ export function CancelOrderDialog({ order, refund, onConfirm, onRetryRefund, onC
           <button
             type="submit"
             className={refund || !refusing || refundPending ? "is-danger" : undefined}
-            aria-disabled={busy || (!refundPending && !validation.ok) || undefined}
+            aria-disabled={busy || (!refundPending && (!validation.ok || blockedByCash)) || undefined}
           >
             {refundPending ? retryLabel : confirmLabel}
           </button>

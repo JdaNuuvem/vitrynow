@@ -161,6 +161,16 @@ describe("API-22 — mesa e QR", () => {
     expect((await app.inject({ method: "GET", url: `/stores/${l.store.slug}/tables/${t.qrToken}/menu` })).statusCode).toBe(200);
   });
 
+  it("S-06: loja suspensa pela plataforma não recebe pedido pelo QR (a equipe não conseguiria agir sobre ele); nada gravado", async () => {
+    const l = await loja();
+    const t = await mesa(l);
+    await prisma.store.update({ where: { id: l.store.id }, data: { platformSuspendedAt: new Date() } });
+    const r = await pedir(l, t);
+    expect([r.statusCode, json(r).code]).toEqual([409, "STORE_SUSPENDED"]);
+    expect(await prisma.order.count({ where: { storeId: l.store.id } })).toBe(0);
+    expect(await prisma.printJob.count({ where: { storeId: l.store.id } })).toBe(0);
+  });
+
   it("CA-MB-06/07: 'Minha mesa' mostra só os pedidos do APARELHO; outro aparelho e quem só tem a foto do QR não veem consumo", async () => {
     const l = await loja();
     const t = await mesa(l);

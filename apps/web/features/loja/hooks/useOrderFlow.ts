@@ -5,6 +5,7 @@ import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { STORE_CLOSED_MESSAGE, toPlaceOrderInput, type CheckoutForm, type OrderSummary } from "../checkoutForm";
 import { interpretPaymentStatus } from "../paymentStatus";
 import { clearResume, readResume, saveResume } from "../pixResume";
+import { attemptFor, keepsAttempt, type OrderAttempt } from "../orderAttempt";
 import type { PlacedOrder } from "./useOrderHistory";
 
 export type PlacedOrderState = {
@@ -51,6 +52,8 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
   const [errorDetails, setErrorDetails] = useState<unknown>(null);
   const [placed, setPlaced] = useState<PlacedOrderState | null>(null);
   const sending = useRef(false);
+  // S-05/C2: tentativa em aberto (sem resposta definitiva): reenviar o mesmo pedido reusa a chave.
+  const attemptRef = useRef<OrderAttempt | null>(null);
   // NG-16: o token fica SÓ em memória, num ref: não entra no estado que a tela recebe, não vai à URL, ao localStorage
   // (o histórico guarda só código e total) nem a log. Some ao recarregar a página.
   const tokenRef = useRef<string | null>(null);
@@ -197,8 +200,11 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     setErrorCode(null);
     setErrorDetails(null);
     let result;
+    const input = toPlaceOrderInput(form, cart);
+    const attempt = attemptFor(attemptRef.current, JSON.stringify(input));
+    attemptRef.current = attempt;
     try {
-      result = await storefront.placeOrder(slug, toPlaceOrderInput(form, cart), captchaToken ? { captchaToken } : undefined);
+      result = await storefront.placeOrder(slug, input, { ...(captchaToken ? { captchaToken } : {}), idempotencyKey: attempt.key });
     } catch {
       setError("Não foi possível confirmar o envio do pedido. Confira com a loja antes de tentar novamente.");
       return false;
@@ -206,6 +212,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
       sending.current = false;
       setSubmitting(false);
     }
+    if (!keepsAttempt(result)) attemptRef.current = null;
     if (!result.ok) {
       setError(result.code === "STORE_CLOSED" ? `${STORE_CLOSED_MESSAGE}.` : result.error);
       setErrorCode(result.code ?? null);

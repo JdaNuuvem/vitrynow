@@ -14,6 +14,33 @@
 
 ---
 
+## Pedidos de ponta a ponta (auditoria de rotas) — APLICADO em 12/12/2026 (a pedido do dono: "tudo funcionando 100%")
+
+- **Por quê:** auditoria de todas as rotas do pedido, da chegada à finalização, no cliente e no servidor. Os achados de tela abaixo foram corrigidos; o lado servidor (pagamento, impressão, idempotência) está no mesmo PR.
+- **Tempo real que não reconectava (crítico):**
+  - `core/gateways/http/WebSocketRealtimeGateway.ts`: o socket do painel agora reconecta sozinho (espera de 1 s a 30 s, com sorteio), tenta na hora quando a aba volta a ficar visível ou a rede volta, e fecha de verdade ao sair da tela. Antes, depois de um deploy, queda de Wi-Fi, tablet dormindo ou fim da sessão, o quadro parava de receber pedidos até recarregar a página.
+  - `core/gateways/RealtimeGateway.ts`: evento NOVO do próprio painel, `RESYNC_EVENT` (`realtime.resync`) + `isResync()`. Vai para quem ouve ao reconectar e a cada 30 s enquanto estiver fora; quem ouve recarrega pelo HTTP.
+  - Passaram a recarregar no `RESYNC`: `useEntregadores`, `useEstoque`, `MesasPage`, `useSalao` (mesas e planta), `ScheduledOrdersPage`. O `usePedidos` já recarregava em qualquer evento.
+- **Quadro de pedidos (`features/pedidos/hooks/usePedidos.ts`):**
+  - Recargas fora de ordem: só a mais nova vale (contador); a resposta velha que chega depois não volta o quadro no tempo.
+  - Eventos: só o que muda o quadro recarrega (`affectsBoard`: `order.*`, `payment.*`, `table.*`, `print.printed`, RESYNC); rajada vira UMA recarga (300 ms). Antes cada `print.claimed`/`stock.low`/`ping` fazia um GET completo.
+  - "Aceitar" com dois toques: o pedido segue ocupado até o quadro mostrar o novo estado (antes o 2º toque dava "Este pedido já mudou").
+  - Entregador recusado pelo servidor (pedido ainda não aceito, fora do turno, inativo) aparece no aviso da página; antes o select só voltava. `assignDeliverer` devolve `true/false`.
+  - `boardVersion` (novo): conta as recargas do quadro.
+- **Detalhe de pedido fora do quadro (`PedidosPage.tsx`):** agendado retido e PIX aguardando não vêm no quadro; o detalhe deles recarrega a cada recarga do quadro (`refreshKey` = `fora-do-quadro:<boardVersion>`). Antes ficava parado no estado antigo depois de "Aceitar".
+- **Cancelar pedido de caixa já fechado (`CancelOrderDialog.tsx`, `PedidosPage.tsx`, `historico/HistoricoPage.tsx`):** quando a API responde `CASH_CLOSED_ACK_REQUIRED`, a folha mostra "Este pedido em dinheiro é de um caixa que já foi fechado…" com a caixa "Entendo que isso altera o caixa já fechado"; só envia marcada e manda `acknowledgeClosedCash: true`. Antes não havia como confirmar. Novo resultado `needs-cash-ack` em `CancelOutcome`.
+- **Loja online: pedido duplicado depois de queda de rede:**
+  - `features/loja/orderAttempt.ts` (novo): chave da tentativa. Mesmo conteúdo depois de uma falha de rede reusa a chave; resposta definitiva encerra.
+  - `useOrderFlow.ts` manda a chave; `HttpStorefrontGateway.placeOrder` a envia em `Idempotency-Key`. O servidor devolve o MESMO pedido (mesmo token e mesmo PIX) em vez de criar outro.
+- **Acompanhar pedido na loja (`OrderTrackingPanel.tsx`):** depois do 1º "Acompanhar pedido", atualiza sozinho a cada 25 s até o pedido terminar (aba oculta não consulta; falha passageira não mostra erro).
+- **Conta da mesa (`MesasPage.tsx`, `TableCloseForm.tsx`):** cada linha mostra o total com os adicionais e os nomes deles (`lineTotalCents` e `additionals`, novos na resposta de `GET /api/tables/:id/account`). Antes as linhas não somavam o total da conta.
+- **Testes novos:** `WebSocketRealtimeGateway.test.ts`, `usePedidos.flow.test.tsx`, `CancelOrderDialog.cash.test.tsx`, `orderAttempt.test.ts`, `useOrderFlow.attempt.test.tsx`, `OrderTrackingPanel.test.tsx`.
+- **PROPOSTAS (não aplicadas, decidir com o dono):**
+  - Som e destaque de pedido novo no painel (hoje não há aviso sonoro; quem não olha a tela não vê o pedido).
+  - Selo "Sem conexão em tempo real" no topo enquanto o socket estiver fora (o gateway já sabe; falta a tela).
+  - Produto vendido por peso: não há como pedir pela loja, QR ou manual (falta a entrada de peso). Esconder até existir.
+  - Select de entregador: desabilitar enquanto o pedido está PENDENTE e marcar quem está fora do turno.
+
 ## Modais que cortavam os botões em tela baixa — APLICADO em 12/12/2026 (a pedido do dono)
 
 - **Varredura:** 38 páginas do painel + a loja, em 360 px, 768 px, 1280×600 e 1440 px, com 30 modais abertos (Novo produto, Editar produto, opções, cupom, entregador, ingrediente, bairro, Pratos 3D). Nenhuma página rola para os lados.

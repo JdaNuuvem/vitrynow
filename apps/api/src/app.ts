@@ -52,7 +52,7 @@ import whatsappRoutes from "./modules/whatsapp/whatsapp.module";
 import ifoodRoutes from "./modules/ifood/ifood.routes";
 import storeDomainRoutes from "./modules/storeDomains/storeDomains.module";
 import { clientKey } from "./lib/clientKey";
-import { captchaMode } from "./lib/captcha";
+import { CAPTCHA_HEADER, captchaMode } from "./lib/captcha";
 import { isPrismaError, loggerOptions, redactLogUrl } from "./lib/logging";
 import { sendServerBusy } from "./shared/errors";
 import { ORDER_TOKEN_HEADER } from "./lib/orderToken";
@@ -138,7 +138,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
     // Lista explícita (NG-16): só estes cabeçalhos de requisição passam no preflight do navegador.
-    allowedHeaders: ["content-type", ORDER_TOKEN_HEADER, "x-mfa-challenge", "x-device-token", "idempotency-key"],
+    allowedHeaders: ["content-type", ORDER_TOKEN_HEADER, CAPTCHA_HEADER, "x-mfa-challenge", "x-device-token", "idempotency-key"], // C11: captcha também em outra origem
   });
   // API JSON pura — CSP não se aplica a respostas que o browser nunca renderiza como HTML.
   app.register(helmet, { contentSecurityPolicy: false });

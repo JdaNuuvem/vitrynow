@@ -18,6 +18,7 @@ export const JOB_LOCK_KEYS = {
   "ifood.poll": 7014n, // iFood: polling de eventos (30 s)
   "ifood.sync": 7015n, // iFood: processa eventos e envia a fila de ações
   "whatsapp.outbox": 7016n, // API-41: fila do robô de WhatsApp
+  "payment.verify": 7017n, // S-01/S-02/S-03: confere o PIX no provedor sem depender só do webhook
 } as const;
 
 export type JobName = keyof typeof JOB_LOCK_KEYS;

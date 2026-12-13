@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { ScheduledOrder } from "@/core/domain/orders";
 import { usePanelServices } from "@/core/services/PanelServices";
+import { isResync } from "@/core/gateways/RealtimeGateway";
 import { Button, DataTable, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { formatCents } from "@/shared/format/money";
 import { localParts } from "@/features/loja/scheduleSlots";
@@ -43,7 +44,7 @@ export function ScheduledOrdersPage() {
   useEffect(() => {
     void reload();
     // novo agendamento, aceite, cancelamento ou liberação para a cozinha: a lista muda
-    return realtime.subscribe((event) => { if (!event?.type || event.type.startsWith("order.")) void reload(); });
+    return realtime.subscribe((event) => { if (!event?.type || isResync(event) || event.type.startsWith("order.")) void reload(); });
   }, [reload, realtime]);
 
   const today = dayKey(new Date().toISOString(), timeZone);

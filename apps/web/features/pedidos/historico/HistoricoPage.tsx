@@ -239,9 +239,9 @@ export function HistoricoPage() {
           <CancelOrderDialog
             order={current}
             refund={cancelTarget.action.refund}
-            onConfirm={async (draft) => {
-              const outcome = await p.cancel(current, draft);
-              if (outcome.kind !== "error") afterAction();
+            onConfirm={async (draft, acknowledgeClosedCash) => {
+              const outcome = await p.cancel(current, draft, acknowledgeClosedCash);
+              if (outcome.kind !== "error" && outcome.kind !== "needs-cash-ack") afterAction();
               return outcome;
             }}
             onRetryRefund={async () => {

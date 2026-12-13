@@ -2,6 +2,7 @@ import { errorTag } from "./errorTag";
 import { utc } from "../lib/sqlTime";
 import { enqueueOrderTicket } from "../modules/printJobs/printJobs.queue";
 import { publishToStore } from "../realtime/hub";
+import { FINAL_STATUSES } from "../lib/orderStateMachine";
 import { claimWithLock } from "./lock";
 import { JOB_LOCK_KEYS } from "./lockKeys";
 import type { Job } from "./types";
@@ -24,7 +25,7 @@ export const scheduleReleaseJob: Job = {
       const claimed = await claimWithLock(db, JOB_LOCK_KEYS["schedule.release"], (tx) =>
         tx.$queryRaw<{ id: string; storeId: string }[]>`
           SELECT o."id", o."storeId" FROM "Order" o JOIN "Store" s ON s."id" = o."storeId"
-           WHERE o."held" = true AND o."awaitingPayment" = false AND o."status" <> 'CANCELADO' AND NOT (o."id" = ANY(${failed}::text[]))
+           WHERE o."held" = true AND o."awaitingPayment" = false AND NOT (o."status"::text = ANY(${[...FINAL_STATUSES]}::text[])) AND NOT (o."id" = ANY(${failed}::text[]))
              AND o."scheduledFor" - make_interval(mins => CASE WHEN o."type" = 'DELIVERY' THEN coalesce(s."prepMinutesDelivery", 0) ELSE coalesce(s."prepMinutesPickup", 0) END) <= ${dueSql(now)}
            ORDER BY o."scheduledFor" ASC LIMIT ${limit}
            FOR UPDATE OF o SKIP LOCKED`,
@@ -33,7 +34,7 @@ export const scheduleReleaseJob: Job = {
       for (const { id, storeId } of claimed.value) {
         try {
           const released = await db.$transaction(async (tx) => {
-            const moved = await tx.order.updateMany({ where: { id, storeId, held: true, awaitingPayment: false, status: { not: "CANCELADO" } }, data: { held: false } });
+            const moved = await tx.order.updateMany({ where: { id, storeId, held: true, awaitingPayment: false, status: { notIn: [...FINAL_STATUSES] } }, data: { held: false } });
             if (moved.count !== 1) return null; // outra via já soltou ou o pedido mudou
             return { queued: await enqueueOrderTicket(tx, { id, storeId }) };
           });
