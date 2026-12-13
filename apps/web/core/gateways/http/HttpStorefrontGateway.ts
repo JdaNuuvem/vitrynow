@@ -51,6 +51,12 @@ export class HttpStorefrontGateway implements StorefrontGateway {
     return this.http.post(`/stores/${slug}/orders/${orderId}/cancel`, undefined, { headers: { [ORDER_TOKEN_HEADER]: token } });
   }
 
+  uploadPaymentProof(slug: string, orderId: string, token: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    return this.http.post<{ ok: true; released: boolean }>(`/stores/${slug}/orders/${orderId}/payment-proof`, form, { headers: { [ORDER_TOKEN_HEADER]: token } });
+  }
+
   getPaymentStatus(slug: string, orderId: string, token: string) {
     return this.http.get<PaymentStatusResponse>(`/stores/${slug}/orders/${orderId}/payment-status`, { headers: { [ORDER_TOKEN_HEADER]: token } });
   }

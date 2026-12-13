@@ -6,7 +6,7 @@ import { createOrder, type CreateOrderCommand } from "./orders.create";
 import type { AuditLogger } from "../../shared/audit";
 import { gatewayOfPayment } from "../storePayments/gateway";
 import { ORDER_TX_OPTIONS } from "../../lib/order-code";
-import { cancelPendingTickets, enqueueCancelNoticeIfPrinted, lockPrintMode } from "../printJobs/printJobs.queue";
+import { cancelPendingTickets, enqueueCancelNoticeIfPrinted, enqueueOrderTicket, lockPrintMode } from "../printJobs/printJobs.queue";
 import { customerMessageFor, messageActorFor, moneyLineFor } from "../../lib/cancelMessages";
 import {
   FINAL_STATUSES,
@@ -877,6 +877,36 @@ export class OrderService {
   }
 
   // ───────────── iFood: status que mudou LÁ (Gestor de Pedidos, entregador, conclusão automática) ─────────────
+  /**
+   * Comprovante do Pix pela chave fixa da loja. O 1º envio libera o pedido para a loja (sai do "aguardando pagamento", tíquete e aviso);
+   * os seguintes só trocam o arquivo. O dinheiro NÃO é dado como recebido: a equipe confere no banco e marca "Pix recebido".
+   */
+  async attachPaymentProof(storeId: string, orderId: string, proof: { key: string; mime: string }): Promise<{ released: boolean; previousKey: string | null }> {
+    const now = this.now();
+    const result = await this.runTx(async (tx) => {
+      const order = await tx.order.findFirst({ where: { id: orderId, storeId }, select: { id: true, status: true, awaitingPayment: true, paymentProofRequired: true, paymentProofKey: true, held: true } });
+      if (!order || !order.paymentProofRequired) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+      if (order.status === "CANCELADO") throw err(409, "PAYMENT_PROOF_ORDER_CANCELED", "Este pedido foi cancelado: não precisa mais do comprovante.");
+      const moved = await tx.order.updateMany({
+        where: { id: order.id, storeId, status: { not: "CANCELADO" }, paymentProofKey: order.paymentProofKey },
+        data: { paymentProofKey: proof.key, paymentProofMime: proof.mime, paymentProofAt: now, ...(order.awaitingPayment ? { awaitingPayment: false } : {}) },
+      });
+      if (moved.count !== 1) throw err(409, "PAYMENT_PROOF_CONFLICT", "O comprovante acabou de ser enviado. Atualize a página.");
+      const released = order.awaitingPayment;
+      // Agendado retido: fica fora da cozinha; o job schedule.release anuncia e imprime no horário.
+      const queued = released && !order.held ? await enqueueOrderTicket(tx, { id: order.id, storeId }) : false;
+      return { released, announce: released && !order.held, queued, previousKey: order.paymentProofKey };
+    });
+    if (result.announce) {
+      this.publish(storeId, { type: "order.created", orderId });
+      void notifyOrderStatus({ storeId, orderId, status: "PENDENTE" }).catch(() => {});
+      if (result.queued) this.publish(storeId, { type: "print.available" });
+    } else {
+      this.publish(storeId, { type: "order.updated", orderId });
+    }
+    return { released: result.released, previousKey: result.previousKey };
+  }
+
   // Só para a frente e sem voltar ao iFood (o evento veio de lá). Cancelamento usa o mesmo caminho do sistema.
   async syncFromIfood(storeId: string, orderId: string, to: OrderStatus): Promise<boolean> {
     const order = await this.load(storeId, orderId);

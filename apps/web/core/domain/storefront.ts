@@ -122,9 +122,16 @@ export type CartLine = { productId: string; quantity: number; additionalIds: str
 export type DeliveryType = "DELIVERY" | "BALCAO";
 export type PaymentMethod = "PIX" | "DINHEIRO" | "CREDITO" | "DEBITO" | "VR" | "VA";
 
-export type PixPayment = { pixQrCode: string | null; pixQrCodeBase64: string | null; expiresAt?: string | null; kind?: "PIX_KEY"; receiverName?: string };
-/** Pix pela chave da loja: "copia e cola" estático com o valor; sem acompanhamento automático (a loja confirma). */
-export type PixKeyPayment = { pixQrCode: string; receiverName: string };
+export type PixPayment = { pixQrCode: string | null; pixQrCodeBase64: string | null; expiresAt?: string | null; kind?: "PIX_KEY"; receiverName?: string; proofRequired?: boolean };
+/**
+ * Pix pela chave da loja: "copia e cola" estático com o valor; sem acompanhamento automático (a loja confirma).
+ * `proofRequired`: o pedido só vai para a loja depois que o cliente envia o comprovante.
+ */
+export type PixKeyPayment = { pixQrCode: string; receiverName: string; proofRequired?: boolean };
+
+/** Comprovante do Pix: foto ou PDF, até 5 MB (mesmo limite da API). */
+export const PAYMENT_PROOF_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
+export const PAYMENT_PROOF_MAX_BYTES = 5 * 1024 * 1024;
 
 export type OrderTracking = {
   store: { name: string };
@@ -137,6 +144,7 @@ export type OrderTracking = {
 // só existem depois do API-02; até lá o front deduz dos estados.
 export type PaymentStatusResponse = {
   awaitingPayment: boolean;
+  paymentProof?: { sent: boolean } | null;
   orderStatus?: string;
   paymentStatus?: string | null;
   terminal?: boolean;

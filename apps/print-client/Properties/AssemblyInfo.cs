@@ -6,5 +6,5 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyProduct("Vitry")]
 [assembly: ComVisible(false)]
 // Fonte única da versão do app (Updater.CurrentVersion lê daqui; build.ps1 confere com installer.iss).
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]

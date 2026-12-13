@@ -25,8 +25,14 @@ export interface ObjectStorage {
 const KEY_RE = /^stores\/[A-Za-z0-9_-]{1,64}\/(?:[a-f0-9-]{36}-\d{2,5}\.webp|3d-[a-f0-9-]{36}\.glb)$/;
 const REEL_KEY_RE = /^stores\/[A-Za-z0-9_-]{1,64}\/reels\/[a-f0-9-]{36}(\.mp4|-poster\.webp)$/;
 const QUARANTINE_KEY_RE = /^quarantine\/reels\/[A-Za-z0-9_-]{1,64}\/[a-f0-9-]{36}\.upload$/;
+// Comprovante de Pix enviado pelo cliente: PRIVADO (fora de stores/, o proxy nunca serve); só o painel lê, pela API.
+const PROOF_KEY_RE = /^private\/payment-proofs\/[A-Za-z0-9_-]{1,64}\/[a-f0-9-]{36}\.(jpg|png|webp|pdf)$/;
 export function assertSafeKey(key: string): void {
-  if (!KEY_RE.test(key) && !REEL_KEY_RE.test(key) && !QUARANTINE_KEY_RE.test(key)) throw new Error("chave de objeto inválida");
+  if (!KEY_RE.test(key) && !REEL_KEY_RE.test(key) && !QUARANTINE_KEY_RE.test(key) && !PROOF_KEY_RE.test(key)) throw new Error("chave de objeto inválida");
+}
+
+export function paymentProofKey(storeId: string, uuid: string, ext: "jpg" | "png" | "webp" | "pdf"): string {
+  return `private/payment-proofs/${storeId}/${uuid}.${ext}`;
 }
 
 /** Chave PRIVADA do original enviado (quarentena). */

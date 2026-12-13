@@ -3,6 +3,12 @@
 A versão do app vem de `Properties\AssemblyInfo.cs` (fonte única); `build.ps1` falha se `installer.iss` anunciar outra.
 O hash do EXE de cada release sai em `tools\build-installer.ps1` e entra no manifesto de atualização (`tools\sign-update.ps1`).
 
+## 1.1.0 (12/12/2026)
+- Duplo clique no ícone da bandeja abre a janela (também o clique no balão de aviso); o item do menu virou "Abrir".
+- Abrir o atalho com o app já aberto traz a janela da cópia que está rodando, em vez de só avisar "já está aberto".
+- O ícone da bandeja aparece sempre, inclusive quando o app inicia junto com o Windows.
+- O X só esconde a janela (o app segue imprimindo); "Sair", no menu do ícone, encerra de verdade.
+
 ## Impressora virtual com nomes claros
 - Os arquivos levam o número do pedido e o tipo (`0020-pedido.txt`, `0020-2a-via.txt`, `0020-cancelamento.txt`) e nunca são sobrescritos, nem depois de reabrir o programa.
 
