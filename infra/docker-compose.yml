@@ -56,7 +56,12 @@ services:
     restart: "no"
 
   api:
-    networks: [default, data]   # default = rede de borda (Caddy, web, internet para MP/e-mail); data = banco
+    networks:
+      default:                  # rede de borda (Caddy, web, internet para MP/e-mail)
+        # O Caddy chama a API por este apelido, que só existe NESTA rede: assim ele chega sempre pela borda, com o IP
+        # fixo do TRUST_PROXY_CIDR, mesmo quando o orquestrador liga o serviço a outra rede (Coolify; ver Caddyfile).
+        aliases: [api-borda]
+      data: {}                  # banco
     build: *api-build
     image: meucardapio-api:${APP_VERSION:-local}
     restart: unless-stopped
