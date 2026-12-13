@@ -2,7 +2,7 @@
 
 Mapa da cópia de desenvolvimento de 18/11/2026, incluindo a entrega do backend e os pilotos visuais CloudPOS e Ramenku. O mesmo serviço Fastify atende o cliente do restaurante, a equipe da loja e o programa Windows de impressão. PostgreSQL guarda o estado do negócio. O painel e a loja pública compartilham a aplicação Next.js, mas entram por rotas, credenciais e serviços diferentes.
 
-O inventário do código contém **23 páginas do App Router, 108 operações HTTP, dois canais WebSocket, 32 modelos Prisma e 37 migrações SQL**. As contagens consideram arquivos `page.tsx`, registros explícitos método/caminho em Fastify e diretórios de migração. Detalhe de produto, carrinho, checkout e resultado são estados da página pública. [Rotas web](../apps/web/app) · [Montagem da API](../apps/api/src/app.ts) · [Esquema e migrações](../packages/db/prisma)
+O inventário do código contém **53 páginas do App Router, 276 operações HTTP, dois canais WebSocket (`/ws/panel` e `/ws/device`), 74 modelos Prisma e 99 migrações SQL** (conferido em 12/12/2026). As contagens consideram arquivos `page.tsx`, as rotas que a API registra ao subir (sem HEAD e OPTIONS) e diretórios de migração. Detalhe de produto, carrinho, checkout e resultado são estados da página pública. [Rotas web](../apps/web/app) · [Montagem da API](../apps/api/src/app.ts) · [Esquema e migrações](../packages/db/prisma)
 
 ## Componentes em execução
 
@@ -27,7 +27,7 @@ flowchart TD
 | API | Fastify 4 monta autenticação, CORS, WebSocket, controles de acesso, disponibilidade do PIX, jobs e rotas. O servidor verifica o fuso do banco na inicialização e encerra os serviços ao receber sinal do processo. [Servidor](../apps/api/src/server.ts) · [Composição](../apps/api/src/app.ts) |
 | Pacotes | `@meucardapio/db` fornece o cliente Prisma e os tipos do banco. `@meucardapio/shared-types` contém schemas Zod e contratos de domínio e de mensagens. O web também mantém tipos próprios para os retornos que consome. [DB](../packages/db/src/index.ts) · [Schemas compartilhados](../packages/shared-types/src/index.ts) · [Domínio web](../apps/web/core/domain) |
 | Cliente de impressão | WinForms em .NET Framework 4.7.2 no computador da loja. Conecta à API, monta tíquetes de 58/80 mm, envia ao sistema de impressão Windows e registra resultados localmente. [Programa](../apps/print-client/Program.cs) · [Impressão e instalação](../apps/print-client/README.md) |
-| Infraestrutura | Em Compose, Caddy recebe tráfego externo. `/auth/*`, `/api/*`, `/stores/*`, `/ws/*` e `/health` seguem para a API, com bloqueio externo de `/api/admin/*`. Páginas seguem para Next. PostgreSQL usa rede de dados interna compartilhada com API, migração e backup. [Roteamento](../infra/Caddyfile) · [Serviços](../infra/docker-compose.yml) |
+| Infraestrutura | Em Compose, Caddy recebe tráfego externo. `/auth/*`, `/api/*`, `/stores/*`, `/ws/*` e `/health` seguem para a API, com bloqueio externo de `/api/platform/*` (back-office, só rede interna ou túnel) e de `/api/admin/*` (rotas aposentadas na API-25; o bloqueio fica como defesa). Páginas seguem para Next. PostgreSQL usa rede de dados interna compartilhada com API, migração e backup. [Roteamento](../infra/Caddyfile) · [Serviços](../infra/docker-compose.yml) |
 
 ## Entrada no frontend
 

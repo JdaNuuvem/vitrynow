@@ -72,8 +72,6 @@ PHS="$(get PRIVACY_HASH_SALT)"
 [ "$(get PRIVACY_ACTIONS_ENABLED)" = "true" ] && [ "${#PHS}" -lt 16 ] && bad "PRIVACY_ACTIONS_ENABLED=true exige PRIVACY_HASH_SALT (16+ caracteres, segredo; sem ele a lista de não contatar não funciona)"
 [ "$(get MFA_ENFORCED)" != "true" ] && risco "MFA_ENFORCED não é true: ligue antes do primeiro cliente real (SEC-13; em produção a API nem sobe sem isso)"
 [ -z "$(get RESEND_API_KEY)" ] && risco "RESEND_API_KEY vazia: a API não envia e-mail (redefinição de senha e aviso de tentativas de login ficam mudos)"
-# C4 (Nightingale): ADMIN_TOKEN é opcional, mas se preenchido precisa ser forte (protege as rotas /api/admin, só por túnel)
-AT="$(get ADMIN_TOKEN)"; [ -n "$AT" ] && [ "${#AT}" -lt 32 ] && bad "ADMIN_TOKEN curto (${#AT} caracteres; mínimo 32 quando preenchido)"
 # C3 (Nightingale): o .env guarda todos os segredos; não pode ser legível por outros usuários do servidor (só onde o modo de arquivo é confiável: não em Windows)
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) : ;;
