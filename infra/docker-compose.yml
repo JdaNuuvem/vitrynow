@@ -246,7 +246,12 @@ services:
   # Prova de restauração: scripts/backup/restore-verify.sh.
   postgres-backup:
     networks: [data]
-    image: postgres:16-alpine
+    build:
+      context: ..
+      dockerfile: infra/backup/Dockerfile   # postgres oficial + scripts/backup em /scripts (ver o Dockerfile)
+      args:
+        BASE_IMAGE: postgres:16-alpine
+    image: meucardapio-backup:${APP_VERSION:-local}
     restart: unless-stopped
     logging: *default-logging
     depends_on:
@@ -266,7 +271,6 @@ services:
     volumes:
       - ./backups:/backups
       - uploads_data:/uploads:ro   # fotos entram no backup (backup-uploads.sh), leitura apenas
-      - ../scripts/backup:/scripts:ro
     entrypoint: ["/bin/sh", "/scripts/backup-loop.sh"]
     healthcheck:
       test: ["CMD", "/bin/sh", "/scripts/healthcheck.sh"]
@@ -281,7 +285,12 @@ services:
   # Restaurar: scripts/backup/offsite-restore.sh (RUNBOOK-infra §5c). Regras do .env: check-env.sh.
   backup-offsite:
     profiles: [offsite]
-    image: rclone/rclone:1.68.2
+    build:
+      context: ..
+      dockerfile: infra/backup/Dockerfile   # rclone oficial + scripts/backup em /scripts
+      args:
+        BASE_IMAGE: rclone/rclone:1.68.2
+    image: meucardapio-backup-offsite:${APP_VERSION:-local}
     restart: unless-stopped
     logging: *default-logging
     cap_drop: [ALL]
@@ -307,7 +316,6 @@ services:
     volumes:
       - ./backups:/backups:ro
       - offsite_state:/state
-      - ../scripts/backup:/scripts:ro
     entrypoint: ["/bin/sh", "/scripts/offsite-loop.sh"]
     healthcheck:
       test: ["CMD", "/bin/sh", "/scripts/offsite-healthcheck.sh"]
