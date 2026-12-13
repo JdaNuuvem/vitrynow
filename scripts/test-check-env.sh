@@ -70,7 +70,11 @@ caso "PREV_ID igual a KEY_ID reprova" 1 "PAYMENT_ENC_KEY_PREV_ID é igual" "$(ba
 caso "rotação válida passa, com aviso para esvaziar o PREV depois" 0 "rotação de chave do PIX em andamento" "$(base; real; echo PAYMENT_ENC_KEY_ID=v2; echo "PAYMENT_ENC_KEY_PREV=$S5"; echo PAYMENT_ENC_KEY_PREV_ID=v1)"
 caso "MP_OAUTH_MODE=fake reprova fora de dev" 1 "só para desenvolvimento" "$(base; echo MP_OAUTH_MODE=fake)"
 caso "MP_OAUTH_MODE inválido reprova" 1 "inválido" "$(base; echo MP_OAUTH_MODE=talvez)"
-caso "chave do PIX preenchida com o modo off: aviso, não erro" 0 "MP_OAUTH_MODE=off a ignora" "$(base; echo "PAYMENT_ENC_KEY=$S4")"
+# PAYMENT_ENC_KEY também cifra o app autenticador (obrigatório no back-office desde 13/12/2026): vale mesmo com o PIX desligado.
+caso "PAYMENT_ENC_KEY com o modo off é validada (cifra o app autenticador), sem aviso de ignorada" 0 "PAYMENT_ENC_KEY com 41 caracteres" "$(base; echo "PAYMENT_ENC_KEY=$S4")"
+caso "PAYMENT_ENC_KEY vazia com o modo off: aviso de que a equipe não entra no back-office" 0 "equipe da plataforma NÃO entra" "$(base)"
+caso "PAYMENT_ENC_KEY curta com o modo off reprova" 1 "PAYMENT_ENC_KEY curto" "$(base; echo PAYMENT_ENC_KEY=curta)"
+caso "PAYMENT_ENC_KEY igual ao JWT_SECRET com o modo off reprova" 1 "têm o MESMO valor" "$(base; echo "PAYMENT_ENC_KEY=$S1")"
 caso "PRIVACY_ACTIONS_ENABLED=true sem PRIVACY_ACTIONS_LEGAL_OK reprova" 1 "PRIVACY_ACTIONS_LEGAL_OK" "$(base; echo PRIVACY_ACTIONS_ENABLED=true)"
 caso "PRIVACY_ACTIONS_ENABLED=true com PRIVACY_ACTIONS_LEGAL_OK=true passa" 0 "" "$(base; echo PRIVACY_ACTIONS_ENABLED=true; echo PRIVACY_ACTIONS_LEGAL_OK=true; echo PRIVACY_HASH_SALT=$S5)"
 caso "PRIVACY_ACTIONS_ENABLED desligada passa" 0 "" "$(base; echo PRIVACY_ACTIONS_ENABLED=false)"
@@ -139,6 +143,12 @@ caso "captcha turnstile sem a chave do site reprova (o cardápio não mostraria 
 caso "captcha com a chave secreta igual à do site reprova" 1 "a secreta nunca pode ir para o navegador" "$(base; echo CAPTCHA_MODE=turnstile; echo TURNSTILE_SECRET_KEY=0x4AAAmesma; echo NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAAmesma)"
 caso "captcha fake reprova" 1 "CAPTCHA_MODE=fake é só para desenvolvimento" "$(base; echo CAPTCHA_MODE=fake)"
 caso "captcha com modo desconhecido reprova" 1 "inválido (use off ou turnstile)" "$(base; echo CAPTCHA_MODE=hcaptcha)"
+# --- paliativo sem provedor de e-mail (13/12/2026): EMAIL_LOG_LINKS=true é aviso num servidor de teste e ERRO com --prod
+caso "EMAIL_LOG_LINKS=true sem --prod: só aviso" 0 "EMAIL_LOG_LINKS=true" "$(base; echo EMAIL_LOG_LINKS=true)"
+ARGS=--prod
+caso "--prod: EMAIL_LOG_LINKS=true reprova" 1 "EMAIL_LOG_LINKS=true" "$(PRODOK; echo EMAIL_LOG_LINKS=true)"
+caso "--prod: EMAIL_LOG_LINKS vazio passa" 0 "OK:" "$(PRODOK; echo EMAIL_LOG_LINKS=)"
+ARGS=
 # --- INF-19/C3: .env legível por outros gera aviso (só onde o modo do arquivo é confiável)
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) echo "  [pulado] modo do .env (Windows: o modo de arquivo não é confiável); testar no Linux" ;;

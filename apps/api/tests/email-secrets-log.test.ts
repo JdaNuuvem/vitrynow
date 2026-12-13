@@ -57,6 +57,20 @@ describe("o conteúdo do e-mail de recuperação não vai para o log fora de dev
       delete process.env.EMAIL_LOG_LINKS;
     }
   });
+
+  // Paliativo de 13/12/2026 (servidor de teste sem provedor): os e-mails de conta (código de entrada da loja, link de confirmação do
+  // cadastro) passam pela caixa falsa. Com log ligado (dev ou EMAIL_LOG_LINKS) ela escreve o link/código; nos testes, não.
+  it("caixa falsa com log (dev ou EMAIL_LOG_LINKS) escreve o link e o código; a dos testes não escreve nada", async () => {
+    const { FakeEmailSender } = await import("../src/lib/emailSender");
+    const lines = captured();
+    await new FakeEmailSender(true).send({ to: "dono@exemplo.com", subject: "Seu código para entrar", html: "<p>x</p>", oneTimeCode: "135790" });
+    await new FakeEmailSender(true).send({ to: "dono@exemplo.com", subject: "Confirme o seu e-mail", html: "<p>x</p>", link: "https://loja.exemplo/confirmar#t=LINK-DE-CONFIRMACAO" });
+    await new FakeEmailSender().send({ to: "dono@exemplo.com", subject: "Seu código para entrar", html: "<p>x</p>", oneTimeCode: "246802" });
+    const all = lines.join("\n");
+    expect(all).toContain("135790");
+    expect(all).toContain("LINK-DE-CONFIRMACAO");
+    expect(all).not.toContain("246802");
+  });
 });
 
 describe("o link de redefinição leva o token no fragmento, não na query (NG-17)", () => {

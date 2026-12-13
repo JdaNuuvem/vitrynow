@@ -70,9 +70,21 @@
 		respond "not found" 404
 	}
 
-	# API-25: o back-office da plataforma (/api/platform/*) também fica fora da internet pública: só rede interna ou túnel SSH.
-	handle /api/platform/* {
-		respond "not found" 404
+	# Back-office da plataforma (/api/platform/*): ABERTO à internet desde 13/12/2026 (antes, API-25, só rede interna ou túnel). Quem
+	# protege é a API: senha + código por e-mail + app autenticador (TOTP) OBRIGATÓRIO, sessão curta e cookie próprio. A ENTRADA
+	# (/api/platform/auth/*) ganha aqui o mesmo limite por ORIGEM das entradas de loja (abaixo), numa zona própria: muitos IPs não
+	# enchem a faixa de hash de senha. As demais rotas exigem a sessão da equipe e seguem pelo `handle /api/*`.
+	handle /api/platform/auth/* {
+		rate_limit {
+			zone plataforma_por_origem {
+				key {remote_host}
+				events 30
+				window 1m
+				ipv6_prefix 48
+			}
+			sweep_interval 1m
+		}
+		reverse_proxy api-borda:3001
 	}
 
 	# Caddy descarta qualquer X-Forwarded-For enviado pelo cliente e envia à API o IP real da

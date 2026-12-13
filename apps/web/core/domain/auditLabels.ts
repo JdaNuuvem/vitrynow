@@ -160,6 +160,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "privacy.anonymize_customer": "apagou dados de cliente",
   // Suporte da plataforma
   "platform.login": "suporte entrou na plataforma",
+  "platform.totp_enabled": "equipe ligou o app autenticador",
   "stores.list": "suporte consultou a lista de lojas",
   "store.view": "suporte consultou a loja",
   "store.suspend": "loja suspensa pelo suporte",

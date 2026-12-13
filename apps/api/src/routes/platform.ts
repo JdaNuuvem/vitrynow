@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
 import {
+  errorMessages,
   platformCreateNoticeSchema,
   platformCreditGrantSchema,
   platformExtendTrialSchema,
@@ -12,6 +13,8 @@ import {
   platformMfaVerifySchema,
   platformReasonSchema,
   platformStoreListQuerySchema,
+  platformTotpSchema,
+  type PlatformVerifyResult,
 } from "@meucardapio/shared-types";
 import { PLATFORM_COOKIE, platformCookieOptions, platformSessionSeconds, requirePlatformRole } from "../plugins/platformAuth";
 import { platformAudit } from "../lib/platformAudit";
@@ -24,6 +27,11 @@ import { resolveSubscription } from "../lib/subscription";
 import { ServerBusyError, sendServerBusy } from "../shared/errors";
 import { DUMMY_HASH, bcryptPasswordHasher as passwordHasher } from "../shared/passwordHasher";
 import { securityEvent } from "../lib/securityEvents";
+import { verifyTotp } from "../lib/totp";
+import { LOGIN_TICKET_MAX_ATTEMPTS } from "../lib/twoFactor";
+import {
+  closePlatformTicket, failPlatformTicket, findPlatformTicket, openPlatformTicket, openPlatformTotp, platformTotpSetup,
+} from "../lib/platformTwoFactor";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PRINTER_ONLINE_MS = 2 * 60 * 1000;
@@ -44,6 +52,8 @@ const PURPOSE_LABEL: Record<string, string> = {
 
 class CreditNegative extends Error {}
 
+const fail = (reply: FastifyReply, status: number, code: keyof typeof errorMessages) => reply.code(status).send({ error: errorMessages[code].message, code });
+
 const platformRoutes: FastifyPluginAsync = async (app) => {
   const throttle = new LoginThrottle();
   const guard = { preHandler: app.requirePlatformAdmin };
@@ -60,7 +70,8 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     return app.jwt.sign(payload as never, { expiresIn: platformSessionSeconds() });
   };
 
-  // ---------- Entrada: senha + código por e-mail (MFA SEMPRE obrigatório, independe de MFA_ENFORCED) ----------
+  // ---------- Entrada: senha → código por e-mail → código do APP AUTENTICADOR (tudo SEMPRE obrigatório, independe de MFA_ENFORCED) ----------
+  // Desde 13/12/2026 o back-office é aberto à internet: o app é a terceira etapa (lib/platformTwoFactor.ts). Só /auth/totp emite o cookie.
 
   app.post("/api/platform/auth/login", { config: { rateLimit: { max: 8, timeWindow: "1 minute" } } }, async (request, reply) => {
     const parsed = platformLoginSchema.safeParse(request.body);
@@ -124,6 +135,49 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
 
     const admin = await prisma.platformAdmin.findUnique({ where: { id: challenge.userId } });
     if (!admin || admin.disabledAt) return reply.code(401).send({ error: "credenciais inválidas" });
+    // Código do e-mail certo NÃO abre sessão: falta o app. Conta sem app recebe o QR (o primeiro código confirma e liga o app).
+    const ticket = await openPlatformTicket(admin.id);
+    const result: PlatformVerifyResult = admin.totpEnabledAt && admin.totpSecret
+      ? { step: "totp", ticket }
+      : { step: "totp_setup", ticket, ...(await platformTotpSetup(admin)) };
+    return result;
+  });
+
+  app.post("/api/platform/auth/totp", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const parsed = platformTotpSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const found = await findPlatformTicket(parsed.data.ticket);
+    if (!found.ok) {
+      securityEvent(request, "platform_mfa_failed", { reason: found.reason === "LOCKED" ? "TOTP_LOCKED" : "TOTP_TICKET_EXPIRED" });
+      return found.reason === "LOCKED" ? fail(reply, 429, "TWO_FACTOR_LOCKED") : fail(reply, 401, "TWO_FACTOR_TICKET_EXPIRED");
+    }
+    const { ticket } = found;
+    const admin = await prisma.platformAdmin.findUnique({ where: { id: ticket.adminId } });
+    if (!admin || admin.disabledAt) return reply.code(401).send({ error: "credenciais inválidas" });
+
+    const enrolled = Boolean(admin.totpEnabledAt && admin.totpSecret);
+    const sealed = enrolled ? admin.totpSecret : admin.totpPendingSecret;
+    if (!sealed) return fail(reply, 401, "TWO_FACTOR_TICKET_EXPIRED"); // o app foi zerado no meio da entrada: comece de novo
+    const step = verifyTotp(openPlatformTotp(admin.id, sealed), parsed.data.code, Date.now(), admin.totpLastStep);
+    if (step === null) {
+      const attempts = await failPlatformTicket(ticket.id);
+      securityEvent(request, "platform_mfa_failed", { userId: admin.id, reason: "TOTP_INVALID" });
+      return attempts >= LOGIN_TICKET_MAX_ATTEMPTS ? fail(reply, 429, "TWO_FACTOR_LOCKED") : fail(reply, 401, "PLATFORM_TOTP_INVALID");
+    }
+    if (!(await closePlatformTicket(ticket.id))) return fail(reply, 401, "TWO_FACTOR_TICKET_EXPIRED");
+    // Replay e corrida: o UPDATE condicional é o portão. O mesmo código não entra duas vezes, e só um pedido liga o app.
+    const moved = enrolled
+      ? await prisma.platformAdmin.updateMany({
+          where: { id: admin.id, totpSecret: sealed, OR: [{ totpLastStep: null }, { totpLastStep: { lt: step } }] },
+          data: { totpLastStep: step },
+        })
+      : await prisma.platformAdmin.updateMany({
+          where: { id: admin.id, totpEnabledAt: null, totpPendingSecret: sealed },
+          data: { totpSecret: sealed, totpPendingSecret: null, totpEnabledAt: new Date(), totpLastStep: step },
+        });
+    if (moved.count === 0) return fail(reply, 401, "PLATFORM_TOTP_INVALID");
+
+    if (!enrolled) await platformAudit({ adminId: admin.id, action: "platform.totp_enabled" });
     await platformAudit({ adminId: admin.id, action: "platform.login" });
     securityEvent(request, "platform_login_ok", { userId: admin.id });
     reply.setCookie(PLATFORM_COOKIE, sessionToken(admin), platformCookieOptions());

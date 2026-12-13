@@ -1,3 +1,4 @@
+import type { PlatformVerifyResult } from "@meucardapio/shared-types";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 
 export type PlatformRole = "ADMIN" | "SUPPORT";
@@ -77,7 +78,9 @@ const storePath = (id: string) => `${api}/stores/${encodeURIComponent(id)}`;
 export const platformApi = {
   me: () => http.get<PlatformSession>(`${api}/me`),
   login: (email: string, password: string) => http.post<PlatformChallenge>(`${api}/auth/login`, { email, password }),
-  verifyLogin: (challengeId: string, code: string) => http.post<{ role: PlatformRole }>(`${api}/auth/verify`, { challengeId, code }),
+  // Código do e-mail certo ainda não abre a sessão: devolve a etapa do app autenticador (QR na primeira entrada).
+  verifyLogin: (challengeId: string, code: string) => http.post<PlatformVerifyResult>(`${api}/auth/verify`, { challengeId, code }),
+  confirmTotp: (ticket: string, code: string) => http.post<{ role: PlatformRole }>(`${api}/auth/totp`, { ticket, code }),
   logout: () => http.post(`${api}/auth/logout`),
   stores: (query: string, availability: Availability, page: number) => {
     const parameters = new URLSearchParams({ page: String(page), pageSize: "20" });

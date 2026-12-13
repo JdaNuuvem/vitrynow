@@ -72,6 +72,8 @@ PHS="$(get PRIVACY_HASH_SALT)"
 [ "$(get PRIVACY_ACTIONS_ENABLED)" = "true" ] && [ "${#PHS}" -lt 16 ] && bad "PRIVACY_ACTIONS_ENABLED=true exige PRIVACY_HASH_SALT (16+ caracteres, segredo; sem ele a lista de não contatar não funciona)"
 [ "$(get MFA_ENFORCED)" != "true" ] && risco "MFA_ENFORCED não é true: ligue antes do primeiro cliente real (SEC-13; em produção a API nem sobe sem isso)"
 [ -z "$(get RESEND_API_KEY)" ] && risco "RESEND_API_KEY vazia: a API não envia e-mail (redefinição de senha e aviso de tentativas de login ficam mudos)"
+# Paliativo sem provedor de e-mail (13/12/2026): códigos de entrada e links vão para o LOG da API. Aceitável num servidor de teste; com --prod é ERRO.
+[ "$(get EMAIL_LOG_LINKS)" = "true" ] && risco "EMAIL_LOG_LINKS=true: códigos de entrada e links de senha vão para o LOG da API (quem lê o log entra nas contas); desligue antes de cliente real"
 # C3 (Nightingale): o .env guarda todos os segredos; não pode ser legível por outros usuários do servidor (só onde o modo de arquivo é confiável: não em Windows)
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) : ;;
@@ -105,13 +107,19 @@ case "$drv" in
   *)     bad "STORAGE_DRIVER='$drv' inválido (use local ou s3)" ;;
 esac
 
-# --- PIX por loja (API-07)
+# --- chave de cifra PAYMENT_ENC_KEY: guarda os tokens do PIX por loja E o segredo do app autenticador (lojas e equipe da plataforma).
+# Desde 13/12/2026 o app autenticador é OBRIGATÓRIO no back-office: sem a chave, a equipe da plataforma não entra.
 mode="$(get MP_OAUTH_MODE)"; mode="${mode:-off}"
+if [ -n "$(get PAYMENT_ENC_KEY)" ]; then strong PAYMENT_ENC_KEY 32
+elif [ "$mode" != real ]; then warn "PAYMENT_ENC_KEY vazia: a equipe da plataforma NÃO entra no back-office (app autenticador obrigatório) e as lojas não ligam o app autenticador"
+fi
+
+# --- PIX por loja (API-07)
 case "$mode" in
   off)  ok "MP_OAUTH_MODE=off: PIX por loja desligado; nenhuma variável do PIX é exigida"
-        for n in PAYMENT_ENC_KEY MP_CLIENT_ID MP_CLIENT_SECRET PUBLIC_API_URL; do [ -n "$(get $n)" ] && warn "$n está preenchida mas MP_OAUTH_MODE=off a ignora"; done ;;
+        for n in MP_CLIENT_ID MP_CLIENT_SECRET PUBLIC_API_URL; do [ -n "$(get $n)" ] && warn "$n está preenchida mas MP_OAUTH_MODE=off a ignora"; done ;;
   real) ok "MP_OAUTH_MODE=real: validando o grupo do PIX por loja"
-        strong PAYMENT_ENC_KEY 32
+        [ -n "$(get PAYMENT_ENC_KEY)" ] || bad "PAYMENT_ENC_KEY está vazio ou ausente (obrigatório com MP_OAUTH_MODE=real)"
         kid="$(get PAYMENT_ENC_KEY_ID)"; kid="${kid:-v1}"
         [[ "$kid" =~ ^[A-Za-z0-9_-]{1,16}$ ]] && ok "PAYMENT_ENC_KEY_ID=$kid" || bad "PAYMENT_ENC_KEY_ID inválido (use [A-Za-z0-9_-], até 16 caracteres)"
         [ -n "$(get MP_CLIENT_ID)" ] && ok "MP_CLIENT_ID preenchido" || bad "MP_CLIENT_ID está vazio (obrigatório com MP_OAUTH_MODE=real)"
@@ -182,7 +190,7 @@ else risco "nenhum canal de alerta (ALERT_TELEGRAM_* ou ALERT_WEBHOOK_URL): prob
 # --- nenhum segredo repetido entre si (compara valores, imprime só nomes)
 names=(POSTGRES_PASSWORD JWT_SECRET MFA_HMAC_KEY API_INTERNAL_SECRET)
 [ -n "$(get REVALIDATE_SECRET)" ] && names+=(REVALIDATE_SECRET)
-[ "$mode" = real ] && names+=(PAYMENT_ENC_KEY)
+[ -n "$(get PAYMENT_ENC_KEY)" ] && names+=(PAYMENT_ENC_KEY)
 dup=0
 for ((i=0; i<${#names[@]}; i++)); do for ((j=i+1; j<${#names[@]}; j++)); do
   a="$(get "${names[$i]}")"; b="$(get "${names[$j]}")"
