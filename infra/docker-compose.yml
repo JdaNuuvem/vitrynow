@@ -110,6 +110,9 @@ services:
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-Vitry <onboarding@resend.dev>}
+      # PALIATIVO SÓ PARA SERVIDOR DE TESTE sem provedor de e-mail: `true` escreve no LOG da API os códigos de entrada e os links
+      # (confirmação, nova senha) que iriam por e-mail. Quem lê o log entra nas contas. Vazio por padrão; o check-env --prod recusa `true`.
+      EMAIL_LOG_LINKS: ${EMAIL_LOG_LINKS:-}
       # Zona de subdomínio padrão da loja (fase 2): <slug>.PLATFORM_SUBDOMAIN_BASE (ex.: loja.sualoja.com.br). A MESMA variável vale
       # no Caddy (emissão on-demand por host) e no ask GET /api/internal/tls-ask; sem ela a zona não existe nos dois lados.
       PLATFORM_SUBDOMAIN_BASE: ${PLATFORM_SUBDOMAIN_BASE:?defina PLATFORM_SUBDOMAIN_BASE no .env}

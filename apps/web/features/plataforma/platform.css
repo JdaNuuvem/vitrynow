@@ -143,3 +143,8 @@
   .platform-dialog .platform-actions > button { flex: 1; }
   .platform-form__pair { grid-template-columns: 1fr; }
 }
+/* Entrada da equipe: QR do app autenticador (13/12/2026). O próprio QrSvg tem fundo branco e margem: a câmera lê em qualquer tema. */
+.platform-auth__totp { display: grid; gap: 10px; justify-items: center; margin-block: 4px 14px; }
+.platform-auth__qr { padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.platform-auth__key { margin: 0; font-size: .85rem; color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; }
+.platform-auth__key code { color: var(--ink); font-size: .92rem; font-weight: 700; letter-spacing: .06em; }

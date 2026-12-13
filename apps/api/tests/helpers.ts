@@ -5,6 +5,9 @@ import { sendMfaCodeEmail } from "../src/lib/email";
 import { bcryptPasswordHasher } from "../src/shared/passwordHasher";
 import { buildApp } from "../src/app";
 import { encryptSecret } from "../src/lib/paymentCrypto";
+import { openPlatformTotp } from "../src/lib/platformTwoFactor";
+import { stepAt, totpCode } from "../src/lib/totp";
+import type { PlatformVerifyResult } from "@meucardapio/shared-types";
 import { setGatewayMaker } from "../src/modules/storePayments/gateway";
 import type { PixGateway } from "../src/lib/mercadopago";
 import { assertSafeToReset } from "./dbGuard";
@@ -188,13 +191,33 @@ function lastMfaCode(): string {
   return vi.mocked(sendMfaCodeEmail).mock.calls.at(-1)![0].code;
 }
 
-/** Entra no back-office (senha + código por e-mail) e devolve o cookie da sessão da equipe. */
+/**
+ * Código do app autenticador que a API ainda aceita para a conta: o do intervalo atual, ou o seguinte se o atual já foi usado
+ * (duas entradas no mesmo intervalo de 30 s). Mais que isso no mesmo intervalo, o teste zera o "último aceito" (atalho SÓ de teste).
+ */
+export async function platformTotpCode(adminId: string, secret: string): Promise<string> {
+  const admin = await prisma.platformAdmin.findUniqueOrThrow({ where: { id: adminId }, select: { totpLastStep: true } });
+  const now = stepAt(Date.now());
+  let step = Math.max(now, (admin.totpLastStep ?? -1) + 1);
+  if (step > now + 1) {
+    await prisma.platformAdmin.update({ where: { id: adminId }, data: { totpLastStep: null } });
+    step = now;
+  }
+  return totpCode(secret, step);
+}
+
+/** Entra no back-office (senha → código por e-mail → app autenticador) e devolve o cookie da sessão da equipe. Conta sem app: lê o QR e liga. */
 export async function platformLogin(app: ReturnType<typeof makeApp>, email: string, password: string) {
   const step1 = await app.inject({ method: "POST", url: "/api/platform/auth/login", payload: { email, password } });
   if (step1.statusCode !== 202) return { step1, cookie: undefined as string | undefined };
   const { challengeId } = JSON.parse(step1.body) as { challengeId: string };
   const step2 = await app.inject({ method: "POST", url: "/api/platform/auth/verify", payload: { challengeId, code: lastMfaCode() } });
-  return { step1, step2, cookie: (step2.headers["set-cookie"] as string | undefined)?.split(";")[0] };
+  if (step2.statusCode !== 200) return { step1, step2, cookie: undefined as string | undefined };
+  const verified = JSON.parse(step2.body) as PlatformVerifyResult;
+  const admin = await prisma.platformAdmin.findUniqueOrThrow({ where: { email } });
+  const secret = verified.step === "totp_setup" ? verified.secret : openPlatformTotp(admin.id, admin.totpSecret!);
+  const step3 = await app.inject({ method: "POST", url: "/api/platform/auth/totp", payload: { ticket: verified.ticket, code: await platformTotpCode(admin.id, secret) } });
+  return { step1, step2, step3, secret, cookie: (step3.headers["set-cookie"] as string | undefined)?.split(";")[0] };
 }
 
 /** Comprovante de uso único para conceder créditos (pede o código, verifica e devolve o id do desafio). */

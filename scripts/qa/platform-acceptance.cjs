@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { execFile } = require("node:child_process");
+const { createHmac } = require("node:crypto");
 const { access, readFile } = require("node:fs/promises");
 const { join } = require("node:path");
 const { promisify } = require("node:util");
@@ -23,6 +24,37 @@ async function goto(page, url) {
   }
 }
 
+// App autenticador da equipe (obrigatório desde 13/12/2026): o cenário faz o papel do celular. Lê a chave do QR na primeira entrada
+// e gera o código (TOTP, RFC 6238). O mesmo código não entra duas vezes: duas entradas no mesmo intervalo usam o intervalo seguinte.
+const totpAccounts = new Map();
+function base32Decode(text) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = 0, value = 0;
+  const out = [];
+  for (const char of text.toUpperCase().replace(/[\s=]/g, "")) {
+    value = (value << 5) | alphabet.indexOf(char);
+    bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return Buffer.from(out);
+}
+function totpCode(secret, step) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hmac = createHmac("sha1", base32Decode(secret)).update(counter).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  return String((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+async function nextTotp(email) {
+  const account = totpAccounts.get(email);
+  assert(account, "A conta ainda não leu o QR do app autenticador.");
+  const now = () => Math.floor(Date.now() / 30_000);
+  const step = Math.max(now(), account.lastStep + 1);
+  while (step > now() + 1) await new Promise((resolve) => setTimeout(resolve, 1000));
+  account.lastStep = step;
+  return totpCode(account.secret, step);
+}
+
 async function loginPlatform(page, web, account, mfaCode) {
   await goto(page, `${web}/plataforma/login`);
   await page.getByLabel("E-mail").fill(account.email);
@@ -30,6 +62,14 @@ async function loginPlatform(page, web, account, mfaCode) {
   await page.getByRole("button", { name: "Enviar código" }).click();
   await page.getByRole("heading", { name: "Confirme sua entrada" }).waitFor();
   await page.getByLabel("Código de segurança").fill(await mfaCode(account.email, "entrada no back-office"));
+  await page.getByRole("button", { name: "Continuar" }).click();
+  const setup = page.getByRole("heading", { name: "Ligue o app autenticador" });
+  await setup.or(page.getByRole("heading", { name: "Código do app autenticador" })).waitFor();
+  if (await setup.isVisible()) {
+    const secret = (await page.locator(".platform-auth__key code").innerText()).replace(/\s+/g, "");
+    totpAccounts.set(account.email, { secret, lastStep: -1 });
+  }
+  await page.getByLabel("Código do app").fill(await nextTotp(account.email));
   await page.getByRole("button", { name: "Confirmar entrada" }).click();
   await page.getByRole("heading", { name: "Lojas", exact: true }).waitFor();
 }

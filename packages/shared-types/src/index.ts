@@ -867,6 +867,17 @@ export const platformMfaVerifySchema = z.object({
   code: z.string().regex(/^\d{6}$/, "o código tem 6 dígitos"),
 });
 
+// Terceira etapa da entrada da equipe (13/12/2026, back-office aberto à internet): o código do APP AUTENTICADOR, com o ticket que o
+// /api/platform/auth/verify devolveu quando o código do e-mail conferiu. Só esta etapa abre a sessão.
+export const platformTotpSchema = z.object({
+  ticket: z.string().min(20).max(200),
+  code: z.string().regex(/^\d{6}$/, "o código tem 6 dígitos"),
+});
+/** Resposta do /api/platform/auth/verify: falta o código do app (`totp`) ou ligar o app pela primeira vez, lendo o QR (`totp_setup`). */
+export type PlatformVerifyResult =
+  | { step: "totp"; ticket: string }
+  | { step: "totp_setup"; ticket: string; secret: string; otpauthUrl: string };
+
 export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant"] as const;
 export const platformMfaChallengeSchema = z.object({ purpose: z.enum(PLATFORM_MFA_PURPOSES).exclude(["platform_login"]) });
 

@@ -118,6 +118,9 @@ done
 [ -z "$leak" ] && check ok "15 variações de caminho de /api/admin/* (caixa, //, %61, ../, ;, %00) não chegam ao handler" || check fail "variações que passaram do Caddy:$leak"
 b="$(curl -s -w '|%{http_code}' "http://127.0.0.1:$PORT/api/internal/tls-ask?domain=x.exemplo.invalid")"
 [ "$b" = "not found|404" ] && check ok "GET /api/internal/tls-ask barrado no Caddy ($b): o ask de certificado é só do Caddy, direto na API" || check fail "tls-ask alcançou a API pela internet: $b"
+# Back-office aberto à internet desde 13/12/2026: chega à API, mas sem a sessão da equipe é 401 (nunca 2xx, nunca o 404 do Caddy).
+c="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/api/platform/me")"
+[ "$c" = "401" ] && check ok "GET /api/platform/me sem sessão: 401 (back-office aberto, exige senha + e-mail + app)" || check fail "/api/platform/me sem sessão respondeu $c (esperado 401)"
 
 echo "== 6 X-Forwarded-For forjado não chega ao backend"
 # o eco (node:24-alpine) pode demorar a abrir a porta: espera até 30 s por uma resposta não vazia

@@ -1554,9 +1554,32 @@ model PlatformAdmin {
   tokenVersion Int          @default(0)
   disabledAt   DateTime?
   createdAt    DateTime     @default(now())
+  // App autenticador (TOTP), OBRIGATÓRIO desde 13/12/2026 (back-office aberto à internet). Segredos CIFRADOS (lib/paymentCrypto,
+  // AAD própria por conta). `totpPendingSecret` = QR mostrado na primeira entrada, ainda não confirmado. Zerar tudo = QR novo na
+  // próxima entrada (scripts/create-platform-admin.ts com PLATFORM_ADMIN_RESET_2FA=true).
+  totpSecret        String?
+  totpPendingSecret String?
+  totpLastStep      Int? // último intervalo de 30 s aceito: o mesmo código não entra duas vezes
+  totpEnabledAt     DateTime?
 
-  auditLogs PlatformAuditLog[]
-  credits   AiCreditLedger[]
+  auditLogs    PlatformAuditLog[]
+  credits      AiCreditLedger[]
+  loginTickets PlatformLoginTicket[]
+}
+
+// Entrada da equipe pela metade: senha E código do e-mail conferiram; falta o app autenticador. Vale 10 min e 5 códigos errados; o
+// ticket só existe na resposta (aqui, o resumo). Por CONTA, 10 errados em 15 min trancam a etapa (mesma regra do LoginTicket das lojas).
+model PlatformLoginTicket {
+  id        String        @id @default(cuid())
+  adminId   String
+  admin     PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  tokenHash String        @unique
+  expiresAt DateTime
+  attempts  Int           @default(0)
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([adminId, createdAt])
 }
 
 // Auditoria da equipe (RN-BKO-03). Imutável: trigger recusa UPDATE/DELETE. Sem FK para Store de propósito (o rastro sobrevive à loja).

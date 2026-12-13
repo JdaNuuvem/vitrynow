@@ -20,8 +20,9 @@ export function maskEmail(address: string): string {
 
 // Só em desenvolvimento/teste o "modo sem chave" pode escrever no log o que seria o conteúdo do e-mail (link de recuperação,
 // código de confirmação): fora disso esse log iria para `docker logs` e para o coletor de logs, e quem lê o log tomaria a
-// conta. NODE_ENV ausente conta como produção (mesma regra da SEC-22). `EMAIL_LOG_LINKS=true` é o aceite explícito para
-// quem roda local sem NODE_ENV; nunca vai para o compose.
+// conta. NODE_ENV ausente conta como produção (mesma regra da SEC-22). `EMAIL_LOG_LINKS=true` é o aceite explícito: quem roda
+// local sem NODE_ENV, ou o PALIATIVO de um servidor de teste ainda sem provedor de e-mail (13/12/2026). No compose ele fica vazio
+// por padrão e o `check-env.sh --prod` o RECUSA: desligue antes de qualquer cliente real.
 function mayLogEmailSecrets(): boolean {
   const env = process.env.NODE_ENV;
   return env === "development" || env === "test" || process.env.EMAIL_LOG_LINKS === "true";

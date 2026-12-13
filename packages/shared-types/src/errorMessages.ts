@@ -169,6 +169,7 @@ export const errorMessages = {
   PIX_CONFIRM_INVALID: ok("Este pedido não tem Pix pela chave da loja para confirmar (ou já foi confirmado).", "painel"),
   PIX_UNAVAILABLE: ok("O Pix está indisponível agora. Escolha outra forma de pagamento.", "loja"),
   PLATFORM_ROLE_REQUIRED: ok("Só a equipe da plataforma pode fazer isso.", "painel"),
+  PLATFORM_TOTP_INVALID: e("Código do app incorreto. Confira no app autenticador e tente de novo.", "painel"),
   PRODUCT_NOT_FOUND: ok("Este produto não existe mais. Atualize a página.", "loja", "painel"),
   PRODUCT_UNAVAILABLE_BY_RULE: ok("Este produto não está disponível neste horário.", "loja"),
   QR_ORDERING_DISABLED: ok("Esta loja não está recebendo pedidos pelo QR code. Peça à equipe.", "loja"),

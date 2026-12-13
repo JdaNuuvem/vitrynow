@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { sendCreditChangeEmail, sendMfaCodeEmail } from "../src/lib/email";
-import { createPlatformAdmin, makeApp, platformCreditProof, platformLogin, registerStore, resetDb } from "./helpers";
+import { openPlatformTotp, sealPlatformTotp } from "../src/lib/platformTwoFactor";
+import { stepAt, totpCode } from "../src/lib/totp";
+import { createPlatformAdmin, makeApp, platformCreditProof, platformLogin, platformTotpCode, registerStore, resetDb } from "./helpers";
 
 vi.mock("../src/lib/email", () => ({
   sendPasswordResetEmail: vi.fn(),
@@ -51,7 +53,7 @@ describe("back-office da plataforma", () => {
   }
 
   describe("acesso (RN-BKO-01, CA-BKO-01)", () => {
-    it("senha certa não abre sessão: só o código por e-mail abre; sem o código não entra", async () => {
+    it("senha certa não abre sessão, nem o código do e-mail sozinho (falta o app); o código do e-mail é de uso único", async () => {
       const { email, password } = await createPlatformAdmin("SUPPORT");
       const step1 = await app.inject({ method: "POST", url: "/api/platform/auth/login", payload: { email, password } });
       expect(step1.statusCode).toBe(202);
@@ -67,7 +69,8 @@ describe("back-office da plataforma", () => {
 
       const ok = await app.inject({ method: "POST", url: "/api/platform/auth/verify", payload: { challengeId, code: sent.code } });
       expect(ok.statusCode).toBe(200);
-      expect(String(ok.headers["set-cookie"])).toContain("mc_platform_session");
+      expect(ok.headers["set-cookie"]).toBeUndefined();
+      expect(json(ok).step).toBe("totp_setup");
       // o código é de uso único
       const again = await app.inject({ method: "POST", url: "/api/platform/auth/verify", payload: { challengeId, code: sent.code } });
       expect(again.statusCode).toBe(400);
@@ -115,6 +118,133 @@ describe("back-office da plataforma", () => {
       const { cookie, admin } = await staff("SUPPORT");
       await prisma.platformAdmin.update({ where: { id: admin.id }, data: { disabledAt: new Date() } });
       expect((await get("/api/platform/me", cookie)).statusCode).toBe(401);
+    });
+  });
+
+  // 13/12/2026: o back-office ficou aberto à internet; o app autenticador (TOTP) virou a terceira etapa OBRIGATÓRIA da entrada.
+  describe("app autenticador da equipe (obrigatório)", () => {
+    // IPs de origem diferentes: o limite por IP da rota (10/min) não interfere na contagem por conta.
+    const LOCAL = "127.0.0.1";
+    const OUTRA_ORIGEM = "10.9.0.2";
+    const TERCEIRA_ORIGEM = "10.9.0.3";
+    async function untilTotp(email: string, password: string, remoteAddress = LOCAL) {
+      const step1 = await app.inject({ method: "POST", url: "/api/platform/auth/login", remoteAddress, payload: { email, password } });
+      const code = vi.mocked(sendMfaCodeEmail).mock.calls.at(-1)![0].code;
+      const step2 = await app.inject({ method: "POST", url: "/api/platform/auth/verify", remoteAddress, payload: { challengeId: json(step1).challengeId, code } });
+      expect(step2.statusCode).toBe(200);
+      expect(step2.headers["set-cookie"]).toBeUndefined();
+      return json(step2) as { step: "totp" | "totp_setup"; ticket: string; secret?: string; otpauthUrl?: string };
+    }
+    const totp = (ticket: string, code: string, remoteAddress = LOCAL) =>
+      app.inject({ method: "POST", url: "/api/platform/auth/totp", remoteAddress, payload: { ticket, code } });
+    const wrongCode = (secret: string) => {
+      const now = stepAt(Date.now());
+      const valid = new Set([now - 1, now, now + 1].map((step) => totpCode(secret, step)));
+      return ["000000", "111111", "222222", "333333"].find((code) => !valid.has(code))!;
+    };
+
+    it("primeira entrada mostra o QR (segredo cifrado no banco); código errado não entra; o primeiro código certo liga o app e abre a sessão", async () => {
+      const { admin, email, password } = await createPlatformAdmin("SUPPORT");
+      const setup = await untilTotp(email, password);
+      expect(setup.step).toBe("totp_setup");
+      expect(setup.secret).toMatch(/^[A-Z2-7]{32}$/);
+      expect(decodeURIComponent(setup.otpauthUrl!)).toContain("totp/Vitry Plataforma:");
+      let row = await prisma.platformAdmin.findUniqueOrThrow({ where: { id: admin.id } });
+      expect(row.totpEnabledAt).toBeNull();
+      expect(row.totpPendingSecret).not.toContain(setup.secret!);
+      expect(openPlatformTotp(admin.id, row.totpPendingSecret!)).toBe(setup.secret);
+
+      const bad = await totp(setup.ticket, wrongCode(setup.secret!));
+      expect(bad.statusCode).toBe(401);
+      expect(json(bad).code).toBe("PLATFORM_TOTP_INVALID");
+      expect(bad.headers["set-cookie"]).toBeUndefined();
+
+      const ok = await totp(setup.ticket, totpCode(setup.secret!, stepAt(Date.now())));
+      expect(ok.statusCode).toBe(200);
+      expect(json(ok)).toEqual({ ok: true, role: "SUPPORT" });
+      expect(String(ok.headers["set-cookie"])).toContain("mc_platform_session");
+      row = await prisma.platformAdmin.findUniqueOrThrow({ where: { id: admin.id } });
+      expect(row.totpEnabledAt).not.toBeNull();
+      expect(row.totpPendingSecret).toBeNull();
+      expect(openPlatformTotp(admin.id, row.totpSecret!)).toBe(setup.secret);
+      const actions = (await prisma.platformAuditLog.findMany({ where: { adminId: admin.id }, orderBy: { createdAt: "asc" } })).map((log) => log.action);
+      expect(actions).toEqual(["platform.totp_enabled", "platform.login"]);
+
+      // o ticket é de uso único
+      const again = await totp(setup.ticket, totpCode(setup.secret!, stepAt(Date.now()) + 1));
+      expect(again.statusCode).toBe(401);
+      expect(json(again).code).toBe("TWO_FACTOR_TICKET_EXPIRED");
+    });
+
+    it("com o app ligado, a entrada seguinte não mostra QR e recusa o código já usado (replay)", async () => {
+      const { admin, email, password } = await createPlatformAdmin("ADMIN");
+      const first = await platformLogin(app, email, password);
+      expect(first.step3!.statusCode).toBe(200);
+      const next = await untilTotp(email, password);
+      expect(next).toEqual({ step: "totp", ticket: expect.any(String) });
+
+      const row = await prisma.platformAdmin.findUniqueOrThrow({ where: { id: admin.id } });
+      const replay = await totp(next.ticket, totpCode(first.secret!, row.totpLastStep!));
+      expect(replay.statusCode).toBe(401);
+      expect(json(replay).code).toBe("PLATFORM_TOTP_INVALID");
+      const ok = await totp(next.ticket, await platformTotpCode(admin.id, first.secret!));
+      expect(ok.statusCode).toBe(200);
+      expect(json(ok).role).toBe("ADMIN");
+    });
+
+    it("QR lido e não confirmado: a entrada seguinte devolve o MESMO segredo (não obriga a ler outro QR)", async () => {
+      const { email, password } = await createPlatformAdmin("SUPPORT");
+      const a = await untilTotp(email, password);
+      const b = await untilTotp(email, password);
+      expect(b.step).toBe("totp_setup");
+      expect(b.secret).toBe(a.secret);
+      expect(b.ticket).not.toBe(a.ticket);
+    });
+
+    it("5 códigos errados trancam o ticket; 10 na conta em 15 min trancam até um ticket novo", async () => {
+      const { email, password } = await createPlatformAdmin("SUPPORT");
+      const setup = await untilTotp(email, password);
+      const wrong = wrongCode(setup.secret!);
+      for (let i = 1; i <= 4; i += 1) expect((await totp(setup.ticket, wrong)).statusCode).toBe(401);
+      const fifth = await totp(setup.ticket, wrong);
+      expect(fifth.statusCode).toBe(429);
+      expect(json(fifth).code).toBe("TWO_FACTOR_LOCKED");
+      expect((await totp(setup.ticket, totpCode(setup.secret!, stepAt(Date.now())))).statusCode).toBe(429);
+
+      // mais 5 errados num ticket novo somam 10 na conta
+      const second = await untilTotp(email, password, OUTRA_ORIGEM);
+      for (let i = 1; i <= 5; i += 1) await totp(second.ticket, wrong, OUTRA_ORIGEM);
+      const third = await untilTotp(email, password, TERCEIRA_ORIGEM);
+      const locked = await totp(third.ticket, totpCode(setup.secret!, stepAt(Date.now())), TERCEIRA_ORIGEM);
+      expect(locked.statusCode).toBe(429);
+      expect(json(locked).code).toBe("TWO_FACTOR_LOCKED");
+      expect(locked.headers["set-cookie"]).toBeUndefined();
+    });
+
+    it("ticket inventado, ticket de conta desativada e app zerado no meio da entrada não abrem sessão", async () => {
+      const invented = await totp("pt_" + "x".repeat(43), "123456");
+      expect(invented.statusCode).toBe(401);
+      expect(json(invented).code).toBe("TWO_FACTOR_TICKET_EXPIRED");
+
+      const { admin, email, password } = await createPlatformAdmin("SUPPORT");
+      const setup = await untilTotp(email, password);
+      await prisma.platformAdmin.update({ where: { id: admin.id }, data: { totpPendingSecret: null } });
+      expect((await totp(setup.ticket, totpCode(setup.secret!, stepAt(Date.now())))).statusCode).toBe(401);
+
+      const again = await untilTotp(email, password);
+      await prisma.platformAdmin.update({ where: { id: admin.id }, data: { disabledAt: new Date() } });
+      const off = await totp(again.ticket, totpCode(again.secret!, stepAt(Date.now())));
+      expect(off.statusCode).toBe(401);
+      expect(off.headers["set-cookie"]).toBeUndefined();
+    });
+
+    it("o segredo cifrado de uma conta não decifra em outra (AAD por conta)", async () => {
+      const a = await createPlatformAdmin("SUPPORT");
+      const b = await createPlatformAdmin("SUPPORT");
+      const plain = "ABCD".repeat(8);
+      const sealed = sealPlatformTotp(a.admin.id, plain);
+      expect(openPlatformTotp(a.admin.id, sealed)).toBe(plain);
+      expect(() => openPlatformTotp(b.admin.id, sealed)).toThrow();
     });
   });
 

@@ -198,7 +198,7 @@ O `saude.sh` só mostra; o `alerta.sh` roda o `saude.sh` e **manda mensagem** qu
 
 ## 18. Deploy pelo Coolify (13/12/2026)
 
-O Coolify só orquestra: puxa o Git, monta as imagens, guarda as variáveis e mostra logs. **Quem atende a internet é o Caddy do projeto**, como no deploy manual. O proxy do Coolify fica desligado, porque o Caddy faz o que ele não faz: HTTPS on-demand por loja (§8b), limite de taxa e bloqueio de `/api/platform`, `/api/admin` e `/api/internal`.
+O Coolify só orquestra: puxa o Git, monta as imagens, guarda as variáveis e mostra logs. **Quem atende a internet é o Caddy do projeto**, como no deploy manual. O proxy do Coolify fica desligado, porque o Caddy faz o que ele não faz: HTTPS on-demand por loja (§8b), limite de taxa e bloqueio de `/api/admin` e `/api/internal`.
 
 - **Servidor:** *Servers → Proxy*: **Stop Proxy** e tipo **None**. Sem isso o Traefik ocupa a 80/443 e o Caddy não sobe. O painel do Coolify continua na porta 8000.
 - **Aplicação:** *Docker Compose* a partir do repositório público, com **Base Directory** `/infra` e **Docker Compose Location** `/docker-compose.yml`. Os caminhos do compose (`context: ..`) são relativos à pasta `infra/`.
@@ -213,5 +213,9 @@ O Coolify só orquestra: puxa o Git, monta as imagens, guarda as variáveis e mo
 - **Primeira conta da plataforma (ADMIN):** no terminal do servidor, com um ESPAÇO no início para a senha não ir ao histórico do shell:
   ` docker exec -e PLATFORM_ADMIN_EMAIL=<e-mail> -e PLATFORM_ADMIN_PASSWORD='<12+ caracteres>' -e PLATFORM_ADMIN_ROLE=ADMIN $(docker ps -qf name=api-<uuid>) ./node_modules/.bin/tsx scripts/create-platform-admin.ts`
   O mesmo comando redefine a senha de uma conta que já existe.
-- **Back-office (`/plataforma`) pela internet: NÃO funciona como está.** As telas chamam `/api/platform/*` pelo domínio público (`NEXT_PUBLIC_API_URL`), e o Caddy devolve 404 a esse caminho para quem vem de fora (decisão da API-25). Falta decidir o acesso: liberar por IP de origem no Caddy, um site só para o back-office acessível por túnel, ou abrir o caminho e confiar no login + MFA da plataforma.
+- **Back-office (`/plataforma`) pela internet: ABERTO desde 13/12/2026.** A API protege: senha → código por e-mail → código do **app autenticador** (obrigatório). O Caddy limita a entrada (`/api/platform/auth/*`) por origem; as demais rotas exigem a sessão da equipe.
+  - **Primeira entrada da conta:** depois do código do e-mail, a tela mostra um QR. Leia com o app (Google Authenticator, Microsoft Authenticator, Authy) e digite o código que ele mostrar. Nas próximas entradas, ela pede só o código do app.
+  - **Precisa da `PAYMENT_ENC_KEY`** (32+ caracteres, só dela), que cifra o segredo do app. Sem ela, a etapa do app dá erro e ninguém da equipe entra. O `check-env.sh` avisa.
+  - **Celular perdido ou trocado:** no terminal do servidor, ` docker exec -e PLATFORM_ADMIN_EMAIL=<e-mail> -e PLATFORM_ADMIN_RESET_2FA=true $(docker ps -qf name=api-<uuid>) ./node_modules/.bin/tsx scripts/create-platform-admin.ts`. Isso desliga o app da conta e derruba as sessões; a próxima entrada mostra um QR novo.
+- **Sem provedor de e-mail (paliativo de teste):** `EMAIL_LOG_LINKS=true` escreve no log da API os códigos de entrada e os links (confirmação do cadastro, nova senha) que iriam por e-mail. Para ler: *Coolify → aplicação → Logs → api*, procurando `[email]`. **Quem lê o log entra nas contas:** desligue (vazio) assim que o Resend estiver configurado (§6b), e antes de qualquer cliente real. O `check-env.sh --prod` recusa `true`.
 - **O que o Coolify NÃO faz por você:** `deploy.sh` (backup antes da migração, `check-env --prod`) e `alerta.sh` no cron não rodam. Antes de dado real de cliente, ligue a cópia off-site (§5c), um canal de alerta (§16c) e o e-mail (§6b).

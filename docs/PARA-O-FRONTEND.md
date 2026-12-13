@@ -14,6 +14,31 @@
 
 ---
 
+## Entrada da plataforma com app autenticador — APLICADO em 13/12/2026 (a pedido do dono: "aberto com login + código e 2fa")
+
+- **Por quê:** o back-office (`/plataforma`) passou a ser aberto à internet. A entrada da equipe agora tem TRÊS etapas: senha → código do e-mail → código do **app autenticador** (obrigatório). Só a última etapa abre a sessão.
+- **API:**
+  - `POST /api/platform/auth/verify` não devolve mais `{ ok, role }` nem cria o cookie. Agora responde `PlatformVerifyResult` (em `@meucardapio/shared-types`):
+    - `{ step: "totp", ticket }` quando o app já está ligado;
+    - `{ step: "totp_setup", ticket, secret, otpauthUrl }` na primeira entrada.
+  - `POST /api/platform/auth/totp` (novo) recebe `{ ticket, code }`, responde `{ ok, role }` e cria o cookie.
+  - Erros:
+    - `PLATFORM_TOTP_INVALID` (novo, rascunho no catálogo);
+    - `TWO_FACTOR_TICKET_EXPIRED` e `TWO_FACTOR_LOCKED` (os mesmos da loja): a tela volta ao começo.
+- **Telas (toque no existente, autorizado):**
+  - `features/plataforma/PlatformLogin.tsx`:
+    - passou a ter as três etapas;
+    - na primeira entrada, mostra o QR (`shared/ui/QrSvg`) e a chave em grupos de 4;
+    - o botão do código do e-mail virou "Continuar" e o do app é "Confirmar entrada";
+    - "Voltar e entrar de novo" recomeça.
+  - `platformApi.ts`: o tipo de `verifyLogin` mudou e entrou `confirmTotp`.
+  - `platform.css`: novas classes `.platform-auth__totp`, `__qr` e `__key`.
+  - `core/domain/auditLabels.ts`: novo rótulo `platform.totp_enabled`.
+- **Teste:** `PlatformLogin.test.tsx` foi reescrito para as três etapas, com o QR na primeira entrada e o ticket vencido voltando ao começo.
+- **PROPOSTA (não aplicada):** uma tela da conta da equipe para trocar o app sem passar pelo servidor. Hoje a troca é pelo script; veja `docs/RUNBOOK-infra.md` §18.
+
+---
+
 ## Pedidos de ponta a ponta (auditoria de rotas) — APLICADO em 12/12/2026 (a pedido do dono: "tudo funcionando 100%")
 
 - **Por quê:** auditoria de todas as rotas do pedido, da chegada à finalização, no cliente e no servidor. Os achados de tela abaixo foram corrigidos; o lado servidor (pagamento, impressão, idempotência) está no mesmo PR.
