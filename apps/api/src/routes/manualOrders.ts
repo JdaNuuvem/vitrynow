@@ -7,8 +7,7 @@ import { createManualOrderSchema } from "@meucardapio/shared-types";
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { newOrderToken } from "../lib/orderToken";
 import { orderService } from "../modules/orders/orders.module";
-import { createHmac } from "node:crypto";
-import { getJwtSecret } from "../lib/securityConfig";
+import { IDEMPOTENCY_KEY, orderBodyHash } from "../lib/orderIdempotency";
 import { logAudit } from "../lib/audit";
 import { limited, tooMany } from "../lib/slidingLimit";
 import { CodedError, useDomainErrors } from "../shared/errors";
@@ -22,13 +21,8 @@ import { sealOrderToken } from "../lib/orderLink";
 // Não cria cobrança no provedor: PIX aqui é "presencial", confirmado à mão (RN-B2-08).
 // Cada pedido imprime um tíquete (papel físico): limite por USUÁRIO, não só por IP.
 const MANUAL_ORDERS_PER_MINUTE = 60;
-// Impressão digital CANÔNICA do corpo (chaves em ordem): mesmo conteúdo = mesma impressão, qualquer que seja a ordem dos campos.
-const canonical = (v: unknown): string =>
-  Array.isArray(v) ? `[${v.map(canonical).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`).join(",")}}` : JSON.stringify(v) ?? "null";
-// HMAC com chave derivada do segredo do servidor (LGPD, Nightingale): o corpo tem nome, telefone e endereço do cliente; um SHA-256 puro de telefone se
-// reverte por força bruta com o banco na mão. Com o segredo, o valor gravado não é reversível e não liga o pedido a um telefone conhecido.
-const bodyHash = (v: unknown) => createHmac("sha256", createHmac("sha256", getJwtSecret()).update("manual-order-body-v1").digest()).update(canonical(v)).digest("hex");
-const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{8,100}$/;
+// Impressão digital do corpo e formato da chave: fonte única em lib/orderIdempotency (a vitrine usa o mesmo).
+const bodyHash = (v: unknown) => orderBodyHash("manual-order-body-v1", v);
 
 function replayOrConflict(reply: FastifyReply, existing: { id: string; code: string; manualBodyHash: string | null }, fingerprint: string) {
   if (existing.manualBodyHash === fingerprint) return reply.code(200).send({ orderId: existing.id, code: existing.code, replay: true });

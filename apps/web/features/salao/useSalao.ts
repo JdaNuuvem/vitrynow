@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelServices } from "@/core/services/PanelServices";
+import { isResync } from "@/core/gateways/RealtimeGateway";
 import { operationRequest } from "@/features/operacao/storeOperations";
 import type { RoomShape } from "@meucardapio/shared-types";
 import type { FloorElement, SalaoTable, TableAccount } from "./types";
@@ -47,8 +48,8 @@ export function useSalao() {
     void reloadFloor();
     const stop = realtime.subscribe((event) => {
       const type = event?.type ?? "";
-      if (type.startsWith("order.") || type === "table.alert" || type === "table.updated") void reloadTables();
-      if (type === "table.updated" && (event as { tableId?: string }).tableId === "*") void reloadFloor();
+      if (isResync(event) || type.startsWith("order.") || type === "table.alert" || type === "table.updated") void reloadTables();
+      if (isResync(event) || (type === "table.updated" && (event as { tableId?: string }).tableId === "*")) void reloadFloor();
     });
     // o "há X min" envelhece mesmo sem evento
     const timer = window.setInterval(() => void reloadTables(), 60_000);

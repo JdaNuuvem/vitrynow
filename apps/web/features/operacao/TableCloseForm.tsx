@@ -15,7 +15,7 @@ import { centsToInput, lastPaysRest, splitEqual } from "./splitBill";
 
 export type CloseAccount = {
   table: { id: string; label: string };
-  orders: { id: string; code: string; status: string; totalCents: number; createdAt?: string; items?: { productName: string; quantity: number; unitPriceCents: number }[] }[];
+  orders: { id: string; code: string; status: string; totalCents: number; createdAt?: string; items?: { productName: string; quantity: number; unitPriceCents: number; lineTotalCents?: number; additionals?: string[] }[] }[];
   pendingOrders: number;
   totalCents: number;
 };

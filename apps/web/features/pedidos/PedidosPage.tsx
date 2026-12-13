@@ -47,6 +47,8 @@ export function PedidosPage() {
 
   // Pedido que o servidor já mudou/sumiu enquanto a folha estava aberta: a folha acompanha o pedido atual.
   const current = cancelTarget ? (p.orders.find((order) => order.id === cancelTarget.order.id) ?? cancelTarget.order) : null;
+  // C6: agendado retido e PIX aguardando não vêm no quadro; o detalhe deles recarrega a cada recarga do quadro.
+  const listedDetail = selectedId ? p.orders.find((order) => order.id === selectedId) : undefined;
 
   const openDetail = useCallback(
     (orderId: string) => {
@@ -208,7 +210,7 @@ export function PedidosPage() {
         <CancelOrderDialog
           order={current}
           refund={cancelTarget.action.refund}
-          onConfirm={(draft) => p.cancel(current, draft)}
+          onConfirm={(draft, acknowledgeClosedCash) => p.cancel(current, draft, acknowledgeClosedCash)}
           onRetryRefund={() => p.retryRefund(current)}
           onClose={() => setCancelTarget(null)}
         />
@@ -218,8 +220,8 @@ export function PedidosPage() {
       {selectedId && (
         <OrderDetailPanel
           orderId={selectedId}
-          listOrder={p.orders.find((order) => order.id === selectedId)}
-          refreshKey={detailRefreshKey(p.orders.find((order) => order.id === selectedId))}
+          listOrder={listedDetail}
+          refreshKey={listedDetail ? detailRefreshKey(listedDetail) : `fora-do-quadro:${p.boardVersion}`}
           deliverers={p.deliverers}
           nowMs={nowMs}
           busy={p.busyId === selectedId}
