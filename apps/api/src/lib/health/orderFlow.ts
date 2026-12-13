@@ -59,7 +59,7 @@ export const ORDER_FLOW_STAGES: readonly FlowStageDef[] = [
     nodes: [
       { id: "payStatus", label: "Cliente espera o PIX", detail: "Tela do QR consulta se já pagou", actor: "cliente", routes: ["GET /stores/:slug/orders/:orderId/payment-status"], business: "awaiting_payment" },
       { id: "webhook", label: "Mercado Pago avisa", detail: "Aviso de pagamento (assinatura conferida)", actor: "provedor", routes: ["POST /api/payments/webhook"], business: "paid" },
-      { id: "reconcile", label: "Confere pagamentos", detail: "Pergunta ao provedor se o aviso se perdeu", actor: "sistema", routes: [], jobs: ["payment.reconcile"] },
+      { id: "reconcile", label: "Confere pagamentos", detail: "Pergunta ao provedor se o aviso se perdeu, retoma efeitos parados e repete cancelamento que falhou", actor: "sistema", routes: [], jobs: ["payment.reconcile", "payment.verify"] },
       { id: "expire", label: "Vence PIX não pago", detail: "Cancela o pedido quando o PIX expira", actor: "sistema", routes: [], jobs: ["payment.expire"] },
       { id: "pixManual", label: "Loja confirma o PIX", detail: "Conferir agora / PIX recebido", actor: "loja", routes: ["POST /api/orders/:id/payment/check", "POST /api/orders/:id/pix-received"] },
     ],

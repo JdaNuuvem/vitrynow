@@ -35,7 +35,7 @@ export function Tile({ label, value, hint, level }: { label: string; value: stri
 export function SummaryTiles({ health }: { health: PlatformHealth }) {
   const { totals, perMinute } = health.metrics;
   const b = health.business;
-  const created = ["created_storefront", "created_table", "created_panel", "created_ifood"].reduce((sum, key) => sum + (b[key] ?? 0), 0);
+  const created = (["created_storefront", "created_table", "created_panel", "created_ifood"] as const).reduce((sum, key) => sum + (b[key] ?? 0), 0);
   const errors = totals.outcomes.server_error;
   const errorLevel: HealthLevel = errors === 0 ? (totals.count ? "ok" : "idle") : errors / Math.max(totals.count, 1) >= 0.05 && totals.count >= 20 ? "fail" : "warn";
   const minutes = perMinute.length;

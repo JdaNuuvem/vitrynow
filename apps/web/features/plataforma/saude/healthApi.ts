@@ -53,6 +53,21 @@ export type FlowStage = { id: string; title: string; level: HealthLevel; nodes: 
 
 export type HealthAlert = { id: string; level: "fail" | "warn" | "info"; title: string; detail: string; action: string };
 
+/** Mesmas chaves de `FlowBusinessKey` da API (lib/health/orderFlow.ts). */
+export type BusinessKey =
+  | "created_storefront"
+  | "created_table"
+  | "created_panel"
+  | "created_ifood"
+  | "awaiting_payment"
+  | "paid"
+  | "pending_acceptance"
+  | "print_pending"
+  | "print_failed"
+  | "concluded"
+  | "canceled"
+  | "refund_stuck";
+
 export type PlatformHealth = {
   generatedAt: string;
   window: HealthWindow;
@@ -66,7 +81,7 @@ export type PlatformHealth = {
     events: MetricsEvent[];
   };
   flow: { stages: FlowStage[]; edges: FlowEdge[] };
-  business: Record<string, number> & {
+  business: Partial<Record<BusinessKey, number>> & {
     storesAccepting: number;
     storesWithPrinterOnline: number;
     waitingStores: { name: string; slug: string; count: number }[];
