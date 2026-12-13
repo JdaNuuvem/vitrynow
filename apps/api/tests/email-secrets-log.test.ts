@@ -63,9 +63,9 @@ describe("o conteúdo do e-mail de recuperação não vai para o log fora de dev
   it("caixa falsa com log (dev ou EMAIL_LOG_LINKS) escreve o link e o código; a dos testes não escreve nada", async () => {
     const { FakeEmailSender } = await import("../src/lib/emailSender");
     const lines = captured();
-    await new FakeEmailSender(true).send({ to: "dono@exemplo.com", subject: "Seu código para entrar", html: "<p>x</p>", code: "135790" });
+    await new FakeEmailSender(true).send({ to: "dono@exemplo.com", subject: "Seu código para entrar", html: "<p>x</p>", oneTimeCode: "135790" });
     await new FakeEmailSender(true).send({ to: "dono@exemplo.com", subject: "Confirme o seu e-mail", html: "<p>x</p>", link: "https://loja.exemplo/confirmar#t=LINK-DE-CONFIRMACAO" });
-    await new FakeEmailSender().send({ to: "dono@exemplo.com", subject: "Seu código para entrar", html: "<p>x</p>", code: "246802" });
+    await new FakeEmailSender().send({ to: "dono@exemplo.com", subject: "Seu código para entrar", html: "<p>x</p>", oneTimeCode: "246802" });
     const all = lines.join("\n");
     expect(all).toContain("135790");
     expect(all).toContain("LINK-DE-CONFIRMACAO");

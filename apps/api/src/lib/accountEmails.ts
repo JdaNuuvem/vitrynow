@@ -35,7 +35,7 @@ export async function sendLoginCodeEmail(input: { to: string; code: string }): P
   return getEmailSender().send({
     to: input.to,
     subject: brandSubject("Seu código para entrar"),
-    code: input.code,
+    oneTimeCode: input.code,
     html: `
       <p>Use este código para entrar no painel:</p>
       <p style="font-size:28px;letter-spacing:6px;margin:16px 0"><b>${input.code}</b></p>

@@ -237,6 +237,7 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   // API-25: back-office da plataforma tem sessao PROPRIA (cookie de plataforma), fora do portao de assinatura das lojas.
   "POST /api/platform/auth/login": "exempt",
   "POST /api/platform/auth/verify": "exempt",
+  "POST /api/platform/auth/totp": "exempt", // 3ª etapa da entrada da equipe (app autenticador, 13/12/2026)
   "POST /api/platform/auth/logout": "exempt",
   "POST /api/platform/mfa/challenge": "exempt",
   "POST /api/platform/mfa/verify": "exempt",

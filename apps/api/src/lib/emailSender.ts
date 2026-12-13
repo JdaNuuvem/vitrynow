@@ -4,7 +4,7 @@ import { emailFrom, emailLayout } from "./emailLayout";
 // API-26: provedor de e-mail. Com RESEND_API_KEY, sai pelo Resend (produção); sem chave, em dev/teste, fica na caixa falsa
 // (nada sai pela rede); sem chave fora de dev, não sai e não registra o conteúdo.
 // PALIATIVO sem provedor (13/12/2026): EMAIL_LOG_LINKS=true escreve no LOG o link ou o código de cada e-mail (quem lê o log entra na conta).
-export type OutgoingEmail = { to: string; subject: string; html: string; link?: string; code?: string };
+export type OutgoingEmail = { to: string; subject: string; html: string; link?: string; oneTimeCode?: string };
 
 export interface EmailSender {
   // `true` = aceito para entrega; `false` = NÃO saiu (o chamador devolve a tentativa ao usuário).
@@ -20,7 +20,7 @@ export class FakeEmailSender implements EmailSender {
     this.outbox.push(email);
     if (this.outbox.length > 200) this.outbox.shift();
     if (this.logSecrets) {
-      const secret = [email.link && `link: ${email.link}`, email.code && `código: ${email.code}`].filter(Boolean).join(" | ");
+      const secret = [email.link && `link: ${email.link}`, email.oneTimeCode && `código: ${email.oneTimeCode}`].filter(Boolean).join(" | ");
       console.warn(`[email] sem RESEND_API_KEY: "${email.subject}" para ${email.to}${secret ? ` — ${secret}` : ""}`);
     }
     return true;
