@@ -41,6 +41,13 @@
   - Produto vendido por peso: não há como pedir pela loja, QR ou manual (falta a entrada de peso). Esconder até existir.
   - Select de entregador: desabilitar enquanto o pedido está PENDENTE e marcar quem está fora do turno.
 
+## Saúde do sistema na Plataforma — tela NOVA + 1 toque no existente (12/12/2026, a pedido do dono)
+
+- **Tela nova:** `/plataforma/saude` (`app/plataforma/(interno)/saude/page.tsx` + `features/plataforma/saude/*`), só para a equipe ADMIN da plataforma. Quatro visões: **Caminho do pedido** (fluxograma do cardápio ao fim, cada caixa com as rotas reais, os números do banco e o nível), **Requisição** (o caminho de toda requisição: rota, limite, login, permissão, validação, lógica, banco, resposta, com os desvios 404/429/401/403/4xx/5xx/abortada), **Servidor** (memória, event loop, CPU, banco, tempo real e trabalhos automáticos) e **Rotas** (tabela de todas as rotas com tráfego). Ao lado: alertas com "o que fazer" e eventos recentes com o código para achar no log.
+- **Toque no existente:** `features/plataforma/PlatformShell.tsx` ganhou o item "Saúde do sistema" no menu da plataforma, visível só para ADMIN.
+- **API:** `GET /api/platform/health?window=15m|1h|24h` (ADMIN; SUPPORT recebe 403). Sem dado pessoal: só o modelo da rota, contagens, latência e nome de loja.
+- **Estilo:** `features/plataforma/saude/health.css`, só tokens (cor de situação sempre com ícone e texto).
+
 ## Modais que cortavam os botões em tela baixa — APLICADO em 12/12/2026 (a pedido do dono)
 
 - **Varredura:** 38 páginas do painel + a loja, em 360 px, 768 px, 1280×600 e 1440 px, com 30 modais abertos (Novo produto, Editar produto, opções, cupom, entregador, ingrediente, bairro, Pratos 3D). Nenhuma página rola para os lados.

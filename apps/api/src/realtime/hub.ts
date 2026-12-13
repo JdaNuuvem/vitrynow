@@ -109,7 +109,32 @@ export function subscribe(storeId: string, socket: WebSocket, role: SocketRole):
   });
 }
 
+// SAÚDE DA PLATAFORMA: quantos eventos de cada tipo saíram desde o boot (só o TIPO, nunca o conteúdo nem a loja).
+const publishedByType = new Map<string, number>();
+
+/** Retrato do tempo real para a tela de saúde: sockets abertos por papel, lojas com painel/impressora conectados e eventos publicados. */
+export function connectionStats(): { panelSockets: number; deviceSockets: number; storesWithPanel: number; storesWithDevice: number; publishedByType: Record<string, number> } {
+  let panelSockets = 0;
+  let deviceSockets = 0;
+  let storesWithPanel = 0;
+  let storesWithDevice = 0;
+  for (const set of channels.values()) {
+    let panel = 0;
+    let device = 0;
+    for (const socket of set) {
+      if (socketRoles.get(socket) === "DEVICE") device += 1;
+      else panel += 1;
+    }
+    panelSockets += panel;
+    deviceSockets += device;
+    if (panel > 0) storesWithPanel += 1;
+    if (device > 0) storesWithDevice += 1;
+  }
+  return { panelSockets, deviceSockets, storesWithPanel, storesWithDevice, publishedByType: Object.fromEntries(publishedByType) };
+}
+
 function deliver(storeId: string, message: WsServerMessage, ownersOnly: boolean): void {
+  publishedByType.set(message.type, (publishedByType.get(message.type) ?? 0) + 1);
   const set = channels.get(storeId);
   if (!set) return;
   const payload = JSON.stringify(message);

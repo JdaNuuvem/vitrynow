@@ -69,6 +69,8 @@ import storeHoursRoutes from "./modules/storeHours/storeHours.module";
 import optionGroupRoutes from "./modules/optionGroups/optionGroups.module";
 import { assertStorageBootConfig } from "./lib/objectStorage";
 import menuRevalidationPlugin from "./plugins/menuRevalidation";
+import routeMetricsPlugin from "./plugins/routeMetrics";
+import platformHealthRoutes from "./routes/platformHealth";
 
 export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = {}) {
   captchaMode(); // NG-08: modo inválido, ou `fake` fora de dev/teste, derruba o boot
@@ -142,6 +144,8 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   });
   // API JSON pura — CSP não se aplica a respostas que o browser nunca renderiza como HTML.
   app.register(helmet, { contentSecurityPolicy: false });
+  // SAÚDE DA PLATAFORMA: conta cada resposta por modelo de rota (antes de tudo, para ver também 404 de rota e 429 do limite).
+  app.register(routeMetricsPlugin);
   // Teto global por IP; rotas sensíveis (login, cadastro, pedido público, webhook) têm limites
   // mais estritos definidos na própria rota via `config.rateLimit`.
   // SEC-23: a chave do limite é o cliente normalizado (IPv6 /64, alias IPv4-mapeado ⇒ IPv4), não o endereço cru.
@@ -208,6 +212,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(storeHoursRoutes);
   app.register(noticeRoutes);
   app.register(platformRoutes);
+  app.register(platformHealthRoutes);
   app.register(mfaRoutes);
   app.register(twoFactorRoutes);
   app.register(deliveryZoneRoutes);
