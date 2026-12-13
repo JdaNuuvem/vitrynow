@@ -14,6 +14,7 @@ API_INTERNAL_SECRET=$S3
 DOMAIN=pedidos.exemplo.invalid
 ACME_EMAIL=ops@exemplo.invalid
 APP_VERSION=abc1234
+PLATFORM_SUBDOMAIN_BASE=loja.exemplo.invalid
 WEB_ORIGIN=https://pedidos.exemplo.invalid
 NEXT_PUBLIC_API_URL=https://pedidos.exemplo.invalid
 EOF
@@ -86,6 +87,8 @@ caso "--prod: configuração completa passa" 0 "OK:" "$(PRODOK)"
 caso "--prod: MFA_ENFORCED ausente reprova" 1 "MFA_ENFORCED não é true" "$(base; echo RESEND_API_KEY=re_chave_ficticia_para_o_teste)"
 caso "--prod: MFA_ENFORCED=false reprova" 1 "MFA_ENFORCED não é true" "$(PRODOK | troca MFA_ENFORCED false)"
 caso "--prod: APP_VERSION=local reprova" 1 "APP_VERSION=local" "$(PRODOK | troca APP_VERSION local)"
+caso "PLATFORM_SUBDOMAIN_BASE vazio reprova" 1 "PLATFORM_SUBDOMAIN_BASE está vazio" "$(base | troca PLATFORM_SUBDOMAIN_BASE '')"
+caso "PLATFORM_SUBDOMAIN_BASE com https:// reprova" 1 "nome de host em minúsculas" "$(base | troca PLATFORM_SUBDOMAIN_BASE 'https://loja.exemplo.invalid')"
 caso "--prod: RESEND_API_KEY vazia reprova" 1 "RESEND_API_KEY vazia" "$(base; echo MFA_ENFORCED=true; echo RESEND_API_KEY=)"
 caso "--prod: os três riscos juntos (sem MFA, sem e-mail, APP_VERSION=local) dão 3 erros" 1 "3 erro(s)" "$({ base; OFF; ALR; } | troca APP_VERSION local)"
 caso "--prod: storage em DISCO LOCAL (padrão) passa SEM nenhuma variável de S3" 0 "STORAGE_DRIVER=local" "$(PRODOK)"
