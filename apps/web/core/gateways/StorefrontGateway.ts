@@ -13,4 +13,6 @@ export interface StorefrontGateway {
   // NG-16: as duas rotas exigem o token do pedido (cabeçalho x-order-token); sem ele a API responde 404.
   cancelOrder(slug: string, orderId: string, token: string): Promise<HttpResult<unknown>>;
   getPaymentStatus(slug: string, orderId: string, token: string): Promise<HttpResult<PaymentStatusResponse>>;
+  /** Comprovante do Pix pela chave da loja (foto ou PDF). O 1º envio leva o pedido para a loja. */
+  uploadPaymentProof?(slug: string, orderId: string, token: string, file: File): Promise<HttpResult<{ ok: true; released: boolean }>>;
 }

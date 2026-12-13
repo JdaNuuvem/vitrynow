@@ -77,6 +77,8 @@ export function toPanelOrder(
     tableId: order.tableId,
     status: order.status,
     awaitingPayment: order.awaitingPayment,
+    // Pix pela chave fixa: o cliente envia o comprovante (o painel mostra o selo e abre o arquivo em GET /api/orders/:id/payment-proof).
+    paymentProof: order.paymentProofRequired ? { sentAt: order.paymentProofAt ? order.paymentProofAt.toISOString() : null, mime: order.paymentProofMime ?? null } : null,
     customerName: order.customerName,
     // Contato: lista = telefone mascarado e sem endereço; detalhe = completo ou mascarado conforme papel e idade.
     customerPhone: full ? order.customerPhone : maskPhone(order.customerPhone),

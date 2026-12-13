@@ -521,3 +521,14 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
+
+/* Selo: o cliente enviou o comprovante do Pix pela chave fixa */
+.pedidos-card__proof {
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: var(--color-primary-ten);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+}

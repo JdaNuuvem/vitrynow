@@ -345,3 +345,10 @@
 .pedido-extra__ok { color: var(--ok); font-size: .875rem; font-weight: 600; }
 .pedido-extra__error { color: var(--danger); font-size: .875rem; font-weight: 600; }
 .pedido-pixkey { display: grid; gap: 10px; justify-items: start; }
+
+/* Comprovante do Pix enviado pelo cliente (loja sem pagamento online) */
+.pedido-proof { display: grid; gap: 10px; justify-items: start; padding: 10px 14px; border-top: 1px solid var(--line); }
+.pedido-proof__title { font-size: var(--ds-text-sm); font-weight: 700; }
+.pedido-proof__link { color: var(--color-primary); font-weight: 700; }
+.pedido-proof__image-link { display: block; max-width: 100%; }
+.pedido-proof__image { display: block; max-width: 100%; max-height: 420px; border: 1px solid var(--line); border-radius: 10px; object-fit: contain; }

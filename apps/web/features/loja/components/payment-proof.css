@@ -1,0 +1,19 @@
+/* Comprovante do Pix pela chave fixa (o pedido só vai para a loja depois dele). */
+.loja__proof-picker { display: grid; gap: 10px; }
+.loja__proof-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.loja__proof-drop {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 2px dashed var(--loja-line);
+  border-radius: 12px;
+  text-align: center;
+  cursor: pointer;
+}
+.loja__proof-drop:hover, .loja__proof-input:focus-visible + .loja__proof-drop { border-color: var(--loja-accent); }
+.loja__proof-picker:focus-within .loja__proof-drop { border-color: var(--loja-accent); }
+.loja__proof-drop-title { font-weight: 700; overflow-wrap: anywhere; }
+.loja__proof-error { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--loja-danger-bg); color: var(--loja-danger-ink); }
+.loja__proof-status { margin: 0; padding: 10px 12px; border-radius: 10px; font-weight: 700; }
+.loja__proof-status--pending { background: var(--loja-danger-bg); color: var(--loja-danger-ink); }
+.loja__proof-status--sent { border: 1px solid var(--loja-line); }

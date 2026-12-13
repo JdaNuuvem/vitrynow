@@ -713,3 +713,11 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - Os endereços não mudaram. Quem só enxerga uma página do grupo (ex.: funcionário com só PEDIDOS vê a Fila) vê o nome da própria página e nenhuma aba.
 - Ao digitar na busca do menu, aparecem as páginas exatas (ex.: "reimprimir" → Fila de impressão).
 - `isRouteActive` considera ativo o item do grupo em qualquer aba (vale também para o topo e a barra inferior).
+
+## Comprovante do Pix pela chave fixa (12/12/2026) — JÁ APLICADO no web, a pedido do dono
+- Loja **sem pagamento online** (Pix pela chave fixa): o pedido nasce "aguardando pagamento" (`awaitingPayment`), fora do quadro e sem tíquete. Só vai para a loja quando o cliente envia o comprovante.
+- API: `POST /stores/:slug/orders/:orderId/payment-proof` (multipart, campo `file`; foto JPG/PNG/WEBP ou PDF até 5 MB; token do pedido em `x-order-token`). O 1º envio libera o pedido (tíquete, `order.created`, WhatsApp); os seguintes só trocam o arquivo. `paidAt` continua com a equipe ("Pix recebido").
+- `GET /api/orders/:id/payment-proof` (painel, área PEDIDOS): devolve o arquivo. Ele fica em armazenamento PRIVADO (`private/payment-proofs/...`), fora da rota pública de mídia.
+- Resposta da criação: `payment.proofRequired: true`. `payment-status`: `paymentProof: { sent }`. Pedido no painel: `paymentProof: { sentAt, mime } | null`.
+- Loja: `PixKeyPayBox` abre o pop-up "Envie o comprovante do Pix" (`Sheet`), com `PaymentProofPicker`; fechado o pop-up, o envio continua no bloco do Pix. Enquanto falta o comprovante, o navegador pede confirmação antes de recarregar ou sair da página (o token só vive em memória, NG-16).
+- Painel: selo "Comprovante" no cartão (`pedidos-card__proof`) e `PaymentProofView` no detalhe ("Ver comprovante": imagem na tela, PDF em nova aba).

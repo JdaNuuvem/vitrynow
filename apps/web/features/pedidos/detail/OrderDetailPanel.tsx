@@ -8,6 +8,7 @@ import { useOrderDetail } from "./useOrderDetail";
 import { ManualRefundAction, ManualRefundRecord } from "./ManualRefundAction";
 import { OrderExtraActions } from "./OrderExtraActions";
 import { PixReceivedAction, needsPixCheck } from "./PixReceivedAction";
+import { PaymentProofView } from "./PaymentProofView";
 import { orderLabel } from "@/shared/format/orderCode";
 
 type Props = {
@@ -89,6 +90,7 @@ export function OrderDetailPanel({ orderId, listOrder, refreshKey, deliverers, n
         {state.status === "ready" && canRetryRefund && detail.status !== "CONCLUIDO" && detail.paymentMethod === "PIX"
           && (detail.payment?.status === "APROVADO" || detail.payment?.status === "ESTORNO_PENDENTE")
           && <ManualRefundAction key={detail.id} order={detail} onRegistered={retry} />}
+        {state.status === "ready" && detail.paymentProof && <PaymentProofView key={`proof-${detail.id}`} orderId={detail.id} proof={detail.paymentProof} />}
         {state.status === "ready" && needsPixCheck(detail) && <PixReceivedAction key={`pix-${detail.id}`} order={detail} onConfirmed={retry} />}
         {state.status === "ready" && <OrderExtraActions key={`extra-${detail.id}`} order={detail} owner={canRetryRefund} onChanged={retry} />}
       </>}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { PixKeyPayment, PixPayment, PlaceOrderInput } from "@/core/domain/storefront";
+import { PAYMENT_PROOF_MAX_BYTES, type PixKeyPayment, type PixPayment, type PlaceOrderInput } from "@/core/domain/storefront";
 import type { ReadOrderTracking } from "@/core/gateways/StorefrontGateway";
 import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { STORE_CLOSED_MESSAGE, toPlaceOrderInput, type CheckoutForm, type OrderSummary } from "../checkoutForm";
@@ -13,6 +13,8 @@ export type PlacedOrderState = {
   pixData: PixPayment | null;
   /** Pix pela chave da loja: só o "copia e cola" (sem acompanhar nem guardar para recarregar; a loja confirma). */
   pixKey?: PixKeyPayment | null;
+  /** Pix pela chave fixa: o comprovante já foi enviado (o pedido foi para a loja). */
+  proofSent?: boolean;
   paymentConfirmed: boolean;
   // Mensagem quando o PIX expirou/foi rejeitado ou a loja cancelou; null enquanto tudo certo.
   paymentFailedMessage: string | null;
@@ -171,8 +173,10 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
   // PIX na tela e ainda não resolvido: recarregar ou fechar a aba perde o QR e o "copia e cola" (o token só vive em
   // memória). Pede a confirmação padrão do navegador (sem texto próprio) até o pagamento confirmar, falhar ou cancelar.
   // Na tela recuperada (resume !== "none") recarregar é seguro: o QR volta; não precisa do aviso.
+  // Pix pela chave fixa sem comprovante: recarregar perde o acesso ao pedido (o token só vive em memória) e o pedido não chega à loja.
+  const proofPending = Boolean(placed?.pixKey?.proofRequired) && !placed?.proofSent && !placed?.cancelled;
   const pixOnScreen =
-    Boolean(placed?.pixData) && placed?.resume === "none" && !placed?.paymentConfirmed && !placed?.paymentFailedMessage && !placed?.cancelled;
+    proofPending || (Boolean(placed?.pixData) && placed?.resume === "none" && !placed?.paymentConfirmed && !placed?.paymentFailedMessage && !placed?.cancelled);
   useEffect(() => {
     if (!pixOnScreen) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -227,7 +231,8 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     tokenRef.current = token ?? null;
     // Pix pela chave da loja: não é a cobrança do Mercado Pago (sem acompanhar, sem prazo); vai à parte, em `pixKey`.
     const payment = result.data.payment;
-    const pixKey: PixKeyPayment | null = payment?.kind === "PIX_KEY" && payment.pixQrCode ? { pixQrCode: payment.pixQrCode, receiverName: payment.receiverName ?? "" } : null;
+    const pixKey: PixKeyPayment | null =
+      payment?.kind === "PIX_KEY" && payment.pixQrCode ? { pixQrCode: payment.pixQrCode, receiverName: payment.receiverName ?? "", proofRequired: payment.proofRequired === true } : null;
     const gatewayPix = pixKey ? null : payment ?? null;
     // WEB-33b: guarda o que permite VOLTAR ao QR depois de recarregar (nunca token nem orderId).
     const parsedExpiry = result.data.payment?.expiresAt ? Date.parse(result.data.payment.expiresAt) : NaN;
@@ -245,6 +250,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
       code: result.data.code,
       pixData: gatewayPix,
       pixKey,
+      proofSent: false,
       paymentConfirmed: false,
       paymentFailedMessage: null,
       cancelled: false,
@@ -284,5 +290,16 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     setPlaced(null);
   }
 
-  return { placed, submitting, error, errorCode, errorDetails, submit, cancel, back, pendingPix, trackingFor };
+  /** Envia o comprovante do Pix pela chave fixa. Devolve a mensagem de erro, ou null quando deu certo. */
+  async function sendProof(file: File): Promise<string | null> {
+    const token = tokenRef.current;
+    if (!placed || !token || !storefront.uploadPaymentProof) return "Não é possível enviar o comprovante por aqui. Fale com a loja.";
+    if (file.size > PAYMENT_PROOF_MAX_BYTES) return "O arquivo passa de 5 MB. Envie uma foto ou um PDF menor.";
+    const result = await storefront.uploadPaymentProof(slug, placed.orderId, token, file);
+    if (!result.ok) return result.error || "Não foi possível enviar o comprovante. Tente de novo.";
+    setPlaced((current) => (current && current.orderId === placed.orderId ? { ...current, proofSent: true } : current));
+    return null;
+  }
+
+  return { placed, submitting, error, errorCode, errorDetails, submit, cancel, back, pendingPix, trackingFor, sendProof };
 }

@@ -591,6 +591,11 @@ model Order {
   deliveryEtaMaxMinutes Int?
   tipCents       Int        @default(0) // gorjeta — já incluída em totalCents
   awaitingPayment Boolean   @default(false) // true enquanto espera confirmação de pagamento online (ex. PIX) — não entra no kanban/impressão até confirmar
+  // Pix pela chave fixa da loja (sem pagamento online): o cliente envia o comprovante e só então o pedido vai para a loja.
+  paymentProofRequired Boolean   @default(false)
+  paymentProofKey      String?
+  paymentProofMime     String?
+  paymentProofAt       DateTime?
   // API-40 (PRO): pedido agendado. `held` = retido até o job `schedule.release` soltar (scheduledFor - tempo de preparo); fora do kanban/impressão até lá.
   scheduledFor    DateTime?
   held            Boolean   @default(false)

@@ -1,9 +1,10 @@
-// Pix pela CHAVE da loja (sem Mercado Pago): o cliente recebe o "copia e cola" com o valor e o código do pedido; o pedido já vai
-// para a cozinha; a equipe confirma o dinheiro no pedido ("Pix recebido"). Com Mercado Pago conectado, a cobrança automática vence.
+// Pix pela CHAVE da loja (sem Mercado Pago): o cliente recebe o "copia e cola" com o valor e o código do pedido e ENVIA O COMPROVANTE;
+// só então o pedido vai para a cozinha; a equipe confirma o dinheiro no pedido ("Pix recebido"). Com Mercado Pago conectado, a cobrança automática vence.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { crc16 } from "@meucardapio/shared-types";
 import { FakePixGateway } from "../src/modules/storePayments/gateway";
+import { InMemoryObjectStorage, setObjectStorage } from "../src/lib/objectStorage";
 import { connectPixAccount, makeApp, registerStore, resetDb } from "./helpers";
 
 const json = (r: { body: string }) => JSON.parse(r.body);
@@ -11,8 +12,11 @@ const PIX = { type: "PHONE", key: "(21) 99876-5432", receiverName: "Loja do Test
 
 describe("Pix pela chave da loja", () => {
   let app: ReturnType<typeof makeApp>;
+  let storage: InMemoryObjectStorage;
   beforeEach(async () => {
     FakePixGateway.reset();
+    storage = new InMemoryObjectStorage();
+    setObjectStorage(storage);
     app = makeApp();
     await app.ready();
   });
@@ -21,6 +25,7 @@ describe("Pix pela chave da loja", () => {
     await resetDb();
   });
   afterAll(async () => {
+    setObjectStorage(undefined);
     await prisma.$disconnect();
   });
 
@@ -38,6 +43,21 @@ describe("Pix pela chave da loja", () => {
   type Loja = Awaited<ReturnType<typeof loja>>;
   const pedidoPix = (l: Loja) =>
     app.inject({ method: "POST", url: `/stores/${l.slug}/orders`, payload: { type: "BALCAO", items: [{ productId: l.productId, quantity: 1 }], paymentMethod: "PIX" } });
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
+  const PDF = Buffer.from("%PDF-1.4\n%comprovante\n");
+  const boundary = "----comprovante";
+  const enviarComprovante = (l: Loja, orderId: string, token: string | null, file: Buffer, name = "c.png") =>
+    app.inject({
+      method: "POST",
+      url: `/stores/${l.slug}/orders/${orderId}/payment-proof`,
+      headers: { ...(token ? { "x-order-token": token } : {}), "content-type": `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: image/png\r\n\r\n`), file, Buffer.from(`\r\n--${boundary}--\r\n`)]),
+    });
+  const pedidoComComprovante = async (l: Loja) => {
+    const body = json(await pedidoPix(l));
+    expect((await enviarComprovante(l, body.orderId, body.token, PNG)).statusCode).toBe(201);
+    return body.orderId as string;
+  };
   const menu = async (l: Loja) => json(await app.inject({ method: "GET", url: `/stores/${l.slug}/menu` })).store.payment;
 
   it("sem Mercado Pago e sem chave: o cardápio não oferece Pix e o pedido Pix é recusado", async () => {
@@ -48,7 +68,7 @@ describe("Pix pela chave da loja", () => {
     expect(json(res).code).toBe("PIX_UNAVAILABLE");
   });
 
-  it("com a chave: o cardápio oferece Pix; o pedido sai com o copia e cola (valor + código), sem cobrança no provedor, e já vai para a cozinha", async () => {
+  it("com a chave: o cardápio oferece Pix; o pedido sai com o copia e cola (valor + código), sem cobrança no provedor, e espera o comprovante", async () => {
     const l = await loja();
     expect(await menu(l)).toEqual({ pixAvailable: true, pixMode: "KEY" });
     const res = await pedidoPix(l);
@@ -66,7 +86,10 @@ describe("Pix pela chave da loja", () => {
 
     const order = await prisma.order.findUniqueOrThrow({ where: { id: body.orderId }, include: { payment: true } });
     expect(order.paymentMethod).toBe("PIX");
-    expect(order.awaitingPayment).toBe(false); // aparece no quadro de pedidos na hora
+    expect(body.payment.proofRequired).toBe(true);
+    expect(order.awaitingPayment).toBe(true); // fora do quadro até o comprovante
+    expect(order.paymentProofRequired).toBe(true);
+    expect(await prisma.printJob.count({ where: { orderId: order.id } })).toBe(0);
     expect(order.payment).toBeNull();
     expect(order.paidAt).toBeNull();
   });
@@ -92,7 +115,7 @@ describe("Pix pela chave da loja", () => {
 
   it("a equipe confirma o Pix recebido: grava a hora uma vez só; outro pedido ou outra loja não", async () => {
     const l = await loja();
-    const orderId = json(await pedidoPix(l)).orderId as string;
+    const orderId = await pedidoComComprovante(l);
     const view = (id: string) => app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { cookie: l.cookie } });
     expect(json(await view(orderId)).order.paidAt).toBeNull();
 
@@ -111,5 +134,54 @@ describe("Pix pela chave da loja", () => {
     expect((await app.inject({ method: "POST", url: `/api/orders/${cash}/pix-received`, headers: { cookie: l.cookie } })).statusCode).toBe(409);
     const other = await loja();
     expect((await app.inject({ method: "POST", url: `/api/orders/${orderId}/pix-received`, headers: { cookie: other.cookie } })).statusCode).toBe(404);
+  });
+  it("comprovante: só com o token do pedido; foto ou PDF; o 1º envio libera o pedido (tíquete e quadro); trocar não reimprime", async () => {
+    const l = await loja();
+    const body = json(await pedidoPix(l));
+    const orderId = body.orderId as string;
+    const status = async () => json(await app.inject({ method: "GET", url: `/stores/${l.slug}/orders/${orderId}/payment-status`, headers: { "x-order-token": body.token } }));
+    expect((await status()).paymentProof).toEqual({ sent: false });
+
+    expect((await enviarComprovante(l, orderId, null, PNG)).statusCode).toBe(404);
+    expect((await enviarComprovante(l, orderId, "token-errado", PNG)).statusCode).toBe(404);
+    const invalid = await enviarComprovante(l, orderId, body.token, Buffer.from("isto não é imagem"));
+    expect(invalid.statusCode).toBe(400);
+    expect(json(invalid).code).toBe("PAYMENT_PROOF_INVALID_TYPE");
+    expect(storage.objects.size).toBe(0);
+
+    const first = await enviarComprovante(l, orderId, body.token, PNG);
+    expect(first.statusCode, first.body).toBe(201);
+    expect(json(first).released).toBe(true);
+    const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    expect(order.awaitingPayment).toBe(false);
+    expect(order.paidAt).toBeNull(); // a equipe ainda confere o dinheiro
+    expect(order.paymentProofMime).toBe("image/png");
+    expect(order.paymentProofKey?.startsWith(`private/payment-proofs/${l.storeId}/`)).toBe(true);
+    expect(await prisma.printJob.count({ where: { orderId, kind: "ORDER_KITCHEN" } })).toBe(1);
+    expect((await status()).paymentProof).toEqual({ sent: true });
+
+    const panel = json(await app.inject({ method: "GET", url: `/api/orders/${orderId}`, headers: { cookie: l.cookie } })).order;
+    expect(panel.paymentProof).toMatchObject({ mime: "image/png" });
+    expect(panel.paymentProof.sentAt).toBeTruthy();
+    const file = await app.inject({ method: "GET", url: `/api/orders/${orderId}/payment-proof`, headers: { cookie: l.cookie } });
+    expect(file.statusCode).toBe(200);
+    expect(file.headers["content-type"]).toBe("image/png");
+    expect(file.rawPayload.equals(PNG)).toBe(true);
+
+    // trocar por um PDF: arquivo novo, o antigo é apagado, nada de tíquete repetido
+    const second = await enviarComprovante(l, orderId, body.token, PDF, "c.pdf");
+    expect(second.statusCode).toBe(201);
+    expect(json(second).released).toBe(false);
+    expect(await prisma.printJob.count({ where: { orderId, kind: "ORDER_KITCHEN" } })).toBe(1);
+    expect((await app.inject({ method: "GET", url: `/api/orders/${orderId}/payment-proof`, headers: { cookie: l.cookie } })).headers["content-type"]).toBe("application/pdf");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(storage.objects.size).toBe(1);
+
+    // outra loja não vê o comprovante; pedido sem comprovante devolve 404
+    const other = await loja();
+    expect((await app.inject({ method: "GET", url: `/api/orders/${orderId}/payment-proof`, headers: { cookie: other.cookie } })).statusCode).toBe(404);
+    const cash = json(await app.inject({ method: "POST", url: `/stores/${l.slug}/orders`, payload: { type: "BALCAO", items: [{ productId: l.productId, quantity: 1 }], paymentMethod: "DINHEIRO" } }));
+    expect((await enviarComprovante(l, cash.orderId, cash.token, PNG)).statusCode).toBe(404);
+    expect((await app.inject({ method: "GET", url: `/api/orders/${cash.orderId}/payment-proof`, headers: { cookie: l.cookie } })).statusCode).toBe(404);
   });
 });
