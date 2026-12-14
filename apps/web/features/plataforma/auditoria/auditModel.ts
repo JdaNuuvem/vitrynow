@@ -28,14 +28,22 @@ export const PLATFORM_ACTION_LABEL: Record<PlatformAuditAction, string> = {
   "credits.change": "alterou os créditos de IA",
   "notice.publish": "publicou um aviso",
   "notice.delete": "apagou um aviso",
+  "team.invite": "convidou para a equipe",
+  "team.change_role": "trocou o papel na equipe",
+  "team.disable": "tirou o acesso à plataforma",
+  "team.enable": "devolveu o acesso à plataforma",
+  "team.reset_2fa": "zerou o app autenticador",
+  "team.password_link": "mandou link de senha",
   "stores.list": "consultou a lista de lojas",
   "store.view": "abriu a ficha da loja",
   "credits.view": "consultou os créditos da loja",
   "business.view": "abriu a Gestão (receita e clientes)",
   "business.accounts": "consultou a lista de clientes da Gestão",
   "platform_audit.view": "consultou a auditoria",
+  "team.view": "abriu a lista da equipe",
   "platform.login": "entrou na plataforma",
   "platform.totp_enabled": "ligou o app autenticador",
+  "platform.password_set": "criou a senha pelo link",
 };
 
 export type AuditKindFilter = PlatformAuditKind | "all";
@@ -48,9 +56,9 @@ export const KIND_TABS: readonly { id: AuditKindFilter; label: string }[] = [
 ];
 
 export const KIND_HINT: Record<AuditKindFilter, string> = {
-  change: "O que a equipe mudou: suspensões, pagamentos, planos, créditos e avisos.",
-  read: "Quem abriu dados de lojas, da Gestão ou desta auditoria.",
-  access: "Entradas na plataforma e app autenticador ligado.",
+  change: "O que a equipe mudou: suspensões, pagamentos, planos, créditos, avisos e a própria equipe.",
+  read: "Quem abriu dados de lojas, da Gestão, da equipe ou desta auditoria.",
+  access: "Entradas na plataforma, senhas criadas pelo link e app autenticador ligado.",
   all: "Todos os registros, de todos os tipos.",
 };
 
@@ -71,6 +79,7 @@ export function actionsForKind(kind: AuditKindFilter): PlatformAuditAction[] {
 }
 
 export const ROLE_LABEL = { ADMIN: "Administrador", SUPPORT: "Suporte" } as const;
+const roleText = (role: string | null) => (role === "ADMIN" || role === "SUPPORT" ? ROLE_LABEL[role] : null);
 
 // ---------- Filtros na URL (?tipo=&acao=&pessoa=&loja=&de=&ate=&pagina=): o link da ficha da loja abre já filtrado ----------
 
@@ -171,6 +180,18 @@ export function auditDetails(entry: Pick<PlatformAuditEntry, "action" | "metadat
     }
     case "stores.list":
       return join([m.hasQuery === true && "com busca", page(m)]);
+    case "team.invite":
+      return join([text(m, "email"), roleText(text(m, "role"))]);
+    case "team.change_role":
+      return join([text(m, "email"), `${roleText(text(m, "from")) ?? "?"} → ${roleText(text(m, "to")) ?? "?"}`]);
+    case "team.disable":
+    case "team.enable":
+    case "team.reset_2fa":
+      return text(m, "email") ?? "";
+    case "team.password_link":
+      return join([text(m, "email"), text(m, "purpose") === "invite" ? "convite" : "senha nova"]);
+    case "platform.password_set":
+      return text(m, "purpose") === "invite" ? "primeira senha (convite)" : "senha nova";
     case "platform_audit.view": {
       const kind = KINDS.find((value) => value === text(m, "kind"));
       const action = text(m, "action");

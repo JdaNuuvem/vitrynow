@@ -1562,7 +1562,7 @@ enum PlatformRole {
 model PlatformAdmin {
   id           String       @id @default(cuid())
   email        String       @unique // sempre minúsculo
-  passwordHash String
+  passwordHash String? // null = convidada pela tela Equipe e ainda sem senha (o link do convite cria); não entra até criar
   role         PlatformRole @default(SUPPORT)
   tokenVersion Int          @default(0)
   disabledAt   DateTime?
@@ -1578,7 +1578,24 @@ model PlatformAdmin {
   auditLogs    PlatformAuditLog[]
   credits      AiCreditLedger[]
   loginTickets PlatformLoginTicket[]
+  passwordLinks PlatformPasswordLink[]
   subscriptionPayments SubscriptionPayment[] // pagamentos MANUAIS que esta pessoa registrou
+}
+
+// Link para alguém da EQUIPE criar a senha (tela /plataforma/equipe, só ADMIN): `invite` = conta nova, `reset` = senha nova. Só o hash
+// fica gravado; um link novo apaga os anteriores e usar o link derruba as sessões da conta. Sozinho não abre a plataforma: a entrada
+// ainda pede o código do e-mail e o app autenticador.
+model PlatformPasswordLink {
+  id        String        @id @default(cuid())
+  adminId   String
+  admin     PlatformAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  purpose   String // "invite" | "reset"
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([adminId, createdAt])
 }
 
 // Entrada da equipe pela metade: senha E código do e-mail conferiram; falta o app autenticador. Vale 10 min e 5 códigos errados; o

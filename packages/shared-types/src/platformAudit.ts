@@ -6,7 +6,7 @@ export const PLATFORM_AUDIT_KINDS = ["change", "read", "access"] as const;
 export type PlatformAuditKind = (typeof PLATFORM_AUDIT_KINDS)[number];
 
 export const PLATFORM_AUDIT_ACTIONS = {
-  // Alterações: mudam loja, assinatura, créditos ou avisos (sempre com motivo, quando a tela pede)
+  // Alterações: mudam loja, assinatura, créditos, avisos ou a equipe (sempre com motivo, quando a tela pede)
   "store.suspend": "change",
   "store.reactivate": "change",
   "subscription.extend_trial": "change",
@@ -17,16 +17,24 @@ export const PLATFORM_AUDIT_ACTIONS = {
   "credits.change": "change",
   "notice.publish": "change",
   "notice.delete": "change",
-  // Consultas: dados de loja ou de negócio que alguém abriu
+  "team.invite": "change",
+  "team.change_role": "change",
+  "team.disable": "change",
+  "team.enable": "change",
+  "team.reset_2fa": "change",
+  "team.password_link": "change",
+  // Consultas: dados de loja, de negócio ou da equipe que alguém abriu
   "stores.list": "read",
   "store.view": "read",
   "credits.view": "read",
   "business.view": "read",
   "business.accounts": "read",
   "platform_audit.view": "read",
-  // Entradas
+  "team.view": "read",
+  // Entradas (e a senha criada pelo link do convite / de senha nova, gravada em nome de quem criou)
   "platform.login": "access",
   "platform.totp_enabled": "access",
+  "platform.password_set": "access",
 } as const satisfies Record<string, PlatformAuditKind>;
 
 export type PlatformAuditAction = keyof typeof PLATFORM_AUDIT_ACTIONS;

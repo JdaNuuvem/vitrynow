@@ -75,6 +75,7 @@ import platformHealthRoutes from "./routes/platformHealth";
 import platformBusinessRoutes from "./routes/platformBusiness";
 import platformBillingRoutes from "./routes/platformBilling";
 import platformAuditLogRoutes from "./routes/platformAuditLog";
+import platformTeamRoutes from "./routes/platformTeam";
 
 export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = {}) {
   captchaMode(); // NG-08: modo inválido, ou `fake` fora de dev/teste, derruba o boot
@@ -221,6 +222,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(platformBusinessRoutes);
   app.register(platformBillingRoutes);
   app.register(platformAuditLogRoutes);
+  app.register(platformTeamRoutes);
   app.register(mfaRoutes);
   app.register(twoFactorRoutes);
   app.register(deliveryZoneRoutes);
