@@ -259,6 +259,14 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /api/platform/team/:id/enable": "exempt",
   "POST /api/platform/team/:id/reset-2fa": "exempt",
   "POST /api/platform/team/:id/password-link": "exempt",
+  // Parceiros e comissões (14/12/2026, só ADMIN): cadastro, vínculo da loja, taxa de implementação e pagamento ao parceiro
+  "POST /api/platform/partners": "exempt",
+  "POST /api/platform/partners/:id/update": "exempt",
+  "POST /api/platform/partners/:id/disable": "exempt",
+  "POST /api/platform/partners/:id/enable": "exempt",
+  "POST /api/platform/partners/:id/payouts": "exempt",
+  "POST /api/platform/stores/:id/partner": "exempt",
+  "POST /api/platform/stores/:id/implementation-payments": "exempt",
   "POST /api/platform/auth/password": "exempt",
 };
 

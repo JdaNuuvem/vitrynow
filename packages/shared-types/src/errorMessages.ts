@@ -387,5 +387,14 @@ export const errorMessages = {
   TEAM_NO_APP: e("Esta pessoa ainda não ligou o app autenticador: não há o que zerar.", "painel"),
   TEAM_LAST_ADMIN: e("A plataforma precisa de pelo menos um administrador com acesso.", "painel"),
   PLATFORM_LINK_INVALID: e("Este link não vale mais. Peça um novo a um administrador da plataforma.", "painel"),
+  PARTNER_NOT_FOUND: e("Este parceiro não existe mais. Atualize a página.", "painel"),
+  PARTNER_EMAIL_TAKEN: e("Já existe um parceiro com este e-mail.", "painel"),
+  PARTNER_CODE_TAKEN: e("Este código já é de outro parceiro. Escolha outro.", "painel"),
+  PARTNER_ALREADY_DISABLED: e("Este parceiro já está desativado.", "painel"),
+  PARTNER_NOT_DISABLED: e("Este parceiro já está ativo.", "painel"),
+  PARTNER_DISABLED: e("Este parceiro está desativado. Reative-o antes de vincular lojas a ele.", "painel"),
+  STORE_PARTNER_UNCHANGED: e("A loja já está assim: nada mudou.", "painel"),
+  PARTNER_PAYOUT_CHANGED: e("As comissões em aberto mudaram desde a revisão. Confira o valor novo e confirme de novo.", "painel"),
+  PARTNER_NOTHING_TO_PAY: e("Não há valor a pagar a este parceiro até essa data.", "painel"),
 } as const satisfies Record<string, ErrorCatalogEntry>;
 export type ErrorCode = keyof typeof errorMessages;

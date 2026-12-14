@@ -253,6 +253,16 @@ model Store {
   floorElements  FloorElement[]
   reservations   Reservation[]
   domains        StoreDomain[] // vários domínios/subdomínios do cliente por loja (verificação TXT no DNS); o subdomínio padrão da plataforma é derivado do slug, não gravado
+  // PARCEIROS (14/12/2026): quem trouxe a loja. Nasce no cadastro pelo link do parceiro (`/cadastro?parceiro=CODIGO`) ou é ajustado no
+  // back-office. Só vale para dinheiro que entrar DEPOIS do vínculo: comissão já gerada não muda de dono.
+  partnerId              String?
+  partner                Partner?  @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  partnerLinkedAt        DateTime?
+  partnerSource          String? // "SIGNUP" (link no cadastro) | "PLATFORM" (ajuste da equipe)
+  implementationPayments ImplementationPayment[]
+  partnerCommissions     PartnerCommission[]
+
+  @@index([partnerId])
 }
 
 enum MenuLayout {
@@ -1326,6 +1336,7 @@ model SubscriptionPayment {
   recordedById      String?
   recordedBy        PlatformAdmin? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
   idempotencyKey    String? // repetir o MESMO registro (clique duplo, rede caiu) devolve o pagamento já gravado
+  partnerCommission PartnerCommission? // 5% para o parceiro da loja, quando havia um no momento da aprovação
 
   @@unique([subscriptionId, idempotencyKey])
   @@index([subscriptionId])
@@ -1580,6 +1591,8 @@ model PlatformAdmin {
   loginTickets PlatformLoginTicket[]
   passwordLinks PlatformPasswordLink[]
   subscriptionPayments SubscriptionPayment[] // pagamentos MANUAIS que esta pessoa registrou
+  implementationPayments ImplementationPayment[] // taxas de implementação que esta pessoa registrou
+  partnerPayouts         PartnerPayout[] // pagamentos a parceiros que esta pessoa registrou
 }
 
 // Link para alguém da EQUIPE criar a senha (tela /plataforma/equipe, só ADMIN): `invite` = conta nova, `reset` = senha nova. Só o hash
@@ -1999,4 +2012,106 @@ model WhatsAppTemplate {
   store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@id([storeId, kind])
+}
+
+// ---- Parceiros (vendedores que trazem lojas; 14/12/2026) ----
+// O parceiro ganha 30% da TAXA DE IMPLEMENTAÇÃO e 5% de cada MENSALIDADE paga pelas lojas que trouxe, enquanto a loja pagar
+// (percentuais em shared-types: PARTNER_COMMISSION_RATE_BPS). A comissão nasce do dinheiro RECEBIDO, na mesma transação que o confirma,
+// com o percentual da época gravado. Desativar o parceiro só fecha o link de indicação: as lojas dele continuam gerando comissão.
+
+model Partner {
+  id         String    @id @default(cuid())
+  name       String
+  email      String    @unique // sempre minúsculo (será o login do portal do parceiro)
+  phone      String? // só dígitos: DDD + número (shared-types/phone)
+  pixKey     String? // onde a plataforma paga as comissões
+  note       String?
+  code       String    @unique // código do link de indicação, em MAIÚSCULAS: /cadastro?parceiro=CODIGO
+  disabledAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  stores      Store[]
+  commissions PartnerCommission[]
+  payouts     PartnerPayout[]
+}
+
+// Taxa de implementação recebida de uma loja (combinada caso a caso). Registrada por um ADMIN no back-office, com senha + código.
+model ImplementationPayment {
+  id             String         @id @default(cuid())
+  storeId        String
+  store          Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  amountCents    Int
+  method         String // MANUAL_PAYMENT_METHODS (shared-types)
+  paidAt         DateTime
+  reference      String?
+  note           String
+  recordedById   String?
+  recordedBy     PlatformAdmin? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  idempotencyKey String
+  createdAt      DateTime       @default(now())
+
+  partnerCommission PartnerCommission?
+
+  @@unique([storeId, idempotencyKey])
+  @@index([storeId, paidAt])
+}
+
+enum PartnerCommissionKind {
+  IMPLEMENTATION // % da taxa de implementação recebida
+  MONTHLY        // % da mensalidade recebida (Mercado Pago ou registro manual)
+  REVERSAL       // estorno de comissão JÁ PAGA ao parceiro (valor negativo, descontado no próximo pagamento)
+}
+
+model PartnerCommission {
+  id          String                @id @default(cuid())
+  partnerId   String
+  partner     Partner               @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  storeId     String? // null = a loja foi apagada depois (o rastro do dinheiro fica)
+  store       Store?                @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  kind        PartnerCommissionKind
+  baseCents   Int // valor recebido do cliente
+  rateBps     Int // percentual da época, em centésimos de ponto: 3000 = 30%
+  amountCents Int // negativo só no REVERSAL
+  earnedAt    DateTime // quando o dinheiro do cliente entrou (ou foi devolvido, no REVERSAL)
+
+  subscriptionPaymentId   String?                @unique
+  subscriptionPayment     SubscriptionPayment?   @relation(fields: [subscriptionPaymentId], references: [id], onDelete: SetNull)
+  implementationPaymentId String?                @unique
+  implementationPayment   ImplementationPayment? @relation(fields: [implementationPaymentId], references: [id], onDelete: SetNull)
+  reversalOfId            String?                @unique
+  reversalOf              PartnerCommission?     @relation("PartnerCommissionReversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy              PartnerCommission?     @relation("PartnerCommissionReversal")
+
+  // Cancelada ANTES de ser paga (o cliente teve o dinheiro devolvido): não entra em pagamento nenhum.
+  canceledAt   DateTime?
+  cancelReason String?
+  payoutId     String?
+  payout       PartnerPayout? @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  createdAt    DateTime       @default(now())
+
+  @@index([partnerId, payoutId, earnedAt])
+  @@index([storeId])
+  @@index([payoutId])
+}
+
+// Pagamento da plataforma ao parceiro: quita as comissões em aberto até uma data (as linhas apontam para cá).
+model PartnerPayout {
+  id             String         @id @default(cuid())
+  partnerId      String
+  partner        Partner        @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  amountCents    Int
+  method         String // MANUAL_PAYMENT_METHODS (shared-types)
+  paidAt         DateTime
+  reference      String?
+  note           String?
+  recordedById   String?
+  recordedBy     PlatformAdmin? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  idempotencyKey String
+  createdAt      DateTime       @default(now())
+
+  commissions PartnerCommission[]
+
+  @@unique([partnerId, idempotencyKey])
+  @@index([partnerId, paidAt])
 }

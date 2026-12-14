@@ -64,6 +64,22 @@ describe("auditoria da plataforma: filtros na URL", () => {
     expect(details("platform.password_set", { purpose: "invite" })).toBe("primeira senha (convite)");
   });
 
+  it("parceiros: quem, o que mudou, vínculo da loja, implementação e pagamento ao parceiro", () => {
+    expect(details("partner.create", { partnerId: "p1", name: "Maria Souza", code: "MARIA-7K3P" })).toBe("Maria Souza · código MARIA-7K3P");
+    expect(details("partner.update", { partnerId: "p1", name: "Maria Souza", changed: "pixKey,phone" })).toBe("Maria Souza · mudou: chave Pix, telefone");
+    expect(details("partner.disable", { partnerId: "p1", name: "Maria Souza" })).toBe("Maria Souza");
+    expect(details("store.partner_link", { from: null, fromName: null, to: "p1", toName: "Maria Souza" })).toBe("sem parceiro → Maria Souza");
+    expect(details("store.implementation_payment", { amountCents: 150000, method: "PIX", paidAt: "2026-12-10T15:00:00.000Z", partnerId: "p1", partnerCommissionCents: 45000 }))
+      .toBe(`${formatCents(150000)} por Pix direto · pago em 10/12/2026 · comissão do parceiro ${formatCents(45000)}`);
+    expect(details("store.implementation_payment", { amountCents: 99900, method: "PIX", partnerCommissionCents: null })).toBe(`${formatCents(99900)} por Pix direto · sem parceiro`);
+    expect(details("partner.payout", { name: "Maria Souza", amountCents: 31000, method: "TRANSFERENCIA", commissions: 2, until: "2026-12-11T02:59:59.999Z" }))
+      .toBe(`Maria Souza · ${formatCents(31000)} por Transferência · 2 comissões · ganhas até 10/12/2026`);
+    expect(details("subscription.manual_payment", { planCode: "PRO", periods: 1, amountCents: 25000, partnerCommissionCents: 1250 }))
+      .toBe(`Pro, 1 mês, ${formatCents(25000)} · comissão do parceiro ${formatCents(1250)}`);
+    expect(reasonCaption("partner.payout")).toBe("Observação");
+    expect(reasonCaption("store.partner_link")).toBe("Motivo");
+  });
+
   it("lê só valores válidos; o resto volta ao padrão (alterações, página 1)", () => {
     expect(readAuditFilters(new URLSearchParams(""))).toEqual({ kind: "change", page: 1 });
     expect(readAuditFilters(new URLSearchParams("tipo=all&acao=store.suspend&pessoa=adm1&loja=loja1&de=2026-12-01&ate=2026-12-10&pagina=3"))).toEqual({

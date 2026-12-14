@@ -6,6 +6,7 @@ import { PixUnavailableError } from "../storePayments/storePayments.service";
 import { gatewayForStore, gatewayOfPayment } from "../storePayments/gateway";
 import { canMovePayment, originsFor } from "../../lib/paymentStateMachine";
 import { activateSubscription } from "../../lib/subscription";
+import { accrueMonthlyCommission, reverseMonthlyCommission } from "../../lib/partnerCommission";
 import type { OrderService } from "../orders/orders.service";
 import { enqueueOrderTicket } from "../printJobs/printJobs.queue";
 import { notifyOrderStatus } from "../whatsapp/notifications";
@@ -282,6 +283,10 @@ export class PaymentService {
         // Serializa ativações da mesma assinatura (dois pagamentos distintos em paralelo): cada uma lê o período já renovado.
         await tx.$queryRaw`SELECT "id" FROM "Subscription" WHERE "id" = ${payment.subscriptionId} FOR UPDATE`;
         await activateSubscription({ subscriptionId: payment.subscriptionId, planCode: payment.planCode }, tx);
+        await accrueMonthlyCommission(tx, payment.id); // parte do parceiro da loja, junto com o pagamento (lib/partnerCommission)
+      } else if (mapped === "REEMBOLSADO" || mapped === "CONTESTADO") {
+        // O dinheiro voltou para o cliente: a comissão do parceiro sobre ele é cancelada (ou estornada, se já foi paga).
+        await reverseMonthlyCommission(tx, payment.id, mapped === "REEMBOLSADO" ? "Mensalidade devolvida ao cliente" : "Mensalidade contestada pelo cliente (chargeback)");
       }
       return mapped;
     });

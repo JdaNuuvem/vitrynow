@@ -7,11 +7,13 @@ import { Button } from "@/shared/design/components";
 import { isPasswordLongEnough, PASSWORD_HELP, PASSWORD_TOO_SHORT_MESSAGE } from "@/shared/auth/passwordPolicy";
 import { PasswordField } from "@/shared/ui/PasswordField";
 import { AuthCard } from "./components/AuthCard";
+import { usePartnerReferral } from "./partnerReferral";
 
 const http = new FetchHttpClient();
 
 export function RegisterPage() {
   const router = useRouter();
+  const partnerCode = usePartnerReferral();
   const [slug, setSlug] = useState("");
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export function RegisterPage() {
       email: String(form.get("email") ?? "").trim(),
       slug: slug.trim(),
       password,
+      ...(partnerCode ? { partnerCode } : {}),
     });
     setPending(false);
     if (result.ok) {
@@ -76,6 +79,7 @@ export function RegisterPage() {
         <PasswordField label="Senha" value={password} onChange={(value) => { setPassword(value); setPasswordError(null); }} help={PASSWORD_HELP} error={passwordError} disabled={pending} inputClassName="auth__input" />
         {error && <p className="auth__error" role="alert">{error}</p>}
         <Button className="auth__button" variant="primary" type="submit" busy={pending}>{pending ? "Criando loja…" : "Criar loja"}</Button>
+        {partnerCode && <p className="auth__text">Indicação do parceiro {partnerCode}</p>}
       </form>
     </AuthCard>
   );

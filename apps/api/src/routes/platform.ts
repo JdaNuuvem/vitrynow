@@ -51,6 +51,7 @@ const PURPOSE_LABEL: Record<string, string> = {
   platform_credit_grant: "concessão de créditos",
   platform_billing: "registro de pagamento da assinatura",
   platform_team: "mudança na equipe da plataforma",
+  platform_partner: "mudança em parceiros e comissões",
 };
 
 class CreditNegative extends Error {}

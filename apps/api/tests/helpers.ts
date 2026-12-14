@@ -85,6 +85,11 @@ export async function resetDb() {
     prisma.subscription.deleteMany(),
     prisma.user.deleteMany(),
     prisma.store.deleteMany(),
+    // Parceiros: o estorno aponta para a comissão original (RESTRICT), então sai antes; o parceiro, depois das lojas.
+    prisma.partnerCommission.deleteMany({ where: { kind: "REVERSAL" } }),
+    prisma.partnerCommission.deleteMany(),
+    prisma.partnerPayout.deleteMany(),
+    prisma.partner.deleteMany(),
   ]);
 }
 
@@ -221,7 +226,7 @@ export async function platformLogin(app: ReturnType<typeof makeApp>, email: stri
 }
 
 /** Comprovante de uso único para conceder créditos (pede o código, verifica e devolve o id do desafio). */
-export async function platformCreditProof(app: ReturnType<typeof makeApp>, cookie: string, purpose: "platform_credit_grant" | "platform_billing" | "platform_team" = "platform_credit_grant") {
+export async function platformCreditProof(app: ReturnType<typeof makeApp>, cookie: string, purpose: "platform_credit_grant" | "platform_billing" | "platform_team" | "platform_partner" = "platform_credit_grant") {
   const created = await app.inject({ method: "POST", url: "/api/platform/mfa/challenge", headers: { cookie }, payload: { purpose } });
   const { challengeId } = JSON.parse(created.body) as { challengeId: string };
   await app.inject({ method: "POST", url: "/api/platform/mfa/verify", headers: { cookie }, payload: { challengeId, code: lastMfaCode() } });

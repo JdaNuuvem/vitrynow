@@ -21,6 +21,7 @@ import { clientIpOf } from "../lib/clientIp";
 import { securityEvent } from "../lib/securityEvents";
 import { sendWelcomeEmail } from "../lib/accountEmails";
 import { startTwoFactorLogin } from "./twoFactor";
+import { partnerFromReferral } from "../lib/partnerReferral";
 
 // Sentinela interno (não vira resposta): desfaz a transação da redefinição quando o claim passou sem hash pronto (ver o comentário no uso).
 class ResetHashNotReady extends Error {}
@@ -44,7 +45,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     if (!parsed.success) {
       return reply.code(400).send({ error: parsed.error.flatten() });
     }
-    const { storeName, slug, email, password } = parsed.data;
+    const { storeName, slug, email, password, partnerCode } = parsed.data;
     // RN-ONB-02: endereço reservado da plataforma. RN-ONB-01: o código da loja não é pedido; o servidor gera.
     if (isReservedSlug(slug)) return reply.code(400).send({ error: "Este endereço não pode ser usado. Escolha outro.", code: "SLUG_RESERVED" });
     const code = parsed.data.code ?? (await generateStoreCode());
@@ -65,6 +66,8 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       if (error instanceof ServerBusyError) return sendServerBusy(reply);
       throw error;
     }
+    // PARCEIROS: veio pelo link de um parceiro ativo ⇒ a loja já nasce vinculada a ele (código inválido é ignorado, sem aviso).
+    const partnerId = await partnerFromReferral(partnerCode);
     let store;
     try {
       store = await prisma.store.create({
@@ -72,6 +75,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
           name: storeName,
           slug,
           code,
+          ...(partnerId ? { partnerId, partnerLinkedAt: new Date(), partnerSource: "SIGNUP" } : {}),
           users: { create: { email, passwordHash, role: panelRoleSchema.enum.OWNER } },
           subscription: { create: { trialEndsAt: newTrialEndsAt() } },
         },
