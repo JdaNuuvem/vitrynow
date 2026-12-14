@@ -29,7 +29,7 @@ const nextConfig = {
       { source: "/((?!reset-senha$|loja/[^/]+/m/[^/]+$).*)", headers: common },
     ];
   },
-  // Cardápio na RAIZ do site (vitryfood.com.br/<slug>; storeMenuPath em @meucardapio/shared-types). O endereço antigo
+  // Cardápio na RAIZ do site (app.vitryfood.com.br/<slug>; storeMenuPath em @meucardapio/shared-types). O endereço antigo
   // /loja/<slug> redireciona para o novo (links e QR antigos continuam valendo); pedido, mesa e links (/loja/<slug>/...) não
   // mudam. A reescrita só vale quando nenhuma rota real do web atende o caminho (rewrites "afterFiles"), e os nomes das rotas
   // de topo estão em RESERVED_SLUGS (guarda: core/routing/storeRoutes.test.ts).

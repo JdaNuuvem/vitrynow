@@ -194,11 +194,8 @@
 	import standard_site
 }
 
-# 1b) www.{$DOMAIN}: só redireciona para o endereço único ({$DOMAIN}), com o caminho. Emissão normal no startup; sem o registro
-#     DNS do www, o Caddy só registra a falha do certificado e tenta de novo depois (os outros sites não param).
-www.{$DOMAIN} {
-	redir https://{$DOMAIN}{uri} 308
-}
+# Sem site www aqui: o app fica num subdomínio próprio (app.vitryfood.com.br); o domínio raiz e o www são da landing page,
+# servida fora deste Caddy.
 
 # 2) Subdomínio padrão da plataforma <slug>.{PLATFORM_SUBDOMAIN_BASE}: ON-DEMAND — cada slug só ganha certificado no
 #    primeiro acesso e o ask da API valida que a zona é a configurada (sem a variável no servidor, nada desta zona emite).
