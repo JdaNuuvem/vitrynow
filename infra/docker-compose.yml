@@ -113,9 +113,9 @@ services:
       # PALIATIVO SÓ PARA SERVIDOR DE TESTE sem provedor de e-mail: `true` escreve no LOG da API os códigos de entrada e os links
       # (confirmação, nova senha) que iriam por e-mail. Quem lê o log entra nas contas. Vazio por padrão; o check-env --prod recusa `true`.
       EMAIL_LOG_LINKS: ${EMAIL_LOG_LINKS:-}
-      # Zona de subdomínio padrão da loja (fase 2): <slug>.PLATFORM_SUBDOMAIN_BASE (ex.: loja.sualoja.com.br). A MESMA variável vale
-      # no Caddy (emissão on-demand por host) e no ask GET /api/internal/tls-ask; sem ela a zona não existe nos dois lados.
-      PLATFORM_SUBDOMAIN_BASE: ${PLATFORM_SUBDOMAIN_BASE:?defina PLATFORM_SUBDOMAIN_BASE no .env}
+      # Subdomínio por loja DESLIGADO (14/12/2026): a loja abre só em {DOMAIN}/<slug> e o Caddy não tem mais o site *.{base}.
+      # Deixe vazia: assim o ask GET /api/internal/tls-ask recusa a zona e o painel de Domínios não mostra subdomínio.
+      PLATFORM_SUBDOMAIN_BASE: ${PLATFORM_SUBDOMAIN_BASE:-}
       TRIAL_DAYS: ${TRIAL_DAYS:-7}
       # Captcha do pedido público (NG-08): off | turnstile. Com turnstile a API recusa subir sem TURNSTILE_SECRET_KEY;
       # o web precisa de NEXT_PUBLIC_TURNSTILE_SITE_KEY no build. Só é cobrado de quem já tem 2 pedidos pendentes.
@@ -223,8 +223,6 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?defina DOMAIN no .env}
       ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
-      # MESMA variável do serviço api (ex.: loja.sualoja.com.br): sem ela o site *.{base} do Caddyfile não existe e nenhum subdomínio emite certificado.
-      PLATFORM_SUBDOMAIN_BASE: ${PLATFORM_SUBDOMAIN_BASE:?defina PLATFORM_SUBDOMAIN_BASE no .env}
       # O Go passa a devolver memória ANTES de bater no teto do container (mem_limit); sem isso ele retém o heap liberado e o
       # container pode ser morto por falta de memória. É um TETO, não uma reserva. Mantenha ~20% abaixo do mem_limit.
       GOMEMLIMIT: 600MiB
