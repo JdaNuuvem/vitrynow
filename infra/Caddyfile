@@ -194,6 +194,12 @@
 	import standard_site
 }
 
+# 1b) www.{DOMAIN}: só redireciona (308) para o domínio da plataforma, preservando caminho e query. Certificado emitido no
+#     startup como o do {DOMAIN}; exige o registro A do www apontando para esta borda.
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} 308
+}
+
 # Sem site www aqui: o app fica num subdomínio próprio (app.vitryfood.com.br); o domínio raiz e o www são da landing page,
 # servida fora deste Caddy.
 
