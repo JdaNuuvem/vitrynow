@@ -31,6 +31,8 @@ const NOT_AN_ERROR_CODE = new Set(
     "routes/storefront.ts|order.code", "routes/storefront.ts|existing.code", "routes/tables.ts|order.code", // existing = pedido devolvido na repetição (S-05)
     "lib/deliveries.ts|o.code", "lib/deliveries.ts|order.code", "modules/orders/orders.service.ts|assigned.code", "routes/deliveries.ts|r.code", "routes/deliveries.ts|order.code", // número do pedido nas entregas
     "modules/storePayments/oauth.ts|code", "modules/storePayments/storePayments.routes.ts|code", "modules/storePayments/storePayments.service.ts|input.code",
+    "lib/partnerReferral.ts|code", "routes/platformPartners.ts|code", "routes/platformPartners.ts|chosen", "routes/platformPartners.ts|p.code",
+    "routes/platformPartners.ts|partner.code", "routes/platformPartners.ts|store.partner.code", // código de INDICAÇÃO do parceiro (link /cadastro?parceiro=)
     // repasses: a origem é um construtor/helper/união que a varredura já lê
     "shared/errors.ts|error.code", "routes/storefront.ts|error.code", "routes/menuCampaign.ts|error.code",
     "modules/optionGroups/optionGroups.service.ts|problems[0].code", // origem: err() em optionGroups.domain

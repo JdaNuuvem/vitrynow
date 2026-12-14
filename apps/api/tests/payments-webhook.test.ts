@@ -550,4 +550,63 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     const days = ((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeLessThanOrEqual(30.01); // o reembolso não renova nem estende nada
   });
+
+  // ───────────── Parceiros: a mensalidade aprovada gera a comissão do parceiro da loja (lib/partnerCommission) ─────────────
+  async function withPartner(ctx: Ctx) {
+    const suffix = ctx.storeId.slice(-6).toUpperCase();
+    const partner = await prisma.partner.create({ data: { name: "Parceira Teste", email: `parceira-${suffix.toLowerCase()}@teste.com`, code: `PT-${suffix}` } });
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { partnerId: partner.id, partnerLinkedAt: new Date(), partnerSource: "PLATFORM" } });
+    return partner;
+  }
+
+  it("parceiro: mensalidade aprovada gera 5% UMA vez (entregas simultâneas); reembolso antes do pagamento ao parceiro cancela a comissão", async () => {
+    const ctx = await setup("BASICO");
+    const partner = await withPartner(ctx);
+    const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
+    subRemote(providerPaymentId, sp, "approved");
+    await Promise.all(Array.from({ length: 5 }, () => webhook(providerPaymentId)));
+    const [commission, ...extra] = await prisma.partnerCommission.findMany({ where: { partnerId: partner.id } });
+    expect(extra).toHaveLength(0);
+    expect(commission).toMatchObject({
+      kind: "MONTHLY", baseCents: sp.amountCents, rateBps: 500, amountCents: Math.round(sp.amountCents * 0.05), subscriptionPaymentId: sp.id, storeId: ctx.storeId,
+      payoutId: null, canceledAt: null,
+    });
+
+    subRemote(providerPaymentId, sp, "refunded");
+    await webhook(providerPaymentId);
+    await webhook(providerPaymentId);
+    const after = await prisma.partnerCommission.findMany({ where: { partnerId: partner.id } });
+    expect(after).toHaveLength(1);
+    expect(after[0].canceledAt).not.toBeNull();
+    expect(after[0].cancelReason).toBe("Mensalidade devolvida ao cliente");
+  });
+
+  it("parceiro: contestação de mensalidade JÁ paga ao parceiro vira UM estorno negativo, em aberto para o próximo pagamento", async () => {
+    const ctx = await setup("BASICO");
+    const partner = await withPartner(ctx);
+    const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
+    subRemote(providerPaymentId, sp, "approved");
+    await webhook(providerPaymentId);
+    const commission = await prisma.partnerCommission.findUniqueOrThrow({ where: { subscriptionPaymentId: sp.id } });
+    const payout = await prisma.partnerPayout.create({ data: { partnerId: partner.id, amountCents: commission.amountCents, method: "PIX", paidAt: new Date(), idempotencyKey: "pagamento-1" } });
+    await prisma.partnerCommission.update({ where: { id: commission.id }, data: { payoutId: payout.id } });
+
+    subRemote(providerPaymentId, sp, "charged_back");
+    await Promise.all([webhook(providerPaymentId), webhook(providerPaymentId)]);
+    const rows = await prisma.partnerCommission.findMany({ where: { partnerId: partner.id }, orderBy: { createdAt: "asc" } });
+    expect(rows.map((r) => [r.kind, r.amountCents, r.payoutId === null, r.canceledAt === null])).toEqual([
+      ["MONTHLY", commission.amountCents, false, true],
+      ["REVERSAL", -commission.amountCents, true, true],
+    ]);
+    expect(rows[1].reversalOfId).toBe(commission.id);
+  });
+
+  it("loja sem parceiro: mensalidade aprovada não gera comissão", async () => {
+    const ctx = await setup("BASICO");
+    const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
+    subRemote(providerPaymentId, sp, "approved");
+    await webhook(providerPaymentId);
+    expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: sp.id } })).status).toBe("APROVADO");
+    expect(await prisma.partnerCommission.count()).toBe(0);
+  });
 });

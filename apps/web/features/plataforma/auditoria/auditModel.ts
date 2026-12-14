@@ -34,6 +34,13 @@ export const PLATFORM_ACTION_LABEL: Record<PlatformAuditAction, string> = {
   "team.enable": "devolveu o acesso à plataforma",
   "team.reset_2fa": "zerou o app autenticador",
   "team.password_link": "mandou link de senha",
+  "partner.create": "cadastrou um parceiro",
+  "partner.update": "editou um parceiro",
+  "partner.disable": "desativou um parceiro",
+  "partner.enable": "reativou um parceiro",
+  "partner.payout": "registrou pagamento ao parceiro",
+  "store.partner_link": "mudou o parceiro da loja",
+  "store.implementation_payment": "registrou a taxa de implementação",
   "stores.list": "consultou a lista de lojas",
   "store.view": "abriu a ficha da loja",
   "credits.view": "consultou os créditos da loja",
@@ -41,6 +48,7 @@ export const PLATFORM_ACTION_LABEL: Record<PlatformAuditAction, string> = {
   "business.accounts": "consultou a lista de clientes da Gestão",
   "platform_audit.view": "consultou a auditoria",
   "team.view": "abriu a lista da equipe",
+  "partner.view": "abriu a ficha de um parceiro",
   "platform.login": "entrou na plataforma",
   "platform.totp_enabled": "ligou o app autenticador",
   "platform.password_set": "criou a senha pelo link",
@@ -56,8 +64,8 @@ export const KIND_TABS: readonly { id: AuditKindFilter; label: string }[] = [
 ];
 
 export const KIND_HINT: Record<AuditKindFilter, string> = {
-  change: "O que a equipe mudou: suspensões, pagamentos, planos, créditos, avisos e a própria equipe.",
-  read: "Quem abriu dados de lojas, da Gestão, da equipe ou desta auditoria.",
+  change: "O que a equipe mudou: suspensões, pagamentos, planos, créditos, avisos, parceiros e a própria equipe.",
+  read: "Quem abriu dados de lojas, da Gestão, da equipe, de parceiros ou desta auditoria.",
   access: "Entradas na plataforma, senhas criadas pelo link e app autenticador ligado.",
   all: "Todos os registros, de todos os tipos.",
 };
@@ -155,6 +163,38 @@ export function auditDetails(entry: Pick<PlatformAuditEntry, "action" | "metadat
           + (isMethod(method) ? ` por ${METHOD_LABEL[method]}` : ""),
         text(m, "paidAt") && `pago em ${formatDay(text(m, "paidAt"))}`,
         text(m, "currentPeriodEnd") && `vale até ${formatDay(text(m, "currentPeriodEnd"))}`,
+        number(m, "partnerCommissionCents") !== null && `comissão do parceiro ${formatCents(number(m, "partnerCommissionCents")!)}`,
+      ]);
+    }
+    case "store.implementation_payment": {
+      const amount = number(m, "amountCents");
+      const method = text(m, "method");
+      const commission = number(m, "partnerCommissionCents");
+      return join([
+        amount !== null && formatCents(amount) + (isMethod(method) ? ` por ${METHOD_LABEL[method]}` : ""),
+        text(m, "paidAt") && `pago em ${formatDay(text(m, "paidAt"))}`,
+        commission !== null ? `comissão do parceiro ${formatCents(commission)}` : "sem parceiro",
+      ]);
+    }
+    case "store.partner_link":
+      return `${text(m, "fromName") ?? "sem parceiro"} → ${text(m, "toName") ?? "sem parceiro"}`;
+    case "partner.create":
+      return join([text(m, "name"), text(m, "code") && `código ${text(m, "code")}`]);
+    case "partner.update":
+      return join([text(m, "name"), text(m, "changed") && `mudou: ${changedFields(text(m, "changed")!)}`]);
+    case "partner.disable":
+    case "partner.enable":
+    case "partner.view":
+      return text(m, "name") ?? "";
+    case "partner.payout": {
+      const amount = number(m, "amountCents");
+      const count = number(m, "commissions");
+      const method = text(m, "method");
+      return join([
+        text(m, "name"),
+        amount !== null && formatCents(amount) + (isMethod(method) ? ` por ${METHOD_LABEL[method]}` : ""),
+        count !== null && plural(count, "comissão", "comissões"),
+        text(m, "until") && `ganhas até ${formatDay(text(m, "until"))}`,
       ]);
     }
     case "subscription.change_plan":
@@ -210,7 +250,12 @@ export function auditDetails(entry: Pick<PlatformAuditEntry, "action" | "metadat
   }
 }
 
-/** Rótulo do texto livre gravado junto: no pagamento manual é a observação; nas outras ações, o motivo. */
+const PARTNER_FIELD_LABEL: Record<string, string> = { name: "nome", email: "e-mail", phone: "telefone", pixKey: "chave Pix", note: "observação" };
+const changedFields = (list: string) => list.split(",").filter(Boolean).map((field) => PARTNER_FIELD_LABEL[field] ?? field).join(", ") || "nada";
+
+const NOTE_ACTIONS: readonly string[] = ["subscription.manual_payment", "store.implementation_payment", "partner.payout"];
+
+/** Rótulo do texto livre gravado junto: nos registros de dinheiro é a observação; nas outras ações, o motivo. */
 export function reasonCaption(action: string): string {
-  return action === "subscription.manual_payment" ? "Observação" : "Motivo";
+  return NOTE_ACTIONS.includes(action) ? "Observação" : "Motivo";
 }

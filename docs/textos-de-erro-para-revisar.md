@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **366 códigos: 269 aprovados, 62 com o texto da API (decidido), 35 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **375 códigos: 269 aprovados, 62 com o texto da API (decidido), 44 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -45,6 +45,15 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `TEAM_NO_APP` | painel | Esta pessoa ainda não ligou o app autenticador: não há o que zerar. | |
 | `TEAM_LAST_ADMIN` | painel | A plataforma precisa de pelo menos um administrador com acesso. | |
 | `PLATFORM_LINK_INVALID` | painel | Este link não vale mais. Peça um novo a um administrador da plataforma. | |
+| `PARTNER_NOT_FOUND` | painel | Este parceiro não existe mais. Atualize a página. | |
+| `PARTNER_EMAIL_TAKEN` | painel | Já existe um parceiro com este e-mail. | |
+| `PARTNER_CODE_TAKEN` | painel | Este código já é de outro parceiro. Escolha outro. | |
+| `PARTNER_ALREADY_DISABLED` | painel | Este parceiro já está desativado. | |
+| `PARTNER_NOT_DISABLED` | painel | Este parceiro já está ativo. | |
+| `PARTNER_DISABLED` | painel | Este parceiro está desativado. Reative-o antes de vincular lojas a ele. | |
+| `STORE_PARTNER_UNCHANGED` | painel | A loja já está assim: nada mudou. | |
+| `PARTNER_PAYOUT_CHANGED` | painel | As comissões em aberto mudaram desde a revisão. Confira o valor novo e confirme de novo. | |
+| `PARTNER_NOTHING_TO_PAY` | painel | Não há valor a pagar a este parceiro até essa data. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 

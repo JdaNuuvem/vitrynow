@@ -200,6 +200,8 @@ export const registerStoreSchema = z.object({
   code: z.string().min(1).max(30).optional(), // RN-ONB-01: não é pedido ao usuário; o servidor gera quando ausente
   email: emailField,
   password: newPasswordField,
+  /** Código do link do parceiro (`/cadastro?parceiro=CODIGO`). Inválido, desativado ou estranho: ignorado, nunca impede o cadastro. */
+  partnerCode: z.string().max(64).optional().catch(undefined),
 });
 export type RegisterStoreInput = z.infer<typeof registerStoreSchema>;
 
@@ -889,7 +891,7 @@ export type PlatformVerifyResult =
   | { step: "totp"; ticket: string }
   | { step: "totp_setup"; ticket: string; secret: string; otpauthUrl: string };
 
-export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant", "platform_billing", "platform_team"] as const;
+export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant", "platform_billing", "platform_team", "platform_partner"] as const;
 export const platformMfaChallengeSchema = z.object({ purpose: z.enum(PLATFORM_MFA_PURPOSES).exclude(["platform_login"]) });
 
 export const platformStoreListQuerySchema = z.object({
@@ -1006,6 +1008,159 @@ export type PlatformSubscriptionPayment = {
   periods: number;
   /** E-mail de quem da equipe registrou (só no manual). */
   recordedBy: string | null;
+};
+
+// PARCEIROS (/plataforma/parceiros, só ADMIN, 14/12/2026): vendedores que trazem lojas. O parceiro ganha uma parte da TAXA DE
+// IMPLEMENTAÇÃO (combinada com cada loja e registrada aqui quando recebida) e de cada MENSALIDADE paga, enquanto a loja pagar. A comissão
+// nasce do dinheiro RECEBIDO e grava o percentual da época. Toda mudança pede a senha + código por e-mail (propósito "platform_partner";
+// a taxa de implementação, como o pagamento manual, usa "platform_billing").
+/** Percentuais da comissão em centésimos de ponto (3000 = 30%). Mudar aqui vale para o dinheiro que entrar depois. */
+export const PARTNER_COMMISSION_RATE_BPS = { IMPLEMENTATION: 3000, MONTHLY: 500 } as const;
+/** Comissão de um valor recebido, arredondada ao centavo (meio centavo sobe). */
+export const partnerCommissionCents = (baseCents: number, rateBps: number) => Math.round((baseCents * rateBps) / 10_000);
+/** Percentual para a tela: 3000 → "30%", 250 → "2,5%". */
+export const formatRateBps = (rateBps: number) => `${(rateBps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+/** Parâmetro do link de indicação: `/cadastro?parceiro=CODIGO`. */
+export const PARTNER_REFERRAL_PARAM = "parceiro";
+/** Caminho do link de indicação (a API soma a origem do app; o cadastro lê o parâmetro). */
+export const partnerReferralPath = (code: string) => `/cadastro?${PARTNER_REFERRAL_PARAM}=${encodeURIComponent(code)}`;
+/** Código do parceiro: 3 a 24 caracteres, letras MAIÚSCULAS sem acento, números e hífen (não começa com hífen). */
+export const PARTNER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{2,23}$/;
+export const normalizePartnerCode = (raw: string) => raw.trim().toUpperCase();
+const partnerCodeField = z.string().trim().toUpperCase().regex(PARTNER_CODE_PATTERN, "o código tem de 3 a 24 letras, números ou hífen");
+const optionalText = (max: number) => z.string().trim().max(max).optional().transform((value) => (value ? value : undefined));
+const partnerFields = {
+  name: z.string().trim().min(2, "informe o nome").max(120),
+  email: emailField,
+  phone: z.union([phoneSchema, z.literal("")]).optional().transform((value) => (value ? value : undefined)),
+  pixKey: optionalText(140),
+  note: optionalText(300),
+};
+/** Código opcional: sem ele, o servidor gera um a partir do nome. Depois de criado, o código não muda (os links já foram divulgados). */
+export const platformPartnerCreateSchema = z.object({ ...partnerFields, code: partnerCodeField.optional(), password: confirmPassword });
+export const platformPartnerUpdateSchema = z.object({ ...partnerFields, password: confirmPassword });
+/** Desativar (fecha o link de indicação; as lojas dele continuam gerando comissão) ou reativar: sempre com motivo. */
+export const platformPartnerStatusSchema = z.object({ reason: platformReason, password: confirmPassword });
+/** Vincular a loja a um parceiro (`partnerId`) ou tirar o vínculo (`null`). Só vale para o dinheiro que entrar depois. */
+export const platformStorePartnerSchema = z.object({ partnerId: z.string().trim().min(1).max(64).nullable(), reason: platformReason, password: confirmPassword });
+const paymentReference = z.string().trim().min(3).max(120).regex(/^[\w .\-/#:]+$/, "referência com caracteres inválidos").optional();
+/** Taxa de implementação recebida de uma loja (valor combinado com ela). */
+export const platformImplementationPaymentSchema = z.object({
+  amountCents: z.number().int().min(1).max(100_000_000),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
+  paidAt: z.string().datetime(),
+  reference: paymentReference,
+  note: platformReason,
+  idempotencyKey: z.string().trim().min(8).max(100),
+  password: confirmPassword,
+});
+export type PlatformImplementationPaymentInput = z.infer<typeof platformImplementationPaymentSchema>;
+/**
+ * Pagamento ao parceiro: quita TODAS as comissões em aberto ganhas até `until`. `expectedCents` é o total que a pessoa revisou na tela:
+ * se mudou no meio do caminho (entrou ou saiu comissão), o servidor recusa e a tela mostra o valor novo.
+ */
+export const platformPartnerPayoutSchema = z.object({
+  until: z.string().datetime(),
+  expectedCents: z.number().int().min(1).max(100_000_000),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
+  paidAt: z.string().datetime(),
+  reference: paymentReference,
+  note: optionalText(300),
+  idempotencyKey: z.string().trim().min(8).max(100),
+  password: confirmPassword,
+});
+export type PlatformPartnerPayoutInput = z.infer<typeof platformPartnerPayoutSchema>;
+
+export type PartnerCommissionKindName = "IMPLEMENTATION" | "MONTHLY" | "REVERSAL";
+/** `pending` = a pagar; `paid` = entrou num pagamento ao parceiro; `canceled` = o cliente teve o dinheiro devolvido antes do pagamento. */
+export type PartnerCommissionStatus = "pending" | "paid" | "canceled";
+export type PartnerLinkSource = "SIGNUP" | "PLATFORM";
+export type PlatformPartnerSummary = {
+  id: string;
+  name: string;
+  email: string;
+  code: string;
+  disabled: boolean;
+  createdAt: string;
+  /** Lojas vinculadas hoje. */
+  storeCount: number;
+  /** Soma das comissões em aberto (pode incluir estornos negativos). */
+  pendingCents: number;
+  /** Total já pago ao parceiro. */
+  paidCents: number;
+};
+export type PlatformPartnerList = { partners: PlatformPartnerSummary[] };
+export type PlatformPartnerStore = {
+  id: string;
+  name: string;
+  slug: string;
+  linkedAt: string | null;
+  source: PartnerLinkSource | null;
+  planName: string | null;
+  subscriptionStatus: string | null;
+};
+export type PlatformPartnerCommission = {
+  id: string;
+  kind: PartnerCommissionKindName;
+  status: PartnerCommissionStatus;
+  /** null = a loja foi apagada depois. */
+  storeId: string | null;
+  storeName: string | null;
+  baseCents: number;
+  rateBps: number;
+  amountCents: number;
+  earnedAt: string;
+  payoutId: string | null;
+  cancelReason: string | null;
+};
+export type PlatformPartnerPayout = {
+  id: string;
+  amountCents: number;
+  method: ManualPaymentMethod;
+  paidAt: string;
+  reference: string | null;
+  note: string | null;
+  recordedBy: string | null;
+  commissionCount: number;
+};
+export type PlatformPartnerDetail = {
+  partner: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    pixKey: string | null;
+    note: string | null;
+    code: string;
+    disabledAt: string | null;
+    createdAt: string;
+    /** Link de indicação pronto para mandar ao parceiro. */
+    referralUrl: string;
+  };
+  stores: PlatformPartnerStore[];
+  /** Todas as comissões em aberto e as últimas pagas/canceladas, da mais nova para a mais antiga. */
+  commissions: PlatformPartnerCommission[];
+  payouts: PlatformPartnerPayout[];
+  totals: { pendingCents: number; paidCents: number };
+};
+export type PlatformImplementationPayment = {
+  id: string;
+  amountCents: number;
+  method: ManualPaymentMethod;
+  paidAt: string;
+  reference: string | null;
+  note: string;
+  recordedBy: string | null;
+  /** Comissão gerada para o parceiro (null = a loja não tinha parceiro quando o dinheiro entrou). */
+  commissionCents: number | null;
+};
+/** Painel "Parceiro e implementação" da ficha da loja no back-office. */
+export type PlatformStorePartner = {
+  partner: { id: string; name: string; code: string; disabled: boolean } | null;
+  linkedAt: string | null;
+  source: PartnerLinkSource | null;
+  implementationPayments: PlatformImplementationPayment[];
+  commissions: PlatformPartnerCommission[];
 };
 
 // Campanha principal do cardápio (CONTRATO-CAMPANHA). O rascunho pode ter texto vazio; a publicação exige título e, havendo ação, rótulo e destino (conferidos no servidor).

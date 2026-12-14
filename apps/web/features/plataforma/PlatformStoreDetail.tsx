@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { Button } from "@/shared/design/components";
 import { storeAuditHref } from "./auditoria/auditModel";
 import { StoreBilling } from "./cobranca/StoreBilling";
+import { StorePartnerPanel } from "./parceiros/StorePartnerPanel";
 import { PlatformCredits } from "./PlatformCredits";
 import { PlatformStoreAction } from "./PlatformStoreAction";
 import { platformApi, type StoreAction } from "./platformApi";
@@ -60,6 +61,7 @@ export function PlatformStoreDetail({ id }: { id: string }) {
       </div>
       <StoreBilling storeId={id} storeName={data.store.name} subscription={data.subscription} payments={data.subscriptionPayments}
         onChanged={(message) => { setNotice(message); reload(); }} />
+      {session.role === "ADMIN" && <StorePartnerPanel storeId={id} storeName={data.store.name} onChanged={setNotice} />}
       <PlatformCredits storeId={id} storeName={data.store.name} />
       {action && <PlatformStoreAction storeId={id} name={data.store.name} action={action} onClose={() => setAction(null)} onDone={(label) => {
         setAction(null); setNotice(label); reload();

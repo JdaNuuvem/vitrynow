@@ -14,6 +14,25 @@
 
 ---
 
+## Parceiros (vendedores que trazem lojas) — telas NOVAS + 6 toques no existente (14/12/2026, a pedido do dono)
+
+- **Regra do negócio:** o parceiro ganha **30% da taxa de implementação** e **5% de cada mensalidade** das lojas que trouxe, enquanto a loja pagar. Desativar o parceiro só fecha o link de indicação: as lojas que ele já trouxe continuam rendendo.
+- **Telas novas** (`features/plataforma/parceiros/*`), só para a equipe ADMIN:
+  - **`/plataforma/parceiros`** (`app/plataforma/(interno)/parceiros/page.tsx`): lista com código, número de lojas, quanto há a pagar e quanto já foi pago. Botão "Novo parceiro" (nome, e-mail, telefone, chave Pix, observação; o código é gerado se ficar vazio).
+  - **`/plataforma/parceiros/[id]`**: dados, **link de indicação** com "Copiar link", totais, lojas do parceiro (e como chegaram: link ou vínculo pela equipe), extrato de comissões (a pagar, paga, cancelada; estorno aparece negativo) e pagamentos feitos a ele. "Editar", "Desativar/Reativar" e "Registrar pagamento ao parceiro" (paga TODAS as comissões em aberto até hoje; se o total mudar entre a revisão e a confirmação, a tela mostra o valor novo e pede para confirmar de novo).
+  - **Painel "Parceiro e implementação"** (`StorePartnerPanel.tsx`) na ficha da loja: vincular, trocar ou tirar o parceiro (com motivo) e **registrar a taxa de implementação** recebida (valor, forma, data; mostra a comissão antes de confirmar).
+  - Toda mudança pede a mesma confirmação da cobrança: código por e-mail + a senha de quem faz (`ReauthForm.tsx`, genérico).
+- **Toques no existente:**
+  - `features/plataforma/PlatformShell.tsx`: item "Parceiros" no menu (depois de Equipe), só para ADMIN.
+  - `features/plataforma/PlatformStoreDetail.tsx`: o painel "Parceiro e implementação" antes dos créditos, só para ADMIN.
+  - `features/auth/RegisterPage.tsx`: lê a indicação (`usePartnerReferral`, arquivo novo `features/auth/partnerReferral.ts`), manda `partnerCode` no cadastro e mostra "Indicação do parceiro CÓDIGO" embaixo do botão. O código do link `/cadastro?parceiro=CODIGO` fica guardado 30 dias no navegador (chave `vitry:parceiro`), então vale mesmo se a pessoa navegar antes de se cadastrar. Código inválido ou de parceiro desativado é ignorado sem erro: o cadastro nunca falha por causa dele.
+  - `core/domain/auditLabels.ts`: rótulos das 8 ações novas (`partner.*`, `store.partner_link`, `store.implementation_payment`; o teste dos rótulos exige).
+  - `features/plataforma/auditoria/auditModel.ts` (+ teste): frases e detalhes das ações de parceiro ("registrou pagamento ao parceiro · Maria Souza · R$ 522,50 por Pix direto · 6 comissões · ganhas até 14/12/2026"), e a comissão gerada aparece no detalhe do pagamento manual da mensalidade.
+- **API:** `GET/POST /api/platform/partners`; `GET /api/platform/partners/:id`; `POST /api/platform/partners/:id/{update,disable,enable,payouts}`; `GET/POST /api/platform/stores/:id/partner`; `POST /api/platform/stores/:id/implementation-payments`. Escritas com senha no corpo e o código no cabeçalho `x-mfa-challenge` (propósito `platform_partner`; a implementação usa `platform_billing`, como a cobrança).
+  - Regras em `@meucardapio/shared-types`: `PARTNER_COMMISSION_RATE_BPS` (3000 e 500), `partnerCommissionCents`, `partnerReferralPath`, `PARTNER_CODE_PATTERN`, schemas `platformPartner*`, `platformStorePartnerSchema`, `platformImplementationPaymentSchema`, e os códigos de erro `PARTNER_*` e `STORE_PARTNER_UNCHANGED` (em rascunho, para revisar).
+  - `registerStoreSchema` ganhou `partnerCode` opcional.
+  - Migração `20261216120000_parceiros`: tabelas `Partner`, `PartnerCommission`, `PartnerPayout`, `ImplementationPayment` e as colunas `Store.partnerId`, `partnerLinkedAt`, `partnerSource`.
+
 ## Equipe na Plataforma — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
 
 - **Telas novas** (`features/plataforma/equipe/*`):

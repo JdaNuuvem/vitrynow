@@ -12,6 +12,7 @@ import {
 import { requirePlatformRole } from "../plugins/platformAuth";
 import { platformAudit } from "../lib/platformAudit";
 import { activateSubscription, getStoreSubscription } from "../lib/subscription";
+import { accrueMonthlyCommission } from "../lib/partnerCommission";
 import { spendProof } from "../lib/mfa";
 import { clientIpOf } from "../lib/clientIp";
 import { clientKey } from "../lib/clientKey";
@@ -133,6 +134,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
           include,
         });
         const renewed = await activateSubscription({ subscriptionId: subscription.id, planCode: plan.code, now, periods: input.periods }, tx);
+        const commission = await accrueMonthlyCommission(tx, created.id); // parte do parceiro da loja (lib/partnerCommission)
         await platformAudit(
           {
             adminId: admin.id,
@@ -142,6 +144,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
             metadata: {
               paymentId: created.id, planCode: plan.code, amountCents: input.amountCents, periods: input.periods, method: input.method,
               paidAt: paidAt.toISOString(), currentPeriodEnd: renewed.currentPeriodEnd?.toISOString() ?? null,
+              partnerCommissionCents: commission?.amountCents ?? null,
             },
           },
           tx,

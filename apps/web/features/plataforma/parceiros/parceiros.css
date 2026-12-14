@@ -1,0 +1,27 @@
+/* Parceiros (/plataforma/parceiros) e o painel "Parceiro e implementação" da ficha da loja. Só tokens de tema; larguras da escala (480). */
+.pp-panel { gap: 12px; }
+/* tabelas largas: rolam dentro da caixa (DataTable) em vez de espremer as colunas no celular */
+.pp-panel .ds-table { min-width: 760px; }
+:is(.pp-panel, .pp-store) .ds-table small { display: block; color: var(--ink-soft); font-size: .8rem; font-weight: 400; }
+:is(.pp-panel, .pp-store) .ds-table :is(th, td) { vertical-align: middle; }
+.pp-store .ds-table { min-width: 640px; }
+.pp-who { white-space: nowrap; }
+.pp-num, .pp-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pp-strong { font-size: 1.15rem; }
+/* subtítulo de cada tabela do painel da loja (são duas, uma embaixo da outra) */
+.pp-sub { margin: 6px 0 0; font-size: 1rem; }
+
+/* link de indicação: o endereço quebra em qualquer ponto (é longo e sem espaço) */
+.pp-link { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+.pp-link span { color: var(--ink-soft); font-size: .85rem; }
+.pp-link code { overflow-wrap: anywhere; font-size: .9rem; }
+.pp-link .ds-button { justify-self: start; }
+
+/* total previsto no diálogo de pagamento ao parceiro */
+.pp-total { gap: 2px; }
+.pp-total strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.pp-total small { color: var(--ink-soft); font-size: .82rem; }
+
+@media (max-width: 480px) {
+  .pp-link .ds-button { justify-self: stretch; }
+}
