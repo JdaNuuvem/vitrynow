@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { STORE_SETUP_ESSENTIAL, STORE_SETUP_STEPS, type StoreProfileView, type StoreSetupStep } from "@meucardapio/shared-types";
+import { STORE_SETUP_ESSENTIAL, STORE_SETUP_STEPS, type StoreProfileView, type StoreSetupStep, storeMenuPath } from "@meucardapio/shared-types";
 import { useConta } from "@/features/conta/hooks/useConta";
 import { AppearanceEditor } from "@/features/conta/aparencia/AppearanceEditor";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
@@ -181,7 +181,7 @@ export function SetupWizardPage() {
             </ul>
             <div className="comecar__acoes">
               <Button variant="primary" onClick={() => void leave()}>Ir para o painel</Button>
-              <a className="ds-button ds-button--secondary" href={`/loja/${store.slug}`} target="_blank" rel="noreferrer">Ver meu cardápio</a>
+              <a className="ds-button ds-button--secondary" href={storeMenuPath(store.slug)} target="_blank" rel="noreferrer">Ver meu cardápio</a>
             </div>
           </section>
         )}

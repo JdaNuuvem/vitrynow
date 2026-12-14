@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ONBOARDING_GUIDE } from "@meucardapio/shared-types";
+import { ONBOARDING_GUIDE, storeMenuPath } from "@meucardapio/shared-types";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useStore } from "@/features/shell/StoreProvider";
@@ -33,7 +33,7 @@ export function OnboardingPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const publicHref = store ? `/loja/${encodeURIComponent(store.slug)}` : undefined;
+  const publicHref = store ? storeMenuPath(store.slug) : undefined;
 
   const load = useCallback(async () => {
     const result = await http.get<Onboarding>("/api/onboarding");

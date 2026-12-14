@@ -1,5 +1,9 @@
 import { securityHeaders } from "./lib/securityHeaders.mjs";
 
+// Cardápio na raiz: /<slug> (o slug segue a regra do cadastro: [a-z0-9-]) e o endereço antigo /loja/<slug>. Ver redirects/rewrites.
+export const STORE_ROOT_SOURCE = "/:slug([a-z0-9-]+)";
+export const STORE_LEGACY_SOURCE = "/loja/:slug([a-z0-9-]+)";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -24,6 +28,16 @@ const nextConfig = {
       { source: "/loja/:slug/m/:token", headers: privateLink },
       { source: "/((?!reset-senha$|loja/[^/]+/m/[^/]+$).*)", headers: common },
     ];
+  },
+  // Cardápio na RAIZ do site (vitryfood.com.br/<slug>; storeMenuPath em @meucardapio/shared-types). O endereço antigo
+  // /loja/<slug> redireciona para o novo (links e QR antigos continuam valendo); pedido, mesa e links (/loja/<slug>/...) não
+  // mudam. A reescrita só vale quando nenhuma rota real do web atende o caminho (rewrites "afterFiles"), e os nomes das rotas
+  // de topo estão em RESERVED_SLUGS (guarda: core/routing/storeRoutes.test.ts).
+  async redirects() {
+    return [{ source: STORE_LEGACY_SOURCE, destination: "/:slug", permanent: true }];
+  },
+  async rewrites() {
+    return [{ source: STORE_ROOT_SOURCE, destination: "/loja/:slug" }];
   },
 };
 

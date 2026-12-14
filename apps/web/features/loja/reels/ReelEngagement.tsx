@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/shared/icons/Icon";
 import "./reel-engagement.css";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 // Nota de exemplo até o catálogo expor a avaliação por produto.
 const PREVIEW_RATING = "4.9";
@@ -66,7 +67,7 @@ export function ReelSocialActions({ productId, productName, storeSlug }: SocialP
   }, [manualLink]);
 
   async function share() {
-    const url = new URL("/loja/" + encodeURIComponent(storeSlug), window.location.origin);
+    const url = new URL(storeMenuPath(storeSlug), window.location.origin);
     url.searchParams.set("reel", productId);
     setManualLink("");
     setCopied(false);

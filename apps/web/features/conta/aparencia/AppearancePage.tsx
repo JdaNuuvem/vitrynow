@@ -10,6 +10,7 @@ import { useConta } from "../hooks/useConta";
 import { AppearanceEditor } from "./AppearanceEditor";
 import { MenuLayoutSetting } from "./MenuLayoutSetting";
 import "./appearance.css";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 export function AppearancePage() {
   const { store, save, loadError, reload } = useConta();
@@ -20,7 +21,7 @@ export function AppearancePage() {
   return (
     <main className="appearance">
       <PageHeading title="Aparência do cardápio" description="Personalize a cor de destaque, o logotipo e o banner principal." actions={store && (
-          <Link className="ds-button ds-button--secondary" href={`/loja/${encodeURIComponent(store.slug)}`} target="_blank" rel="noopener noreferrer">
+          <Link className="ds-button ds-button--secondary" href={storeMenuPath(store.slug)} target="_blank" rel="noopener noreferrer">
             <Icon name="eye" aria-hidden="true" />
             Abrir cardápio
           </Link>

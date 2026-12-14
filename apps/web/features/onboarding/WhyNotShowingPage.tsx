@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { HIDDEN_PRODUCT_REASONS, SETUP_CHECKS, type SetupSeverity } from "@meucardapio/shared-types";
+import { HIDDEN_PRODUCT_REASONS, SETUP_CHECKS, type SetupSeverity, storeMenuPath } from "@meucardapio/shared-types";
 import { Button, PageHeading, StateMessage } from "@/shared/design/components";
 import { useStore } from "@/features/shell/StoreProvider";
 import { issuesFor, loadSetupCheck, type SetupCheckResult } from "./setupCheck";
@@ -33,7 +33,7 @@ export function WhyNotShowingPage() {
   useEffect(() => { void load(true); }, [load]);
 
   const issues = data ? issuesFor(data) : [];
-  const menuHref = store ? `/loja/${encodeURIComponent(store.slug)}` : null;
+  const menuHref = store ? storeMenuPath(store.slug) : null;
 
   return (
     <main className="setup">

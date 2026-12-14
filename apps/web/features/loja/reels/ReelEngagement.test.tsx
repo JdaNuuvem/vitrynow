@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReelSocialActions } from "./ReelEngagement";
 
 const product = { productId: "misô + 1", productName: "Ramen de misô", storeSlug: "ramenku" };
-const link = new URL("/loja/ramenku", window.location.origin);
+const link = new URL("/ramenku", window.location.origin);
 link.searchParams.set("reel", product.productId);
 const share = vi.fn();
 const copy = vi.fn();

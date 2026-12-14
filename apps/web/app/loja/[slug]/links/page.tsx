@@ -4,6 +4,7 @@ import { absoluteImageUrl, getMenuOnServer } from "@/lib/serverMenu";
 import { lojaThemeStyle } from "@/features/loja/theme";
 import { lojaTitleFont } from "@/features/loja/fonts";
 import "./links.css";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 type PageProps = { params: { slug: string } };
 
@@ -44,7 +45,7 @@ export default async function LinksPage({ params }: PageProps) {
         <span className="linktree__logo-badge" aria-hidden="true">
           <svg viewBox="0 0 28 28" width="20" height="20" fill="currentColor"><path d="m15.76 6.83 4.67-4.8 2.71 2.78-4.9 4.67h6.89v3.86H18.2l4.93 4.79-2.71 2.72L13.76 11.4l-6.7 6.73-2.71-2.71 4.93-4.79H2.36V6.76h6.89l-4.9-4.67 2.71-2.78 4.67 4.8V-.65h4.05zm-4.05 12.02h4.05v9.15h-4.05z"/></svg>
         </span>
-        <a href={`/loja/${store.slug}`} className="linktree__share-btn" aria-label="Ver cardápio">
+        <a href={storeMenuPath(store.slug)} className="linktree__share-btn" aria-label="Ver cardápio">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
         </a>
       </div>
@@ -67,7 +68,7 @@ export default async function LinksPage({ params }: PageProps) {
             {links.length === 0 && <p className="linktree__empty">Nenhum link cadastrado ainda.</p>}
           </nav>
 
-          <a href={`/loja/${store.slug}`} className="linktree__menu-link">Ver cardápio →</a>
+          <a href={storeMenuPath(store.slug)} className="linktree__menu-link">Ver cardápio →</a>
         </main>
       </div>
     </div>

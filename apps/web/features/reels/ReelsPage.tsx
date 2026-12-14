@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReelView } from "@meucardapio/shared-types";
+import { storeMenuPath, type ReelView } from "@meucardapio/shared-types";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { useStore, useStoreActions, useStoreCatalog } from "@/features/shell/StoreProvider";
@@ -138,7 +138,7 @@ export function ReelsPage() {
       <PageHeading
         title="Reels"
         description="Envie um vídeo do prato, confira a prévia e publique no cardápio."
-        actions={published && store ? <Link className="ds-button" href={`/loja/${enc(store.slug)}?reels=1`}>Ver vídeos no cardápio <Icon name="chevronRight" size={16} /></Link> : undefined}
+        actions={published && store ? <Link className="ds-button" href={`${storeMenuPath(store.slug)}?reels=1`}>Ver vídeos no cardápio <Icon name="chevronRight" size={16} /></Link> : undefined}
       />
       <SetupHints screen="reels" />
       {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}

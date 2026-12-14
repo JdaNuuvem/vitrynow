@@ -1,3 +1,4 @@
+import { storeMenuPath } from "@meucardapio/shared-types";
 import { brandSubject, EMAIL_BRAND, escapeHtml } from "./emailLayout";
 import { getEmailSender } from "./emailSender";
 
@@ -21,7 +22,7 @@ export function welcomeEmailHtml(storeName: string, slug: string): string {
       <li><b>Divulgue o link</b> do cardápio no WhatsApp e no Instagram.</li>
     </ol>
     ${button(panelUrl("/dashboard/comecar"), "Abrir o painel")}
-    <p>O endereço do seu cardápio: <b>${escapeHtml(panelUrl(`/loja/${slug}`))}</b></p>
+    <p>O endereço do seu cardápio: <b>${escapeHtml(panelUrl(storeMenuPath(slug)))}</b></p>
     <p>Dica de segurança: ligue a <b>verificação em duas etapas</b> em Minha loja. Assim, mesmo quem descobrir a sua senha não entra.</p>
   `;
 }

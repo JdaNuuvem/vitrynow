@@ -4,6 +4,7 @@ import { StoreHeader } from "@/features/shell/components/StoreHeader";
 import { StoreHoursCard } from "@/features/shell/components/StoreHoursCard";
 import { useStore } from "@/features/shell/StoreProvider";
 import { InventoryCard } from "./InventoryCard";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 const links: { label: string; href: string; icon: IconName }[] = [
   { label: "Painel de pedidos", href: "/dashboard/pedidos", icon: "orders" },
@@ -24,7 +25,7 @@ export function StoreOperations() {
         <section className="inicio-card inicio-store">
           <div className="inicio-store__head">
             <h2>Minha loja</h2>
-            <Link href={`/loja/${encodeURIComponent(store.slug)}`}>Ver cardápio <Icon name="chevronRight" size={14} /></Link>
+            <Link href={storeMenuPath(store.slug)}>Ver cardápio <Icon name="chevronRight" size={14} /></Link>
           </div>
           <StoreHeader store={store} collapsed={false} />
           <dl className="inicio-store__channels">
