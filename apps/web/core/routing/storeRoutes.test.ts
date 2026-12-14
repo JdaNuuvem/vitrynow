@@ -10,7 +10,7 @@ import config, { STORE_LEGACY_SOURCE, STORE_ROOT_SOURCE } from "../../next.confi
 
 const nextConfig = config as NextConfig;
 
-// CARDÁPIO NA RAIZ (vitryfood.com.br/<slug>, 14/12/2026): o Next serve /<slug> pela rota /loja/<slug> quando nenhuma rota real
+// CARDÁPIO NA RAIZ (app.vitryfood.com.br/<slug>, 14/12/2026): o Next serve /<slug> pela rota /loja/<slug> quando nenhuma rota real
 // atende o caminho. Esta guarda impede que uma loja "suma" atrás de uma página nova do web e que a borda (Caddy) limite o painel.
 const web = fileURLToPath(new URL("../../", import.meta.url));
 const appDir = join(web, "app");

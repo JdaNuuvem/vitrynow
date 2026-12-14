@@ -851,7 +851,7 @@ export const RESERVED_SLUGS = [
 export const isReservedSlug = (slug: string): boolean => (RESERVED_SLUGS as readonly string[]).includes(slug.toLowerCase()) || slug.startsWith("_");
 
 /**
- * Endereço público do cardápio: a loja fica na RAIZ do site (ex.: vitryfood.com.br/pizzaria; 14/12/2026, a pedido do dono).
+ * Endereço público do cardápio: a loja fica na RAIZ do site (ex.: app.vitryfood.com.br/pizzaria; 14/12/2026, a pedido do dono).
  * O Next serve /<slug> pela rota /loja/<slug> e redireciona o endereço antigo /loja/<slug> para cá (apps/web/next.config.mjs).
  * Pedido, mesa e página de links continuam em /loja/<slug>/... (QR das mesas e links de pedido já impressos seguem valendo).
  */
