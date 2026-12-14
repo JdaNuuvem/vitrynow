@@ -69,6 +69,61 @@ export async function sendPasswordResetEmail(input: { to: string; resetUrl: stri
   return true;
 }
 
+// EQUIPE DA PLATAFORMA (/plataforma/equipe): link para criar a senha (convite) ou uma senha nova, pedido por um ADMIN. O link é segredo: só
+// vai ao log no modo sem chave de desenvolvimento (mesma regra da recuperação de senha). `false` = não saiu; a tela avisa para reenviar.
+export async function sendPlatformPasswordLinkEmail(input: { to: string; url: string; purpose: "invite" | "reset"; hours: number }): Promise<boolean> {
+  const invite = input.purpose === "invite";
+  const resend = client();
+  if (!resend) {
+    if (mayLogEmailSecrets()) {
+      console.warn(`[email] RESEND_API_KEY não configurado — link de ${invite ? "convite" : "senha nova"} da plataforma para ${input.to}: ${input.url}`);
+      return true;
+    }
+    console.error("[email] RESEND_API_KEY não configurado: o link de senha da plataforma NÃO foi enviado (o link não é registrado no log).");
+    return false;
+  }
+  const { error } = await resend.emails.send({
+    from: emailFrom(),
+    to: input.to,
+    subject: brandSubject(invite ? "Convite para a equipe da plataforma" : "Senha nova da plataforma"),
+    html: emailLayout(`
+      <p>${invite ? "Você foi convidado para a equipe da plataforma Vitry." : "Um administrador da plataforma Vitry pediu uma senha nova para a sua conta."}</p>
+      <p><a href="${input.url}">${invite ? "Criar minha senha" : "Criar a senha nova"}</a> (válido por ${input.hours} horas).</p>
+      <p>Depois, entre em /plataforma/login com o seu e-mail e a senha. A entrada também pede um código enviado por e-mail e o código do app autenticador.</p>
+      <p>Se não esperava este e-mail, ignore e avise a equipe.</p>
+    `),
+  });
+  if (error) {
+    console.error(`[email] falha ao enviar link de senha da plataforma para ${maskEmail(input.to)}:`, error);
+    return false;
+  }
+  return true;
+}
+
+// Aviso a quem teve o app autenticador zerado por um ADMIN (celular perdido): sem segredo, só o que aconteceu e o próximo passo.
+export async function sendPlatformAppResetEmail(input: { to: string }): Promise<boolean> {
+  const resend = client();
+  if (!resend) {
+    console.warn(`[email] RESEND_API_KEY não configurado — aviso de app autenticador zerado para ${mayLogEmailSecrets() ? input.to : maskEmail(input.to)}`);
+    return mayLogEmailSecrets();
+  }
+  const { error } = await resend.emails.send({
+    from: emailFrom(),
+    to: input.to,
+    subject: brandSubject("App autenticador desligado na plataforma"),
+    html: emailLayout(`
+      <p>Um administrador da plataforma Vitry desligou o app autenticador da sua conta. As sessões abertas foram encerradas.</p>
+      <p>Na próxima entrada, depois da senha e do código do e-mail, aparece um QR novo para ler no app.</p>
+      <p>Se você não pediu isso, avise a equipe agora.</p>
+    `),
+  });
+  if (error) {
+    console.error(`[email] falha ao enviar aviso de app zerado para ${maskEmail(input.to)}:`, error);
+    return false;
+  }
+  return true;
+}
+
 export async function sendMfaCodeEmail(input: { to: string; code: string; purposeLabel: string }) {
   const resend = client();
   if (!resend) {

@@ -889,7 +889,7 @@ export type PlatformVerifyResult =
   | { step: "totp"; ticket: string }
   | { step: "totp_setup"; ticket: string; secret: string; otpauthUrl: string };
 
-export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant", "platform_billing"] as const;
+export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant", "platform_billing", "platform_team"] as const;
 export const platformMfaChallengeSchema = z.object({ purpose: z.enum(PLATFORM_MFA_PURPOSES).exclude(["platform_login"]) });
 
 export const platformStoreListQuerySchema = z.object({
@@ -943,6 +943,50 @@ export const platformManualPaymentSchema = z.object({
 });
 export type PlatformManualPaymentInput = z.infer<typeof platformManualPaymentSchema>;
 export const platformChangePlanSchema = z.object({ planCode: planCodeField, reason: platformReason });
+
+// EQUIPE DA PLATAFORMA (/plataforma/equipe, só ADMIN, 14/12/2026): convidar, trocar o papel, tirar/devolver o acesso, zerar o app autenticador
+// e mandar link de senha nova. Toda mudança pede a senha de quem faz + código por e-mail (propósito "platform_team"). Ninguém muda a
+// própria conta por aqui (peça a outro ADMIN; a primeira conta e as emergências seguem no script create-platform-admin.ts).
+export const PLATFORM_ROLES = ["ADMIN", "SUPPORT"] as const;
+export type PlatformRoleName = (typeof PLATFORM_ROLES)[number];
+/** Senha da equipe: mais longa que a das lojas (a mesma regra do script create-platform-admin.ts). */
+export const PLATFORM_MIN_PASSWORD_LENGTH = 12;
+export const PLATFORM_PASSWORD_TOO_SHORT_MESSAGE = `A senha precisa ter pelo menos ${PLATFORM_MIN_PASSWORD_LENGTH} caracteres.`;
+/** Validade do link de convite ou de senha nova. */
+export const PLATFORM_PASSWORD_LINK_HOURS = 24;
+const confirmPassword = z.string().min(1).max(200);
+export const platformTeamInviteSchema = z.object({ email: emailField, role: z.enum(PLATFORM_ROLES), password: confirmPassword });
+export const platformTeamRoleSchema = z.object({ role: z.enum(PLATFORM_ROLES), password: confirmPassword });
+/** Tirar ou devolver o acesso e zerar o app: sempre com motivo. */
+export const platformTeamReasonSchema = z.object({ reason: platformReason, password: confirmPassword });
+export const platformTeamConfirmSchema = z.object({ password: confirmPassword });
+/** Página pública /plataforma/senha (o token vem do link do e-mail). */
+export const platformSetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(PLATFORM_MIN_PASSWORD_LENGTH, PLATFORM_PASSWORD_TOO_SHORT_MESSAGE).max(200),
+});
+
+/**
+ * Situação de cada pessoa: `invited` = convite válido, ainda sem senha; `invite_expired` = convite venceu (mande outro);
+ * `needs_app` = já tem senha, falta a primeira entrada com o app autenticador; `active`; `disabled` = sem acesso.
+ */
+export type PlatformTeamStatus = "invited" | "invite_expired" | "needs_app" | "active" | "disabled";
+export type PlatformTeamMember = {
+  id: string;
+  email: string;
+  role: PlatformRoleName;
+  status: PlatformTeamStatus;
+  createdAt: string;
+  /** Última entrada completa (senha + e-mail + app); null = nunca entrou. */
+  lastLoginAt: string | null;
+  /** Link de senha ainda válido (convite ou senha nova) e até quando vale. */
+  pendingLink: { purpose: "invite" | "reset"; expiresAt: string } | null;
+  /** É a conta de quem está vendo: a tela não oferece mudança nela. */
+  you: boolean;
+};
+export type PlatformTeamList = { members: PlatformTeamMember[] };
+/** Resposta das ações que mandam e-mail (convite, link de senha): `emailSent: false` = o registro foi feito, mas o e-mail não saiu. */
+export type PlatformTeamLinkResult = { member: PlatformTeamMember; emailSent: boolean };
 
 export type PlatformPlanOption = { code: string; name: string; priceCents: number; active: boolean };
 /** Cobrança da assinatura como o back-office vê (Mercado Pago ou manual). */

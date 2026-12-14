@@ -26,7 +26,7 @@ describe("auditoria da plataforma: textos", () => {
 
   it("ações por aba: 'Tudo' lista todas; as outras, só as do tipo", () => {
     expect(actionsForKind("all")).toHaveLength(PLATFORM_AUDIT_ACTION_KEYS.length);
-    expect(actionsForKind("access")).toEqual(["platform.login", "platform.totp_enabled"]);
+    expect(actionsForKind("access")).toEqual(["platform.login", "platform.totp_enabled", "platform.password_set"]);
     expect(actionsForKind("change")).toContain("subscription.manual_payment");
     expect(actionsForKind("change")).not.toContain("store.view");
   });
@@ -56,6 +56,14 @@ describe("auditoria da plataforma: textos", () => {
 });
 
 describe("auditoria da plataforma: filtros na URL", () => {
+  it("equipe: quem, papel antes e depois, convite ou senha nova", () => {
+    expect(details("team.invite", { memberId: "m1", email: "bia@vitry.test", role: "SUPPORT" })).toBe("bia@vitry.test · Suporte");
+    expect(details("team.change_role", { email: "bia@vitry.test", from: "SUPPORT", to: "ADMIN" })).toBe("bia@vitry.test · Suporte → Administrador");
+    expect(details("team.disable", { email: "bia@vitry.test", role: "SUPPORT" })).toBe("bia@vitry.test");
+    expect(details("team.password_link", { email: "bia@vitry.test", purpose: "reset" })).toBe("bia@vitry.test · senha nova");
+    expect(details("platform.password_set", { purpose: "invite" })).toBe("primeira senha (convite)");
+  });
+
   it("lê só valores válidos; o resto volta ao padrão (alterações, página 1)", () => {
     expect(readAuditFilters(new URLSearchParams(""))).toEqual({ kind: "change", page: 1 });
     expect(readAuditFilters(new URLSearchParams("tipo=all&acao=store.suspend&pessoa=adm1&loja=loja1&de=2026-12-01&ate=2026-12-10&pagina=3"))).toEqual({

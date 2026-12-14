@@ -376,5 +376,16 @@ export const errorMessages = {
   SUBSCRIPTION_NOT_ACTIVE: e("Só dá para cancelar uma assinatura ativa.", "painel"),
   SUBSCRIPTION_NOT_CANCELED: e("A assinatura não está cancelada.", "painel"),
   PAID_PERIOD_OVER: e("O período pago já acabou. Para a loja voltar, registre um pagamento.", "painel"),
+  // Equipe da plataforma (/plataforma/equipe, 14/12/2026): convite, papel, acesso, app autenticador e link de senha
+  TEAM_MEMBER_NOT_FOUND: e("Esta pessoa não está mais na equipe. Atualize a página.", "painel"),
+  TEAM_EMAIL_TAKEN: e("Este e-mail já está na equipe da plataforma.", "painel"),
+  TEAM_SELF: e("Você não pode mudar a sua própria conta por aqui. Peça a outro administrador.", "painel"),
+  TEAM_SAME_ROLE: e("Esta pessoa já tem esse papel.", "painel"),
+  TEAM_ALREADY_DISABLED: e("Esta pessoa já está sem acesso.", "painel"),
+  TEAM_NOT_DISABLED: e("Esta pessoa já tem acesso.", "painel"),
+  TEAM_MEMBER_DISABLED: e("Esta pessoa está sem acesso. Devolva o acesso antes.", "painel"),
+  TEAM_NO_APP: e("Esta pessoa ainda não ligou o app autenticador: não há o que zerar.", "painel"),
+  TEAM_LAST_ADMIN: e("A plataforma precisa de pelo menos um administrador com acesso.", "painel"),
+  PLATFORM_LINK_INVALID: e("Este link não vale mais. Peça um novo a um administrador da plataforma.", "painel"),
 } as const satisfies Record<string, ErrorCatalogEntry>;
 export type ErrorCode = keyof typeof errorMessages;

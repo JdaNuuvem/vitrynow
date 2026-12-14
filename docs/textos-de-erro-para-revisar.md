@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **356 códigos: 269 aprovados, 62 com o texto da API (decidido), 25 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **366 códigos: 269 aprovados, 62 com o texto da API (decidido), 35 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -35,6 +35,16 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `SUBSCRIPTION_NOT_ACTIVE` | painel | Só dá para cancelar uma assinatura ativa. | |
 | `SUBSCRIPTION_NOT_CANCELED` | painel | A assinatura não está cancelada. | |
 | `PAID_PERIOD_OVER` | painel | O período pago já acabou. Para a loja voltar, registre um pagamento. | |
+| `TEAM_MEMBER_NOT_FOUND` | painel | Esta pessoa não está mais na equipe. Atualize a página. | |
+| `TEAM_EMAIL_TAKEN` | painel | Este e-mail já está na equipe da plataforma. | |
+| `TEAM_SELF` | painel | Você não pode mudar a sua própria conta por aqui. Peça a outro administrador. | |
+| `TEAM_SAME_ROLE` | painel | Esta pessoa já tem esse papel. | |
+| `TEAM_ALREADY_DISABLED` | painel | Esta pessoa já está sem acesso. | |
+| `TEAM_NOT_DISABLED` | painel | Esta pessoa já tem acesso. | |
+| `TEAM_MEMBER_DISABLED` | painel | Esta pessoa está sem acesso. Devolva o acesso antes. | |
+| `TEAM_NO_APP` | painel | Esta pessoa ainda não ligou o app autenticador: não há o que zerar. | |
+| `TEAM_LAST_ADMIN` | painel | A plataforma precisa de pelo menos um administrador com acesso. | |
+| `PLATFORM_LINK_INVALID` | painel | Este link não vale mais. Peça um novo a um administrador da plataforma. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 

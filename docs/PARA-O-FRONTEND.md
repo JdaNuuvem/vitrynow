@@ -14,6 +14,21 @@
 
 ---
 
+## Equipe na Plataforma — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
+
+- **Telas novas** (`features/plataforma/equipe/*`):
+  - **`/plataforma/equipe`** (`app/plataforma/(interno)/equipe/page.tsx`), só para a equipe ADMIN. Lista quem entra na plataforma: papel, situação (Ativo, Convite enviado, Convite vencido, Falta a primeira entrada, Sem acesso), até quando vale o link e a última entrada.
+  - Botão "Convidar pessoa" e, em cada linha, "Gerenciar": trocar o papel, mandar link de senha nova (ou reenviar o convite), zerar o app autenticador, tirar e devolver o acesso. Tirar, devolver e zerar pedem motivo.
+  - Toda mudança passa pela mesma confirmação da cobrança: código por e-mail + a senha de quem faz. A própria conta não tem "Gerenciar" (só outro ADMIN muda).
+  - **`/plataforma/senha`** (`app/plataforma/senha/page.tsx`), pública: a pessoa abre o link do e-mail e cria a PRÓPRIA senha (12+ caracteres). O token vem depois do `#` e sai da barra de endereço assim que é lido. Não abre sessão: depois vem a entrada normal (senha → código do e-mail → app).
+- **Toques no existente:**
+  - `features/plataforma/PlatformShell.tsx`: item "Equipe" no menu (depois de Auditoria), só para ADMIN.
+  - `core/domain/auditLabels.ts`: rótulos das 8 ações novas (`team.*` e `platform.password_set`; o teste dos rótulos exige).
+- **Auditoria** (`auditoria/auditModel.ts`, tela nossa): frases e detalhes das ações da equipe ("trocou o papel na equipe · bia@… · Suporte → Administrador").
+- **API:** `GET /api/platform/team`; `POST /api/platform/team` (convite); `POST /api/platform/team/:id/{role,disable,enable,reset-2fa,password-link}`; `POST /api/platform/auth/password` (pública, com o token do link). As mudanças levam a senha no corpo e o código no cabeçalho `x-mfa-challenge` (propósito `platform_team`).
+  - Regras e textos em `@meucardapio/shared-types`: `PLATFORM_ROLES`, `PLATFORM_MIN_PASSWORD_LENGTH` (12), `PLATFORM_PASSWORD_LINK_HOURS` (24), schemas `platformTeam*` e os códigos de erro `TEAM_*` e `PLATFORM_LINK_INVALID` (em rascunho, para revisar).
+  - Migração: `PlatformAdmin.passwordHash` pode ficar vazio (convidada que ainda não criou a senha) e tabela nova `PlatformPasswordLink`.
+
 ## Auditoria na Plataforma — tela NOVA + 4 toques no existente (14/12/2026, a pedido do dono)
 
 - **Tela nova:** `/plataforma/auditoria` (`app/plataforma/(interno)/auditoria/page.tsx` + `features/plataforma/auditoria/*`), só para a equipe ADMIN da plataforma.

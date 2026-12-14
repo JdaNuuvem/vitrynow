@@ -252,6 +252,14 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /api/platform/stores/:id/subscription/plan": "exempt",
   "POST /api/platform/stores/:id/subscription/cancel": "exempt",
   "POST /api/platform/stores/:id/subscription/resume": "exempt",
+  // Equipe da plataforma pela tela (14/12/2026, só ADMIN; criar a senha pelo link é público, com o token do e-mail)
+  "POST /api/platform/team": "exempt",
+  "POST /api/platform/team/:id/role": "exempt",
+  "POST /api/platform/team/:id/disable": "exempt",
+  "POST /api/platform/team/:id/enable": "exempt",
+  "POST /api/platform/team/:id/reset-2fa": "exempt",
+  "POST /api/platform/team/:id/password-link": "exempt",
+  "POST /api/platform/auth/password": "exempt",
 };
 
 export const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
