@@ -43,8 +43,8 @@ const SETTLED_SHOWN = 100;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O e 1/I: o código é ditado por telefone
 
 type ErrorCode = keyof typeof errorMessages;
-const fail = (reply: FastifyReply, status: number, code: ErrorCode, extra: Record<string, unknown> = {}) =>
-  reply.code(status).send({ error: errorMessages[code].message, code, ...extra });
+type Extra = Record<string, unknown>;
+const fail = (reply: FastifyReply, status: number, code: ErrorCode, extra: Extra = {}) => reply.code(status).send({ error: errorMessages[code].message, code, ...extra });
 
 /** Recusa decidida DENTRO da transação: desfaz tudo e vira a resposta. */
 class PartnerRefusal extends Error {
