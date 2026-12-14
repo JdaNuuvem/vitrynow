@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Button } from "@/shared/design/components";
+import { storeAuditHref } from "./auditoria/auditModel";
 import { StoreBilling } from "./cobranca/StoreBilling";
 import { PlatformCredits } from "./PlatformCredits";
 import { PlatformStoreAction } from "./PlatformStoreAction";
 import { platformApi, type StoreAction } from "./platformApi";
+import { usePlatform } from "./PlatformShell";
 import { platformDate, PlatformHeading, PlatformState, StoreStatus } from "./PlatformUi";
 import { usePlatformResource } from "./usePlatformResource";
 import { storeMenuPath } from "@meucardapio/shared-types";
@@ -14,6 +16,7 @@ import { storeMenuPath } from "@meucardapio/shared-types";
 const PAYOUT_LABELS: Record<string, string> = { CONNECTED: "Conectado", REVOKED: "Revogado", NOT_CONNECTED: "Desconectado", DISCONNECTED: "Desconectado", RECONNECT_REQUIRED: "Reconexão necessária" };
 
 export function PlatformStoreDetail({ id }: { id: string }) {
+  const { session } = usePlatform();
   const load = useCallback(() => platformApi.store(id), [id]);
   const { loading, data, error, reload } = usePlatformResource(load);
   const [action, setAction] = useState<StoreAction | null>(null);
@@ -40,6 +43,7 @@ export function PlatformStoreDetail({ id }: { id: string }) {
           <div className="platform-actions">
             <Link className="ds-button ds-button--secondary" href={storeMenuPath(data.store.slug)} target="_blank" rel="noopener noreferrer">Abrir cardápio</Link>
             <Button onClick={() => setAction(data.store.suspended ? "reactivate" : "suspend")}>{data.store.suspended ? "Reativar loja" : "Suspender loja"}</Button>
+            {session.role === "ADMIN" && <Link className="ds-button ds-button--secondary" href={storeAuditHref(id)}>O que a equipe fez nesta loja</Link>}
           </div>
         </section>
         <section className="platform-panel" aria-labelledby="platform-subscription-title">

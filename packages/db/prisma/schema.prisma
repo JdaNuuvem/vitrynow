@@ -1609,6 +1609,7 @@ model PlatformAuditLog {
 
   @@index([storeId, createdAt])
   @@index([adminId, createdAt])
+  @@index([createdAt]) // tela /plataforma/auditoria: mais recentes primeiro, sem filtro de pessoa ou loja
 }
 
 enum AiCreditReason {

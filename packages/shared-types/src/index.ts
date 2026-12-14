@@ -987,6 +987,7 @@ export * from "./deliveries";
 export * from "./dish3d";
 export * from "./floor";
 export * from "./platformBusiness"; // gestão da plataforma (/plataforma/gestao)
+export * from "./platformAudit"; // auditoria da equipe da plataforma (/plataforma/auditoria)
 export * from "./onboardingGuide"; // guia de uso do painel (trilhas, textos e telas)
 export * from "./setupChecks"; // "Por que não aparece?" e avisos de dependência
 export * from "./errorFixes"; // botão "onde resolver" para erros de pré-requisito

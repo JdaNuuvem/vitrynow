@@ -14,6 +14,23 @@
 
 ---
 
+## Auditoria na Plataforma — tela NOVA + 4 toques no existente (14/12/2026, a pedido do dono)
+
+- **Tela nova:** `/plataforma/auditoria` (`app/plataforma/(interno)/auditoria/page.tsx` + `features/plataforma/auditoria/*`), só para a equipe ADMIN da plataforma.
+  - Mostra o que a equipe fez: quando, quem, o que fez, em qual loja, os detalhes (ex.: "Básico, 3 meses, R$ 540,00 por Pix direto · vale até 10/03/2027") e o motivo.
+  - Abas: Alterações (padrão), Consultas, Entradas e Tudo. Filtros: pessoa (inclui quem foi desativado), ação e período.
+  - Os filtros ficam na URL (`?tipo=&acao=&pessoa=&loja=&de=&ate=&pagina=`), então um link abre a tela já filtrada.
+  - Abrir a tela também fica registrado.
+- **Toques no existente:**
+  - `features/plataforma/PlatformShell.tsx`: item "Auditoria" no menu (depois de Saúde do sistema), só para ADMIN.
+  - `features/plataforma/PlatformStoreDetail.tsx`: botão "O que a equipe fez nesta loja" no painel Operação (só ADMIN). Abre a auditoria daquela loja, na aba Tudo.
+  - `features/plataforma/platform.css`: até 1099 px, o menu da plataforma quebra em mais linhas e cada item fica inteiro. Com 5 itens, "Auditoria" saía da tela em 390 px e "Saúde do sistema" quebrava em três linhas.
+  - `core/domain/auditLabels.ts`: rótulo de `platform_audit.view` (o teste dos rótulos exige).
+- **Frases:** `auditoria/auditModel.ts` escreve as ações na voz da equipe ("suspendeu a loja"), porque a linha já mostra quem fez. `core/domain/auditLabels.ts` continua na voz do dono, para a Auditoria do painel da loja.
+- **API:** `GET /api/platform/audit?kind=&action=&adminId=&storeId=&from=&to=&page=&pageSize=` (só ADMIN; SUPPORT recebe 403). As datas são dias no fuso padrão da operação, com o "até" inclusive.
+  - A lista de ações e o tipo de cada uma ficam em `@meucardapio/shared-types` (`PLATFORM_AUDIT_ACTIONS`). `platformAudit()` só aceita ações dessa lista: ação nova sem tipo não compila.
+  - Migração nova só cria um índice (`PlatformAuditLog.createdAt`).
+
 ## Cobrança da loja na Plataforma — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
 
 - **Telas novas** (`features/plataforma/cobranca/*`), só para a equipe ADMIN da plataforma:
