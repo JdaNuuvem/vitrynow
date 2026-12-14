@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { Button, DataTable, Panel } from "@/shared/design/components";
-import { formatCents } from "@/shared/format/money";
+import { Button } from "@/shared/design/components";
+import { StoreBilling } from "./cobranca/StoreBilling";
 import { PlatformCredits } from "./PlatformCredits";
 import { PlatformStoreAction } from "./PlatformStoreAction";
 import { platformApi, type StoreAction } from "./platformApi";
@@ -11,7 +11,6 @@ import { platformDate, PlatformHeading, PlatformState, StoreStatus } from "./Pla
 import { usePlatformResource } from "./usePlatformResource";
 
 const PAYOUT_LABELS: Record<string, string> = { CONNECTED: "Conectado", REVOKED: "Revogado", NOT_CONNECTED: "Desconectado", DISCONNECTED: "Desconectado", RECONNECT_REQUIRED: "Reconexão necessária" };
-const PAYMENT_LABELS: Record<string, string> = { PENDENTE: "Pendente", APROVADO: "Aprovado", REJEITADO: "Rejeitado", EXPIRADO: "Expirado", REEMBOLSADO: "Reembolsado" };
 
 export function PlatformStoreDetail({ id }: { id: string }) {
   const load = useCallback(() => platformApi.store(id), [id]);
@@ -54,13 +53,8 @@ export function PlatformStoreDetail({ id }: { id: string }) {
           </> : <p className="platform-muted">A loja ainda não tem uma assinatura cadastrada.</p>}
         </section>
       </div>
-      <Panel title="Pagamentos da assinatura">
-        {!data.subscriptionPayments.length ? <PlatformState>Nenhum pagamento registrado.</PlatformState> :
-          <DataTable label="Tabela de pagamentos da assinatura" headers={["Data", "Plano", "Situação", "Valor"]}>
-            {data.subscriptionPayments.map((payment) => <tr key={payment.id}><td>{platformDate(payment.createdAt)}</td><td>{payment.planCode}</td>
-              <td>{PAYMENT_LABELS[payment.status] ?? payment.status}</td><td>{formatCents(payment.amountCents)}</td></tr>)}
-          </DataTable>}
-      </Panel>
+      <StoreBilling storeId={id} storeName={data.store.name} subscription={data.subscription} payments={data.subscriptionPayments}
+        onChanged={(message) => { setNotice(message); reload(); }} />
       <PlatformCredits storeId={id} storeName={data.store.name} />
       {action && <PlatformStoreAction storeId={id} name={data.store.name} action={action} onClose={() => setAction(null)} onDone={(label) => {
         setAction(null); setNotice(label); reload();

@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **349 códigos: 269 aprovados, 62 com o texto da API (decidido), 18 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **356 códigos: 269 aprovados, 62 com o texto da API (decidido), 25 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -28,6 +28,13 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `TWO_FACTOR_OFF` | painel | A verificação em duas etapas não está ligada. | |
 | `CANCELADO_NO_IFOOD` | painel | O pedido foi cancelado no iFood. | |
 | `ORDER_IN_PROGRESS` | loja | Seu pedido ainda está sendo registrado. Aguarde alguns segundos. | |
+| `PLAN_NOT_AVAILABLE` | painel | Este plano não está disponível. | |
+| `PAID_AT_INVALID` | painel | A data do pagamento não pode ser no futuro nem de mais de um ano atrás. | |
+| `NO_PAID_PERIOD` | painel | Só dá para trocar o plano com um período pago em curso. Para quem está em teste ou vencido, registre um pagamento já com o plano desejado. | |
+| `SAME_PLAN` | painel | A loja já está neste plano. | |
+| `SUBSCRIPTION_NOT_ACTIVE` | painel | Só dá para cancelar uma assinatura ativa. | |
+| `SUBSCRIPTION_NOT_CANCELED` | painel | A assinatura não está cancelada. | |
+| `PAID_PERIOD_OVER` | painel | O período pago já acabou. Para a loja voltar, registre um pagamento. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 

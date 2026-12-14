@@ -22,6 +22,7 @@ const NOT_AN_ERROR_CODE = new Set(
     "routes/platform.ts|code",
     "lib/printable.ts|order.code", "lib/storeCode.ts|code", "routes/auth.ts|code", "routes/platform.ts|store.code",
     "lib/subscription.ts|input.planCode", "routes/subscription.ts|parsed.data.planCode", "lib/business/platformBusiness.ts|plan.code", // código do PLANO na gestão
+    "routes/platformBilling.ts|input.planCode", "routes/platformBilling.ts|parsed.data.planCode", // busca do PLANO na cobrança manual
     "modules/coupons/coupons.repository.ts|code", "modules/coupons/coupons.service.ts|coupon.code", "modules/coupons/coupons.service.ts|c.code",
     "routes/manualOrders.ts|input.couponCode.trim().toUpperCase()", "routes/storefront.ts|input.couponCode.trim().toUpperCase()",
     "modules/orders/orders.create.ts|code", "modules/orders/orders.history.ts|o.code", "modules/orders/orders.history.ts|digits",

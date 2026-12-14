@@ -272,7 +272,11 @@ export class PaymentService {
     if (!canMovePayment(payment.status, mapped)) return "REGRESSION_IGNORED";
 
     const activated = await this.db.$transaction(async (tx) => {
-      const moved = await tx.subscriptionPayment.updateMany({ where: { id: payment.id, status: { in: originsFor(mapped) } }, data: { status: mapped } });
+      // `paidAt` = quando o dinheiro entrou (a gestão da plataforma conta o mês por ela).
+      const moved = await tx.subscriptionPayment.updateMany({
+        where: { id: payment.id, status: { in: originsFor(mapped) } },
+        data: { status: mapped, ...(mapped === "APROVADO" ? { paidAt: new Date() } : {}) },
+      });
       if (moved.count !== 1) return null;
       if (mapped === "APROVADO") {
         // Serializa ativações da mesma assinatura (dois pagamentos distintos em paralelo): cada uma lê o período já renovado.

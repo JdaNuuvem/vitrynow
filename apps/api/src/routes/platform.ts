@@ -24,6 +24,7 @@ import { createChallenge, maskEmail, spendProof, verifyChallenge } from "../lib/
 import { revokeSession } from "../lib/session";
 import { sendCreditChangeEmail, sendMfaCodeEmail } from "../lib/email";
 import { resolveSubscription } from "../lib/subscription";
+import { paymentView } from "./platformBilling";
 import { ServerBusyError, sendServerBusy } from "../shared/errors";
 import { DUMMY_HASH, bcryptPasswordHasher as passwordHasher } from "../shared/passwordHasher";
 import { securityEvent } from "../lib/securityEvents";
@@ -48,6 +49,7 @@ const creditLargeAt = () => envInt("CREDIT_GRANT_ALERT_AT", 50);
 const PURPOSE_LABEL: Record<string, string> = {
   platform_login: "entrada no back-office",
   platform_credit_grant: "concessão de créditos",
+  platform_billing: "registro de pagamento da assinatura",
 };
 
 class CreditNegative extends Error {}
@@ -311,12 +313,16 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
         platformSuspendedReason: true,
         users: { where: { role: panelRoleSchema.enum.OWNER }, select: { email: true }, orderBy: { createdAt: "asc" }, take: 1 },
         subscription: {
-          include: { plan: true, payments: { orderBy: { createdAt: "desc" }, take: 20, select: { id: true, planCode: true, status: true, amountCents: true, createdAt: true } } },
+          include: { plan: true, payments: { orderBy: { createdAt: "desc" }, take: 20, include: { recordedBy: { select: { email: true } } } } },
         },
         paymentAccounts: { select: { status: true } },
       },
     });
     if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    const payments = store.subscription?.payments ?? [];
+    const planNames = new Map((await prisma.plan.findMany({
+      where: { code: { in: [...new Set(payments.map((payment) => payment.planCode))] } }, select: { code: true, name: true },
+    })).map((plan) => [plan.code, plan.name]));
     // A leitura de dados de uma loja também fica no rastro (RN-BKO-03), ANTES de a resposta sair.
     await platformAudit({ adminId: request.platformAdmin!.id, storeId: id, action: "store.view" });
     return {
@@ -334,7 +340,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
         paymentStatus: store.paymentAccounts[0]?.status ?? "NOT_CONNECTED",
       },
       subscription: store.subscription ? { ...resolveSubscription(store.subscription, new Date()), status: store.subscription.status } : null,
-      subscriptionPayments: store.subscription?.payments ?? [],
+      subscriptionPayments: payments.map((payment) => paymentView(payment, planNames.get(payment.planCode) ?? null)),
       creditBalance: await balanceOf(id),
     };
   });

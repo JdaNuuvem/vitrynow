@@ -1,0 +1,22 @@
+/* Cobrança (back-office). A base do campo de dinheiro (.money-input) mora em features/caixa/caixa.css, que não carrega na plataforma:
+   sem isto o "R$" cai numa linha e o valor fica sem borda. Mesmo desenho dos outros campos da plataforma (.platform-field), só tokens. */
+.platform-field .money-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 .6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-weight: 450;
+}
+.platform-field .money-input:focus-within { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+.platform-field .money-input input { min-height: 42px; padding: 0; border: 0; outline: none; background: transparent; color: var(--ink); }
+
+/* Histórico de pagamentos: em tela estreita a tabela rola dentro do quadro, sem espremer a coluna "Forma". */
+.platform-billing .ds-table { min-width: 720px; }
+.platform-billing .ds-table td:nth-child(4) { min-width: 220px; }

@@ -247,6 +247,11 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /api/platform/notices": "exempt",
   "POST /api/platform/notices/:id/delete": "exempt",
   "POST /api/platform/stores/:id/credits": "exempt",
+  // Cobrança da loja pelo back-office (14/12/2026, só ADMIN): pagamento manual, troca de plano, cancelar e desfazer
+  "POST /api/platform/stores/:id/subscription/payments": "exempt",
+  "POST /api/platform/stores/:id/subscription/plan": "exempt",
+  "POST /api/platform/stores/:id/subscription/cancel": "exempt",
+  "POST /api/platform/stores/:id/subscription/resume": "exempt",
 };
 
 export const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

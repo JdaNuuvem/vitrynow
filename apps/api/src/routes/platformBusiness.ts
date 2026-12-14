@@ -31,17 +31,18 @@ async function loadBusinessInput(now: Date, dueDays: number): Promise<BusinessIn
     prisma.plan.findMany({ orderBy: [{ position: "asc" }, { priceCents: "asc" }], select: { code: true, name: true, priceCents: true, active: true } }),
     prisma.subscriptionPayment.findMany({
       where: { status: "APROVADO" },
-      select: { amountCents: true, createdAt: true, subscription: { select: { storeId: true } } },
+      select: { amountCents: true, createdAt: true, paidAt: true, subscription: { select: { storeId: true } } },
     }),
     prisma.subscriptionPayment.findMany({
       where: { status: { in: ["REEMBOLSADO", "CONTESTADO"] }, createdAt: { gte: refundSince } },
-      select: { amountCents: true, createdAt: true, subscription: { select: { storeId: true } } },
+      select: { amountCents: true, createdAt: true, paidAt: true, subscription: { select: { storeId: true } } },
     }),
   ]);
-  const payment = (row: { amountCents: number; createdAt: Date; subscription: { storeId: string } }) => ({
+  // O mês conta por QUANDO O DINHEIRO ENTROU (`paidAt`: aprovação do MP ou data do pagamento manual); sem ela, a criação da cobrança.
+  const payment = (row: { amountCents: number; createdAt: Date; paidAt: Date | null; subscription: { storeId: string } }) => ({
     storeId: row.subscription.storeId,
     amountCents: row.amountCents,
-    createdAt: row.createdAt,
+    createdAt: row.paidAt ?? row.createdAt,
   });
   return {
     now,

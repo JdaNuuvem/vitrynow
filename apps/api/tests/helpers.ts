@@ -221,8 +221,8 @@ export async function platformLogin(app: ReturnType<typeof makeApp>, email: stri
 }
 
 /** Comprovante de uso único para conceder créditos (pede o código, verifica e devolve o id do desafio). */
-export async function platformCreditProof(app: ReturnType<typeof makeApp>, cookie: string) {
-  const created = await app.inject({ method: "POST", url: "/api/platform/mfa/challenge", headers: { cookie }, payload: { purpose: "platform_credit_grant" } });
+export async function platformCreditProof(app: ReturnType<typeof makeApp>, cookie: string, purpose: "platform_credit_grant" | "platform_billing" = "platform_credit_grant") {
+  const created = await app.inject({ method: "POST", url: "/api/platform/mfa/challenge", headers: { cookie }, payload: { purpose } });
   const { challengeId } = JSON.parse(created.body) as { challengeId: string };
   await app.inject({ method: "POST", url: "/api/platform/mfa/verify", headers: { cookie }, payload: { challengeId, code: lastMfaCode() } });
   return challengeId;

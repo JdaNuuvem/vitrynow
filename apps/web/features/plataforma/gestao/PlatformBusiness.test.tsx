@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { formatCents } from "@/shared/format/money";
@@ -11,8 +11,10 @@ const mocks = vi.hoisted(() => ({
   accounts: vi.fn(),
   role: "ADMIN" as "ADMIN" | "SUPPORT",
   request: (action: () => Promise<unknown>) => action(),
+  plans: vi.fn(),
 }));
 vi.mock("./businessApi", () => ({ businessApi: { overview: mocks.overview, accounts: mocks.accounts } }));
+vi.mock("../cobranca/billingApi", () => ({ billingApi: { plans: mocks.plans } }));
 vi.mock("../PlatformShell", () => ({
   usePlatform: () => ({ session: { email: "dono@vitry.test", role: mocks.role }, request: mocks.request }),
 }));
@@ -91,6 +93,19 @@ describe("tela Gestão da plataforma", () => {
     expect(within(previsao).getByText(/2 assinaturas vencem/)).toBeInTheDocument();
     expect(within(previsao).getByText("Ainda não há histórico de renovação: a conta supõe que todos renovam.")).toBeInTheDocument();
     expect(within(previsao).getByText("Nenhum teste terminou nos últimos 90 dias: a conta supõe que nenhum teste vira pagante.")).toBeInTheDocument();
+  });
+
+  it("cada cliente tem “Registrar pagamento”, que abre o registro já com a loja e o plano dela", async () => {
+    mocks.plans.mockResolvedValue({ ok: true, data: { plans: [{ code: "BASICO", name: "Básico", priceCents: 18000, active: true }] } });
+    const user = userEvent.setup();
+    render(<PlatformBusiness />);
+    await user.click(await screen.findByRole("button", { name: "Registrar pagamento de Pizzaria Gama" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Registrar pagamento" })).toBeInTheDocument();
+    expect(within(dialog).getByText("Pizzaria Gama")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByLabelText("Plano")).toHaveValue("BASICO"));
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("SUPPORT não vê a gestão (só ADMIN) e nada é buscado", () => {

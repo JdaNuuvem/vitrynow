@@ -1,10 +1,11 @@
 "use client";
 
 import "./gestao.css";
-import { BUSINESS_DUE_DAYS_OPTIONS, type BusinessGroup, type PlatformBusinessOverview } from "@meucardapio/shared-types";
+import { BUSINESS_DUE_DAYS_OPTIONS, type BusinessGroup, type PlatformAccountRow, type PlatformBusinessOverview } from "@meucardapio/shared-types";
 import { useCallback, useMemo, useState } from "react";
 import { Button, StateMessage } from "@/shared/design/components";
 import { formatCents } from "@/shared/format/money";
+import { ManualPaymentDialog } from "../cobranca/ManualPaymentDialog";
 import { usePlatform } from "../PlatformShell";
 import { PlatformHeading } from "../PlatformUi";
 import { usePlatformResource } from "../usePlatformResource";
@@ -31,6 +32,8 @@ function BusinessDashboard() {
   const [group, setGroup] = useState<BusinessGroup>("overdue");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [paying, setPaying] = useState<PlatformAccountRow | null>(null);
+  const [notice, setNotice] = useState("");
 
   const loadOverview = useCallback(() => businessApi.overview(dueDays), [dueDays]);
   const overview = usePlatformResource(loadOverview);
@@ -48,6 +51,7 @@ function BusinessDashboard() {
       {overview.data && <span className="gs-updated" role="status">Atualizado às {formatClock(overview.data.generatedAt)}</span>}
     </div>
 
+    {notice && <p className="platform-message platform-message--ok" role="status">{notice}</p>}
     {overview.loading && <StateMessage busy title="Carregando a gestão…" />}
     {overview.error && <StateMessage tone="danger" title={overview.error} action={<Button onClick={overview.reload}>Tentar novamente</Button>} />}
     {overview.data && <Overview data={overview.data} />}
@@ -58,7 +62,11 @@ function BusinessDashboard() {
       onGroup={(g) => { setGroup(g); setPage(1); }}
       onSearch={(q) => { if (q === query && page === 1) accounts.reload(); setQuery(q); setPage(1); }}
       onPage={setPage}
+      onPay={(row) => { setNotice(""); setPaying(row); }}
     />
+    {paying && <ManualPaymentDialog storeId={paying.storeId} storeName={paying.name} currentPlanCode={paying.planCode}
+      onClose={() => setPaying(null)}
+      onDone={(message) => { setPaying(null); setNotice(`${paying.name}: ${message}`); overview.reload(); accounts.reload(); }} />}
   </>;
 }
 

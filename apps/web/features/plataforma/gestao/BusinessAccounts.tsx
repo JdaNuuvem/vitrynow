@@ -1,6 +1,6 @@
 "use client";
 
-import { BUSINESS_GROUP_KEYS, type BusinessGroup, type PlatformAccountsPage } from "@meucardapio/shared-types";
+import { BUSINESS_GROUP_KEYS, type BusinessGroup, type PlatformAccountRow, type PlatformAccountsPage } from "@meucardapio/shared-types";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, DataTable } from "@/shared/design/components";
@@ -22,10 +22,12 @@ type Props = {
   onGroup: (group: BusinessGroup) => void;
   onSearch: (query: string) => void;
   onPage: (page: number) => void;
+  /** Abre o registro de pagamento manual da loja (Cobrança). */
+  onPay?: (row: PlatformAccountRow) => void;
 };
 
-/** Clientes por aba (Devendo, Perto de vencer, …): quem é, situação, plano, vencimento, pagamentos e contato. */
-export function BusinessAccounts({ group, query, dueDays, counts, data, loading, error, retry, onGroup, onSearch, onPage }: Props) {
+/** Clientes por aba (Devendo, Perto de vencer, …): quem é, situação, plano, vencimento, pagamentos, contato e registro de pagamento. */
+export function BusinessAccounts({ group, query, dueDays, counts, data, loading, error, retry, onGroup, onSearch, onPage, onPay }: Props) {
   const [draft, setDraft] = useState(query);
   return <section className="platform-panel gs-accounts" aria-label="Clientes">
     <h2>Clientes</h2>
@@ -46,7 +48,7 @@ export function BusinessAccounts({ group, query, dueDays, counts, data, loading,
       {loading || error ? <PlatformState loading={loading} error={error} retry={retry} /> : data && <>
         <p className="platform-results" role="status">{data.total} {data.total === 1 ? "loja" : "lojas"}{query ? ` para “${query}”` : ""}</p>
         {data.accounts.length === 0 ? <PlatformState>{query ? "Nenhuma loja desta aba corresponde à busca." : "Nenhuma loja nesta situação agora."}</PlatformState>
-          : <DataTable label={`Clientes: ${GROUP_LABEL[group]}`} headers={["Loja", "Situação", "Plano", "Vencimento", "Último pagamento", "Total pago", "Contato"]}>
+          : <DataTable label={`Clientes: ${GROUP_LABEL[group]}`} headers={["Loja", "Situação", "Plano", "Vencimento", "Último pagamento", "Total pago", "Contato e cobrança"]}>
             {data.accounts.map((row) => {
               const whatsapp = contactHref(row);
               return <tr key={row.storeId}>
@@ -57,9 +59,11 @@ export function BusinessAccounts({ group, query, dueDays, counts, data, loading,
                 <td>{formatDay(row.dueAt)}{row.daysToDue !== null && <small>{dueCaption(row)}</small>}</td>
                 <td>{row.lastPaymentAt ? <>{formatDay(row.lastPaymentAt)}{row.lastPaymentCents !== null && <small>{formatCents(row.lastPaymentCents)}</small>}</> : "nunca pagou"}</td>
                 <td className="gs-num">{formatCents(row.paidTotalCents)}</td>
-                <td>{whatsapp
+                <td><div className="gs-row-actions">{whatsapp
                   ? <a className="gs-contact" href={whatsapp} target="_blank" rel="noreferrer" aria-label={`WhatsApp de ${row.name}`}><Icon name="whatsapp" size={16} />WhatsApp</a>
-                  : <small>sem WhatsApp</small>}</td>
+                  : <small>sem WhatsApp</small>}
+                  {onPay && <Button variant="quiet" className="gs-pay" onClick={() => onPay(row)} aria-label={`Registrar pagamento de ${row.name}`}>Registrar pagamento</Button>}
+                </div></td>
               </tr>;
             })}
           </DataTable>}

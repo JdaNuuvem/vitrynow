@@ -1,4 +1,4 @@
-import type { PlatformVerifyResult } from "@meucardapio/shared-types";
+import type { PlatformSubscriptionPayment, PlatformVerifyResult } from "@meucardapio/shared-types";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 
 export type PlatformRole = "ADMIN" | "SUPPORT";
@@ -35,7 +35,7 @@ export type PlatformStoreSummary = PlatformStore & {
 export type PlatformStoreDetails = {
   store: PlatformStore & { code: string; acceptingOrders: boolean; suspendedAt: string | null; suspendedReason: string | null; paymentStatus: string };
   subscription: (PlatformSubscription & { status: string }) | null;
-  subscriptionPayments: { id: string; planCode: string; status: string; amountCents: number; createdAt: string }[];
+  subscriptionPayments: PlatformSubscriptionPayment[];
   creditBalance: number;
 };
 
