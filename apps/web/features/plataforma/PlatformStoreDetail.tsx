@@ -9,6 +9,7 @@ import { PlatformStoreAction } from "./PlatformStoreAction";
 import { platformApi, type StoreAction } from "./platformApi";
 import { platformDate, PlatformHeading, PlatformState, StoreStatus } from "./PlatformUi";
 import { usePlatformResource } from "./usePlatformResource";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 const PAYOUT_LABELS: Record<string, string> = { CONNECTED: "Conectado", REVOKED: "Revogado", NOT_CONNECTED: "Desconectado", DISCONNECTED: "Desconectado", RECONNECT_REQUIRED: "Reconexão necessária" };
 
@@ -37,7 +38,7 @@ export function PlatformStoreDetail({ id }: { id: string }) {
               <div><dt>Motivo</dt><dd>{data.store.suspendedReason ?? "—"}</dd></div></>}
           </dl>
           <div className="platform-actions">
-            <Link className="ds-button ds-button--secondary" href={`/loja/${encodeURIComponent(data.store.slug)}`} target="_blank" rel="noopener noreferrer">Abrir cardápio</Link>
+            <Link className="ds-button ds-button--secondary" href={storeMenuPath(data.store.slug)} target="_blank" rel="noopener noreferrer">Abrir cardápio</Link>
             <Button onClick={() => setAction(data.store.suspended ? "reactivate" : "suspend")}>{data.store.suspended ? "Reativar loja" : "Suspender loja"}</Button>
           </div>
         </section>

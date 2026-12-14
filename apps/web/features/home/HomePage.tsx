@@ -3,6 +3,7 @@ import { VitryBrand } from "@/shared/ui/VitryBrand";
 import { ThemeControls } from "@/shared/design/ThemeControls";
 import "@/shared/styles/panel-tokens.css";
 import "./home.css";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 export function HomePage() {
   const demoEnabled = process.env.NEXT_PUBLIC_LOCAL_RAMENKU === "1" && process.env.NODE_ENV === "development";
@@ -19,7 +20,7 @@ export function HomePage() {
           </div>
         </div>
         {demoEnabled && (
-          <Link href="/loja/ramenku" className="home__demo">
+          <Link href={storeMenuPath("ramenku")} className="home__demo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/local-ramenku/fachada.webp" alt="" width={840} height={500} />
             <span>Ver cardápio de demonstração</span>

@@ -158,10 +158,17 @@
 		}
 		respond "not found" 404
 	}
-	# SEC-26 / ST-44: o cardápio público (/loja/*) faz o web chamar a API por slug; sem limite, varrer /loja/<aleatório> esgota
-	# o balde de serviço da API. Limite POR IP REAL (remote_host da conexão: o X-Forwarded-For do cliente não conta). 120/min
-	# cobre um restaurante inteiro atrás do mesmo Wi-Fi; quem passa disso recebe 429 com Retry-After. /health e a API não são afetados.
-	handle /loja/* {
+	# SEC-26 / ST-44: o cardápio público faz o web chamar a API por slug; sem limite, varrer /<aleatório> esgota o balde de
+	# serviço da API. Limite POR IP REAL (remote_host da conexão: o X-Forwarded-For do cliente não conta). 120/min cobre um
+	# restaurante inteiro atrás do mesmo Wi-Fi; quem passa disso recebe 429 com Retry-After. /health e a API não são afetados.
+	# Desde 14/12/2026 o cardápio fica na RAIZ (/<slug>, storeMenuPath); o endereço antigo /loja/* segue no MESMO balde. Na raiz
+	# só conta caminho de UM nível no formato do slug, menos as páginas de topo do web (lista conferida por
+	# apps/web/core/routing/storeRoutes.test.ts).
+	@cardapio {
+		path_regexp ^/(loja/.*|[a-z0-9-]+/?)$
+		not path /dashboard /login /cadastro /plataforma /esqueci-senha /reset-senha /verificar-email /dev
+	}
+	handle @cardapio {
 		rate_limit {
 			zone loja_por_ip {
 				key {remote_host}
@@ -185,6 +192,12 @@
 #    nome em DNS antes de qualquer cliente).
 {$DOMAIN} {
 	import standard_site
+}
+
+# 1b) www.{$DOMAIN}: só redireciona para o endereço único ({$DOMAIN}), com o caminho. Emissão normal no startup; sem o registro
+#     DNS do www, o Caddy só registra a falha do certificado e tenta de novo depois (os outros sites não param).
+www.{$DOMAIN} {
+	redir https://{$DOMAIN}{uri} 308
 }
 
 # 2) Subdomínio padrão da plataforma <slug>.{PLATFORM_SUBDOMAIN_BASE}: ON-DEMAND — cada slug só ganha certificado no

@@ -66,7 +66,7 @@ export function RegisterPage() {
               setAvailability(null);
               setSlug(event.target.value.toLowerCase());
             }} />
-          <span className="auth__text" id="register-slug-help">Use letras minúsculas, números e hífen. Exemplo: /loja/minha-loja</span>
+          <span className="auth__text" id="register-slug-help">Use letras minúsculas, números e hífen. Exemplo: /minha-loja</span>
         </label>
         <div className="auth__path-check">
           <Button variant="quiet" type="button" disabled={!/^[a-z0-9-]{1,80}$/.test(slug) || pending || availability?.state === "checking"} onClick={() => void checkSlug()}>Verificar endereço</Button>

@@ -18,9 +18,11 @@ describe("StoreHeader (Início): link do cardápio e parar pedidos (FACIL)", () 
 
   it("mostra o link do cardápio e oferece mandar no WhatsApp", () => {
     render(<StoreHeader store={store} collapsed={false} />);
-    expect(screen.getByText(/\/loja\/ana$/)).toBeInTheDocument();
+    expect(screen.getByText(/\/ana$/)).toBeInTheDocument();
+    expect(screen.queryByText(/\/loja\//)).toBeNull(); // cardápio na raiz do site
     const share = screen.getByRole("link", { name: /Enviar no WhatsApp/ });
-    expect(share.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=.*loja%2Fana/);
+    expect(share.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=.*%2Fana(%|$)/);
+    expect(share.getAttribute("href")).not.toMatch(/loja%2F/);
   });
 
   it("desligar 'Receber pedidos' pede confirmação; 'Continuar recebendo' não muda nada", async () => {

@@ -41,7 +41,7 @@ describe("cardápio no modelo Reels", () => {
     const social = within(videoDish).getByRole("group", { name: "Ações do prato" });
     fireEvent.click(within(social).getByRole("button", { name: "Compartilhar Tonkotsu" }));
     const link = await within(social).findByRole("textbox", { name: "Copie o link do prato" });
-    expect(link).toHaveValue(`${window.location.origin}/loja/ramenku?reel=p2`);
+    expect(link).toHaveValue(`${window.location.origin}/ramenku?reel=p2`);
     fireEvent.keyDown(link, { key: "ArrowDown" });
     expect(videoDish).toBeVisible();
     fireEvent.click(within(social).getByRole("button", { name: "Fechar link" }));

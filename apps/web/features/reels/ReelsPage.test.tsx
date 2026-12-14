@@ -82,7 +82,7 @@ describe("painel de Reels", () => {
     expect(writes()).toEqual([["/api/reels/video%2Fp1/publish", expect.objectContaining({ method: "POST", body: "{}" })]]);
     await act(async () => release());
     const unpublish = await screen.findByRole("button", { name: "Tirar do cardápio" });
-    expect(screen.getByRole("link", { name: "Ver vídeos no cardápio" })).toHaveAttribute("href", "/loja/cozinha?reels=1");
+    expect(screen.getByRole("link", { name: "Ver vídeos no cardápio" })).toHaveAttribute("href", "/cozinha?reels=1");
     fireEvent.click(unpublish);
     await screen.findByRole("button", { name: "Publicar no cardápio" });
     expect(writes().map(([path]) => path)).toEqual(["/api/reels/video%2Fp1/publish", "/api/reels/video%2Fp1/unpublish"]);

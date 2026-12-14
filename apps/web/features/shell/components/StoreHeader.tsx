@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { Switch } from "@/shared/ui/Switch";
 import { useStoreActions } from "../StoreProvider";
 import "./store-share.css";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 function initialsOf(name: string): string {
   return name
@@ -36,7 +37,7 @@ export function StoreHeader({ store, collapsed }: { store: StoreSettings; collap
   const { setAcceptingOrders } = useStoreActions();
   const [origin, setOrigin] = useState(""); // lido depois de montar: o servidor não sabe o endereço (evita diferença na hidratação)
   useEffect(() => setOrigin(window.location.origin), []);
-  const menuUrl = `${origin}/loja/${store.slug}`;
+  const menuUrl = `${origin}${storeMenuPath(store.slug)}`;
   const whatsappShare = `https://wa.me/?text=${encodeURIComponent(`Veja nosso cardápio e faça seu pedido: ${menuUrl}`)}`;
 
   async function applyAvailability(accepting: boolean) {

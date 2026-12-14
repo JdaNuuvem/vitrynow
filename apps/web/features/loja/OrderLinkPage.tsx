@@ -6,6 +6,7 @@ import { createHttpStorefrontServices } from "@/core/services/createHttpStorefro
 import type { ReadOrderTracking } from "@/core/gateways/StorefrontGateway";
 import { OrderTrackingPanel } from "./components/OrderTrackingPanel";
 import "./loja.css";
+import { storeMenuPath } from "@meucardapio/shared-types";
 
 // Tela nova (lado backend): acompanhamento do pedido aberto pelo link do WhatsApp. Reusa o painel de acompanhamento
 // da loja; o token de acesso vem do #fragmento do link.
@@ -33,7 +34,7 @@ export function OrderLinkPage({ slug, orderId }: { slug: string; orderId: string
         read && <OrderTrackingPanel read={read} />
       )}
       <p>
-        <Link href={`/loja/${encodeURIComponent(slug)}`}>Ver o cardápio</Link>
+        <Link href={storeMenuPath(slug)}>Ver o cardápio</Link>
       </p>
     </main>
   );

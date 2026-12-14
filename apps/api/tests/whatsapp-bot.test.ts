@@ -72,9 +72,9 @@ describe("helpers puros", () => {
     const previous = process.env.WEB_ORIGIN;
     try {
       process.env.WEB_ORIGIN = "https://app.vitrynow.com.br/";
-      expect(storeMenuUrl({ slug: "burgeria" })).toBe("https://app.vitrynow.com.br/loja/burgeria");
+      expect(storeMenuUrl({ slug: "burgeria" })).toBe("https://app.vitrynow.com.br/burgeria");
       delete process.env.WEB_ORIGIN;
-      expect(storeMenuUrl({ slug: "burgeria" })).toBe("http://localhost:3000/loja/burgeria");
+      expect(storeMenuUrl({ slug: "burgeria" })).toBe("http://localhost:3000/burgeria");
     } finally {
       if (previous === undefined) delete process.env.WEB_ORIGIN;
       else process.env.WEB_ORIGIN = previous;
@@ -193,7 +193,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(init?.headers).toMatchObject({ apikey: "chave-api-teste-01", "content-type": "application/json" });
     const sent = JSON.parse(String(init?.body)) as { number: string; text: string };
     expect(sent.number).toBe("5521988887777");
-    expect(sent.text).toBe(`Olá! Seja bem-vindo(a) à Burgueria do Zé 👋\n\nVeja nosso cardápio e faça seu pedido por aqui:\n👉 http://localhost:3000/loja/${slug}`);
+    expect(sent.text).toBe(`Olá! Seja bem-vindo(a) à Burgueria do Zé 👋\n\nVeja nosso cardápio e faça seu pedido por aqui:\n👉 http://localhost:3000/${slug}`);
 
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) })).statusCode).toBe(204);
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -680,7 +680,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await __waitOutboxForTests();
     const [message] = sentTexts();
     expect(message.text).toContain("No momento estamos fechados.");
-    expect(message.text).toContain("/loja/burgeria-do-ze");
+    expect(message.text).toContain("/burgeria-do-ze");
     await app.close();
     await resetDb();
   });

@@ -61,7 +61,7 @@ describe("domínios e subdomínios da loja (verificação TXT no DNS)", () => {
     const res = await list(cookie!);
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.platform).toEqual({ host: "minha-loja.vitrynow.test.br", url: "https://minha-loja.vitrynow.test.br/loja/minha-loja" });
+    expect(body.platform).toEqual({ host: "minha-loja.vitrynow.test.br", url: "https://minha-loja.vitrynow.test.br/minha-loja" });
     expect(body.domains).toEqual([]);
   });
 

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { resolveTxt as dnsResolveTxt } from "node:dns/promises";
 import { prisma } from "@meucardapio/db";
-import { customDomainSchema, type StoreDomainStatus, type StoreDomainView } from "@meucardapio/shared-types";
+import { customDomainSchema, type StoreDomainStatus, type StoreDomainView, storeMenuPath } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync } from "fastify";
 import { logAudit } from "../../lib/audit";
 import { isInternalConnection } from "../../lib/clientIp";
@@ -67,7 +67,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     const base = platformBase();
     return {
       domains: rows.map(view),
-      platform: base ? { host: `${store.slug}.${base}`, url: `https://${store.slug}.${base}/loja/${store.slug}` } : null,
+      platform: base ? { host: `${store.slug}.${base}`, url: `https://${store.slug}.${base}${storeMenuPath(store.slug)}` } : null,
     };
   });
 
