@@ -133,7 +133,8 @@
 
 @media (max-width: 1099px) {
   .platform-body { grid-template-columns: minmax(0, 1fr); }
-  .platform-nav { display: flex; gap: 8px; }
+  .platform-nav { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .platform-nav a { white-space: nowrap; } /* item inteiro numa linha; o menu quebra em mais linhas em vez de vazar da tela */
 }
 
 @media (max-width: 800px) {

@@ -166,6 +166,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "platform.login": "suporte entrou na plataforma",
   "business.view": "equipe consultou a gestão (receita e clientes)",
   "business.accounts": "equipe consultou a lista de clientes da gestão",
+  "platform_audit.view": "equipe consultou a auditoria da plataforma",
   "platform.totp_enabled": "equipe ligou o app autenticador",
   "stores.list": "suporte consultou a lista de lojas",
   "store.view": "suporte consultou a loja",
