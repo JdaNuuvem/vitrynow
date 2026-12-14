@@ -91,6 +91,8 @@
 /* tabela larga: rola dentro da caixa (DataTable) em vez de espremer as colunas no celular */
 .gs-accounts .ds-table { min-width: 900px; }
 .gs-contact { display: inline-flex !important; align-items: center; gap: 6px; white-space: nowrap; }
+.gs-row-actions { display: grid; justify-items: start; gap: 4px; }
+.gs-pay { white-space: nowrap; }
 
 @media (max-width: 1099px) {
   .gs-layout, .gs-layout--even { grid-template-columns: minmax(0, 1fr); }

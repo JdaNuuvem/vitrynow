@@ -120,18 +120,19 @@ export async function getStoreSubscription(storeId: string): Promise<Subscriptio
 }
 
 // `db` permite ativar DENTRO da transação que marcou o pagamento como aprovado (sem janela entre os dois).
+// REGRA ÚNICA da renovação (PIX do Mercado Pago e pagamento manual do back-office): cada mês pago soma 30 dias a partir do fim do
+// período pago que ainda corre (ativa OU cancelada: quem cancelou e paga de novo não perde os dias que já pagou), ou de agora.
 export async function activateSubscription(
-  input: { subscriptionId: string; planCode: string; now?: Date },
+  input: { subscriptionId: string; planCode: string; now?: Date; periods?: number },
   db: Pick<typeof prisma, "plan" | "subscription"> = prisma,
 ) {
   const now = input.now ?? new Date();
+  const periods = Math.max(1, Math.trunc(input.periods ?? 1));
   const plan = await db.plan.findUniqueOrThrow({ where: { code: input.planCode } });
   const subscription = await db.subscription.findUniqueOrThrow({ where: { id: input.subscriptionId } });
 
-  const renewsFrom =
-    subscription.status === "ACTIVE" && subscription.currentPeriodEnd && subscription.currentPeriodEnd > now
-      ? subscription.currentPeriodEnd
-      : now;
+  const paidRunning = subscription.status !== "TRIAL" && subscription.currentPeriodEnd !== null && subscription.currentPeriodEnd > now;
+  const renewsFrom = paidRunning && subscription.currentPeriodEnd ? subscription.currentPeriodEnd : now;
 
   return db.subscription.update({
     where: { id: subscription.id },
@@ -139,7 +140,7 @@ export async function activateSubscription(
       status: "ACTIVE",
       planId: plan.id,
       canceledAt: null,
-      currentPeriodEnd: new Date(renewsFrom.getTime() + PERIOD_DAYS * DAY_MS),
+      currentPeriodEnd: new Date(renewsFrom.getTime() + periods * PERIOD_DAYS * DAY_MS),
     },
   });
 }

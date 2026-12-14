@@ -1314,7 +1314,20 @@ model SubscriptionPayment {
   expiresAt         DateTime?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
+  // Quando o dinheiro entrou: na aprovação do Mercado Pago, ou a data informada pela equipe no pagamento MANUAL.
+  paidAt            DateTime?
+  // COBRANÇA MANUAL (back-office, 14/12/2026): pagamento recebido FORA do Mercado Pago (PIX direto, transferência, dinheiro…),
+  // registrado por um ADMIN com senha + código. `method` vem de MANUAL_PAYMENT_METHODS (shared-types); `periods` = meses pagos.
+  manual            Boolean        @default(false)
+  method            String?
+  reference         String?
+  note              String?
+  periods           Int            @default(1)
+  recordedById      String?
+  recordedBy        PlatformAdmin? @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  idempotencyKey    String? // repetir o MESMO registro (clique duplo, rede caiu) devolve o pagamento já gravado
 
+  @@unique([subscriptionId, idempotencyKey])
   @@index([subscriptionId])
 }
 
@@ -1565,6 +1578,7 @@ model PlatformAdmin {
   auditLogs    PlatformAuditLog[]
   credits      AiCreditLedger[]
   loginTickets PlatformLoginTicket[]
+  subscriptionPayments SubscriptionPayment[] // pagamentos MANUAIS que esta pessoa registrou
 }
 
 // Entrada da equipe pela metade: senha E código do e-mail conferiram; falta o app autenticador. Vale 10 min e 5 códigos errados; o

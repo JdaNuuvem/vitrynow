@@ -57,7 +57,7 @@ export const platformBusinessAccountsQuerySchema = z.object({
 export type BusinessMonth = {
   /** "2026-12" no fuso padrão da operação. */
   month: string;
-  /** Cobranças de assinatura APROVADAS criadas no mês (o PIX vence em minutos: criada ≈ paga). */
+  /** Cobranças de assinatura APROVADAS pagas no mês (`paidAt`: aprovação do MP ou data do pagamento manual; sem ela, a criação). */
   receivedCents: number;
   payments: number;
   /** Cobranças do mês que voltaram (reembolso ou contestação). */

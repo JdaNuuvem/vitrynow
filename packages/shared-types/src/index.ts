@@ -878,7 +878,7 @@ export type PlatformVerifyResult =
   | { step: "totp"; ticket: string }
   | { step: "totp_setup"; ticket: string; secret: string; otpauthUrl: string };
 
-export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant"] as const;
+export const PLATFORM_MFA_PURPOSES = ["platform_login", "platform_credit_grant", "platform_billing"] as const;
 export const platformMfaChallengeSchema = z.object({ purpose: z.enum(PLATFORM_MFA_PURPOSES).exclude(["platform_login"]) });
 
 export const platformStoreListQuerySchema = z.object({
@@ -910,6 +910,48 @@ export const platformCreditGrantSchema = z
     if (value.credits < 0 && (value.priceCents !== undefined || value.externalRef !== undefined)) ctx.addIssue({ code: "custom", path: ["priceCents"], message: "ajuste negativo não leva preço nem referência de pagamento" });
   });
 export type PlatformCreditGrantInput = z.infer<typeof platformCreditGrantSchema>;
+
+// COBRANÇA DA LOJA pelo back-office (14/12/2026, só ADMIN): pagamento recebido FORA do Mercado Pago, troca de plano, cancelar e desfazer.
+/** Formas de um pagamento manual (exibição no web: features/plataforma/cobranca/billingModel.ts). */
+export const MANUAL_PAYMENT_METHODS = ["PIX", "TRANSFERENCIA", "DINHEIRO", "BOLETO", "CARTAO", "OUTRO"] as const;
+export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number];
+/** Meses que um registro pode cobrir (cada mês soma 30 dias ao período, como uma cobrança paga). */
+export const MANUAL_PAYMENT_MAX_PERIODS = 12;
+const planCodeField = z.string().trim().min(1).max(40);
+export const platformManualPaymentSchema = z.object({
+  planCode: planCodeField,
+  periods: z.number().int().min(1).max(MANUAL_PAYMENT_MAX_PERIODS),
+  amountCents: z.number().int().min(1).max(10_000_000),
+  method: z.enum(MANUAL_PAYMENT_METHODS),
+  /** Quando o dinheiro entrou (não pode ser no futuro nem de mais de um ano atrás: conferido no servidor). */
+  paidAt: z.string().datetime(),
+  reference: z.string().trim().min(3).max(120).regex(/^[\w .\-/#:]+$/, "referência com caracteres inválidos").optional(),
+  note: platformReason,
+  idempotencyKey: z.string().trim().min(8).max(100),
+  password: z.string().min(1).max(200),
+});
+export type PlatformManualPaymentInput = z.infer<typeof platformManualPaymentSchema>;
+export const platformChangePlanSchema = z.object({ planCode: planCodeField, reason: platformReason });
+
+export type PlatformPlanOption = { code: string; name: string; priceCents: number; active: boolean };
+/** Cobrança da assinatura como o back-office vê (Mercado Pago ou manual). */
+export type PlatformSubscriptionPayment = {
+  id: string;
+  planCode: string;
+  /** Nome do plano para a tela (null se o plano não existir mais). */
+  planName: string | null;
+  status: string;
+  amountCents: number;
+  createdAt: string;
+  paidAt: string | null;
+  manual: boolean;
+  method: ManualPaymentMethod | null;
+  reference: string | null;
+  note: string | null;
+  periods: number;
+  /** E-mail de quem da equipe registrou (só no manual). */
+  recordedBy: string | null;
+};
 
 // Campanha principal do cardápio (CONTRATO-CAMPANHA). O rascunho pode ter texto vazio; a publicação exige título e, havendo ação, rótulo e destino (conferidos no servidor).
 export const CAMPAIGN_IMAGE_LAYOUTS = ["photo", "cutout"] as const;

@@ -14,6 +14,20 @@
 
 ---
 
+## Cobrança da loja na Plataforma — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
+
+- **Telas novas** (`features/plataforma/cobranca/*`), só para a equipe ADMIN da plataforma:
+  - **Registrar pagamento** (`ManualPaymentDialog.tsx`): dinheiro que entrou fora do Mercado Pago (Pix direto, transferência, dinheiro, boleto, cartão, outra forma). Plano, meses (1 a 12), valor (sugere preço × meses até a pessoa mexer), data do pagamento, referência e observação. Mexe com dinheiro, então pede revisão, código por e-mail e senha (igual à concessão de créditos) e usa chave de idempotência: repetir depois de uma falha conclui o MESMO registro. Cada mês soma 30 dias a partir do fim do período pago (ou de hoje, se já venceu).
+  - **Trocar plano / Cancelar assinatura / Desfazer cancelamento** (`SubscriptionChangeDialog.tsx`): com motivo (vai para a auditoria). Trocar plano só com período pago correndo, sem cobrança proporcional; cancelar mantém o acesso até o fim do período pago.
+  - **Painel "Cobrança"** (`StoreBilling.tsx`): os botões acima (escolhidos pela situação da assinatura) e o histórico com data do pagamento, plano, meses, forma (Mercado Pago ou manual, com referência, observação e quem registrou), situação e valor. SUPPORT vê o histórico, sem os botões.
+- **Toques no existente:**
+  - `features/plataforma/PlatformStoreDetail.tsx`: o painel "Pagamentos da assinatura" foi trocado por `<StoreBilling>` (saíram `PAYMENT_LABELS`, `DataTable`, `Panel` e `formatCents` desse arquivo).
+  - `features/plataforma/platformApi.ts`: `subscriptionPayments` agora é `PlatformSubscriptionPayment[]` (de `@meucardapio/shared-types`; ganhou `planName`, `paidAt`, `manual`, `method`, `reference`, `note`, `periods`, `recordedBy`). A tabela mostra o nome do plano (antes, o código, ex.: "BASICO").
+- **Gestão** (tela nova de 13/12): cada cliente da lista ganhou "Registrar pagamento", que abre o mesmo registro; ao concluir, a gestão recarrega.
+- **API:** `GET /api/platform/plans`; `POST /api/platform/stores/:id/subscription/payments` (senha + cabeçalho `x-mfa-challenge` com finalidade `platform_billing` + `idempotencyKey`); `POST .../subscription/plan`, `.../cancel`, `.../resume` (motivo). Tudo só ADMIN e auditado (`subscription.manual_payment`, `subscription.change_plan`, `subscription.cancel_by_platform`, `subscription.resume`, com rótulos em `core/domain/auditLabels.ts`). Códigos de erro novos entraram como rascunho no catálogo (`docs/textos-de-erro-para-revisar.md`).
+- **Campo de dinheiro na plataforma (BUG que já existia):** a base de `.money-input` (o `MoneyInput`) só existe em `features/caixa/caixa.css`, que não carrega na plataforma. Resultado: "R$" numa linha e o valor sem borda, inclusive no "Valor opcional" de **Registrar créditos**. `features/plataforma/cobranca/cobranca.css` estiliza `.platform-field .money-input` e corrige os dois na ficha da loja. **Proposta (não aplicada):** levar a base de `.money-input` para um CSS do próprio `shared/ui/MoneyInput.tsx`, para valer em qualquer tela.
+- **Mudou junto:** o pagamento agora guarda `paidAt` (aprovação do Mercado Pago ou data informada no registro manual) e a Gestão conta o "recebido por mês" por essa data.
+
 ## Gestão na Plataforma — tela NOVA + 1 toque no existente (13/12/2026, a pedido do dono)
 
 - **Tela nova:** `/plataforma/gestao` (`app/plataforma/(interno)/gestao/page.tsx` + `features/plataforma/gestao/*`), só para a equipe ADMIN da plataforma (mostra receita). Mostra:

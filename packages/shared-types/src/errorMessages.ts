@@ -368,5 +368,13 @@ export const errorMessages = {
   PAYOUT_NEGATIVE: ok("O desconto é maior que o valor a pagar.", "painel"),
   PAYOUT_NOT_FOUND: ok("Pagamento não encontrado.", "painel"),
   PAYOUT_STALE: ok("A lista mudou (outra pessoa pagou ou uma entrega mudou). Confira de novo antes de pagar.", "painel"),
+  // Cobrança da loja pelo back-office (14/12/2026): pagamento manual, troca de plano, cancelar e desfazer
+  PLAN_NOT_AVAILABLE: e("Este plano não está disponível.", "painel"),
+  PAID_AT_INVALID: e("A data do pagamento não pode ser no futuro nem de mais de um ano atrás.", "painel"),
+  NO_PAID_PERIOD: e("Só dá para trocar o plano com um período pago em curso. Para quem está em teste ou vencido, registre um pagamento já com o plano desejado.", "painel"),
+  SAME_PLAN: e("A loja já está neste plano.", "painel"),
+  SUBSCRIPTION_NOT_ACTIVE: e("Só dá para cancelar uma assinatura ativa.", "painel"),
+  SUBSCRIPTION_NOT_CANCELED: e("A assinatura não está cancelada.", "painel"),
+  PAID_PERIOD_OVER: e("O período pago já acabou. Para a loja voltar, registre um pagamento.", "painel"),
 } as const satisfies Record<string, ErrorCatalogEntry>;
 export type ErrorCode = keyof typeof errorMessages;
