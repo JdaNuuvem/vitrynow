@@ -87,8 +87,10 @@ const privacyRoutes: FastifyPluginAsync = async (app) => {
   useDomainErrors(app);
   const enabled = privacyActionsEnabled(); // fixo no boot
   // preHandler GLOBAL do plugin roda antes dos preHandlers da rota (auth, reautenticação) e de qualquer leitura de banco: sem oráculo.
-  app.addHook("preHandler", async (_request, reply) => {
-    if (!enabled) return featureOff(reply);
+  // Exceção: /api/privacy/status responde sempre (com login de dono) dizendo se a chave está ligada, para o painel não pedir uma rota
+  // "inexistente" a cada carga (o 404 virava erro no console). Não lê dado de cliente nem é por loja: a chave é a mesma para todas.
+  app.addHook("preHandler", async (request, reply) => {
+    if (!enabled && request.routeOptions.url !== "/api/privacy/status") return featureOff(reply);
   });
   app.addHook("onSend", (_request, reply, payload, done) => {
     reply.header("Cache-Control", "no-store");
@@ -96,9 +98,8 @@ const privacyRoutes: FastifyPluginAsync = async (app) => {
   });
   const limit = { rateLimit: { max: 10, timeWindow: "1 minute" } };
 
-  app.get("/api/privacy/status", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async () => ({
-    reauth: mfaEnforced() ? ("MFA" as const) : ("PASSWORD" as const),
-  }));
+  app.get("/api/privacy/status", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async () =>
+    enabled ? { enabled: true as const, reauth: mfaEnforced() ? ("MFA" as const) : ("PASSWORD" as const) } : { enabled: false as const });
 
   // Prévia: quantos pedidos, período e o que bloqueia. Não devolve nome, telefone nem endereço.
   app.post("/api/privacy/anonymize/preview", { preHandler: [app.requirePanelAuth, app.requireOwner], config: limit }, async (request, reply) => {
