@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { ifoodActiveSchema as activeSchema, ifoodLinkSchema as linkSchema } from "@meucardapio/shared-types";
 import { logAudit } from "../../lib/audit";
 import { ifoodClient, IfoodHttpError } from "./ifood.client";
+import { IFOOD_ORDER_LOST } from "./ifood.events";
 
 // Vínculo da loja com o iFood (app CENTRALIZADO da Vitry). Passo a passo do dono:
 // 1) no Portal do Parceiro do iFood, autoriza o app da Vitry; 2) aqui, informa o ID da loja no iFood (merchantId).
@@ -15,10 +16,13 @@ const ifoodRoutes: FastifyPluginAsync = async (app) => {
     const { storeId } = request.user;
     const link = await prisma.ifoodMerchant.findUnique({ where: { storeId } });
     const failedActions = link ? await prisma.ifoodOutbox.count({ where: { storeId, status: "FAILED" } }) : 0;
+    // A29: pedidos do iFood que NÃO entraram aqui (detalhes que nunca chegaram) nos últimos 7 dias. Conferir no Portal do Parceiro.
+    const lostOrders = link ? await prisma.auditLog.count({ where: { storeId, action: IFOOD_ORDER_LOST, createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60_000) } } }) : 0;
     return {
       available: ifoodClient() !== null,
       link: link ? { merchantId: link.merchantId, name: link.name, active: link.active, lastPollAt: link.lastPollAt, lastError: link.lastError, linkedAt: link.createdAt } : null,
       failedActions,
+      lostOrders,
     };
   });
 
