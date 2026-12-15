@@ -5,6 +5,7 @@ import { clientKey } from "../../lib/clientKey";
 import { requireFeature } from "../../lib/subscription";
 import { evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { handleCustomerMessage, handleStoreMessage } from "./notifications";
+import { recordDirectSend } from "./outbox";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
 import { messagesView, TemplateInputError, updateGreetingInterval, updateTemplate } from "./whatsappSettings";
 import { TEMPLATE_KINDS } from "./whatsappTemplates";
@@ -73,9 +74,12 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true, slug: true } });
       if (!store) return reply.code(404).send({ error: "loja não encontrada" });
       if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
-      const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text: botTestMessage(store.name) });
+      const text = botTestMessage(store.name);
+      const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to, text });
       if (result.notOnWhatsApp) return reply.code(400).send({ error: "Este número não tem WhatsApp. Confira o DDD e os dígitos.", code: "WHATSAPP_NUMBER_NOT_FOUND" });
       if (!result.ok) return reply.code(502).send({ error: "Não foi possível enviar agora. Tente de novo." });
+      // O eco do teste não pode contar como a equipe respondendo (o robô ficaria mudo com esse número por 2 h).
+      await recordDirectSend(prisma, { storeId, to, text, providerMessageId: result.providerMessageId ?? null });
       return { sent: true };
     },
   );
