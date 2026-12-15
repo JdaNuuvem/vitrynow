@@ -2030,10 +2030,30 @@ model Partner {
   disabledAt DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
+  // Portal do parceiro (/parceiro, 14/12/2026): entra com e-mail + senha + código por e-mail. null = sem acesso (nunca recebeu o convite
+  // ou a equipe tirou). Desativar o parceiro NÃO tira o acesso: ele segue recebendo e acompanhando as comissões das lojas que trouxe.
+  passwordHash String?
+  tokenVersion Int       @default(0) // sobe ao criar senha, tirar o acesso ou trocar o e-mail: derruba as sessões abertas
+  lastLoginAt  DateTime?
 
-  stores      Store[]
-  commissions PartnerCommission[]
-  payouts     PartnerPayout[]
+  stores        Store[]
+  commissions   PartnerCommission[]
+  payouts       PartnerPayout[]
+  passwordLinks PartnerPasswordLink[]
+}
+
+// Link de convite ou de senha nova do portal do parceiro (uso único). Só o hash do token fica no banco; o token vai no e-mail.
+model PartnerPasswordLink {
+  id        String    @id @default(cuid())
+  partnerId String
+  partner   Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  purpose   String // "invite" | "reset"
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([partnerId, createdAt])
 }
 
 // Taxa de implementação recebida de uma loja (combinada caso a caso). Registrada por um ADMIN no back-office, com senha + código.

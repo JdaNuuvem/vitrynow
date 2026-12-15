@@ -28,6 +28,8 @@ export const PLATFORM_AUDIT_ACTIONS = {
   "partner.disable": "change",
   "partner.enable": "change",
   "partner.payout": "change",
+  "partner.portal_access": "change",
+  "partner.portal_revoke": "change",
   "store.partner_link": "change",
   "store.implementation_payment": "change",
   // Consultas: dados de loja, de negócio, da equipe ou de um parceiro que alguém abriu

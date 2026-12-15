@@ -87,6 +87,21 @@
 		reverse_proxy api-borda:3001
 	}
 
+	# Portal do parceiro (/api/partner/*, 14/12/2026): a ENTRADA (senha, código, senha nova e "esqueci a senha") ganha o mesmo limite por
+	# origem, numa zona própria. O resto do portal exige a sessão do parceiro e segue pelo `handle /api/*`.
+	handle /api/partner/auth/* {
+		rate_limit {
+			zone parceiro_por_origem {
+				key {remote_host}
+				events 30
+				window 1m
+				ipv6_prefix 48
+			}
+			sweep_interval 1m
+		}
+		reverse_proxy api-borda:3001
+	}
+
 	# Caddy descarta qualquer X-Forwarded-For enviado pelo cliente e envia à API o IP real da
 	# conexão (comportamento padrão do reverse_proxy sem `trusted_proxies`). É isso que permite
 	# a API usar trustProxy + rate limit por IP sem que o cliente possa forjar o IP (B04).
@@ -166,7 +181,7 @@
 	# apps/web/core/routing/storeRoutes.test.ts).
 	@cardapio {
 		path_regexp ^/(loja/.*|[a-z0-9-]+/?)$
-		not path /dashboard /login /cadastro /plataforma /esqueci-senha /reset-senha /verificar-email /dev
+		not path /dashboard /login /cadastro /plataforma /parceiro /esqueci-senha /reset-senha /verificar-email /dev
 	}
 	handle @cardapio {
 		rate_limit {

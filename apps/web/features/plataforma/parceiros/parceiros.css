@@ -17,6 +17,12 @@
 .pp-link code { overflow-wrap: anywhere; font-size: .9rem; }
 .pp-link .ds-button { justify-self: start; }
 
+/* acesso ao portal do parceiro, na ficha */
+.pp-portal { gap: 10px; }
+.pp-portal__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pp-portal__head h2 { margin: 0; }
+.pp-portal p { margin: 0; }
+
 /* total previsto no diálogo de pagamento ao parceiro */
 .pp-total { gap: 2px; }
 .pp-total strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }

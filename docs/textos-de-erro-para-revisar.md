@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **375 códigos: 269 aprovados, 62 com o texto da API (decidido), 44 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **377 códigos: 269 aprovados, 62 com o texto da API (decidido), 46 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -54,6 +54,8 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `STORE_PARTNER_UNCHANGED` | painel | A loja já está assim: nada mudou. | |
 | `PARTNER_PAYOUT_CHANGED` | painel | As comissões em aberto mudaram desde a revisão. Confira o valor novo e confirme de novo. | |
 | `PARTNER_NOTHING_TO_PAY` | painel | Não há valor a pagar a este parceiro até essa data. | |
+| `PARTNER_LINK_INVALID` | painel | Este link não vale mais. Peça um novo em "Esqueci a senha" ou fale com a equipe Vitry. | |
+| `PARTNER_PORTAL_NO_ACCESS` | painel | Este parceiro não tem acesso ao portal. | |
 
 ## Mantidos com o texto da API (decidido na revisão)
 

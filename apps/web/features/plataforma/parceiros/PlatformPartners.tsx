@@ -13,8 +13,9 @@ import { usePlatform } from "../PlatformShell";
 import { PlatformHeading, PlatformState } from "../PlatformUi";
 import { usePlatformResource } from "../usePlatformResource";
 import { PartnerFormDialog, PartnerStatusDialog, PayoutDialog } from "./PartnerDialogs";
+import { PortalAccessDialog, PortalRevokeDialog } from "./PortalAccessDialogs";
 import { partnersApi } from "./partnersApi";
-import { COMMISSION_STATUS_LABEL, COMMISSION_STATUS_TONE, commissionNote, KIND_LABEL, RATE_SUMMARY, SOURCE_LABEL } from "./partnersModel";
+import { COMMISSION_STATUS_LABEL, COMMISSION_STATUS_TONE, commissionNote, KIND_LABEL, portalSummary, RATE_SUMMARY, SOURCE_LABEL } from "./partnersModel";
 
 // PARCEIROS (só ADMIN): vendedores que trazem lojas. O parceiro ganha comissão sobre a implementação e as mensalidades das lojas dele.
 
@@ -67,7 +68,7 @@ function PartnerList() {
 function PartnerView({ id }: { id: string }) {
   const load = useCallback(() => partnersApi.detail(id), [id]);
   const { data, error, loading, reload } = usePlatformResource(load);
-  const [dialog, setDialog] = useState<"edit" | "status" | "payout" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "status" | "payout" | "access" | "revoke" | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const done = (message: string) => { setDialog(null); setFlash(message); reload(); };
@@ -119,14 +120,33 @@ function PartnerView({ id }: { id: string }) {
           </div>
         </section>
       </div>
+      <PortalPanel portal={data.portal} open={(next) => { setFlash(null); setDialog(next); }} />
       <PartnerStores stores={data.stores} />
       <PartnerCommissions commissions={data.commissions} />
       <PartnerPayouts payouts={data.payouts} />
       {dialog === "edit" && <PartnerFormDialog partner={data.partner} onClose={() => setDialog(null)} onDone={(message) => done(message)} />}
       {dialog === "status" && <PartnerStatusDialog partner={data.partner} onClose={() => setDialog(null)} onDone={done} />}
       {dialog === "payout" && <PayoutDialog partner={data.partner} commissions={data.commissions} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog === "access" && <PortalAccessDialog partner={data.partner} portal={data.portal} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog === "revoke" && <PortalRevokeDialog partner={data.partner} portal={data.portal} onClose={() => setDialog(null)} onDone={done} />}
     </>}
   </>;
+}
+
+/** Acesso ao portal do parceiro (/parceiro): situação, convite ou link de senha nova, e tirar o acesso. */
+function PortalPanel({ portal, open }: { portal: Detail["portal"]; open: (dialog: "access" | "revoke") => void }) {
+  const summary = portalSummary(portal);
+  const active = portal.status === "active";
+  return <section className="platform-panel pp-portal" aria-labelledby="pp-portal-title">
+    <div className="pp-portal__head"><h2 id="pp-portal-title">Portal do parceiro</h2><StatusBadge tone={summary.tone}>{summary.label}</StatusBadge></div>
+    <p className="platform-muted">{summary.detail}</p>
+    <div className="platform-actions">
+      <Button variant={active ? "secondary" : "primary"} onClick={() => open("access")}>
+        {active ? "Mandar link de senha nova" : portal.status === "invited" ? "Mandar convite de novo" : "Mandar convite"}
+      </Button>
+      {(active || portal.status === "invited") && <Button variant="quiet" onClick={() => open("revoke")}>{active ? "Tirar acesso" : "Cancelar convite"}</Button>}
+    </div>
+  </section>;
 }
 
 function PartnerStores({ stores }: { stores: Detail["stores"] }) {

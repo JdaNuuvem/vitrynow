@@ -100,6 +100,37 @@ export async function sendPlatformPasswordLinkEmail(input: { to: string; url: st
   return true;
 }
 
+// Portal do parceiro: convite (a equipe mandou pela ficha do parceiro) ou senha nova ("Esqueci a senha" ou a equipe). O link cria a senha;
+// a entrada pede senha + código por e-mail. Sem provedor: o link só vai ao log com EMAIL_LOG_LINKS (paliativo de teste).
+export async function sendPartnerPasswordLinkEmail(input: { to: string; url: string; purpose: "invite" | "reset"; hours: number }): Promise<boolean> {
+  const invite = input.purpose === "invite";
+  const resend = client();
+  if (!resend) {
+    if (mayLogEmailSecrets()) {
+      console.warn(`[email] RESEND_API_KEY não configurado — link de ${invite ? "convite" : "senha nova"} do portal do parceiro para ${input.to}: ${input.url}`);
+      return true;
+    }
+    console.error("[email] RESEND_API_KEY não configurado: o link do portal do parceiro NÃO foi enviado (o link não é registrado no log).");
+    return false;
+  }
+  const { error } = await resend.emails.send({
+    from: emailFrom(),
+    to: input.to,
+    subject: brandSubject(invite ? "Seu acesso ao portal do parceiro" : "Senha nova do portal do parceiro"),
+    html: emailLayout(`
+      <p>${invite ? "A equipe Vitry liberou o seu acesso ao portal do parceiro: lá você acompanha as lojas que trouxe, as comissões e os pagamentos." : "Recebemos um pedido de senha nova para o portal do parceiro Vitry."}</p>
+      <p><a href="${input.url}">${invite ? "Criar minha senha" : "Criar a senha nova"}</a> (válido por ${input.hours} horas).</p>
+      <p>Depois, entre em /parceiro/entrar com o seu e-mail e a senha. A entrada também pede um código enviado por e-mail.</p>
+      <p>Se não foi você que pediu, ignore este e-mail: a senha atual continua valendo.</p>
+    `),
+  });
+  if (error) {
+    console.error(`[email] falha ao enviar link do portal do parceiro para ${maskEmail(input.to)}:`, error);
+    return false;
+  }
+  return true;
+}
+
 // Aviso a quem teve o app autenticador zerado por um ADMIN (celular perdido): sem segredo, só o que aconteceu e o próximo passo.
 export async function sendPlatformAppResetEmail(input: { to: string }): Promise<boolean> {
   const resend = client();

@@ -39,6 +39,8 @@ export const PLATFORM_ACTION_LABEL: Record<PlatformAuditAction, string> = {
   "partner.disable": "desativou um parceiro",
   "partner.enable": "reativou um parceiro",
   "partner.payout": "registrou pagamento ao parceiro",
+  "partner.portal_access": "mandou acesso ao portal do parceiro",
+  "partner.portal_revoke": "tirou o acesso de um parceiro ao portal",
   "store.partner_link": "mudou o parceiro da loja",
   "store.implementation_payment": "registrou a taxa de implementação",
   "stores.list": "consultou a lista de lojas",
@@ -185,7 +187,10 @@ export function auditDetails(entry: Pick<PlatformAuditEntry, "action" | "metadat
     case "partner.disable":
     case "partner.enable":
     case "partner.view":
+    case "partner.portal_revoke":
       return text(m, "name") ?? "";
+    case "partner.portal_access":
+      return join([text(m, "name"), text(m, "purpose") === "reset" ? "link de senha nova" : "convite"]);
     case "partner.payout": {
       const amount = number(m, "amountCents");
       const count = number(m, "commissions");

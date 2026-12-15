@@ -43,6 +43,7 @@ import privacyRoutes from "./modules/privacy/privacy.module";
 import subscriptionRoutes from "./routes/subscription";
 import noticeRoutes from "./routes/notices";
 import platformAuthPlugin from "./plugins/platformAuth";
+import partnerAuthPlugin from "./plugins/partnerAuth";
 import platformRoutes from "./routes/platform";
 import mfaRoutes from "./routes/mfa";
 import twoFactorRoutes from "./routes/twoFactor";
@@ -77,6 +78,7 @@ import platformBillingRoutes from "./routes/platformBilling";
 import platformAuditLogRoutes from "./routes/platformAuditLog";
 import platformTeamRoutes from "./routes/platformTeam";
 import platformPartnersRoutes from "./routes/platformPartners";
+import partnerPortalRoutes from "./routes/partnerPortal";
 
 export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = {}) {
   captchaMode(); // NG-08: modo inválido, ou `fake` fora de dev/teste, derruba o boot
@@ -159,6 +161,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(websocket);
   app.register(authPlugin);
   app.register(platformAuthPlugin);
+  app.register(partnerAuthPlugin);
   app.register(jobsPlugin);
   // Portão da assinatura (Consulta/Suspensão): precisa vir ANTES de qualquer rota, pois age no `onRoute`.
   app.register(subscriptionGate);
@@ -225,6 +228,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(platformAuditLogRoutes);
   app.register(platformTeamRoutes);
   app.register(platformPartnersRoutes);
+  app.register(partnerPortalRoutes);
   app.register(mfaRoutes);
   app.register(twoFactorRoutes);
   app.register(deliveryZoneRoutes);

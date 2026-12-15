@@ -112,6 +112,7 @@ Ordem = prioridade (risco ao cliente × custo). **PR = um tema por PR**; dono su
 | Recursos por plano | `Plan.features` | a tela só lê |
 | Teto e consumo de função com custo (IA, Reels, 3D, robô) | configuração por loja + **contador/livro-razão** (já existe `AiCreditLedger` para créditos 3D) | teto R$ 50–100/loja/mês é do Claudio; nunca "ilimitado" |
 | Comissão do parceiro (30% implementação, 5% mensalidade) | `PARTNER_COMMISSION_RATE_BPS` em `@meucardapio/shared-types`; o valor de cada comissão fica gravado na linha (`rateBps`) | mudar a taxa não altera comissão já gerada; tela e API leem a mesma constante |
+| Situação da loja no portal do parceiro | `classifyStore` da Gestão (`lib/business/platformBusiness.ts`), resumida em `PartnerStoreSituation` (`routes/partnerPortal.ts`) | o portal não tem regra própria de "em dia/atrasada"; rótulos em `features/parceiro/portalModel.ts` |
 | Prazo do trial e avisos 7/3/1 | configuração única (hoje `subscriptionNotices.ts` + faixa do painel; **verificar** se o prazo está em um só lugar) | |
 | ~~Tarifa da Meta~~ | **REMOVIDA** (Leonardo): o WhatsApp passou a Evolution (ADR-0006 v2) e não usa mais a Meta | custo do robô entra no teto por loja, não numa tarifa |
 

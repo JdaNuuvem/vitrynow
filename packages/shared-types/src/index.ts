@@ -848,7 +848,7 @@ export const RESERVED_SLUGS = [
   // Rotas e pastas de topo do web e da borda: a loja fica na RAIZ do site (storeMenuPath), então nenhum slug pode ter o nome de
   // uma delas (guarda: apps/web/core/routing/storeRoutes.test.ts).
   "media", "dev", "esqueci-senha", "reset-senha", "verificar-email", "stores", "ws", "campanhas", "fonts", "local-ramenku",
-  "icon", "apple-icon", "opengraph-image", "twitter-image", "sitemap", "robots", "manifest", "favicon",
+  "icon", "apple-icon", "opengraph-image", "twitter-image", "sitemap", "robots", "manifest", "favicon", "parceiro", "parceiros",
 ] as const;
 export const isReservedSlug = (slug: string): boolean => (RESERVED_SLUGS as readonly string[]).includes(slug.toLowerCase()) || slug.startsWith("_");
 
@@ -1142,6 +1142,7 @@ export type PlatformPartnerDetail = {
   commissions: PlatformPartnerCommission[];
   payouts: PlatformPartnerPayout[];
   totals: { pendingCents: number; paidCents: number };
+  portal: PlatformPartnerPortal;
 };
 export type PlatformImplementationPayment = {
   id: string;
@@ -1161,6 +1162,58 @@ export type PlatformStorePartner = {
   source: PartnerLinkSource | null;
   implementationPayments: PlatformImplementationPayment[];
   commissions: PlatformPartnerCommission[];
+};
+
+// ---- Portal do parceiro (/parceiro, 14/12/2026) ----
+// O parceiro acompanha as lojas que trouxe, as comissões e os pagamentos. Entra com e-mail + senha + código por e-mail (como a equipe, sem o
+// app autenticador). O acesso nasce de um convite mandado pela equipe na ficha do parceiro; o link cria a senha. Ele só muda o TELEFONE: a
+// chave Pix (para onde vai o dinheiro) só a equipe troca, para uma senha roubada não desviar o pagamento.
+export const PARTNER_PORTAL_PATH = "/parceiro";
+/** Validade do link de convite ou de senha nova do portal. */
+export const PARTNER_PASSWORD_LINK_HOURS = 24;
+export const partnerLoginSchema = platformLoginSchema;
+export const partnerVerifySchema = platformMfaVerifySchema;
+/** Página pública /parceiro/senha (o token vem do link do e-mail). Mesma regra de senha das lojas (10+ caracteres). */
+export const partnerSetPasswordSchema = z.object({ token: z.string().min(20).max(200), password: newPasswordField });
+/** "Esqueci a senha": manda o link só a quem já tem acesso ao portal (a resposta é a mesma para qualquer e-mail). */
+export const partnerForgotPasswordSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
+/** O parceiro atualiza o próprio telefone ("" = tirar). */
+export const partnerPhoneSchema = z.object({
+  phone: z.union([phoneSchema, z.literal("")]).transform((value) => (value ? value : null)),
+});
+/** Back-office: mandar o convite (ou um link de senha nova) para o portal. */
+export const platformPartnerAccessSchema = z.object({ password: confirmPassword });
+/** Back-office: tirar o acesso ao portal (sempre com motivo). */
+export const platformPartnerRevokeSchema = z.object({ reason: platformReason, password: confirmPassword });
+
+/** `none` = sem acesso; `invited` = convite válido, ainda sem senha; `invite_expired` = convite venceu; `active` = tem senha. */
+export type PartnerPortalStatus = "none" | "invited" | "invite_expired" | "active";
+export type PlatformPartnerPortal = { status: PartnerPortalStatus; linkExpiresAt: string | null; lastLoginAt: string | null };
+
+/** Situação da loja para o parceiro: a da Gestão, resumida (sem detalhe interno da plataforma). */
+export const PARTNER_STORE_SITUATIONS = ["paying", "due_soon", "canceling", "overdue", "trial", "trial_expired", "churned", "off"] as const;
+export type PartnerStoreSituation = (typeof PARTNER_STORE_SITUATIONS)[number];
+export type PartnerPortalSession = { name: string; email: string };
+export type PartnerPortalStore = { name: string; planName: string | null; linkedAt: string | null; situation: PartnerStoreSituation };
+export type PartnerPortalCommission = {
+  id: string;
+  kind: PartnerCommissionKindName;
+  status: PartnerCommissionStatus;
+  storeName: string | null;
+  baseCents: number;
+  rateBps: number;
+  amountCents: number;
+  earnedAt: string;
+  cancelReason: string | null;
+};
+export type PartnerPortalPayout = { id: string; amountCents: number; method: ManualPaymentMethod; paidAt: string; reference: string | null; commissionCount: number };
+export type PartnerPortalView = {
+  partner: { name: string; email: string; phone: string | null; pixKey: string | null; code: string; referralUrl: string; since: string; disabled: boolean };
+  totals: { pendingCents: number; paidCents: number };
+  stores: PartnerPortalStore[];
+  /** Todas as comissões em aberto e as últimas pagas/canceladas, da mais nova para a mais antiga. */
+  commissions: PartnerPortalCommission[];
+  payouts: PartnerPortalPayout[];
 };
 
 // Campanha principal do cardápio (CONTRATO-CAMPANHA). O rascunho pode ter texto vazio; a publicação exige título e, havendo ação, rótulo e destino (conferidos no servidor).

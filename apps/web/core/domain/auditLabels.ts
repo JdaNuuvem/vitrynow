@@ -182,6 +182,8 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "partner.disable": "equipe desativou um parceiro",
   "partner.enable": "equipe reativou um parceiro",
   "partner.payout": "equipe registrou pagamento a um parceiro",
+  "partner.portal_access": "equipe mandou acesso ao portal do parceiro",
+  "partner.portal_revoke": "equipe tirou o acesso de um parceiro ao portal",
   "store.partner_link": "equipe mudou o parceiro da loja",
   "store.implementation_payment": "equipe registrou a taxa de implementação",
   "stores.list": "suporte consultou a lista de lojas",

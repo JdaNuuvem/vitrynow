@@ -5,8 +5,10 @@ import {
   brPhoneDigits,
   errorMessages,
   platformImplementationPaymentSchema,
+  platformPartnerAccessSchema,
   platformPartnerCreateSchema,
   platformPartnerPayoutSchema,
+  platformPartnerRevokeSchema,
   platformPartnerStatusSchema,
   platformPartnerUpdateSchema,
   platformStorePartnerSchema,
@@ -26,6 +28,7 @@ import { platformAudit } from "../lib/platformAudit";
 import { confirmPlatformIdentity } from "../lib/platformReauth";
 import { accrueImplementationCommission } from "../lib/partnerCommission";
 import { partnerReferralUrl } from "../lib/partnerReferral";
+import { issuePartnerLink, partnerPortalView, sendPartnerLink } from "../lib/partnerPortalAccess";
 
 // PARCEIROS (/plataforma/parceiros, só ADMIN, 14/12/2026): vendedores que trazem lojas e ganham comissão (lib/partnerCommission).
 // - cadastro do parceiro (com o código do link de indicação, que não muda depois), editar, desativar (fecha o link) e reativar;
@@ -34,6 +37,7 @@ import { partnerReferralUrl } from "../lib/partnerReferral";
 // - registrar o PAGAMENTO AO PARCEIRO: quita as comissões em aberto até uma data, conferindo o total que a pessoa revisou.
 // Toda mudança pede a senha de quem faz + código por e-mail ("platform_partner"; a implementação, como o pagamento manual, "platform_billing")
 // e fica na auditoria, na MESMA transação.
+// - acesso ao PORTAL do parceiro (/parceiro): mandar o convite (ou um link de senha nova) e tirar o acesso.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAID_AT_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
@@ -191,7 +195,10 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
 
   app.get("/api/platform/partners/:id", adminOnly, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const partner = await prisma.partner.findUnique({ where: { id } });
+    const partner = await prisma.partner.findUnique({
+      where: { id },
+      include: { passwordLinks: { where: { usedAt: null }, orderBy: { createdAt: "desc" }, take: 1, select: { expiresAt: true, usedAt: true, purpose: true } } },
+    });
     if (!partner) return fail(reply, 404, "PARTNER_NOT_FOUND");
     const commissionInclude = { store: { select: { name: true } } } as const;
     const [stores, pending, settled, payouts, paid] = await Promise.all([
@@ -241,6 +248,7 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
       commissions: [...pending, ...settled].map(commissionView).sort((a, b) => b.earnedAt.localeCompare(a.earnedAt) || b.id.localeCompare(a.id)),
       payouts: payouts.map(payoutView),
       totals: { pendingCents: pending.reduce((total, c) => total + c.amountCents, 0), paidCents: paid._sum.amountCents ?? 0 },
+      portal: partnerPortalView(partner, new Date()),
     };
     return body;
   });
@@ -260,7 +268,8 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
     const changed = (Object.keys(next) as (keyof typeof next)[]).filter((key) => (current[key] ?? null) !== next[key]);
     try {
       await prisma.$transaction(async (tx) => {
-        await tx.partner.update({ where: { id }, data: next });
+        // E-mail novo = login novo no portal: as sessões abertas caem.
+        await tx.partner.update({ where: { id }, data: { ...next, ...(next.email !== current.email ? { tokenVersion: { increment: 1 } } : {}) } });
         // Só QUAIS campos mudaram (a chave Pix nova não vai para a auditoria; quem precisa, abre a ficha).
         await platformAudit({ adminId: request.platformAdmin!.id, action: "partner.update", metadata: { partnerId: id, name: next.name, changed: changed.join(",") } }, tx);
       });
@@ -301,6 +310,51 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
       return { ok: true };
     });
   }
+
+  // ───────────── Acesso ao portal do parceiro ─────────────
+
+  // Convite (sem senha ainda) ou link de senha nova (já tem acesso). O link anterior, se houver, deixa de valer.
+  app.post("/api/platform/partners/:id/portal-access", adminWrite, async (request, reply) => {
+    const parsed = platformPartnerAccessSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const { id } = request.params as { id: string };
+    const partner = await prisma.partner.findUnique({ where: { id }, select: { name: true, email: true, passwordHash: true } });
+    if (!partner) return fail(reply, 404, "PARTNER_NOT_FOUND");
+    if (!(await confirmPlatformIdentity(request, reply, parsed.data.password, "platform_partner"))) return reply;
+    const purpose = partner.passwordHash ? "reset" : "invite";
+    const { token, expiresAt } = await prisma.$transaction(async (tx) => {
+      const link = await issuePartnerLink(tx, id, purpose, new Date());
+      await platformAudit({ adminId: request.platformAdmin!.id, action: "partner.portal_access", metadata: { partnerId: id, name: partner.name, purpose } }, tx);
+      return link;
+    });
+    return { purpose, expiresAt: expiresAt.toISOString(), emailSent: await sendPartnerLink(partner.email, token, purpose) };
+  });
+
+  // Tirar o acesso: apaga a senha e os links e derruba as sessões. O parceiro continua (comissões e pagamentos seguem); a equipe pode
+  // mandar um convite novo depois.
+  app.post("/api/platform/partners/:id/portal-revoke", adminWrite, async (request, reply) => {
+    const parsed = platformPartnerRevokeSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const { id } = request.params as { id: string };
+    const now = new Date();
+    const hasAccess = { OR: [{ passwordHash: { not: null } }, { passwordLinks: { some: { usedAt: null, expiresAt: { gt: now } } } }] };
+    const partner = await prisma.partner.findUnique({ where: { id }, select: { name: true } });
+    if (!partner) return fail(reply, 404, "PARTNER_NOT_FOUND");
+    if (!(await prisma.partner.count({ where: { id, ...hasAccess } }))) return fail(reply, 409, "PARTNER_PORTAL_NO_ACCESS");
+    if (!(await confirmPlatformIdentity(request, reply, parsed.data.password, "platform_partner"))) return reply;
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Condicional: dois cliques ao mesmo tempo tiram uma vez só.
+        const moved = await tx.partner.updateMany({ where: { id, ...hasAccess }, data: { passwordHash: null, tokenVersion: { increment: 1 } } });
+        if (moved.count !== 1) throw new PartnerRefusal(409, "PARTNER_PORTAL_NO_ACCESS");
+        await tx.partnerPasswordLink.deleteMany({ where: { partnerId: id, usedAt: null } });
+        await platformAudit({ adminId: request.platformAdmin!.id, action: "partner.portal_revoke", reason: parsed.data.reason, metadata: { partnerId: id, name: partner.name } }, tx);
+      });
+    } catch (error) {
+      return refusal(reply, error);
+    }
+    return { ok: true };
+  });
 
   app.post("/api/platform/partners/:id/payouts", adminWrite, async (request, reply) => {
     const parsed = platformPartnerPayoutSchema.safeParse(request.body);

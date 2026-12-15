@@ -5,9 +5,11 @@ import {
   type PartnerCommissionStatus,
   type PartnerLinkSource,
   type PlatformPartnerCommission,
+  type PlatformPartnerPortal,
 } from "@meucardapio/shared-types";
 import { DEFAULT_STORE_TIMEZONE, zonedToUtc } from "@/shared/format/storeTime";
 import { todayInput } from "../cobranca/billingModel";
+import { formatClock, formatDay } from "../gestao/businessModel";
 
 // PARCEIROS (back-office): rótulos e contas de TELA. Quem decide e calcula a comissão é a API (lib/partnerCommission.ts); aqui só se
 // mostra e se prevê o total que a pessoa vai confirmar (o servidor confere de novo e recusa se mudou).
@@ -40,8 +42,22 @@ export function pendingUntil(commissions: PlatformPartnerCommission[], untilIso:
 }
 
 /** Texto da coluna "Situação" de uma comissão. */
-export function commissionNote(commission: PlatformPartnerCommission): string | null {
+export function commissionNote(commission: Pick<PlatformPartnerCommission, "status" | "kind" | "cancelReason">): string | null {
   if (commission.status === "canceled") return commission.cancelReason;
   if (commission.kind === "REVERSAL") return "Descontado do próximo pagamento";
   return null;
+}
+
+const when = (iso: string) => `${formatDay(iso)} às ${formatClock(iso)}`;
+
+/** Acesso ao portal do parceiro (/parceiro), na ficha: a frase da situação e o selo. */
+export function portalSummary(portal: PlatformPartnerPortal): { label: string; tone: "success" | "warning" | "neutral"; detail: string } {
+  if (portal.status === "active") {
+    return { label: "Com acesso", tone: "success", detail: portal.lastLoginAt ? `Última entrada em ${when(portal.lastLoginAt)}.` : "Criou a senha e ainda não entrou." };
+  }
+  if (portal.status === "invited") {
+    return { label: "Convite enviado", tone: "warning", detail: `O link para criar a senha vale até ${when(portal.linkExpiresAt!)}.` };
+  }
+  if (portal.status === "invite_expired") return { label: "Convite vencido", tone: "neutral", detail: "O link venceu antes de a senha ser criada. Mande outro." };
+  return { label: "Sem acesso", tone: "neutral", detail: "Mande o convite: o parceiro recebe um link por e-mail para criar a senha e acompanhar as comissões." };
 }
