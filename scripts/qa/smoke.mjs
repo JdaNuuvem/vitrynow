@@ -93,7 +93,7 @@ async function register(page) {
     new URL(response.url()).pathname === "/auth/register" && response.request().method() === "POST", { timeout: 60000 });
   await page.getByRole("button", { name: "Criar loja", exact: true }).click();
   const { store: registered } = await checked(await registration, 201);
-  // O cadastro abre /dashboard/primeiros-passos e o SetupWizardGate leva o dono novo ao assistente logo depois (assíncrono).
+  // O cadastro leva o dono novo direto ao assistente "Começar".
   await page.waitForURL(`${web}/dashboard/comecar`, { timeout: 60000 });
   const { store } = await checked(await page.context().request.get(`${api}/api/store/settings`));
   assert.equal(store.id, registered.id);
