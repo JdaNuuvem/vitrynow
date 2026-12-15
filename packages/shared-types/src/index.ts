@@ -849,6 +849,7 @@ export const RESERVED_SLUGS = [
   // uma delas (guarda: apps/web/core/routing/storeRoutes.test.ts).
   "media", "dev", "esqueci-senha", "reset-senha", "verificar-email", "stores", "ws", "campanhas", "fonts", "local-ramenku",
   "icon", "apple-icon", "opengraph-image", "twitter-image", "sitemap", "robots", "manifest", "favicon", "parceiro", "parceiros",
+  "downloads",
 ] as const;
 export const isReservedSlug = (slug: string): boolean => (RESERVED_SLUGS as readonly string[]).includes(slug.toLowerCase()) || slug.startsWith("_");
 
