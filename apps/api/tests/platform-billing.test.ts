@@ -208,7 +208,7 @@ describe("cobrança da loja pelo back-office", () => {
     expect(denied.statusCode).toBe(403);
     expect(json(denied).code).toBe("PLATFORM_ROLE_REQUIRED");
     expect((await post(`/api/platform/stores/${trial}/subscription/courtesy`, cookie, body({ reason: "x" }))).statusCode).toBe(400);
-    expect(json(await grant(trial, { password: "errada-123" }, false)).code).toBe("REAUTH_FAILED");
+    expect(json(await grant(trial, { password: `${PASSWORD}-x` }, false)).code).toBe("REAUTH_FAILED");
     expect(json(await grant(trial, {}, false)).code).toBe("MFA_REQUIRED");
     expect(json(await grant(trial, { until: until(-1) }, false)).code).toBe("COURTESY_UNTIL_INVALID");
     expect(json(await grant(trial, { until: until(5 * 366 + 2) }, false)).code).toBe("COURTESY_UNTIL_INVALID");
