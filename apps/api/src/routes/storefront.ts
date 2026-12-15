@@ -334,7 +334,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       throw error;
     }
     // API-41: "recebemos seu pedido" no WhatsApp. PIX do provedor espera a aprovação (payments.service avisa nessa hora).
-    if (!usePix && !proofRequired) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
+    // A4: agendado retido só avisa quando o job schedule.release soltar (a loja ainda não viu o pedido).
+    if (!usePix && !proofRequired && !held) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: totalCents, txid: order.code });
       return reply.code(201).send({
