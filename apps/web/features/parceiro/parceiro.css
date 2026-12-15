@@ -1,0 +1,27 @@
+/* Portal do parceiro (/parceiro). Usa as peças do back-office (platform.css) e das telas de parceiros (parceiros.css); aqui só o que
+   é do portal. Só tokens de tema; larguras da escala (480). */
+
+/* marca nas telas sem sessão: "Vitry | Portal do parceiro" */
+.partner-brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.partner-brand > span:last-child { padding-inline-start: 12px; border-inline-start: 1px solid var(--line); color: var(--ink-soft); font-size: .85rem; }
+
+/* links de texto das telas de entrada ("Esqueci a senha", "Voltar para a entrada") */
+.partner-auth__link { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; color: var(--color-primary); font-weight: 650; font-size: .92rem; }
+.partner-auth__link:hover { text-decoration: underline; }
+
+.partner-hint { margin: 0; color: var(--ink-soft); font-size: .86rem; }
+
+/* sem menu lateral: uma coluna só, mais estreita que o back-office */
+.partner-body { width: min(100%, 1100px); margin-inline: auto; padding: 24px clamp(14px, 3vw, 34px) 50px; }
+.partner-body :is(.platform-panel, .ds-state) { margin: 0; }
+/* tabelas do portal: poucas colunas (detalhe em letra menor embaixo), cabem no celular sem rolar para o lado */
+.partner-body .pp-panel .ds-table { min-width: 0; }
+.partner-badge .ds-status { white-space: nowrap; }
+
+/* telefone: campo e botão lado a lado; os avisos ocupam a linha inteira */
+.partner-phone { display: grid; grid-template-columns: minmax(0, 320px) auto; align-items: end; justify-content: start; gap: 10px 12px; }
+.partner-phone > p { grid-column: 1 / -1; margin: 0; }
+
+@media (max-width: 480px) {
+  .partner-phone { grid-template-columns: minmax(0, 1fr); }
+}

@@ -396,5 +396,7 @@ export const errorMessages = {
   STORE_PARTNER_UNCHANGED: e("A loja já está assim: nada mudou.", "painel"),
   PARTNER_PAYOUT_CHANGED: e("As comissões em aberto mudaram desde a revisão. Confira o valor novo e confirme de novo.", "painel"),
   PARTNER_NOTHING_TO_PAY: e("Não há valor a pagar a este parceiro até essa data.", "painel"),
+  PARTNER_LINK_INVALID: e("Este link não vale mais. Peça um novo em \"Esqueci a senha\" ou fale com a equipe Vitry.", "painel"),
+  PARTNER_PORTAL_NO_ACCESS: e("Este parceiro não tem acesso ao portal.", "painel"),
 } as const satisfies Record<string, ErrorCatalogEntry>;
 export type ErrorCode = keyof typeof errorMessages;

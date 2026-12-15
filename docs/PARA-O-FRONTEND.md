@@ -14,6 +14,21 @@
 
 ---
 
+## Portal do parceiro (/parceiro) — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
+
+- **O que é:** o parceiro entra no próprio portal para acompanhar as lojas que indicou e as comissões. Entrada com **e-mail + senha + código enviado por e-mail** (sem app autenticador). A senha é criada pelo próprio parceiro, por um link que a equipe manda da ficha do parceiro (convite) ou que ele pede em "Esqueci a senha" (só quem já tem acesso recebe).
+- **Telas novas** (`features/parceiro/*`, layout `app/parceiro/layout.tsx` com `noindex` e `no-referrer`; reaproveitam `platform.css` e `parceiros.css`, e o resto fica em `features/parceiro/parceiro.css`, só com tokens):
+  - **`/parceiro/entrar`** (`PartnerLogin.tsx`): e-mail e senha → código do e-mail. Senha errada mostra "E-mail ou senha incorretos."; código vencido ou bloqueado volta para a senha.
+  - **`/parceiro/senha#token=…`** (`PartnerSetPassword.tsx`): cria a senha (10+ caracteres, `MIN_PASSWORD_LENGTH`). O token vem no fragmento e sai da barra de endereço assim que é lido. Link vencido leva ao "Esqueci a senha".
+  - **`/parceiro/esqueci`** (`PartnerForgot.tsx`): a resposta é a mesma para qualquer e-mail.
+  - **`/parceiro`** (`PartnerPortal.tsx`): totais (a receber, já recebido, regra), link de indicação com "Copiar link" (desligado se a parceria estiver pausada), **Suas lojas** (nome, plano, desde quando, situação resumida), **Extrato de comissões**, **Pagamentos recebidos** e **Seus dados** (o parceiro muda só o telefone; e-mail e chave Pix ficam com a equipe). As tabelas têm poucas colunas (detalhe em letra menor embaixo) para caber no celular sem rolar para o lado. Sem sessão, volta para `/parceiro/entrar`.
+  - Na ficha do parceiro (`/plataforma/parceiros/[id]`), painel novo **"Portal do parceiro"**: situação (sem acesso, convite enviado, convite vencido, com acesso e a última entrada), "Mandar convite" / "Mandar link de senha nova" e "Tirar acesso" / "Cancelar convite" (com motivo). Tudo pede senha + código por e-mail (`PortalAccessDialogs.tsx`).
+- **Toques no existente:**
+  - `core/domain/auditLabels.ts`: rótulos de `partner.portal_access` ("equipe mandou acesso ao portal do parceiro") e `partner.portal_revoke` ("equipe tirou o acesso de um parceiro ao portal"); o teste dos rótulos exige.
+  - `features/plataforma/auditoria/auditModel.ts`: frases e detalhes das duas ações ("mandou acesso ao portal do parceiro · Maria Souza · convite").
+- **Para saber:** `parceiro` e `parceiros` entraram em `RESERVED_SLUGS` (nenhuma loja pode ter esse endereço) e `/parceiro` entrou na lista de páginas de topo do Caddy (fora do limite do cardápio).
+- **API:** `POST /api/partner/auth/{login,verify,logout,password,forgot}`, `GET /api/partner/me`, `GET /api/partner/portal`, `POST /api/partner/phone`; na equipe, `POST /api/platform/partners/:id/{portal-access,portal-revoke}`. Sessão própria (cookie `mc_partner_session`), separada da loja e da plataforma. Migração `20261217120000_portal_parceiro` (`Partner.passwordHash`, `tokenVersion`, `lastLoginAt` e a tabela `PartnerPasswordLink`).
+
 ## Parceiros (vendedores que trazem lojas) — telas NOVAS + 6 toques no existente (14/12/2026, a pedido do dono)
 
 - **Regra do negócio:** o parceiro ganha **30% da taxa de implementação** e **5% de cada mensalidade** das lojas que trouxe, enquanto a loja pagar. Desativar o parceiro só fecha o link de indicação: as lojas que ele já trouxe continuam rendendo.

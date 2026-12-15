@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   request: (action: () => Promise<unknown>) => action(),
   api: {
     list: vi.fn(), detail: vi.fn(), storePartner: vi.fn(), challenge: vi.fn(), verify: vi.fn(), create: vi.fn(), update: vi.fn(),
-    setStatus: vi.fn(), payout: vi.fn(), linkStore: vi.fn(), implementation: vi.fn(),
+    setStatus: vi.fn(), payout: vi.fn(), linkStore: vi.fn(), implementation: vi.fn(), portalAccess: vi.fn(), portalRevoke: vi.fn(),
   },
 }));
 vi.mock("./partnersApi", () => ({ partnersApi: mocks.api }));
@@ -40,6 +40,7 @@ const detail: Detail = {
   ],
   payouts: [],
   totals: { pendingCents: 31000, paidCents: 0 },
+  portal: { status: "none", linkExpiresAt: null, lastLoginAt: null },
 };
 
 async function confirmWithCode(user: ReturnType<typeof userEvent.setup>, button: string) {
@@ -130,6 +131,47 @@ describe("telas de parceiros da plataforma", () => {
     expect(second[2]).not.toBe(first[2]); // chave nova: o conteúdo mudou
     expect(await screen.findByRole("status")).toHaveTextContent("Pagamento de R$ 295,00 registrado para Maria Souza.");
     await waitFor(() => expect(mocks.api.detail).toHaveBeenCalledTimes(2));
+  });
+
+  it("portal: sem acesso, manda o convite com senha e código e avisa até quando o link vale", async () => {
+    const user = userEvent.setup();
+    const expiresAt = new Date(Date.now() + DAY).toISOString();
+    mocks.api.portalAccess.mockResolvedValue({ ok: true, data: { purpose: "invite", expiresAt, emailSent: true } });
+    render(<PlatformPartnerDetail id="p1" />);
+    const portal = await screen.findByRole("region", { name: "Portal do parceiro" });
+    expect(portal).toHaveTextContent("Sem acesso");
+    expect(within(portal).queryByRole("button", { name: "Tirar acesso" })).not.toBeInTheDocument();
+    await user.click(within(portal).getByRole("button", { name: "Mandar convite" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("maria@parceira.com");
+    await user.click(within(dialog).getByRole("button", { name: "Enviar código de segurança" }));
+    await user.type(await within(dialog).findByLabelText(/Código enviado para/), "123456");
+    await user.type(within(dialog).getByLabelText("Sua senha"), "senha-da-ana-123");
+    await user.click(within(dialog).getByRole("button", { name: "Mandar convite" }));
+    expect(mocks.api.portalAccess).toHaveBeenCalledWith("p1", "senha-da-ana-123", "qa-challenge");
+    expect(await screen.findByRole("status")).toHaveTextContent("Convite enviado para maria@parceira.com. O link vale até");
+  });
+
+  it("portal: com acesso, oferece link de senha nova e tira o acesso com motivo", async () => {
+    const user = userEvent.setup();
+    mocks.api.detail.mockResolvedValue({ ok: true, data: { ...detail, portal: { status: "active", linkExpiresAt: null, lastLoginAt: ago(1) } } });
+    mocks.api.portalRevoke.mockResolvedValue({ ok: true, data: { ok: true } });
+    render(<PlatformPartnerDetail id="p1" />);
+    const portal = await screen.findByRole("region", { name: "Portal do parceiro" });
+    expect(portal).toHaveTextContent(/Com acesso.*Última entrada em/);
+    expect(within(portal).getByRole("button", { name: "Mandar link de senha nova" })).toBeInTheDocument();
+    await user.click(within(portal).getByRole("button", { name: "Tirar acesso" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("pelo menos cinco caracteres");
+    await user.type(within(dialog).getByLabelText("Motivo"), "parceria encerrada");
+    await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enviar código de segurança" }));
+    await user.type(await within(dialog).findByLabelText(/Código enviado para/), "123456");
+    await user.type(within(dialog).getByLabelText("Sua senha"), "senha-da-ana-123");
+    await user.click(within(dialog).getByRole("button", { name: "Tirar acesso" }));
+    expect(mocks.api.portalRevoke).toHaveBeenCalledWith("p1", "parceria encerrada", "senha-da-ana-123", "qa-challenge");
+    expect(await screen.findByRole("status")).toHaveTextContent("Maria Souza não tem mais acesso ao portal.");
   });
 
   it("painel da loja: implementação mostra a comissão prevista e usa o código de cobrança; trocar parceiro só oferece os ativos", async () => {

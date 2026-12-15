@@ -268,6 +268,16 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /api/platform/stores/:id/partner": "exempt",
   "POST /api/platform/stores/:id/implementation-payments": "exempt",
   "POST /api/platform/auth/password": "exempt",
+  // Portal do parceiro (14/12/2026): sessão PRÓPRIA do parceiro (cookie de parceiro), fora do portão de assinatura das lojas. A equipe manda
+  // o convite e tira o acesso pela ficha do parceiro (só ADMIN).
+  "POST /api/platform/partners/:id/portal-access": "exempt",
+  "POST /api/platform/partners/:id/portal-revoke": "exempt",
+  "POST /api/partner/auth/login": "exempt",
+  "POST /api/partner/auth/verify": "exempt",
+  "POST /api/partner/auth/logout": "exempt",
+  "POST /api/partner/auth/password": "exempt",
+  "POST /api/partner/auth/forgot": "exempt",
+  "POST /api/partner/phone": "exempt",
 };
 
 export const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
