@@ -110,7 +110,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const parsed = createOrderSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten(), code: "VALIDATION_ERROR" }); // A28: código estável; o detalhe por campo segue em `error`
     const input = parsed.data;
 
     // NG-08 (B19): anti-abuso do pedido público. Cada pedido pode imprimir um tíquete (papel físico) assim que chega, então o limite por IP (acima) não basta:
@@ -201,7 +201,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const subtotalCents = itemsData.reduce((sum, item) => sum + item.lineTotalCents, 0);
 
     if (store.minOrderCents !== null && subtotalCents < store.minOrderCents) {
-      return reply.code(400).send({ error: minOrderMessage(store.minOrderCents) });
+      return reply.code(400).send({ error: minOrderMessage(store.minOrderCents), code: "MIN_ORDER" });
     }
 
     let coupon = null;
@@ -210,16 +210,16 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         where: { storeId_code: { storeId: store.id, code: input.couponCode.trim().toUpperCase() } },
       });
       if (!coupon || !coupon.active) {
-        return reply.code(400).send({ error: "Este cupom não existe ou não vale nesta loja." });
+        return reply.code(400).send({ error: "Este cupom não existe ou não vale nesta loja.", code: "COUPON_INVALID" });
       }
       if (coupon.expiresAt && coupon.expiresAt < new Date()) {
-        return reply.code(400).send({ error: "Este cupom expirou." });
+        return reply.code(400).send({ error: "Este cupom expirou.", code: "COUPON_EXPIRED" });
       }
       if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) {
         return reply.code(400).send({ error: COUPON_EXHAUSTED_MESSAGE, code: "COUPON_EXHAUSTED" });
       }
       if (coupon.minOrderCents !== null && subtotalCents < coupon.minOrderCents) {
-        return reply.code(400).send({ error: couponMinOrderMessage(coupon.minOrderCents) });
+        return reply.code(400).send({ error: couponMinOrderMessage(coupon.minOrderCents), code: "COUPON_MIN_ORDER" });
       }
     }
 
@@ -271,10 +271,10 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const paymentMethod = zeroTotal ? null : toOrderPaymentMethod(input.paymentMethod);
     if (!zeroTotal && input.changeForCents !== undefined) {
       if (paymentMethod !== "DINHEIRO") {
-        return reply.code(400).send({ error: "Troco só vale para pagamento em dinheiro." });
+        return reply.code(400).send({ error: "Troco só vale para pagamento em dinheiro.", code: "CHANGE_ONLY_CASH" });
       }
       if (input.changeForCents < totalCents) {
-        return reply.code(400).send({ error: "O valor para troco precisa cobrir o total do pedido." });
+        return reply.code(400).send({ error: "O valor para troco precisa cobrir o total do pedido.", code: "CHANGE_TOO_LOW" });
       }
     }
     // Pix pela CHAVE da loja (sem pagamento online): o cliente recebe o "copia e cola" com o valor e ENVIA O COMPROVANTE; só então o
