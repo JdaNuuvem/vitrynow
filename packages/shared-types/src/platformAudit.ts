@@ -12,6 +12,7 @@ export const PLATFORM_AUDIT_ACTIONS = {
   "subscription.extend_trial": "change",
   "subscription.manual_payment": "change",
   "subscription.change_plan": "change",
+  "subscription.courtesy": "change",
   "subscription.cancel_by_platform": "change",
   "subscription.resume": "change",
   "credits.change": "change",

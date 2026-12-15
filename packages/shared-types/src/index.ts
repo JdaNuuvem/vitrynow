@@ -945,6 +945,16 @@ export const platformManualPaymentSchema = z.object({
 });
 export type PlatformManualPaymentInput = z.infer<typeof platformManualPaymentSchema>;
 export const platformChangePlanSchema = z.object({ planCode: planCodeField, reason: platformReason });
+/** Cortesia (só ADMIN): a loja fica no plano escolhido, sem cobrança, até `until`. Limite de 5 anos a partir de hoje. */
+export const COURTESY_MAX_DAYS = 5 * 366;
+export const platformGrantCourtesySchema = z.object({
+  planCode: planCodeField,
+  /** Fim da cortesia (o painel manda o fim do dia escolhido). Conferido no servidor: no futuro, depois do período já pago, até 5 anos. */
+  until: z.string().datetime(),
+  reason: platformReason,
+  password: z.string().min(1).max(200),
+});
+export type PlatformGrantCourtesyInput = z.infer<typeof platformGrantCourtesySchema>;
 
 // EQUIPE DA PLATAFORMA (/plataforma/equipe, só ADMIN, 14/12/2026): convidar, trocar o papel, tirar/devolver o acesso, zerar o app autenticador
 // e mandar link de senha nova. Toda mudança pede a senha de quem faz + código por e-mail (propósito "platform_team"). Ninguém muda a

@@ -23,6 +23,7 @@ export const PLATFORM_ACTION_LABEL: Record<PlatformAuditAction, string> = {
   "subscription.extend_trial": "estendeu o teste grátis",
   "subscription.manual_payment": "registrou pagamento da assinatura",
   "subscription.change_plan": "trocou o plano",
+  "subscription.courtesy": "concedeu cortesia do plano",
   "subscription.cancel_by_platform": "cancelou a assinatura",
   "subscription.resume": "desfez o cancelamento da assinatura",
   "credits.change": "alterou os créditos de IA",
@@ -204,6 +205,8 @@ export function auditDetails(entry: Pick<PlatformAuditEntry, "action" | "metadat
     }
     case "subscription.change_plan":
       return `${plan(text(m, "from")) ?? "sem plano"} → ${plan(text(m, "to")) ?? "?"}`;
+    case "subscription.courtesy":
+      return join([plan(text(m, "planCode")), text(m, "until") && `sem cobrança até ${formatDay(text(m, "until"))}`]);
     case "subscription.extend_trial": {
       const days = number(m, "days");
       return join([days !== null && `+${plural(days, "dia", "dias")}`, text(m, "trialEndsAt") && `teste até ${formatDay(text(m, "trialEndsAt"))}`]);

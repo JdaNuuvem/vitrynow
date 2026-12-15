@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingActions, paidAtFromInput, paymentSource, planChoices, todayInput } from "./billingModel";
+import { addYearsInput, billingActions, courtesyUntilFromInput, paidAtFromInput, paymentSource, planChoices, todayInput } from "./billingModel";
 
 const NOW = Date.parse("2026-12-14T12:00:00.000Z");
 const future = "2027-01-10T12:00:00.000Z";
@@ -55,5 +55,16 @@ describe("cobrança: formulário", () => {
     expect(paymentSource({ manual: false, method: null })).toBe("Mercado Pago");
     expect(paymentSource({ manual: true, method: "PIX" })).toBe("Pix direto (manual)");
     expect(paymentSource({ manual: true, method: null })).toBe("Manual");
+  });
+});
+
+describe("cortesia: datas", () => {
+  it("soma anos e ajusta 29/02", () => {
+    expect(addYearsInput("2026-12-15", 5)).toBe("2031-12-15");
+    expect(addYearsInput("2028-02-29", 1)).toBe("2029-02-28");
+  });
+  it("fim do dia no fuso da operação", () => {
+    expect(courtesyUntilFromInput("2028-12-15", "America/Sao_Paulo")).toBe("2028-12-16T02:59:59.000Z");
+    expect(courtesyUntilFromInput("2028-12-15", "UTC")).toBe("2028-12-15T23:59:59.000Z");
   });
 });

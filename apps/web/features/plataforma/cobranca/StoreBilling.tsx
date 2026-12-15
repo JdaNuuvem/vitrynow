@@ -9,6 +9,7 @@ import { formatDay } from "../gestao/businessModel";
 import { usePlatform } from "../PlatformShell";
 import { PlatformState } from "../PlatformUi";
 import { billingActions, PAYMENT_STATUS_LABEL, paymentSource } from "./billingModel";
+import { CourtesyDialog } from "./CourtesyDialog";
 import { ManualPaymentDialog } from "./ManualPaymentDialog";
 import { SubscriptionChangeDialog, type SubscriptionChange } from "./SubscriptionChangeDialog";
 
@@ -19,7 +20,7 @@ export function StoreBilling({ storeId, storeName, subscription, payments, onCha
   storeId: string; storeName: string; subscription: Subscription; payments: PlatformSubscriptionPayment[]; onChanged: (message: string) => void;
 }) {
   const { session } = usePlatform();
-  const [dialog, setDialog] = useState<"pay" | SubscriptionChange | null>(null);
+  const [dialog, setDialog] = useState<"pay" | "courtesy" | SubscriptionChange | null>(null);
   const admin = session.role === "ADMIN";
   const can = billingActions(subscription);
   const done = (message: string) => { setDialog(null); onChanged(message); };
@@ -27,6 +28,7 @@ export function StoreBilling({ storeId, storeName, subscription, payments, onCha
   return <Panel title="Cobrança" className="platform-billing" actions={admin ? <div className="platform-actions">
     <Button variant="primary" onClick={() => setDialog("pay")}>Registrar pagamento</Button>
     {can.changePlan && <Button onClick={() => setDialog("plan")}>Trocar plano</Button>}
+    <Button onClick={() => setDialog("courtesy")}>Conceder cortesia</Button>
     {can.resume && <Button onClick={() => setDialog("resume")}>Desfazer cancelamento</Button>}
     {can.cancel && <Button variant="quiet" onClick={() => setDialog("cancel")}>Cancelar assinatura</Button>}
   </div> : undefined}>
@@ -48,7 +50,9 @@ export function StoreBilling({ storeId, storeName, subscription, payments, onCha
       </DataTable>}
     {dialog === "pay" && <ManualPaymentDialog storeId={storeId} storeName={storeName} currentPlanCode={subscription?.planCode ?? null}
       onClose={() => setDialog(null)} onDone={done} />}
-    {dialog && dialog !== "pay" && <SubscriptionChangeDialog storeId={storeId} storeName={storeName} change={dialog}
+    {dialog === "courtesy" && <CourtesyDialog storeId={storeId} storeName={storeName} currentPlanCode={subscription?.planCode ?? null}
+      periodEnd={subscription?.status === "TRIAL" ? null : subscription?.currentPeriodEnd ?? null} onClose={() => setDialog(null)} onDone={done} />}
+    {dialog && dialog !== "pay" && dialog !== "courtesy" && <SubscriptionChangeDialog storeId={storeId} storeName={storeName} change={dialog}
       currentPlanCode={subscription?.planCode ?? null} periodEnd={subscription?.currentPeriodEnd ?? null}
       onClose={() => setDialog(null)} onDone={done} />}
   </Panel>;

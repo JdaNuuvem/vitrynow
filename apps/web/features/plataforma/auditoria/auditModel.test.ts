@@ -43,6 +43,7 @@ describe("auditoria da plataforma: textos", () => {
   it("troca de plano, teste estendido, créditos e consultas", () => {
     expect(details("subscription.change_plan", { from: "BASICO", to: "PRO" })).toBe("Básico → Pro");
     expect(details("subscription.change_plan", { from: null, to: "PRO" })).toBe("sem plano → Pro");
+    expect(details("subscription.courtesy", { planCode: "PRO", until: "2028-12-16T02:59:59.000Z" })).toMatch(/^Pro · sem cobrança até /);
     expect(details("subscription.extend_trial", { days: 7, trialEndsAt: "2026-12-21T12:00:00.000Z" })).toBe("+7 dias · teste até 21/12/2026");
     expect(details("credits.change", { delta: 500, reason: "PURCHASE", large: false })).toBe("+500 créditos (compra)");
     expect(details("credits.change", { delta: -1, reason: "ADJUST", large: true })).toBe("−1 crédito (ajuste) · valor alto");

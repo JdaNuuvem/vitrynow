@@ -9,7 +9,7 @@ import { StoreBilling } from "./StoreBilling";
 const mocks = vi.hoisted(() => ({
   role: "ADMIN" as "ADMIN" | "SUPPORT",
   request: (action: () => Promise<unknown>) => action(),
-  api: { plans: vi.fn(), changePlan: vi.fn(), cancel: vi.fn(), resume: vi.fn(), challenge: vi.fn(), verify: vi.fn(), registerPayment: vi.fn() },
+  api: { plans: vi.fn(), changePlan: vi.fn(), cancel: vi.fn(), resume: vi.fn(), challenge: vi.fn(), verify: vi.fn(), registerPayment: vi.fn(), grantCourtesy: vi.fn() },
 }));
 vi.mock("./billingApi", () => ({ billingApi: mocks.api }));
 vi.mock("../PlatformShell", () => ({
@@ -59,16 +59,16 @@ describe("painel Cobrança da ficha da loja", () => {
 
   it("botões conforme a situação da assinatura", () => {
     const { unmount } = render(<StoreBilling storeId="l" storeName="L" subscription={{ status: "ACTIVE", planCode: "PRO", currentPeriodEnd: future }} payments={[]} onChanged={vi.fn()} />);
-    expect(buttons()).toEqual(["Registrar pagamento", "Trocar plano", "Cancelar assinatura"]);
+    expect(buttons()).toEqual(["Registrar pagamento", "Trocar plano", "Conceder cortesia", "Cancelar assinatura"]);
     unmount();
     const second = render(<StoreBilling storeId="l" storeName="L" subscription={{ status: "CANCELED", planCode: "PRO", currentPeriodEnd: future }} payments={[]} onChanged={vi.fn()} />);
-    expect(buttons()).toEqual(["Registrar pagamento", "Trocar plano", "Desfazer cancelamento"]);
+    expect(buttons()).toEqual(["Registrar pagamento", "Trocar plano", "Conceder cortesia", "Desfazer cancelamento"]);
     second.unmount();
     const third = render(<StoreBilling storeId="l" storeName="L" subscription={{ status: "CANCELED", planCode: "PRO", currentPeriodEnd: past }} payments={[]} onChanged={vi.fn()} />);
-    expect(buttons()).toEqual(["Registrar pagamento"]);
+    expect(buttons()).toEqual(["Registrar pagamento", "Conceder cortesia"]);
     third.unmount();
     render(<StoreBilling storeId="l" storeName="L" subscription={{ status: "TRIAL", planCode: null, currentPeriodEnd: null }} payments={[]} onChanged={vi.fn()} />);
-    expect(buttons()).toEqual(["Registrar pagamento"]);
+    expect(buttons()).toEqual(["Registrar pagamento", "Conceder cortesia"]);
   });
 
   it("suporte vê o histórico, mas não as ações", () => {

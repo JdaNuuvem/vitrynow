@@ -14,6 +14,12 @@
 
 ---
 
+## Conceder cortesia na Cobrança da loja (Plataforma) — diálogo NOVO + 1 botão (15/12/2026, a pedido do dono)
+
+- **O que é:** só ADMIN. A loja fica no plano escolhido (só os à venda), **sem cobrança**, até o fim do dia escolhido (no máximo 5 anos). Vale para loja em teste ou ativa (desfaz cancelamento); nunca encurta um período já pago; não registra pagamento nem gera comissão de parceiro. Motivo obrigatório, código por e-mail e senha (como o pagamento manual). Auditado como `subscription.courtesy`.
+- **API:** `POST /api/platform/stores/:id/subscription/courtesy` `{ planCode, until, reason, password }` + cabeçalho `x-mfa-challenge` (propósito `platform_billing`). Erro novo no catálogo: `COURTESY_UNTIL_INVALID`.
+- **Web (telas da Plataforma, criadas pelo lado backend):** `features/plataforma/cobranca/CourtesyDialog.tsx` (+ teste), `billingApi.grantCourtesy`, `addYearsInput`/`courtesyUntilFromInput` em `billingModel.ts`; botão "Conceder cortesia" no painel Cobrança (`StoreBilling.tsx`, entre "Trocar plano" e cancelar/desfazer); rótulos na Auditoria. Ajuste o visual se quiser.
+
 ## Limite de requisições (429) agora em português + cadastro direto ao assistente (14/12/2026, verificação de rotas a pedido do dono)
 
 - **O que mudou na API (nada no `apps/web`):** o limite do Fastify (teto global de 300 req/min por cliente e o `config.rateLimit` das rotas: login, cadastro, mídia, domínios etc.) respondia `{ statusCode: 429, error: "Too Many Requests", message: "Rate limit exceeded, retry in 1 minute" }`, sem `code`, e o painel mostrava o inglês cru (visto no card "Itens do cardápio" da Visão geral). Agora todo 429 tem o corpo único `{ error: "Muitas tentativas. Aguarde um minuto e tente de novo.", code: "RATE_LIMITED" }`, o mesmo do `tooMany()` (`RATE_LIMITED_BODY` em `apps/api/src/lib/slidingLimit.ts`), com `Retry-After`. O `extractErrorMessage` já resolve `RATE_LIMITED` pelo catálogo: nada a mudar no web.

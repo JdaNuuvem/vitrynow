@@ -155,6 +155,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "subscription.extend_trial": "teste grátis estendido pelo suporte",
   "subscription.manual_payment": "pagamento da assinatura registrado pela equipe",
   "subscription.change_plan": "plano trocado pela equipe",
+  "subscription.courtesy": "cortesia do plano concedida pela equipe",
   "subscription.cancel_by_platform": "assinatura cancelada pela equipe",
   "subscription.resume": "cancelamento da assinatura desfeito pela equipe",
   "subscription.phase_change": "situação do plano mudou (automático)",

@@ -2,7 +2,9 @@ import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { prisma, type Prisma, type Subscription, type SubscriptionPayment } from "@meucardapio/db";
 import {
   errorMessages,
+  COURTESY_MAX_DAYS,
   platformChangePlanSchema,
+  platformGrantCourtesySchema,
   platformManualPaymentSchema,
   platformReasonSchema,
   type ManualPaymentMethod,
@@ -183,6 +185,61 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
     if (outcome === "NO_PAID_PERIOD") return fail(reply, 409, "NO_PAID_PERIOD");
     if (outcome === "SAME_PLAN") return fail(reply, 409, "SAME_PLAN");
     return { ok: true, planCode: plan.code };
+  });
+
+  // CORTESIA (15/12/2026, só ADMIN): a loja fica no plano escolhido, sem cobrança, até a data escolhida (teste ou ativa).
+  // Não registra pagamento (não gera comissão de parceiro). Nunca encurta um período já pago. Senha + código por e-mail.
+  app.post("/api/platform/stores/:id/subscription/courtesy", { ...adminOnly, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const parsed = platformGrantCourtesySchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    const input = parsed.data;
+    const { id: storeId } = request.params as { id: string };
+    const admin = request.platformAdmin!;
+    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "loja não encontrada" });
+
+    const now = new Date();
+    const until = new Date(input.until);
+    if (until.getTime() <= now.getTime() || until.getTime() > now.getTime() + COURTESY_MAX_DAYS * DAY_MS) return fail(reply, 400, "COURTESY_UNTIL_INVALID");
+    const plan = await prisma.plan.findUnique({ where: { code: input.planCode } });
+    if (!plan || !plan.active) return fail(reply, 422, "PLAN_NOT_AVAILABLE");
+
+    const adminRow = await prisma.platformAdmin.findUnique({ where: { id: admin.id }, select: { passwordHash: true } });
+    let passwordOk: boolean;
+    try {
+      passwordOk = await passwordHasher.verify(input.password, adminRow?.passwordHash ?? DUMMY_HASH, clientKey(clientIpOf(request)));
+    } catch (error) {
+      if (error instanceof ServerBusyError) return sendServerBusy(reply);
+      throw error;
+    }
+    if (!passwordOk) return reply.code(403).send({ error: "Senha incorreta.", code: "REAUTH_FAILED" });
+    const challengeId = request.headers["x-mfa-challenge"];
+    if (typeof challengeId !== "string" || !(await spendProof(admin.id, challengeId, "platform_billing"))) {
+      return reply.code(403).send({ error: "Confirmação de segurança necessária.", code: "MFA_REQUIRED", purpose: "platform_billing" });
+    }
+
+    await getStoreSubscription(storeId); // loja sem linha de assinatura ganha a sua aqui
+    const outcome = await prisma.$transaction(async (tx) => {
+      const subscription = await lockSubscription(tx, storeId);
+      if (!subscription) return { error: "COURTESY_UNTIL_INVALID" as const };
+      if (paidPeriodRunning(subscription, now) && subscription.currentPeriodEnd! >= until) return { error: "COURTESY_UNTIL_INVALID" as const };
+      await tx.subscription.update({ where: { id: subscription.id }, data: { status: "ACTIVE", planId: plan.id, canceledAt: null, currentPeriodEnd: until } });
+      await platformAudit(
+        {
+          adminId: admin.id,
+          storeId,
+          action: "subscription.courtesy",
+          reason: input.reason,
+          metadata: {
+            fromPlan: subscription.plan?.code ?? null, fromStatus: subscription.status, fromPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
+            planCode: plan.code, until: until.toISOString(),
+          },
+        },
+        tx,
+      );
+      return { error: null };
+    });
+    if (outcome.error) return fail(reply, 409, outcome.error);
+    return { ok: true, planCode: plan.code, currentPeriodEnd: until.toISOString() };
   });
 
   app.post("/api/platform/stores/:id/subscription/cancel", adminOnly, async (request, reply) => {
