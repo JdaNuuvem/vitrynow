@@ -10,7 +10,7 @@ import { quoteOrder } from "../lib/quoteOrder";
 import { gatewayForStore } from "../modules/storePayments/gateway";
 import { PixUnavailableError } from "../modules/storePayments/storePayments.service";
 import { orderService } from "../modules/orders/orders.module";
-import { customerMessageFor, messageActorFor, moneyLineFor } from "../lib/cancelMessages";
+import { customerMessageFor, customerReasonCode, messageActorFor, moneyLineFor } from "../lib/cancelMessages";
 import { DomainError, useDomainErrors } from "../shared/errors";
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { buildMenuView } from "../lib/menuView";
@@ -423,8 +423,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       // Mesma fonte do painel: frase fixa por (motivo, ator) + linha de dinheiro calculada agora (sem prazo).
       cancelReason: cancelRow
         ? {
-            customerMessage: customerMessageFor(cancelRow.reasonCode, messageActorFor(cancelRow.source)),
-            moneyLine: moneyLineFor(order.payment, cancelRow.reasonCode),
+            customerMessage: customerMessageFor(customerReasonCode(cancelRow.reasonCode, order.payment), messageActorFor(cancelRow.source)),
+            moneyLine: moneyLineFor(order.payment, customerReasonCode(cancelRow.reasonCode, order.payment)),
           }
         : null,
     };
@@ -455,7 +455,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       order: { code: order.code, type: order.type, status: order.status, createdAt: order.createdAt.toISOString(), awaitingPayment: order.awaitingPayment },
       timeline: history.map((h) => ({ status: h.status, at: h.createdAt.toISOString() })),
       cancelReason: cancelRow
-        ? { customerMessage: customerMessageFor(cancelRow.reasonCode, messageActorFor(cancelRow.source)), moneyLine: moneyLineFor(order.payment, cancelRow.reasonCode) }
+        ? { customerMessage: customerMessageFor(customerReasonCode(cancelRow.reasonCode, order.payment), messageActorFor(cancelRow.source)), moneyLine: moneyLineFor(order.payment, customerReasonCode(cancelRow.reasonCode, order.payment)) }
         : null,
     };
   });

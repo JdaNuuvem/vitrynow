@@ -9,7 +9,7 @@ import { activateSubscription } from "../../lib/subscription";
 import { accrueMonthlyCommission, reverseMonthlyCommission } from "../../lib/partnerCommission";
 import type { OrderService } from "../orders/orders.service";
 import { enqueueOrderTicket } from "../printJobs/printJobs.queue";
-import { notifyOrderStatus } from "../whatsapp/notifications";
+import { notifyLateRefund, notifyOrderStatus } from "../whatsapp/notifications";
 
 type Db = typeof prismaClient;
 
@@ -219,6 +219,8 @@ export class PaymentService {
         if (current.status === "CANCELADO") {
           // Pagou depois de cancelado (RN-B3-04): estorna e NÃO anuncia o pedido.
           await this.orders.refundAfterCancel(payment.id);
+          // A27: o cliente viu "expirado/cancelado" e pagou: avisa que o valor volta (o polling dele já tinha parado).
+          void notifyLateRefund({ storeId: order.storeId, orderId: order.id }).catch(() => {});
           return { applied: mapped, refunded: true };
         }
         return { applied: mapped };

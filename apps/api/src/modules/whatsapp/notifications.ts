@@ -121,6 +121,34 @@ export async function notifyOrderCanceled(input: { storeId: string; orderId: str
 }
 
 /**
+ * A27: pagamento aprovado DEPOIS de o pedido ser cancelado (Pix expirado que o cliente pagou no último instante) vira estorno automático.
+ * O cliente viu "expirado" e pagou: avisa que o pedido não segue e que o valor volta. Diferente de `notifyOrderCanceled`, vale também para
+ * o pedido que nunca foi anunciado (awaitingPayment), porque agora houve dinheiro. Uma vez por pedido (dedupe).
+ */
+export async function notifyLateRefund(input: { storeId: string; orderId: string }): Promise<void> {
+  try {
+    const db = prisma;
+    const [order, store] = await Promise.all([
+      db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId }, include: { payment: true } }),
+      db.store.findUnique({ where: { id: input.storeId } }),
+    ]);
+    if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone || !order.payment) return;
+    const to = whatsappNumber(order.customerPhone);
+    if (!to) return;
+    if (!(await canNotify(db, input.storeId, order.customerPhone))) return;
+    const reasonCode = "PAGAMENTO_APOS_CANCELAMENTO";
+    const reason = customerMessageFor(reasonCode, "SYSTEM").trim();
+    const money = moneyLineFor(order.payment, reasonCode);
+    const motivo = money ? `${reason} ${money.trim().replace(/\.?$/, ".")}` : reason;
+    const text = await renderForStore(db, input.storeId, "CANCELED", { ...orderValues(store, order), motivo });
+    if (!text) return;
+    await enqueueWhatsApp(db, { storeId: input.storeId, to, kind: "ORDER_STATUS", orderId: order.id, dedupeKey: `order:${order.id}:ESTORNO_TARDIO`, text });
+  } catch (error) {
+    console.warn(`[whatsapp] aviso de estorno tardio do pedido ${input.orderId} não entrou na fila:`, error instanceof Error ? error.message : String(error));
+  }
+}
+
+/**
  * Mensagem do CLIENTE chegou. Saudação (loja aberta) ou Ausência (fechada) só quando o cliente volta a escrever depois de
  * ficar em silêncio pelo intervalo da loja (whatsappGreetingIntervalMinutes) e ninguém da equipe respondeu à mão nas
  * últimas HUMAN_QUIET_MS. Leitura e marcação da conversa travadas na linha (FOR UPDATE): mensagens simultâneas do mesmo
