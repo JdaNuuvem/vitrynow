@@ -6,13 +6,15 @@ import type { FastifyPluginAsync } from "fastify";
 import { logAudit } from "../../lib/audit";
 import { isInternalConnection } from "../../lib/clientIp";
 import { isPrismaError } from "../../lib/logging";
+import { storeMenuUrl } from "../../lib/storeMenuUrl";
 
 // Domínios e subdomínios da loja: o dono cadastra um host SEU (validado como nome de host puro em shared-types),
 // a API gera o valor de um registro TXT (`vitrynow-verify-<48 hex>`); o dono cola no DNS dele o registro
 // `_vitrynow.<host>` com esse valor. Cadastrou o host e "Verificar" chama resolveTxt: achou o token ⇒ VERIFIED
 // (o roteamento por host e o TLS do Caddy entram na fase seguinte). O subdomínio PADRÃO da plataforma
 // (<slug>.PLATFORM_SUBDOMAIN_BASE) não é linha no banco: é derivado do slug a cada resposta.
-// Sem `PLATFORM_SUBDOMAIN_BASE` no servidor, `platform` vem null.
+// Sem `PLATFORM_SUBDOMAIN_BASE` no servidor, `platform` vem null. `menuUrl` é sempre o endereço de verdade do cardápio
+// (app.<domínio>/<loja>), para a tela mostrar mesmo sem subdomínio.
 const VERIFY_PREFIX = "vitrynow-verify-";
 const VERIFY_LABEL = "_vitrynow";
 
@@ -67,6 +69,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     const base = platformBase();
     return {
       domains: rows.map(view),
+      menuUrl: storeMenuUrl(store),
       platform: base ? { host: `${store.slug}.${base}`, url: `https://${store.slug}.${base}${storeMenuPath(store.slug)}` } : null,
     };
   });

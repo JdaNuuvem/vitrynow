@@ -70,6 +70,7 @@ describe("domínios e subdomínios da loja (verificação TXT no DNS)", () => {
     const { cookie } = await registerStore(app);
     const body = JSON.parse((await list(cookie!)).body);
     expect(body.platform).toBeNull();
+    expect(body.menuUrl).toMatch(/^https?:\/\/[^/]+\/[a-z0-9-]+$/);
     expect(body.domains).toEqual([]);
   });
 

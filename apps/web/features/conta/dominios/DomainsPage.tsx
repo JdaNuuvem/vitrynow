@@ -12,7 +12,7 @@ import "./domains.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 
-// Domínios e subdomínios da loja (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3l).
+// Domínio próprio da loja (tela nova criada pelo lado backend — proposta em docs/PARA-O-FRONTEND.md §3l).
 // Fala direto com a API /api/store/domains (cookie de sessão do painel); não altera o serviço `useConta`.
 
 type DomainRow = {
@@ -23,7 +23,7 @@ type DomainRow = {
   verifyValue: string;
   verifiedAt: string | null;
 };
-type DomainsPayload = { domains: DomainRow[]; platform: { host: string; url: string } | null };
+type DomainsPayload = { domains: DomainRow[]; platform: { host: string; url: string } | null; menuUrl?: string };
 type ApiResult<T> = { ok: boolean; status: number; data?: T; error?: string; code?: string };
 
 async function api<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
@@ -150,7 +150,7 @@ export function DomainsPage() {
   if (!payload && loadError) {
     return (
       <main className="domains">
-        <PageHeading title="Domínios e subdomínios" description="Conecte um domínio seu ao cardápio da loja." />
+        <PageHeading title="Domínio próprio" description="Conecte um domínio seu ao cardápio da loja." />
         <StateMessage tone="danger" title="Não foi possível carregar" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>
           {loadError}
         </StateMessage>
@@ -163,7 +163,7 @@ export function DomainsPage() {
 
   return (
     <main className="domains">
-      <PageHeading title="Domínios e subdomínios" description="Seu cardápio já tem um endereço na Vitry. Se você comprou um domínio próprio, conecte-o aqui." actions={canEdit && (
+      <PageHeading title="Domínio próprio" description="Seu cardápio já tem um endereço na Vitry. Se você comprou um domínio próprio, conecte-o aqui." actions={canEdit && (
         <Link className="ds-button ds-button--secondary" href="/dashboard/conta" aria-label="Voltar a Minha loja">
           <Icon name="chevronLeft" aria-hidden="true" />
           Voltar a Minha loja
@@ -174,20 +174,20 @@ export function DomainsPage() {
 
       {!payload ? <StateMessage title="Carregando domínios" busy /> : (
         <>
-          <Panel title="Endereço padrão da plataforma" className="domains__platform">
-            {payload.platform ? (
+          <Panel title="Endereço do seu cardápio" className="domains__platform">
+            {payload.platform || payload.menuUrl ? (
               <>
                 <p className="domains__platform-text">Todo cardápio já funciona nesse endereço — sem configurar nada:</p>
                 <div className="domains__urlrow">
-                  <code className="domains__url">{payload.platform.url}</code>
-                  <a className="ds-button ds-button--secondary" href={payload.platform.url} target="_blank" rel="noopener noreferrer">
+                  <code className="domains__url">{payload.platform?.url ?? payload.menuUrl}</code>
+                  <a className="ds-button ds-button--secondary" href={payload.platform?.url ?? payload.menuUrl} target="_blank" rel="noopener noreferrer">
                     <Icon name="eye" aria-hidden="true" />
                     Abrir
                   </a>
                 </div>
               </>
             ) : (
-              <p className="domains__platform-text">O subdomínio padrão fica disponível assim que a plataforma ativar essa função no servidor.</p>
+              <p className="domains__platform-text">O endereço do cardápio aparece aqui assim que a loja carregar. Tente atualizar a página.</p>
             )}
           </Panel>
 
