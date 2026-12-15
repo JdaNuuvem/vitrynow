@@ -16,7 +16,7 @@
 
 ## Achados de auditoria A7, A20, A23, A33, A34 e A1: lado API pronto, PROPOSTAS para o web (15/12/2026)
 
-1. **Auditoria (A23): rótulos novos. O teste `core/domain/auditLabels.test.ts` REPROVA até entrarem.** A API passou a gravar 6 ações; proposta para `AUDIT_ACTION_LABELS` (`core/domain/auditLabels.ts`):
+1. **Auditoria (A23): rótulos novos. APLICADO neste PR em `core/domain/auditLabels.ts` (só rótulos, sem tela).** A API passou a gravar 6 ações; proposta para `AUDIT_ACTION_LABELS` (`core/domain/auditLabels.ts`):
    - `"store.register": "criou a loja (cadastro)"`
    - `"auth.login": "entrou no painel"`
    - `"auth.logout": "saiu do painel"`

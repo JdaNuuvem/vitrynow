@@ -2,6 +2,12 @@
 // nova da API sem rótulo aqui; se mesmo assim chegar uma, aparece como "outra ação" em vez do código cru.
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   // Caixa
+  "store.register": "criou a loja (cadastro)",
+  "auth.login": "entrou no painel",
+  "auth.logout": "saiu do painel",
+  "auth.logout_all": "saiu de todos os aparelhos",
+  "user.invite": "convidou alguém para a equipe",
+  "user.password_changed": "trocou a senha",
   "cashier.open": "abriu o caixa",
   "cashier.close": "fechou o caixa",
   "cashier.movement": "tirou ou colocou dinheiro na gaveta",
