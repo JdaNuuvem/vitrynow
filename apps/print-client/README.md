@@ -142,28 +142,25 @@ com o Windows (`/autostart`) e desinstalador. Requer o [Inno Setup 6](https://jr
 
 ### Publicar uma versão (download no painel)
 
-O lojista baixa o instalador no painel, em **Impressoras > Programa da impressora > "Baixar para Windows"**. O botão aponta para
-`https://github.com/JdaNuuvem/vitrynow/releases/latest/download/Vitry-Impressao-Setup.exe` (fonte única:
-`apps/web/features/impressoras/printClientDownload.ts`), que sempre entrega a Release mais nova. Ninguém sobe binário no git:
-a rotina `.github/workflows/print-client-release.yml` gera o instalador numa máquina Windows do GitHub.
+O lojista baixa o instalador no painel, em **Impressoras > Programa da impressora > "Baixar para Windows"**. O arquivo é servido pelo
+**próprio app**: fica em `apps/web/public/downloads/Vitry-Impressao-Setup.exe` e o botão aponta para `/downloads/Vitry-Impressao-Setup.exe`
+(fonte única: `apps/web/features/impressoras/printClientDownload.ts`; `downloads` é endereço reservado, nenhuma loja pode usar). O nome é
+sempre o mesmo: versão nova só troca o arquivo e vai junto no deploy do web.
 
-- **Em todo PR que mexe em `apps/print-client/`:** roda o selftest e gera o instalador (fica como artefato do run, para conferir).
-- **Para publicar a versão X.Y.Z:** suba a versão em `Properties\AssemblyInfo.cs` e em `installer.iss` (`build.ps1` falha se forem
-  diferentes), escreva a seção `## X.Y.Z` no `CHANGELOG.md`, faça o merge e crie a tag **no commit do `main`**:
+**Para publicar a versão X.Y.Z** (numa máquina Windows com o Inno Setup 6):
 
-  ```powershell
-  git tag impressao-vX.Y.Z origin/main
-  git push origin impressao-vX.Y.Z
-  ```
+1. Suba a versão em `Properties\AssemblyInfo.cs` e em `installer.iss` (`build.ps1` falha se forem diferentes) e escreva a seção
+   `## X.Y.Z` no `CHANGELOG.md`.
+2. Rode `.\tools\publish-web.ps1`: autoteste, instalador (com a varredura de identidade) e cópia para `apps\web\public\downloads\`.
+   No fim ele mostra a versão e o SHA-256 do arquivo publicado.
+3. Commite o `.exe` junto com a mudança de versão e faça o deploy do web.
 
-  A rotina confere se a tag bate com o `installer.iss`, gera o instalador e cria a Release com `Vitry-Impressao-Setup.exe`, o
-  `.sha256` e as notas tiradas do CHANGELOG. Ela é marcada como a mais nova (`--latest`): o botão do painel passa a baixar essa versão.
-- **Cuidado:** qualquer outra Release criada neste repositório precisa sair com `--latest=false`; senão o "mais nova" deixa de ser o
-  instalador e o botão do painel quebra. Se o repositório virar privado, o link deixa de funcionar para o lojista (Release de repositório
-  privado exige login): aí o instalador precisa de outro lugar público e `printClientDownload.ts` muda junto.
-- **Sem certificado de assinatura** (seção abaixo) o Windows mostra "O Windows protegeu o computador" na instalação; o painel já explica
-  ao lojista como seguir ("Mais informações" > "Executar assim mesmo"). Quando houver certificado, configure-o como segredo da rotina e
-  passe `-RequireSignature` no passo "Gerar o instalador".
+**Guardas:** o teste `apps/web/features/impressoras/printClientDownload.test.ts` reprova se o arquivo sumir ou não for um executável do
+Windows. A rotina `.github/workflows/print-client.yml` (PR que mexe no programa ou no instalador do web) roda o autoteste, gera o
+instalador e reprova se o `.exe` do web for de outra versão que a do `installer.iss` (esqueceu o passo 2). Ela não publica nada.
+
+**Sem certificado de assinatura** (seção abaixo) o Windows mostra "O Windows protegeu o computador" na instalação; o painel já explica ao
+lojista como seguir ("Mais informações" > "Executar assim mesmo"). Quando houver certificado, use `.\tools\publish-web.ps1 -RequireSignature`.
 
 ### Marca Vitry e atualização a partir do nome antigo
 
