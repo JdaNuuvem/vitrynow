@@ -209,8 +209,9 @@
 	import standard_site
 }
 
-# Sem site www aqui: o app fica num subdomínio próprio (app.vitryfood.com.br); o domínio raiz e o www são da landing page,
-# servida fora deste Caddy.
+# Opcional. A produção com a landing instalada usa o volume persistente /config.
+# Sem arquivos nesse diretório, nenhum host adicional é configurado.
+import /config/vitry-landing/sites/*.caddy
 
 # 2) SEM subdomínio por loja (14/12/2026, decisão de produto): a loja abre só em {DOMAIN}/<slug>. O site *.{PLATFORM_SUBDOMAIN_BASE}
 #    saiu daqui; com a variável vazia na API, o ask de TLS também recusa qualquer host dessa zona (tls-ask.test.ts).
