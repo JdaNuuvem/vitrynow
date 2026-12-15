@@ -1,4 +1,5 @@
 import type { FastifyReply } from "fastify";
+import { CodedError } from "../shared/errors";
 
 // Limite de taxa em memória (janela deslizante de 1 min), um balde por CHAVE. Serve a rotas raras e sensíveis (troca de modo de impressão,
 // alertas de dispositivo) onde o limite precisa valer por IP ANTES da autenticação, por usuário ou por loja. Por instância e zera no reinício:
@@ -23,10 +24,21 @@ export function limited(key: string, max: number, now: number = Date.now()): boo
   return over;
 }
 
+/** Corpo 429 único do sistema (mesmo corpo em toda rota; ver CA-CP-17): o `tooMany()` destes limites e o do @fastify/rate-limit. */
+export const RATE_LIMITED_BODY = { error: "Muitas tentativas. Aguarde um minuto e tente de novo.", code: "RATE_LIMITED" } as const;
+
+/** 429 do @fastify/rate-limit (teto global por cliente e `config.rateLimit` das rotas) com o corpo único. Antes o plugin respondia
+ *  `error: "Too Many Requests"`, e a tela mostrava o inglês cru. Ver `errorResponseBuilder` e o tratador de erro em app.ts. */
+export class RateLimitedError extends CodedError {
+  constructor() {
+    super(429, RATE_LIMITED_BODY.code, RATE_LIMITED_BODY.error);
+  }
+}
+
 /** Resposta 429 única do sistema (mesmo corpo em toda rota; ver CA-CP-17). */
 export function tooMany(reply: FastifyReply) {
   reply.header("Retry-After", "60");
-  return reply.code(429).send({ error: "Muitas tentativas. Aguarde um minuto e tente de novo.", code: "RATE_LIMITED" });
+  return reply.code(429).send(RATE_LIMITED_BODY);
 }
 
 /** Só para teste: zera os baldes. */

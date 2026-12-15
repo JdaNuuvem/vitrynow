@@ -11,6 +11,8 @@ import { addDoNotContact } from "../src/modules/privacy/doNotContact";
 
 // API-41: robô de WhatsApp (Evolution). O fetch para a Evolution é stubado; banco real de teste.
 
+// Envio e gravação do robô acontecem fora da requisição: com a máquina carregada (suíte inteira) 1 s, o padrão do vi.waitFor, não basta.
+const ESPERA = { timeout: 10_000, interval: 100 };
 const EVOLUTION_VARS = ["EVOLUTION_API_URL", "EVOLUTION_API_KEY", "EVOLUTION_API_VERSION", "EVOLUTION_WEBHOOK_TOKEN"] as const;
 
 function evolutionEnv(token = "token-webhook-teste-01") {
@@ -177,7 +179,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: { event: "connection.update", data: {} } })).statusCode).toBe(204);
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521988887777@s.whatsapp.net", fromMe: true } }) })).statusCode).toBe(204);
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, "nao-existe") })).statusCode).toBe(204);
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(0));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(0), ESPERA);
     await app.close();
     await resetDb();
   });
@@ -187,7 +189,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const token = { "x-evolution-token": "token-webhook-teste-01" };
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) })).statusCode).toBe(204);
 
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), ESPERA);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`https://evolution.exemplo/message/sendText/${slug}`);
     expect(init?.headers).toMatchObject({ apikey: "chave-api-teste-01", "content-type": "application/json" });
@@ -283,7 +285,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
 
     const response = await app.inject({ method: "POST", url: `/api/orders/${orderId}/transition`, headers: { cookie: cookie! }, payload: { to: "CONFIRMADO" } });
     expect(response.statusCode).toBe(200);
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), ESPERA);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521999993333");
     await app.close();
     await resetDb();
@@ -297,7 +299,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
 
     const response = await app.inject({ method: "POST", url: `/api/orders/${orderId}/transition`, headers: { cookie: cookie! }, payload: { to: "CONFIRMADO" } });
     expect(response.statusCode).toBe(200);
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), ESPERA);
     await app.close();
     await resetDb();
   });
@@ -469,7 +471,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     const lid = upsert({ key: { remoteJid: "123456789012345@lid", remoteJidAlt: "5521977776666@s.whatsapp.net" } }, slug);
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: lid })).statusCode).toBe(204);
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), ESPERA);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521977776666");
     await app.close();
     await resetDb();
@@ -519,7 +521,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(fetchMock).not.toHaveBeenCalled();
     await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521977776666@s.whatsapp.net" } }, slug) });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), ESPERA);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).number).toBe("5521977776666");
     const status = JSON.parse((await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } })).body);
     expect(status.testMode).toEqual({ enabled: true, numbers: ["5521977776666"] });
@@ -664,7 +666,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const { app, storeId, slug } = await proStoreWithWhatsapp();
     const token = { "x-evolution-token": "token-webhook-teste-01" };
     await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521988887777@s.whatsapp.net", fromMe: true, id: "HUMANO-9" } }, slug) });
-    await vi.waitFor(async () => expect((await prisma.whatsAppContact.findFirst({ where: { storeId } }))?.lastHumanAt).toBeTruthy());
+    await vi.waitFor(async () => expect((await prisma.whatsAppContact.findFirst({ where: { storeId } }))?.lastHumanAt).toBeTruthy(), ESPERA);
     await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, slug) });
     await new Promise((resolve) => setTimeout(resolve, 150));
     await __waitOutboxForTests();
@@ -695,7 +697,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     fetchMock.mockClear();
     const res = await app.inject({ method: "POST", url: `/api/orders/${orderId}/cancel`, headers: { cookie }, payload: { reason: { code: "ITEM_EM_FALTA" } } });
     expect(res.statusCode).toBe(200);
-    await vi.waitFor(async () => expect(await prisma.whatsAppOutbox.count({ where: { dedupeKey: `order:${orderId}:CANCELADO` } })).toBe(1));
+    await vi.waitFor(async () => expect(await prisma.whatsAppOutbox.count({ where: { dedupeKey: `order:${orderId}:CANCELADO` } })).toBe(1), ESPERA);
     await __waitOutboxForTests();
     expect(await prisma.whatsAppOutbox.findUniqueOrThrow({ where: { dedupeKey: `order:${orderId}:CONFIRMADO` } })).toMatchObject({ status: "SKIPPED" });
     const texts = sentTexts().map((m) => m.text);
@@ -740,7 +742,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
       payload: { type: "BALCAO", customerName: "Lia", customerPhone: "21999990003", items: [{ productId: product.id, quantity: 1 }], paymentMethod: "DINHEIRO" },
     });
     expect(res.statusCode, res.body).toBe(201);
-    await vi.waitFor(async () => expect(await prisma.whatsAppOutbox.count()).toBe(1));
+    await vi.waitFor(async () => expect(await prisma.whatsAppOutbox.count()).toBe(1), ESPERA);
     await __waitOutboxForTests();
     expect(sentTexts()[0]).toMatchObject({ number: "5521999990003", text: expect.stringContaining("Recebemos seu pedido") });
     await app.close();
@@ -830,7 +832,7 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await vi.waitFor(async () => {
       expect(await prisma.auditLog.count({ where: { storeId, action: "whatsapp.message_updated" } })).toBe(3);
       expect(await prisma.auditLog.count({ where: { storeId, action: "whatsapp.greeting_interval_updated" } })).toBe(1);
-    });
+    }, ESPERA);
     await app.close();
     await resetDb();
   });

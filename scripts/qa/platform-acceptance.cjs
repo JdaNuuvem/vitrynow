@@ -176,6 +176,9 @@ async function confirmPanelMfa(page, account, purpose, mfaCode) {
 
 async function ownerFlow(page, api, web, fixtures) {
   await loginPanel(page, api, web, fixtures.owner);
+  // O dono da fixture nunca viu o assistente "Começar": "fazer depois" pela API para o painel não levá-lo a /dashboard/comecar.
+  const wizardSeen = await page.request.post(`${api}/api/store/profile/wizard-seen`, { data: {}, headers: { Origin: web } });
+  assert(wizardSeen.ok(), `O assistente deve ser marcado como visto (${wizardSeen.status()}).`);
   assert.equal((await page.request.get(`${api}/api/platform/me`)).status(), 401);
   await goto(page, `${web}/dashboard/privacidade`);
   await lookupOrder(page, fixtures.openOrderCode);
