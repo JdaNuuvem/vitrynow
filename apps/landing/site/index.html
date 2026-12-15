@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vitry | Cardápio digital e gestão para restaurantes, bares e delivery</title>
+<meta name="description" content="Receba pedidos pelo seu cardápio digital, organize mesas e delivery e acompanhe o faturamento de hoje. Conheça os planos e o Programa de Parceiros Vitry.">
+<meta name="theme-color" content="#261221">
+<meta property="og:title" content="Vitry | Do pedido ao caixa">
+<meta property="og:description" content="O cardápio da sua casa, os pedidos da cozinha e as vendas do dia no mesmo painel.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<link rel="canonical" href="https://vitryfood.com.br/">
+<meta property="og:url" content="https://vitryfood.com.br/">
+<meta property="og:image" content="https://vitryfood.com.br/assets/capa-social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vitry. Sua hamburgueria, do pedido ao caixa.">
+<link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="fonts/BarlowCondensed-Bold.ttf">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/instrument-sans-latin-wght-normal.woff2">
+<link rel="preload" as="image" href="assets/hamburgueria.jpg" fetchpriority="high">
+<link rel="stylesheet" href="vitry.css">
+<script type="module" src="vitry.js"></script>
+</head><body>
+<svg class="symbol-table" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+  <symbol id="up" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-7-7 7 7 7-7"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.8 4.5c0-1.3 1.4-2 2.5-1.3l11.1 7.5a1.6 1.6 0 0 1 0 2.6L9.3 20.8c-1.1.7-2.5 0-2.5-1.3z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="ticket" viewBox="0 0 24 24"><path d="M5 22V2l3.5 2L12 2l3.5 2L19 2v20l-3.5-2-3.5 2-3.5-2Z"/><path d="M9 9h6m-6 4h4"/></symbol>
+  <symbol id="burger" viewBox="0 0 24 24"><path d="M3 10c-.2-4.7 3.9-7 9-7s9.2 2.3 9 7Zm-.2 4h4l3.3 2.5 3.4-2.5h7.7M3 17.7c.3 2.2 1.5 3.3 3.8 3.3h10.4c2.3 0 3.5-1.1 3.8-3.3M8 7h.1m4-1h.1m4 1h.1"/></symbol>
+  <symbol id="bowl" viewBox="0 0 24 24"><path d="M2 11h20a10 10 0 0 1-20 0Zm7 10h6M4 11a5 5 0 0 1 8-4 4.5 4.5 0 0 1 7.7 4M16 7l4-5"/></symbol>
+  <symbol id="cloche" viewBox="0 0 24 24"><path d="M1 18h22M3 16a9 9 0 0 1 18 0M12 7V4m-2 0h4M5 21h14"/></symbol>
+  <symbol id="ice" viewBox="0 0 24 24"><path d="m6 13 6 9 6-9M6 13a2.5 2.5 0 0 1-1-4.8 7 7 0 0 1 14 0 2.5 2.5 0 0 1-1 4.8c-2.5.3-3.5-1.5-3.5-1.5s-2.5 3.2-5 0c0 0-1 1.5-3.5 1.5ZM9 7a3 3 0 0 1 2-2"/></symbol>
+  <symbol id="drink" viewBox="0 0 24 24"><path d="M3 4h18l-9 11Zm9 11v6m-4 0h8M7 9h10m-4-1 3-6"/></symbol>
+  <symbol id="frame" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="bars" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16v-5m6 5V5m6 11V8"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="extra" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/></symbol>
+</svg>
+<a class="skip" href="#principal">Ir para o conteúdo</a>
+<header id="nav" class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#principal" aria-label="Vitry, início"><img src="assets/vitry-clara.svg" width="117" height="42" alt="Vitry"></a>
+    <nav id="links" aria-label="Navegação principal">
+      <a href="#como-funciona">Como funciona</a><a href="#recursos">Recursos</a><a href="#clientes">Clientes</a><a href="#planos">Planos</a><a href="#parceiros">Seja parceiro</a>
+    </nav>
+    <div class="account">
+      <a class="signin" href="https://app.vitryfood.com.br/login">Entrar</a>
+      <button class="cta small ivory" data-quote="">Pedir cotação <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+      <button class="toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="links"><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+<main id="principal">
+  <section class="hero" aria-label="Vitry para o seu negócio" aria-roledescription="carrossel">
+    <div class="scene" aria-hidden="true">
+      <div class="photo-stack">
+        <img class="photo current" src="assets/hamburgueria.jpg" alt="" width="1672" height="941" fetchpriority="high">
+        <img class="photo" src="assets/restaurante.webp" alt="" width="1402" height="1122" decoding="async">
+        <img class="photo" src="assets/acai.webp" alt="" width="1672" height="941" decoding="async">
+        <img class="photo" src="assets/sorveteria.webp" alt="" width="1672" height="941" decoding="async">
+        <img class="photo" src="assets/bar.webp" alt="" width="1672" height="941" decoding="async">
+      </div>
+      <div class="shade"></div><div class="hero-glow"></div>
+    </div>
+    <div class="wrap hero-inner">
+      <div class="hero-main">
+        <div class="hero-copy">
+          <h1><span class="headline-mask"><span class="business">Sua <b>hamburgueria,</b></span></span>
+            <span class="headline-mask"><span class="line-2">do pedido ao <span class="caixa">caixa.<svg viewBox="0 0 245 21" preserveAspectRatio="none" aria-hidden="true"><path d="M4 17Q107 -2 240 10"/></svg></span></span></span>
+          </h1>
+          <p class="intro">Seu cliente pede pelo link ou pelo QR Code da mesa. A cozinha recebe cada detalhe e você vê quanto vendeu hoje.</p>
+          <div class="hero-ctas">
+            <button class="cta coral" data-quote="">Quero uma cotação <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+            <button class="watch" data-demo="cardapio"><span><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#play"/></svg></span>Ver a demo</button>
+          </div>
+        </div>
+      </div>
+      <div class="floating">
+        <a class="notification" href="#como-funciona" aria-label="Acompanhar o pedido de exemplo">
+          <div class="notify-head"><span class="notify-icon"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#ticket"/></svg></span>
+            <div><strong id="order-id">Pedido #042</strong><span id="order-time">Retirada · 19h42</span></div>
+            <span class="received"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#check"/></svg> Recebido</span>
+          </div>
+          <div class="notify-product"><div class="qty">1×</div><div><span id="order-item">Smash bacon</span><em id="order-note">Sem cebola</em></div><strong id="order-price">R$ 34,90</strong></div>
+        </a>
+      </div>
+      <div class="hero-rail">
+        <div class="types" role="group" aria-label="Escolher tipo de estabelecimento">
+          <button data-slide="0" aria-pressed="true"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#burger"/></svg>Hamburgueria</button>
+          <button data-slide="1" aria-pressed="false"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#cloche"/></svg>Restaurante</button>
+          <button data-slide="2" aria-pressed="false"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#bowl"/></svg>Açaíteria</button>
+          <button data-slide="3" aria-pressed="false"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#ice"/></svg>Sorveteria</button>
+          <button data-slide="4" aria-pressed="false"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#drink"/></svg>Bar</button>
+        </div>
+        <div class="controls">
+          <span class="index"><b>01</b> / 05</span>
+          <button class="round prev" aria-label="Anterior"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#right"/></svg></button>
+          <button class="round play-toggle" aria-label="Pausar carrossel"><svg class="timer" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21"/></svg><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#pause"/></svg></button>
+          <button class="round next" aria-label="Próximo"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#right"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="journey" id="como-funciona" aria-labelledby="receipt-title">
+    <div class="stay">
+      <div class="ambient" aria-hidden="true"></div>
+      <p class="behind" aria-hidden="true">Do seu jeito</p>
+      <div class="deck" aria-hidden="true">
+        <img class="fly" loading="lazy" src="assets/post-1.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-2.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-3.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-6.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-7.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-8.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-9.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-12.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-13.webp" width="558" height="744" alt="">
+        <img class="fly" loading="lazy" src="assets/post-4.webp" width="558" height="744" alt="">
+      </div>
+      <div id="recibo" aria-hidden="true"></div>
+      <div class="journey-note"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#down"/></svg> Role para acompanhar o pedido</div>
+      <div class="caption">
+        <h2 id="receipt-title">Pediu <em id="detail">sem cebola?</em></h2>
+        <p>É assim que chega à cozinha. Cada adicional e observação acompanha o pedido até a comanda.</p>
+        <a href="#recursos" class="under">Conhecer os recursos <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#down"/></svg></a>
+      </div>
+    </div>
+  </section>
+  <section id="recursos" class="features light">
+    <div class="wrap">
+      <div class="feature-grid">
+        <div class="feature-copy">
+          <h2>Dois lados <br>do <em>balcão.</em></h2>
+          <div class="choices">
+            <div class="choice picked">
+              <button data-feature="menu" aria-expanded="true" aria-controls="feature-menu"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#frame"/></svg>Cardápio digital<svg class="v-icon" aria-hidden="true" focusable="false"><use href="#extra"/></svg></button>
+              <div id="feature-menu"><p>Coloque sua marca, organize as fotos e escolha os adicionais. Seu cliente monta o pedido pelo celular, sem baixar um aplicativo.</p></div>
+            </div>
+            <div class="choice">
+              <button data-feature="reels" aria-expanded="false" aria-controls="feature-reels"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#play"/></svg>Cardápio em Reels<svg class="v-icon" aria-hidden="true" focusable="false"><use href="#extra"/></svg></button>
+              <div id="feature-reels" hidden><p>Mostre a crosta do pão, o queijo derretendo e a montagem do prato. Com o recurso ativo, o cliente desliza pelos vídeos e escolhe o que pedir.</p></div>
+            </div>
+            <div class="choice">
+              <button data-feature="painel" aria-expanded="false" aria-controls="feature-painel"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#bars"/></svg>Pedidos e faturamento<svg class="v-icon" aria-hidden="true" focusable="false"><use href="#extra"/></svg></button>
+              <div id="feature-painel" hidden><p>Veja a fila de pedidos, separe salão, delivery e retirada e toque em “Hoje” para conferir as vendas aceitas e o ticket médio do dia.</p></div>
+            </div>
+          </div>
+          <button class="cta plum try" data-demo="cardapio"><span>Abrir o cardápio</span><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+        </div>
+        <div class="showcase" data-screen="menu">
+          <span class="sample-word" aria-hidden="true">Bom <br>apetite!</span>
+          <div class="screen-phone">
+            <img src="assets/tela-menu.webp" alt="Cardápio de demonstração com fotos e categorias" width="390" height="814" loading="lazy">
+            <img src="assets/tela-reels.webp" alt="Prato em tela cheia no formato Reels" width="390" height="814" loading="lazy">
+          </div>
+          <div class="screen-desktop">
+            <div aria-hidden="true"><b></b><b></b><b></b>app.vitryfood.com.br</div>
+            <img loading="lazy" src="assets/tela-painel.webp" width="1440" height="940" alt="Painel com os pedidos da loja e o faturamento de hoje">
+          </div>
+          <button class="expand" data-demo="cardapio" aria-label="Abrir demonstração"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+          <span class="disclaimer">Jaloul · Nova Iguaçu</span>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="clientes" class="client" aria-labelledby="client-title">
+    <div class="wrap case-grid">
+      <div class="case-copy">
+        <h2 id="client-title">A <em>Jaloul</em><br> na Vitry.</h2>
+        <p>Na unidade de Nova Iguaçu, o crepe da casa e o milk-shake de pistache ganharam cartazes, banners e um lugar de destaque no cardápio digital.</p>
+        <p>Explore os <strong>18 produtos em 6 categorias</strong> e veja como a marca da Jaloul aparece do primeiro toque até o carrinho.</p>
+      </div>
+      <div class="case-art">
+        <div class="case-view" id="case-view">
+          <div class="case-sheet prints">
+            <button data-art="0" aria-label="Ampliar cartaz do crepe especial"><img loading="lazy" src="assets/cartaz-crepe.webp" alt="O crepe já vem com sorvete" width="1122" height="1402"></button>
+            <button data-art="1" aria-label="Ampliar cartaz do milk-shake"><img loading="lazy" src="assets/cartaz-pistache.webp" alt="Pausa de pistache" width="1122" height="1402"></button>
+          </div>
+          <div class="case-sheet spreads" hidden>
+            <button data-art="2" aria-label="Ampliar banner de crepe"><img loading="lazy" src="assets/jaloul/banner-crepe.webp" width="1200" height="640" alt="Banner da campanha do crepe especial da casa"></button>
+            <button data-art="3" aria-label="Ampliar banner de pistache"><img loading="lazy" src="assets/jaloul/banner-pistache.webp" width="1200" height="640" alt="Banner da campanha de milk-shake de pistache"></button>
+          </div>
+          <div class="case-sheet phones" hidden>
+            <button data-demo="cardapio" aria-label="Abrir o cardápio da Jaloul"><img loading="lazy" src="assets/tela-menu.webp" width="390" height="814" alt="O cardápio da Jaloul no celular"></button>
+            <button data-demo="reels" aria-label="Abrir os Reels da Jaloul"><img loading="lazy" src="assets/tela-reels.webp" width="390" height="814" alt="A apresentação do produto no formato Reels"></button>
+          </div>
+        </div>
+        <div class="formats" role="group" aria-label="Ver o trabalho para a Jaloul">
+          <button aria-pressed="true" aria-controls="case-view">Cartazes</button>
+          <button aria-pressed="false" aria-controls="case-view">Banners</button>
+          <button aria-pressed="false" aria-controls="case-view">No celular</button>
+        </div>
+      </div>
+      <div class="case-action">
+        <button class="cta plum" data-demo="cardapio">Ver cardápio da Jaloul <svg class="v-icon" aria-hidden="true"><use href="#up"/></svg></button>
+        <p>As peças ilustram campanhas da loja. Consulte a unidade para saber quais ofertas estão em vigor.</p>
+      </div>
+    </div>
+  </section>
+  <section class="waste" aria-labelledby="waste-title">
+    <div class="waste-images" aria-hidden="true">
+      <img loading="lazy" width="1205" height="724" src="assets/operacao.jpg" alt="">
+      <img loading="lazy" width="1208" height="724" src="assets/compra.jpg" alt="">
+    </div>
+    <div class="wrap waste-inner">
+      <div>
+        <h2 id="waste-title">Quanto custou <br>o que foi <em>pro lixo?</em></h2>
+        <p>Escolha um ingrediente, pese o descarte e compare com o preço da compra. Veja quanto ficou pelo caminho antes de repetir o pedido ao fornecedor.</p>
+        <button class="under" id="how-much">Calcular meu descarte <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+      </div>
+      <div class="paper-tag"><img src="assets/vitry.svg" alt="Vitry" width="71" height="25"><small>Exemplo de pesagem</small>
+        <div><strong>Alface</strong><span>300 g × R$ 12,00/kg</span></div>
+        <div class="w-result">Descarte <b>R$ 3,60</b></div>
+      </div>
+    </div>
+  </section>
+  <section id="planos" class="plans light">
+    <div class="wrap plan-content">
+      <div class="plan-intro">
+        <h2>Um plano pra <br><em>sua casa.</em></h2>
+        <p>Salão, balcão ou delivery? Conte como sua casa funciona e peça uma cotação com o plano que faz sentido para ela.</p>
+        <a class="under" href="#duvidas">Tirar dúvidas <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#down"/></svg></a>
+      </div>
+      <div class="prices">
+        <article>
+          <h3>Básico</h3>
+          <p class="money"><small>R$</small> 180 <small>/ mês</small></p>
+          <ul><li>Cardápio digital, delivery e retirada</li><li>Mesas com QR Code e divisão da conta</li><li>Fila de pedidos, caixa e relatórios</li><li>Usuários e impressoras sem limite</li></ul>
+          <button class="cta plum" data-quote="Básico">Cotar o Básico <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+        </article>
+        <article class="premium">
+          <h3>Premium</h3>
+          <p class="money"><small>R$</small> 250 <small>/ mês</small></p>
+          <ul><li>Tudo do plano Básico</li><li>Salão em 3D para visualizar as mesas</li><li>Pratos em 3D no cardápio</li></ul>
+          <p class="fine">A geração dos modelos de pratos usa créditos e depende de disponibilidade.</p>
+          <button class="cta coral" data-quote="Premium">Cotar o Premium <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button>
+        </article>
+        <p class="price-note">A implantação assistida é orçada à parte, de acordo com a necessidade da loja.</p>
+      </div>
+    </div>
+  </section>
+  <section id="parceiros" class="partners">
+    <div class="wrap partner-inner">
+      <div>
+        <h2>Indique a Vitry. <br><em>Ganhe por venda.</em></h2>
+        <p>Conhece donos de bares e restaurantes? Receba <strong>30% da implantação</strong> paga por cada loja que você indicar e <strong>5% de cada mensalidade</strong> recebida.</p>
+        <p class="potential">No exemplo Premium, 4 vendas por semana podem render mais de <strong>R$ 4 mil no mês.</strong></p>
+        <div class="partner-actions"><button class="cta plum" id="apply">Quero ser parceiro <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button><a class="under" href="https://app.vitryfood.com.br/parceiro/entrar">Já sou parceiro <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></a></div>
+      </div>
+      <div class="estimate">
+        <div class="slip">
+          <div class="slip-head"><img src="assets/vitry.svg" alt="Vitry" width="82" height="29"><span>Simulador de comissão</span></div>
+          <div class="slip-plans" role="group" aria-label="Plano das lojas indicadas">
+            <button data-plan="0" aria-pressed="false">Básico</button>
+            <button data-plan="1" aria-pressed="true">Premium</button>
+          </div>
+          <label for="sales"><span id="count">4 vendas por semana</span><span id="stores-count">16 lojas</span></label>
+          <input id="sales" type="range" min="1" max="10" step="1" value="4">
+          <div class="calc-row"><span>30% das implantações</span><b id="setup-total">R$ 3.840,00</b></div>
+          <div class="calc-row"><span>5% das primeiras mensalidades</span><b id="monthly-total">R$ 200,00</b></div>
+          <div class="earnings"><span>Em 4 semanas</span><output id="earned" for="sales" aria-live="polite">R$ 4.040</output></div>
+          <p id="assumption">Exemplo com implantação de R$ 800 e mensalidade de R$ 250 por loja, ambas recebidas no período. Os valores variam. Não há renda garantida.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="duvidas" class="questions light">
+    <div class="wrap question-grid">
+      <div><h2>Dúvidas <br><em>frequentes.</em></h2></div>
+      <div class="faqs">
+        <details><summary>Meu cliente precisa instalar alguma coisa?</summary><p>O cardápio abre no navegador do celular. Compartilhe o link nas suas redes ou use o QR Code da mesa para o cliente escolher os itens e fazer o pedido.</p></details>
+        <details><summary>Posso usar minhas fotos e mudar os preços?</summary><p>Sim. Você escolhe a cor, o logo e a capa da sua loja. No catálogo, dá para editar fotos, preços e adicionais e marcar o que esgotou.</p></details>
+        <details><summary>Como acompanho o salão e o delivery?</summary><p>Os pedidos aparecem no painel com a modalidade de atendimento. A equipe acompanha o preparo e você pode consultar o histórico e o faturamento de cada período.</p></details>
+        <details><summary>Como peço uma cotação?</summary><p>Escolha um plano ou peça ajuda para decidir. A equipe da Vitry avalia como sua casa atende e prepara uma proposta com a mensalidade e os serviços de implantação.</p><button class="under" data-quote="">Pedir uma cotação <svg class="v-icon" aria-hidden="true"><use href="#up"/></svg></button></details>
+        <details><summary>Como entro no programa de parceiros?</summary><p>Peça um convite à equipe da Vitry. Quando seu acesso for liberado, use o link do parceiro para indicar novas lojas e acompanhe suas comissões no portal. Estornos podem ajustar os valores.</p><a class="under" href="#parceiros">Simular minha comissão <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></a></details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="last">
+    <img class="last-photo" src="assets/restaurante.webp" alt="" loading="lazy" width="1402" height="1122">
+    <div class="wrap"><h2>Qual vai ser o <br><em>primeiro pedido?</em></h2><button class="cta coral" data-quote="">Pedir uma cotação <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#up"/></svg></button></div>
+  </div>
+  <div class="wrap foot">
+    <a href="#principal" aria-label="Vitry, voltar ao início"><img src="assets/vitry-clara.svg" alt="Vitry" width="128" height="45"></a>
+    <nav aria-label="Rodapé"><button id="stories">Conheça a Vitry</button><a href="#recursos">Recursos</a><a href="#clientes">Clientes</a><a href="#planos">Planos</a><a href="#parceiros">Parceiros</a><a href="https://app.vitryfood.com.br/login">Entrar no painel</a></nav>
+    <a class="round back" href="#principal" aria-label="Voltar ao início"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#down"/></svg></a>
+  </div>
+</footer>
+<dialog id="demo" aria-labelledby="demo-title">
+  <header class="dialog-top"><h2 id="demo-title">Explore a Vitry</h2><button class="round close" aria-label="Fechar demonstração"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#close"/></svg></button></header>
+  <div class="demo-nav" role="group" aria-label="Escolher demonstração">
+    <button data-view="cardapio">Cardápio</button><button data-view="reels">Reels</button><button data-view="painel">Painel</button><button data-view="video">Vídeo</button>
+  </div>
+  <div id="screen"></div>
+  <span class="demo-note">Ambiente de demonstração. As vendas são simuladas e nenhum pedido é enviado.</span>
+</dialog>
+<dialog id="gallery" aria-labelledby="story-title">
+  <header class="dialog-top"><h2 id="story-title">Conheça a Vitry</h2><button class="round close" aria-label="Fechar galeria"><svg class="v-icon" aria-hidden="true"><use href="#close"/></svg></button></header>
+  <div class="story-stage"><img src="assets/post-10.webp" alt="Victor Sampaio, comunicação da Vitry" loading="lazy"></div>
+  <div class="story-nav"><button class="round" id="previous" aria-label="Peça anterior"><svg class="v-icon" aria-hidden="true"><use href="#right"/></svg></button><p id="story-label" aria-live="polite"></p><button class="round" id="following" aria-label="Próxima peça"><svg class="v-icon" aria-hidden="true"><use href="#right"/></svg></button></div>
+</dialog>
+<dialog class="pop" id="loss" aria-labelledby="loss-heading">
+  <header class="dialog-top"><h2 id="loss-heading">Quanto foi para o lixo?</h2><button class="round close" aria-label="Fechar"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#close"/></svg></button></header>
+  <p>Pese o ingrediente descartado sem a embalagem e use o preço por quilo da última compra.</p>
+  <label>Quantidade descartada (g)<input type="number" id="grams" inputmode="decimal" min="0" step="any" value="300"></label>
+  <label>Preço por quilo (R$)<input id="kilo" type="number" inputmode="decimal" min="0" step="any" value="12"></label>
+  <div class="loss-result">Custo do descarte <output for="grams kilo" id="cost">R$ 3,60</output></div>
+</dialog>
+<dialog class="pop" id="invite" aria-labelledby="invite-title">
+  <header class="dialog-top"><h2 id="invite-title">Quero ser parceiro</h2><button class="round close" aria-label="Fechar"><svg class="v-icon" aria-hidden="true" focusable="false"><use href="#close"/></svg></button></header>
+  <form id="lead" autocomplete="off">
+    <p>Conte onde você atua para solicitar seu convite.</p>
+    <span class="fine">Prévia do formulário. Nenhum dado será enviado ou salvo.</span>
+    <div class="store-fields" hidden>
+      <label>Nome do estabelecimento<input type="text" name="loja" maxlength="90" autocomplete="off" placeholder="Nome da sua loja"></label>
+      <label>Plano de interesse<select name="plano"><option value="">Quero ajuda para escolher</option><option>Básico</option><option>Premium</option></select></label>
+    </div>
+    <label>Seu nome<input type="text" name="nome" required maxlength="75" autocomplete="off" placeholder="Nome"></label>
+    <label>WhatsApp com DDD<input type="tel" name="whatsapp" required autocomplete="off" inputmode="tel" maxlength="20" placeholder="(21) 99999-9999"></label>
+    <label>Sua cidade<input type="text" name="cidade" required maxlength="90" autocomplete="off" placeholder="Cidade e estado"></label>
+    <button class="cta plum" type="submit">Simular solicitação <svg class="v-icon" aria-hidden="true" focusable="false"><use href="#right"/></svg></button>
+  </form>
+  <div id="thanks" hidden role="status">
+    <div class="stamp"><svg class="v-icon" aria-hidden="true"><use href="#check"/></svg></div>
+    <h3>Simulação concluída</h3>
+    <p>Com a integração ativa, a equipe da Vitry receberá seu interesse pelo programa. Nesta prévia, seus dados ficam só nesta tela.</p>
+    <button class="under" id="again">Voltar ao formulário</button>
+  </div>
+</dialog>
+</body>
+</html>
