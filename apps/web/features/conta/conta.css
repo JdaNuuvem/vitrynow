@@ -16,7 +16,8 @@
   min-width: 0;
   padding: clamp(16px, 2vw, 24px);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-card);
   background: var(--surface);
 }
 
@@ -31,9 +32,22 @@
   margin-block: 10px 24px;
 }
 
-.conta__shortcut { display: flex; align-items: center; gap: 12px; min-height: 74px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
-.conta__shortcut:hover { border-color: var(--color-primary); }
+.conta__shortcut {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 74px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.conta__shortcut:hover { border-color: var(--color-primary); box-shadow: var(--ds-shadow-card); }
 .conta__shortcut > svg { flex: none; color: var(--color-primary); }
+.conta__shortcut > svg:first-child { box-sizing: content-box; padding: 9px; border-radius: var(--ds-radius-sm); background: var(--color-primary-ten); }
 .conta__shortcut > span { flex: 1; display: grid; gap: 3px; }
 .conta__shortcut small { color: var(--ink-soft); font-size: .8125rem; }
 .conta__grid { display: grid; align-items: start; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
@@ -42,7 +56,8 @@
 .conta__money { display: grid; gap: 5px; font-size: .8125rem; color: var(--ink-soft); }
 
 .conta__card h2 {
-  font-size: 16px;
+  font-size: var(--ds-text-md);
+  letter-spacing: -.025em;
   font-weight: 600;
 }
 

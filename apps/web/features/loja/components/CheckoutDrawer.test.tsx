@@ -31,7 +31,11 @@ it("reconfirma uma taxa alterada pelo servidor sem reenviar o pedido automaticam
   const props = { store, subtotalCents: 5000, closed: false, submitting: false, error: null, onClose: vi.fn(), onSubmit: vi.fn(),
     gateway: { getDeliveryZones } as unknown as StorefrontGateway };
   const { rerender } = render(<CheckoutDrawer {...props} />);
-  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Bairro da entrega" }), "centro");
+  const bairro = await screen.findByRole("combobox", { name: "Bairro da entrega" });
+  expect(screen.getByText("Escolha o bairro para calcular a entrega.")).toBeVisible();
+  expect(screen.getByRole("button", { name: /Finalizar pedido/ })).toBeDisabled();
+  await userEvent.selectOptions(bairro, "centro");
+  expect(screen.queryByText("Escolha o bairro para calcular a entrega.")).not.toBeInTheDocument();
   await fillValid();
   await userEvent.click(screen.getByRole("button", { name: /Finalizar pedido/ }));
   expect(props.onSubmit.mock.calls[0][0]).toMatchObject({ neighborhoodId: "centro", expectedDeliveryFeeCents: 300 });

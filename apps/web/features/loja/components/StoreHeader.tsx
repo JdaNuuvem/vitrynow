@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { StoreThemeSwitch } from "@/features/loja/components/StoreThemeSwitch";
+import { ThemeSwitch } from "@/shared/design/ThemeControls";
 import { StoreStatusRibbon } from "./StoreStatusRibbon";
 import { StoreWordmark } from "./StoreWordmark";
 import "./store-header.css";
@@ -14,6 +14,7 @@ export function StoreHeader({
   onViewAllCategories,
   showCategoriesHead,
   searchField,
+  reelsControl,
   featuredHero,
   compactCover = false,
   tableLabel,
@@ -27,6 +28,7 @@ export function StoreHeader({
   // Só há o que escolher com 2 categorias ou mais (mesma regra dos chips).
   showCategoriesHead: boolean;
   searchField?: ReactNode;
+  reelsControl?: ReactNode;
   featuredHero?: ReactNode;
   compactCover?: boolean;
   tableLabel?: string;
@@ -61,7 +63,7 @@ export function StoreHeader({
               aria-expanded={showInfo} aria-controls="loja-horarios" onClick={() => setShowInfo(!showInfo)}>
               <InfoIcon />
             </button>}
-            <StoreThemeSwitch />
+            <ThemeSwitch />
           </div>}
         </div>
         {!preview && hasInfo && <section className="store-masthead__details" id="loja-horarios" aria-label="Informações da loja" hidden={!showInfo}>
@@ -82,10 +84,11 @@ export function StoreHeader({
           {hasCover && <img ref={cover.ref} src={store.coverImageUrl as string} alt="" width={1408} height={768} loading="eager" onError={cover.onError} />}
         </div>}
         <div className="loja__hero-actions">
-          {searchField ?? (preview ? <p className="loja__search">Pesquisar no cardápio</p> : <button type="button" onClick={onOpenSearch} className="loja__search">
+          {searchField ?? (preview ? <p className="loja__search">Pesquisar no cardápio</p> : <button type="button" onClick={onOpenSearch} className="loja__search" aria-label="Pesquisar no cardápio">
             <span className="loja__search-icon" aria-hidden="true"><SearchIcon size="md" /></span>
-            Pesquisar no cardápio
+            <span className="loja__search-label">Pesquisar no cardápio</span>
           </button>)}
+          {reelsControl}
           {!preview && showCategoriesHead && (
             <div className="loja__category-picker">
               <h2 className="sr-only">Categorias</h2>

@@ -3,6 +3,7 @@ import type { Category, Product } from "@/core/domain/storefront";
 import { Icon } from "@/shared/icons/Icon";
 import { formatCents } from "@/shared/format/money";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/motion";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useBrokenImage } from "../hooks/useBrokenImage";
 import { startingPrice } from "../productOptions";
 import type { PublicReel } from "../reels/useReels";
@@ -182,6 +183,10 @@ export function FeaturedDishHero({ cover, dishes, reels = [], initialProductId, 
   const [slide, setSlide] = useState({ id: initialProductId, previous: null as string | null, direction: 0 });
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const thumbRow = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLElement>(null);
+  const allowMotion = useMediaQuery("(prefers-reduced-motion: no-preference)");
+  const [paused, setPaused] = useState(Boolean(initialProductId));
+  const [visible, setVisible] = useState(false);
   const reelForDish = useMemo(() => {
     const byId = new Map<string, number>();
     reels.forEach((reel, i) => { if (!byId.has(reel.product.id)) byId.set(reel.product.id, i); });
@@ -192,6 +197,25 @@ export function FeaturedDishHero({ cover, dishes, reels = [], initialProductId, 
   const found = dishes.findIndex(({ product }) => product.id === slide.id);
   const index = slide.id === COVER_ID || found < 0 ? 0 : found + offset;
   const onCover = !!cover && index === 0;
+  const rotate = allowMotion && total > 1 && Boolean(onOpenProduct);
+  const playing = rotate && visible && !paused && !covered;
+  useEffect(() => {
+    const card = stage.current;
+    if (!rotate || !card) return;
+    let inViewport = true;
+    const update = () => setVisible(inViewport && !document.hidden);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      inViewport = entry.intersectionRatio >= .45;
+      update();
+    }, { threshold: .45 });
+    observer?.observe(card);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [rotate]);
   useEffect(() => {
     const row = thumbRow.current;
     const button = row?.querySelector<HTMLElement>('[aria-current="true"]');
@@ -211,7 +235,8 @@ export function FeaturedDishHero({ cover, dishes, reels = [], initialProductId, 
   const hasReel = reelIndex >= 0 && !!onOpenReel;
   const promo = product && product.fromPriceCents == null ? product.promoCents : null;
 
-  function goTo(target: number, direction: number) {
+  function goTo(target: number, direction: number, manual = true) {
+    if (manual) setPaused(true);
     if (target === index) return;
     const next = target < offset ? COVER_ID : dishes[target - offset].product.id;
     setSlide({ id: next, previous: prefersReducedMotion() || !product ? null : product.id, direction });
@@ -228,29 +253,57 @@ export function FeaturedDishHero({ cover, dishes, reels = [], initialProductId, 
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
+  function followSwipe(event: PointerEvent<HTMLDivElement>) {
+    const start = gesture.current;
+    if (start?.id !== event.pointerId || !allowMotion) return;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) < 5 && !event.currentTarget.hasAttribute("data-drag")) return;
+    event.currentTarget.setAttribute("data-drag", "");
+    event.currentTarget.style.setProperty("--drag", Math.max(-40, Math.min(40, dx * .35)) + "px");
+  }
+
+  function clearSwipe(event: PointerEvent<HTMLDivElement>) {
+    gesture.current = null;
+    event.currentTarget.removeAttribute("data-drag");
+    event.currentTarget.style.removeProperty("--drag");
+  }
+
   function endSwipe(event: PointerEvent<HTMLDivElement>) {
     const start = gesture.current;
-    gesture.current = null;
+    clearSwipe(event);
     if (!start || event.pointerId !== start.id) return;
     const dx = event.clientX - start.x;
     if (Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(event.clientY - start.y) * 1.4) change(dx < 0 ? 1 : -1);
   }
 
   return (
-    <section className="dish-orbit" aria-label="Pratos em destaque" aria-roledescription={total > 1 ? "carrossel" : undefined}
+    <section ref={stage} className="dish-orbit" aria-label="Pratos em destaque" aria-roledescription={total > 1 ? "carrossel" : undefined}
+      data-playing={playing || undefined} data-cover={onCover || undefined}
+      onFocusCapture={(event) => { if (!(event.target as Element).closest(".dish-orbit__toggle")) setPaused(true); }}
       data-direction={slide.direction} onKeyDown={(event) => {
         if (total < 2 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         event.preventDefault();
         change(event.key === "ArrowRight" ? 1 : -1);
       }}>
+      {rotate && <div className="dish-orbit__autoplay">
+        <div className="dish-orbit__track" aria-hidden="true">
+          <span key={index} onAnimationEnd={() => {
+            if (playing) goTo((index + 1) % total, 1, false);
+          }} />
+        </div>
+        <button type="button" className="dish-orbit__toggle" aria-label={paused ? "Retomar destaques" : "Pausar destaques"}
+          onClick={() => setPaused(value => !value)}>
+          <Icon name={paused ? "play" : "pause"} size={14} fill="currentColor" />
+        </button>
+      </div>}
       {cover && onCover ? <div className="dish-orbit__backdrop dish-orbit__backdrop--cover" aria-hidden="true">
         <img src={cover.imageUrl} alt="" width={1408} height={768} decoding="async" draggable={false} />
       </div> : product && <DishBackdrop key={product.id} photoUrl={product.imageUrl} reel={reels[reelIndex]} covered={covered || !onOpenProduct} />}
-      <div className="dish-orbit__body" onPointerDown={beginSwipe} onPointerUp={endSwipe} onPointerCancel={() => { gesture.current = null; }}>
-        {cover && onCover ? <div className="dish-orbit__copy dish-orbit__copy--cover" aria-live="polite" aria-atomic="true">
+      <div className="dish-orbit__body" onPointerDown={beginSwipe} onPointerMove={followSwipe} onPointerUp={endSwipe} onPointerCancel={clearSwipe}>
+        {cover && onCover ? <div className="dish-orbit__copy dish-orbit__copy--cover" aria-live={playing ? "off" : "polite"} aria-atomic="true">
           <div className="dish-orbit__details">
-            <DishTitle key={COVER_ID} name={cover.title} />
+            <span className="sr-only">{cover.title}</span>
             {cover.subtitle && <p className="dish-orbit__description">{cover.subtitle}</p>}
           </div>
         </div> : current && product && <>
@@ -267,7 +320,7 @@ export function FeaturedDishHero({ cover, dishes, reels = [], initialProductId, 
               priority={!!onOpenProduct && !initialProductId && index === offset && slide.direction === 0} />
           </div>
         </div>
-        <div className="dish-orbit__copy" aria-live="polite" aria-atomic="true">
+        <div className="dish-orbit__copy" aria-live={playing ? "off" : "polite"} aria-atomic="true">
           <div className="dish-orbit__details">
             <p className="dish-orbit__category">{current.category.name}</p>
             <DishTitle key={product.id} name={product.name} />

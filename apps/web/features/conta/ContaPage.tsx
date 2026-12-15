@@ -42,7 +42,7 @@ export function ContaPage() {
 
   return (
     <main className="conta">
-      <PageHeading title="Minha loja" description="Gerencie como a loja atende e aparece para os clientes." />
+      <PageHeading title="Minha loja" description="Defina como você atende e quais dados da loja aparecem para o cliente." />
       <nav className="conta__links" aria-label="Configurações da loja">
         {links.map(({ href, icon, label, description }) => (
           <Link key={href} className="conta__shortcut" href={href}>

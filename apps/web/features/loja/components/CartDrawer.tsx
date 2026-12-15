@@ -130,7 +130,7 @@ export function CartDrawer({
           {unavailable && <p className="loja__warning" role="status">
             {cart.some(line => { const item = productsById.get(line.productId); return item && !item.soldOut && !item.unavailableByOptions && !lineChoicesValid(item, line); })
               ? "Revise as opções ou remova os itens indisponíveis para continuar."
-              : "Alguns itens deixaram de estar disponíveis e o pedido ainda não foi enviado. Remova-os para continuar."}
+              : "Há itens indisponíveis e o pedido ainda não foi enviado. Remova esses itens para continuar."}
             {removable.length > 0 && <> <button type="button" className="loja__empty-menu-link" onClick={removeUnavailable}>Remover indisponíveis</button></>}
           </p>}
 

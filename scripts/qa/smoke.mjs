@@ -183,20 +183,20 @@ async function cashier(page) {
 }
 
 async function developmentTools(page) {
-  await ready(page, "/dev/design-system", "Design system Vitry", 'select[aria-label="Tema de cores"]');
-  const theme = page.getByRole("combobox", { name: "Tema de cores" }).first();
-  await theme.selectOption("dark");
+  await ready(page, "/dev/design-system", "Design system Vitry", 'button[aria-label="Modo escuro"]');
+  const theme = page.getByRole("switch", { name: "Modo escuro" }).first();
+  if (!await theme.isChecked()) await theme.click();
   await page.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
   await page.reload();
   await page.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
   await page.waitForLoadState("networkidle");
   await page.screenshot({ path: join(output, "05-design-system-escuro.png") });
-  await theme.selectOption("system");
+  await page.getByRole("button", { name: "Seguir tema do sistema" }).first().click();
   await page.emulateMedia({ colorScheme: "light" });
   await page.locator('html[data-theme="light"]').waitFor({ state: "attached" });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
-  await theme.selectOption("light");
+  await theme.click();
   await page.locator('html[data-theme="light"]').waitFor({ state: "attached" });
   const foundation = page.getByRole("tab", { name: "Fundação", exact: true });
   await foundation.focus();
@@ -299,7 +299,8 @@ try {
   const directory = owner.getByRole("dialog", { name: "Todas as páginas" });
   // Sem busca, o menu mostra um item por grupo de abas: "Pedidos" reúne pedidos, novo pedido e agendados.
   await directory.getByRole("link", { name: "Pedidos", exact: true }).waitFor();
-  await owner.getByRole("combobox", { name: "Tema de cores" }).first().selectOption("dark");
+  const theme = directory.getByRole("switch", { name: "Modo escuro" });
+  if (!await theme.isChecked()) await theme.click();
   await owner.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
   await directory.getByRole("button", { name: "Fechar menu", exact: true }).click();
   await owner.locator(".shell-pages-trigger:focus").waitFor();

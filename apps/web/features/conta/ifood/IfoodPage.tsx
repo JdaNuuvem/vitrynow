@@ -80,7 +80,7 @@ export function IfoodPage() {
   const heading = (
     <PageHeading
       title="iFood"
-      description="Receba os pedidos do iFood no mesmo painel dos seus pedidos."
+      description="Acompanhe os pedidos do iFood e os da sua loja no mesmo painel da Vitry."
       actions={
         <Link className="ds-button ds-button--secondary" href="/dashboard/conta" aria-label="Voltar a Minha loja">
           <Icon name="chevronLeft" aria-hidden="true" />

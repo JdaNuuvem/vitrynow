@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Order } from "@/core/domain/orders";
 import { applySaleDefinition, awaitingInRange, isAwaitingAccept } from "./salesDefinition";
-import { buildInicioMetrics, monthRange, weekRange } from "./inicioMetrics";
+import { buildInicioMetrics, buildPeriodSeries, monthRange, todayRange, weekRange } from "./inicioMetrics";
 import type { ReportSummary } from "@/core/domain/reports";
 
 const order = (over: Partial<Order>): Order =>
@@ -125,6 +125,19 @@ describe("buildInicioMetrics com a definição única", () => {
     const late = new Date("2026-12-01T01:00:00Z");
     expect(monthRange(late)).toEqual({ from: new Date("2026-11-01T03:00:00Z"), to: new Date("2026-11-30T03:00:00Z") });
     expect(weekRange(late).from).toEqual(new Date("2026-11-24T03:00:00Z"));
+  });
+
+  it("Hoje envia a mesma meia-noite nas duas pontas e só inclui o dia local, mesmo na virada do ano", () => {
+    const timeZone = "America/Manaus";
+    const range = todayRange(new Date("2027-01-01T03:59:59Z"), timeZone);
+    const midnight = new Date("2026-12-31T04:00:00Z");
+    expect(range).toEqual({ from: midnight, to: midnight });
+    expect(buildPeriodSeries([
+      { date: "2026-12-30", orderCount: 5, revenueCents: 4500 },
+      { date: "2026-12-31", orderCount: 2, revenueCents: 1200 },
+      { date: "2027-01-01", orderCount: 8, revenueCents: 5100 },
+    ], range, timeZone)).toEqual([{ date: "2026-12-31", orderCount: 2, revenueCents: 1200 }]);
+    expect(todayRange(new Date("2027-01-01T04:00:00Z"), timeZone).from.toISOString()).toBe("2027-01-01T04:00:00.000Z");
   });
 
   it("o Início mostra faturamento R$ 61,00, ticket R$ 30,50 e 2 vendas no exemplo fechado", () => {

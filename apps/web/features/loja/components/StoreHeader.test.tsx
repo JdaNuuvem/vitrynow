@@ -45,6 +45,27 @@ describe("logo (spec 09 §2.2)", () => {
     const lettering = container.querySelector(".store-wordmark__lettering");
     expect(lettering).toHaveTextContent(store.name);
     expect(lettering).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector(".store-wordmark__initial")).toHaveTextContent(/^P$/);
+  });
+
+  it("exibe a imagem quadrada ao lado do nome, sem colocar a inicial por cima", () => {
+    const { container } = setup();
+    const logo = container.querySelector(".store-wordmark img") as HTMLImageElement;
+    Object.defineProperties(logo, { naturalWidth: { value: 100 }, naturalHeight: { value: 100 } });
+    fireEvent.load(logo);
+    expect(logo).toBeVisible();
+    expect(container.querySelector(".store-wordmark__initial")).toBeNull();
+    expect(container.querySelector(".store-wordmark__lettering")).toHaveTextContent(store.name);
+  });
+
+  it("mantém a assinatura horizontal inteira e o nome acessível", () => {
+    const { container } = setup();
+    const logo = container.querySelector(".store-wordmark img") as HTMLImageElement;
+    Object.defineProperties(logo, { naturalWidth: { value: 400 }, naturalHeight: { value: 100 } });
+    fireEvent.load(logo);
+    expect(container.querySelector(".store-wordmark[data-wide] img")).toBe(logo);
+    expect(container.querySelector(".store-wordmark__lettering")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: store.name })).toBeVisible();
   });
 
   it("logo quebrado volta ao lettering e mantém o título acessível", () => {
@@ -56,6 +77,20 @@ describe("logo (spec 09 §2.2)", () => {
 });
 
 describe("horário e status (spec 12 §2.5)", () => {
+  it("permite pausar e retomar a faixa e anuncia a disponibilidade uma vez", async () => {
+    const { container } = setup();
+    const ribbon = container.querySelector(".store-ribbon");
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(container.querySelector(".store-ribbon__window")).toHaveAttribute("aria-hidden", "true");
+    const groups = container.querySelectorAll(".store-ribbon__group");
+    expect(groups).toHaveLength(2);
+    expect(groups[0].textContent).toBe(groups[1].textContent);
+    await userEvent.click(screen.getByRole("button", { name: "Pausar faixa de informações" }));
+    expect(ribbon).toHaveAttribute("data-paused", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Retomar faixa de informações" }));
+    expect(ribbon).not.toHaveAttribute("data-paused");
+  });
+
   it("'Ver horários' é um botão com aria-expanded e aria-controls, e mostra o texto ao abrir", async () => {
     const { container } = setup();
     const button = screen.getByRole("button", { name: /Ver horários/ });

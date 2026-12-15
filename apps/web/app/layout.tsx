@@ -6,9 +6,9 @@ import "@/shared/design/tokens.css";
 import "@/shared/design/components.css";
 
 export const metadata: Metadata = {
-  title: "Vitry",
+  title: "Vitry | Painel do restaurante",
   icons: { icon: "/vitry-mark.svg" },
-  description: "Plataforma própria de pedidos — painel e cardápio online",
+  description: "Gerencie o cardápio online, acompanhe os pedidos do salão e do delivery e confira as vendas do seu restaurante na Vitry.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

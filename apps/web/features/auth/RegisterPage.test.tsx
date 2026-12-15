@@ -42,4 +42,22 @@ describe("RegisterPage: depois do cadastro", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Esse endereço já está em uso. Escolha outro.");
     expect(replace).not.toHaveBeenCalled();
   });
+
+  it("orienta a correção do endereço e limpa a confirmação se o dono editar o link", async () => {
+    render(<RegisterPage />);
+    const field = screen.getByLabelText("Endereço do cardápio");
+    const check = screen.getByRole("button", { name: "Verificar endereço" });
+    fireEvent.change(field, { target: { value: "Café da Vila" } });
+    expect(check).toBeDisabled();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription(/Retire espaços, acentos e outros símbolos/);
+    fireEvent.change(field, { target: { value: "Cafe-da-Vila" } });
+    expect(field).toHaveValue("cafe-da-vila");
+    expect(field).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(check);
+    expect(await screen.findByText("Endereço disponível.")).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "outro-link" } });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(post).not.toHaveBeenCalled();
+  });
 });

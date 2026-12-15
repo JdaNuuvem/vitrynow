@@ -91,7 +91,7 @@ export function CategorySection({ category, visibleProducts = category.products,
           <span className="catalogo-category__count" aria-label={`${visibleProducts.length} produtos na categoria`}>{visibleProducts.length}</span>
         </h2>
         <div className="catalogo-category__actions">
-          <button type="button" className="catalogo__btn catalogo__btn--primary" onClick={() => setAdding(true)}>+ novo produto</button>
+          <button type="button" className="catalogo__btn catalogo__btn--primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} />Novo produto</button>
           <button type="button" className="catalogo__btn catalogo-category__manage" aria-label={`Organizar categoria ${category.name}`}
             aria-expanded={managing} aria-controls={managementId} onClick={() => setManaging((open) => !open)}>
             <Icon name="settings" size={16} />Organizar

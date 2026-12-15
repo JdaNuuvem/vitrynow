@@ -54,7 +54,7 @@ export function EntregadoresPage() {
   }
 
   return <main className="entregadores">
-    <PageHeading title="Entregadores" description="Equipe, entregas do dia, fechamento e histórico de quem entrega para a loja."
+    <PageHeading title="Entregadores" description="Acompanhe as entregas do dia, consulte o histórico da equipe e faça o fechamento de cada entregador."
       actions={<Button variant="primary" icon="delivery" onClick={() => setEditing("new")}>Novo entregador</Button>} />
     <HowTo id="entregadores" />
     {error && <StateMessage title="Dados indisponíveis" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}

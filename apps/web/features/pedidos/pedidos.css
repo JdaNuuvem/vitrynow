@@ -15,7 +15,8 @@
 /* topo em barra fina (pedido do dono): o quadro é o que importa nesta tela */
 .pedidos .ds-heading h1 {
   margin: 0;
-  font: 780 1.5rem/1.1 var(--ds-font-display);
+  font: 650 1.625rem/1.1 var(--ds-font-display);
+  letter-spacing: -.035em;
 }
 .pedidos .ds-heading { align-items: center; margin-block-end: 10px; }
 .pedidos > .ds-state { margin-block-end: 10px; }
@@ -37,6 +38,7 @@
   border-radius: var(--ds-radius-lg);
   background: var(--surface);
   scrollbar-color: var(--line-strong) transparent;
+  box-shadow: var(--ds-shadow-card);
 }
 
 .pedidos__column {
@@ -62,7 +64,8 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink);
-  font: 700 1rem/1.3 var(--ds-font-display);
+  font: 650 1rem/1.3 var(--ds-font-display);
+  letter-spacing: -.02em;
 }
 .pedidos__column h2::before {
   content: "";
@@ -72,7 +75,21 @@
   background: var(--line-strong);
 }
 .pedidos__column[data-occupied] h2::before { background: var(--stage-accent); }
-.pedidos__column h2 .pedidos__count { margin-inline-start: auto; }
+.pedidos__column h2 .pedidos__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-inline-start: auto;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-family: var(--ds-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.pedidos__column[data-occupied] h2 .pedidos__count {
+  background: color-mix(in srgb, var(--stage-accent) 10%, var(--surface));
+  color: var(--stage-accent);
+}
 
 .pedidos__list {
   display: flex;
@@ -88,25 +105,28 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: var(--ds-radius-md);
   background: var(--surface);
+  box-shadow: var(--ds-shadow-card);
+  transition: border-color var(--transition), box-shadow var(--transition);
   color: var(--ink);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+.pedidos-card:focus-within { box-shadow: var(--ds-focus-ring); }
 .pedidos-card[data-urgency="warn"] { border-inline-start: 3px solid var(--warn-line); }
 .pedidos-card[data-urgency="danger"] { border-inline-start: 3px solid var(--danger); }
 .pedidos-card__customer { min-width: 0; color: var(--ink); font: 700 1rem/1.25 var(--ds-font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pedidos-card__progress { display: inline-flex; flex: none; align-items: center; gap: 3px; margin-inline-start: auto; }
-.pedidos-card__progress span { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.pedidos-card__progress span { width: 8px; height: 5px; border-radius: 3px; background: var(--line-strong); }
 .pedidos-card__progress span[data-done] { background: var(--ok); }
 .pedidos-card__meta { display: flex; align-items: center; gap: 8px; }
 .pedidos-card__meta strong { padding: 2px 7px; border-radius: 6px; background: var(--surface-soft); font: 700 .875rem/1.4 var(--ds-font-body); letter-spacing: .01em; }
 .pedidos-card__pay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .pedidos-card__pay-info { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.pedidos-card__pay-method { padding: 1px 8px; border-radius: 6px; background: var(--surface-soft); color: var(--ink); font-size: .8125rem; font-weight: 600; }
+.pedidos-card__pay-method { padding: 3px 8px; border-radius: 8px; background: var(--surface-soft); color: var(--ink); font-size: .8125rem; font-weight: 550; }
 .pedidos-card__context, .pedidos-card__channel { display: flex; align-items: center; gap: 7px; }
 .pedidos-card__context { flex-wrap: wrap; justify-content: space-between; }
 .pedidos-card__channel { font-size: .8125rem; font-weight: 650; }
@@ -146,10 +166,11 @@
   min-width: 0;
   padding-inline: 10px;
   border: 1px solid var(--line);
-  border-radius: var(--ds-radius-md);
+  border-radius: var(--ds-radius-sm);
   background: var(--surface);
   color: var(--ink);
-  font-size: 12px;
+  font-size: .875rem;
+  cursor: pointer;
 }
 
 .pedidos-card__refund {
@@ -207,13 +228,37 @@
     font-size: .8125rem; font-weight: 650; line-height: 1.2; text-align: center; white-space: normal;
   }
   .pedidos .pedidos__tabs .pedidos__count { margin: 0; }
-  .pedidos .pedidos__board { border: 0; border-radius: 0; background: transparent; }
+  .pedidos .pedidos__board { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .pedidos-card select { font-size: 1rem; }
   .pedidos .pedidos__list { padding: 0; overflow: visible; }
 }
 /* celular estreito: abas em 2 colunas (a 5ª, Concluídos, ocupa a linha toda) para o rótulo não ficar espremido */
 @media (max-width: 480px) {
   .pedidos { padding-inline: 12px; }
+  .pedidos .ds-heading__actions { gap: 5px; }
+  .pedidos .pedidos__views { gap: 0; justify-content: space-between; }
+  .pedidos .pedidos__views .ds-button { padding-inline: 3px; font-size: clamp(.75rem, 3.32vw, .8125rem); }
+  .pedidos .ds-heading__actions > .ds-button { padding-inline: 8px; font-size: clamp(.75rem, 3.32vw, .8125rem); }
+  .pedidos .ds-heading__actions > .ds-button svg { display: none; }
   .pedidos .pedidos__tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pedidos .pedidos__tabs button:last-child { grid-column: 1 / -1; }
   .pedidos .pedidos__tabs button { flex-direction: row; justify-content: space-between; padding: 8px 12px; text-align: left; }
 }
+@media (max-width: 340px) {
+  .pedidos .pedidos__views .ds-button { padding-inline: 2px; }
+  .pedidos .ds-heading__actions > .ds-button { padding-inline: 5px; }
+}
+/* O quadro só se apresenta ao entrar. Atualizações do cronômetro não reiniciam a transição. */
+@media (prefers-reduced-motion: no-preference) {
+  .pedidos .pedidos__column { animation: etapa-entra .36s cubic-bezier(.2,.8,.2,1) backwards; }
+  .pedidos .pedidos__column:nth-child(2) { animation-delay: 40ms; }
+  .pedidos .pedidos__column:nth-child(3) { animation-delay: 80ms; }
+  .pedidos .pedidos__column:nth-child(4) { animation-delay: 120ms; }
+  .pedidos .pedidos__column:nth-child(5) { animation-delay: 160ms; }
+  .pedidos .pedidos__tabs button { transition: background-color .18s, color .18s, transform .18s; }
+  .pedidos .pedidos__tabs button:active { transform: scale(.97); }
+  .pedidos .pedidos-card { animation: pedido-entra .28s cubic-bezier(.2,.8,.2,1) backwards; }
+  @keyframes etapa-entra { from { opacity: .45; transform: translateY(10px); } }
+  @keyframes pedido-entra { from { opacity: .4; transform: translateY(-4px) scale(.985); } }
+}
+

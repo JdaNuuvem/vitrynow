@@ -30,18 +30,18 @@
 .estoque__recipe-total { display: grid; gap: 4px; padding: 12px; border-radius: 8px; background: var(--surface-soft, rgba(0, 0, 0, .04)); font-size: .9375rem; }
 
 .estoque__toolbar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; }
-.estoque__export { display: flex; gap: 8px; align-items: center; }
-.estoque__export select { width: auto; }
-.estoque__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-.estoque__card { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.estoque__card span { color: var(--ink-soft); font-size: .8125rem; font-weight: 650; }
-.estoque__card strong { font-size: 1.375rem; font-weight: 750; }
+.estoque__export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.estoque__export select { width: auto; max-width: 100%; }
+.estoque__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; }
+.estoque__card { display: grid; align-content: start; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--ds-shadow-card); }
+.estoque__card span { color: var(--ink-soft); font-size: .8125rem; font-weight: 550; }
+.estoque__card strong { font: 650 1.5rem/1.2 var(--ds-font-display); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .estoque__card small { color: var(--ink-soft); font-size: .75rem; }
 .estoque__card--success strong { color: var(--ok); }
 .estoque__card--warning strong { color: var(--warn); }
 .estoque__card--danger strong { color: var(--danger); }
 .estoque__card--strong { border-width: 2px; }
-.estoque__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.estoque__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
 
 @media (max-width: 800px) {
   .estoque__recipe li { grid-template-columns: 1fr 1fr; }

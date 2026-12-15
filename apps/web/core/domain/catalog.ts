@@ -7,6 +7,10 @@ export type Product = {
   description: string | null;
   imageUrl: string | null;
   priceCents: number;
+  promoCents?: number | null;
+  promoStartsAt?: string | null;
+  promoEndsAt?: string | null;
+  sellAlone?: boolean;
   active: boolean;
   soldOut?: boolean;
   soldOutUntil?: string | null;
