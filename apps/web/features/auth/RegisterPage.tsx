@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
+import { SETUP_WIZARD_HREF } from "@/features/onboarding/comecar/SetupWizardGate";
 import { Button } from "@/shared/design/components";
 import { isPasswordLongEnough, PASSWORD_HELP, PASSWORD_TOO_SHORT_MESSAGE } from "@/shared/auth/passwordPolicy";
 import { PasswordField } from "@/shared/ui/PasswordField";
@@ -51,7 +52,8 @@ export function RegisterPage() {
     });
     setPending(false);
     if (result.ok) {
-      router.replace("/dashboard/primeiros-passos");
+      // Dono novo vai direto ao assistente "Começar" (o SetupWizardGate o levaria para lá de qualquer jeito, depois de mostrar outra tela).
+      router.replace(SETUP_WIZARD_HREF);
     } else {
       setError(result.code === "STORE_IN_USE" ? "Esse endereço já está em uso. Escolha outro." : result.error);
     }
