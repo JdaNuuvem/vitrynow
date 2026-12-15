@@ -56,7 +56,7 @@ export function PartnerLogin() {
   return <PartnerAuthFrame>
     <header>
       <h1>{challenge ? "Confirme sua entrada" : "Entrar"}</h1>
-      <p>{challenge ? `Digite o código enviado para ${challenge.maskedEmail}.` : "Acompanhe suas lojas indicadas e suas comissões."}</p>
+      <p>{challenge ? `Digite o código enviado para ${challenge.maskedEmail}.` : "Veja as lojas que você indicou e acompanhe suas comissões."}</p>
     </header>
     <form key={challenge?.challengeId ?? "login"} className="platform-form" onSubmit={submit} aria-busy={busy}>
       {!challenge ? <>

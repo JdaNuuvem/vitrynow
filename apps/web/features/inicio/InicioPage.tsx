@@ -69,10 +69,18 @@ export function InicioPage() {
           <h1>Visão geral</h1>
           <div className="inicio__context">
             {store && <span className="inicio__store">{store.name}</span>}
-            {updatedAt && <time dateTime={updatedAt.toISOString()}>{formatInStoreTimezone(updatedAt, timeZone, { day: "numeric", month: "long", year: "numeric" })}</time>}
+            {updatedAt && (
+              <time dateTime={updatedAt.toISOString()}>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+                  <rect x="3" y="5" width="18" height="16" rx="3" />
+                  <path d="M7 3v4m10-4v4M3 10h18M7 14h2m3 0h2M7 17.5h2" />
+                </svg>
+                {formatInStoreTimezone(updatedAt, timeZone, { day: "numeric", month: "long", year: "numeric" })}
+              </time>
+            )}
           </div>
         </div>
-        <Link className="ds-button ds-button--primary inicio-primary" href="/dashboard/pedidos/novo"><span aria-hidden="true">+</span>Novo pedido</Link>
+        <Link className="ds-button ds-button--primary inicio-primary" href="/dashboard/pedidos/novo"><Icon name="plus" size={19} strokeWidth={2} />Novo pedido</Link>
       </header>
 
       <div className="inicio__overview">

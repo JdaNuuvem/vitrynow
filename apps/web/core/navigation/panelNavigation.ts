@@ -24,7 +24,7 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   // Início
   { id: "inicio", area: "RELATORIOS", group: "Início", label: "Início", tooltip: "Início", href: "/dashboard", icon: "home", keywords: ["resumo", "home", "faturamento", "painel"] },
   { id: "comecar", group: "Início", ownerOnly: true, label: "Cadastro da loja", tooltip: "Documento, endereço, Pix, aparência e horários em poucos passos", href: "/dashboard/comecar", icon: "store", keywords: ["cpf", "cnpj", "documento", "endereço", "cep", "chave pix", "pix", "logo", "banner", "assistente", "começar"] },
-  { id: "primeiros-passos", group: "Início", label: "Primeiros passos", shortLabel: "Onboard", tooltip: "Configuração inicial e confirmação do e-mail", href: "/dashboard/primeiros-passos", icon: "check", keywords: ["configuração", "onboarding", "checklist", "e-mail", "verificação"] },
+  { id: "primeiros-passos", group: "Início", label: "Primeiros passos", shortLabel: "Configurar", tooltip: "Configuração inicial e confirmação do e-mail", href: "/dashboard/primeiros-passos", icon: "check", keywords: ["configuração", "onboarding", "checklist", "e-mail", "verificação"] },
   { id: "por-que-nao-aparece", group: "Início", label: "Por que não aparece?", tooltip: "Confere a loja e mostra o que impede o cliente de ver ou pedir", href: "/dashboard/por-que-nao-aparece", icon: "info", keywords: ["ajuda", "problema", "sumiu", "não aparece", "nao aparece", "cardápio vazio", "pix", "bairro", "erro"] },
   // Pedidos
   { id: "pedidos", area: "PEDIDOS", group: "Pedidos", label: "Pedidos", tooltip: "Pedidos", href: "/dashboard/pedidos", icon: "orders", keywords: ["kanban", "vendas", "pedido", "cozinha"] },

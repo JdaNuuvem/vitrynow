@@ -40,7 +40,7 @@ export function EquipePage() {
   const staffCount = users?.filter((user) => user.role !== "OWNER").length ?? 0;
 
   return <main className="equipe">
-    <PageHeading title="Equipe" description="Cadastre funcionários e escolha o que cada um pode usar no painel." />
+    <PageHeading title="Equipe" description="Cadastre sua equipe e defina quais áreas do painel cada pessoa pode acessar." />
     <HowTo id="equipe" />
     {forbidden && <StateMessage title="Acesso do dono da loja" tone="warning">Peça ao dono para gerenciar a equipe.</StateMessage>}
     {loadError && <StateMessage title="Equipe indisponível" tone="danger" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{loadError}</StateMessage>}

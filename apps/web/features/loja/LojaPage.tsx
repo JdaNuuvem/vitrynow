@@ -27,6 +27,8 @@ import { buildOrderSummary, type CheckoutForm, type CheckoutTotals } from "./che
 import { restoreReturnPoint, type ReturnPoint } from "./focusReturn";
 import { useCart } from "./hooks/useCart";
 import { ReelsStrip, ReelsViewer } from "./reels/ReelsFeed";
+import { ReelArtwork } from "./reels/ReelMedia";
+import { Icon } from "@/shared/icons/Icon";
 import { ReelsMenu } from "./reels/ReelsMenu";
 import { useReels } from "./reels/useReels";
 import { useInView } from "./hooks/useInView";
@@ -46,6 +48,7 @@ import "./loja.css";
 import "./cardapio.css";
 import "./vitrine.css";
 import "./motion.css";
+import "./vitrine-interativa.css";
 
 // useLayoutEffect avisa no servidor (SSR); lá o efeito não precisa rodar.
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -93,8 +96,9 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
   const [reelsAt, setReelsAt] = useState<number | null>(null);
   const lastFeaturedDish = useRef<string | null>(null);
   const reelOpenedFromHero = useRef(false);
-  // MODELO REELS: a loja escolheu o cardápio em feed; o cliente pode trocar para a lista nesta visita
-  const [forceList, setForceList] = useState(false);
+  // Respeita o modelo inicial da loja e deixa o visitante alternar nesta sessão.
+  const [view, setView] = useState<"CLASSIC" | "REELS" | null>(null);
+  const inFeed = (view ?? menu?.store.menuLayout) === "REELS";
   const reelsIndex = useRef(0);
   const openedReelsFor = useRef<string | null>(null);
   useEffect(() => {
@@ -106,7 +110,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
       const index = reels.findIndex((reel) => reel.product.id === sharedProductId);
       if (index >= 0) setReelsAt(index);
       else if (product) openProduct(product);
-      else setForceList(true);
+      else setView("CLASSIC");
     } else if (reels.length) {
       openedReelsFor.current = slug;
       setReelsAt(0);
@@ -131,7 +135,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
   const sectionIds = useMemo(() => (menu?.categories ?? []).filter((category) => category.products.length > 0).map((category) => "categoria-" + category.id), [menu]);
   // Faixa de leitura: abaixo das barras fixas (56 + 56 no celular; uma linha só de 64 em tela larga).
   // A tela do cardápio só existe quando nada (detalhe, busca, categorias, resultado do pedido) está por cima.
-  const itemsScreenShown = Boolean(menu) && !order.placed && !detailProduct && tab === "itens" && !showCategories;
+  const itemsScreenShown = Boolean(menu) && !order.placed && !detailProduct && tab === "itens" && !showCategories && !inFeed;
   // Fim da página: as últimas categorias são curtas e não chegam à linha de leitura. Se a pessoa tocou num chip e a página
   // parou no fim, o chip tocado continua destacado (o pino cai assim que ela sai do fim).
   const [endMarker, setEndMarker] = useState<Element | null>(null);
@@ -326,7 +330,16 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
       }} onSelect={(id) => scrollToCategory(id, true)} />;
     }
 
+    function openFeed(index?: number) {
+      if (index !== undefined) reelsIndex.current = index;
+      setView("REELS");
+      requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu__list-btn")?.focus({ preventScroll: true }));
+    }
     const hasExtras = tab === "itens" && Boolean(banner || reels.length);
+    // Só ocupa o espaço que já existe sob a campanha na composição larga.
+    const feedShortcuts = wideShowcase && banner && showFeaturedHero && !reels.length && reelsReady
+      ? Array.from(productsById.values()).map((product, index) => ({ product, index })).filter(({ product }) => product.imageUrl).slice(0, 4)
+      : [];
     const extrasAfterFirstCategory = hasExtras && hasProducts && (!wideShowcase || !showFeaturedHero);
     const extras = hasExtras && (
       <aside className="menu-extras" aria-label="Campanhas e vídeos da loja">
@@ -334,15 +347,28 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
           onSelectCategory={(id) => scrollToCategory(id, true)}
           onOpenProduct={(product) => openProduct(product, banner?.id)} />
         <ReelsStrip reels={reels} onOpen={setReelsAt} />
+        {feedShortcuts.length > 0 && <section className="reels-strip reels-strip--photos" aria-label="Explorar o cardápio em Reels">
+          <h2 className="reels-strip__title">Explore em Reels</h2>
+          <ul className="reels-strip__list">
+            {feedShortcuts.map(({ product, index }) => <li key={product.id}>
+              <button type="button" className="reels-strip__item" onClick={() => openFeed(index)} aria-label={`Abrir ${product.name} em Reels`}>
+                <span className="reels-strip__cover">
+                  <ReelArtwork photo={product.imageUrl} fallback={<Icon name="products" />} />
+                </span>
+                <span className="reels-strip__name">{product.name}</span>
+              </button>
+            </li>)}
+          </ul>
+        </section>}
       </aside>
     );
     return (
       <main className="loja__page">
-        {tab === "itens" && store.menuLayout === "REELS" && !forceList ? (
+        {tab === "itens" && inFeed ? (
           <ReelsMenu storeSlug={slug} storeName={store.name} logoUrl={store.logoUrl} categories={visibleCategories} reels={reels} quantityByProduct={cart.quantityByProduct}
             closed={closed} covered={cartOpen || checkoutOpen || reelsAt !== null} onAdd={quickAdd} onOpen={(product) => openProduct(product)}
             onShowList={() => {
-              setForceList(true);
+              setView("CLASSIC");
               requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu-return")?.focus());
             }}
             startIndex={reelsIndex.current} onIndexChange={(i) => { reelsIndex.current = i; }} />
@@ -352,17 +378,21 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
           </div>
         ) : (
           <>
-            {tab === "itens" && store.menuLayout === "REELS" && forceList && (
-              <button type="button" className="reels-menu-return" onClick={() => {
-                setForceList(false);
-                requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu__list-btn")?.focus());
-              }}>Ver em Reels</button>
-            )}
             <StickyBar visible={identityGone} identity={identity} onOpenSearch={openSearch} />
             <div className={`menu-opening${hasExtras && showFeaturedHero ? " menu-opening--split" : ""}${tab === "pesquisa" ? " menu-opening--search" : ""}`}>
               <StoreHeader
                 store={store}
                 onRibbonHeightChange={setRibbonHeight}
+                reelsControl={tab === "itens" && (hasProducts || store.menuLayout === "REELS") && (
+                  <button type="button" className="reels-menu-return" aria-label="Ver em Reels" onClick={() => openFeed()}>
+                    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none">
+                      <rect x="2.5" y="3" width="19" height="18" rx="5" stroke="currentColor" strokeWidth="1.8" />
+                      <path d="M3 8h18M8 3l3 5m3-5 3 5" stroke="currentColor" strokeWidth="1.7" />
+                      <path d="M10 12a.7.7 0 0 1 1.06-.6l4.06 2.4a.7.7 0 0 1 0 1.2l-4.06 2.4a.7.7 0 0 1-1.06-.6z" fill="currentColor" />
+                    </svg>
+                    Reels
+                  </button>
+                )}
                 compactCover
                 featuredHero={showFeaturedHero && <FeaturedDishHero cover={storeCover(store)} dishes={featuredProducts} reels={reels}
                   cutoutsByImage={localDishCutouts(slug)}

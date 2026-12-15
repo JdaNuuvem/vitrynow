@@ -23,7 +23,7 @@ export function SidebarNav({ onNavigate, routes }: { onNavigate: () => void; rou
     <nav aria-label="Páginas do painel" className="shell-nav-stack">
       <label className="shell-page-search">
         <Icon name="search" size={19} />
-        <input type="search" aria-label="Buscar página" placeholder="Buscar página" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input type="search" aria-label="Buscar página" placeholder="Buscar por página ou tarefa" value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
       <div className="shell-page-groups">
         {PAGE_GROUPS.map((title) => {
@@ -39,7 +39,7 @@ export function SidebarNav({ onNavigate, routes }: { onNavigate: () => void; rou
                   <li key={route.id}>
                     <Link href={route.href} className={`shell-nav__item${active ? " is-active" : ""}`}
                       aria-current={active ? "page" : undefined} title={route.tooltip} onClick={onNavigate}>
-                      <Icon name={route.icon} size={17} />
+                      <Icon name={route.icon} size={20} />
                       <span className="shell-nav__label">{route.label}</span>
                       {badge && <span className="shell-nav__badge">{badge}</span>}
                     </Link>

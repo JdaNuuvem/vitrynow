@@ -14,10 +14,9 @@ export function StoreThemeSwitch() {
       aria-checked={dark} title={dark ? "Ativar modo claro" : "Ativar modo escuro"}
       onClick={() => setThemePreference(isDarkTheme() ? "light" : "dark")}>
       <span className="loja-theme-switch__track" aria-hidden="true">
-        <span className="loja-theme-switch__thumb">
-          <Icon name="sun" size={15} />
-          <Icon name="moon" size={15} />
-        </span>
+        <span className="loja-theme-switch__thumb" />
+        <Icon name="sun" size={16} />
+        <Icon name="moon" size={15} />
       </span>
     </button>
   );

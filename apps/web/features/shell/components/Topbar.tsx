@@ -34,7 +34,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
           {sections.map((section) => (
             <Link key={section.name} href={section.href} aria-current={current?.name === section.name ? "page" : undefined}
               title={section.entries.map((entry) => entry.label).join(", ")}>
-              <Icon name={section.icon} size={18} />
+              <Icon name={section.icon} size={21} />
               {section.name}
             </Link>
           ))}
@@ -42,7 +42,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
             <Link key={route.id} href={route.href}
               aria-current={isRouteActive(route, pathname) ? "page" : undefined}
               aria-label={route.shortLabel ? route.label : undefined} title={route.shortLabel ? route.label : undefined}>
-              <Icon name={route.icon} size={18} />
+              <Icon name={route.icon} size={21} />
               {route.shortLabel ?? route.label}
             </Link>
           ))}
@@ -55,7 +55,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
         <div className="shell-tools">
           <button type="button" className="shell-tool shell-tool--search" onClick={openSearch} aria-label="Buscar no painel" title="Buscar (Ctrl K)">
             <Icon name="search" size={20} />
-            <span className="shell-search-hint" aria-hidden="true">Buscar <kbd>Ctrl K</kbd></span>
+            <span className="shell-search-hint" aria-hidden="true">Buscar no painel <kbd>Ctrl K</kbd></span>
           </button>
           <button type="button" className="shell-tool shell-tool--help" onClick={() => openHelp("avisos")}
             aria-expanded={opened} aria-controls={opened ? "shell-help" : undefined}

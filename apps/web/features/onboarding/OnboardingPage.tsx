@@ -6,6 +6,7 @@ import { ONBOARDING_GUIDE, storeMenuPath } from "@meucardapio/shared-types";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useStore } from "@/features/shell/StoreProvider";
+import { Icon } from "@/shared/icons/Icon";
 import "./onboarding.css";
 
 const http = new FetchHttpClient();
@@ -53,7 +54,7 @@ export function OnboardingPage() {
     const result = await http.post<{ alreadyVerified?: boolean }>("/api/auth/verify-email/resend");
     if (!result.ok) setError(result.error);
     else if (result.data.alreadyVerified) await load();
-    else setMessage("Solicitação registrada. Confira sua caixa de entrada.");
+    else setMessage("Recebemos seu pedido. Confira a caixa de entrada e a pasta de spam.");
     setPending(false);
   }
 
@@ -74,17 +75,25 @@ export function OnboardingPage() {
   return (
     <main className="setup">
       <h1>Primeiros passos</h1>
-      <p className="setup__intro">Siga as trilhas na ordem: cada passo diz para que serve e leva direto à tela certa. Pode pular o que não usa e voltar quando quiser.</p>
+      <p className="setup__intro">Siga as etapas para montar o cardápio e receber pedidos. Cada botão abre a tela certa. Você pode pular o que não usa e retomar depois.</p>
       {error && <p className="setup__error" role="alert">{error}</p>}
       {!data && (error ? <button className="setup__button" type="button" onClick={() => { setError(null); void load(); }}>Tentar novamente</button> : <p role="status">Carregando configuração…</p>)}
       {data && (
         <>
-          {!data.emailVerified && <section className="setup__mail"><div><h2>Confirme seu e-mail</h2><p>Use o link enviado para liberar a assinatura da sua loja.</p></div><button className="setup__button" type="button" disabled={pending} onClick={() => void resend()}>Reenviar e-mail</button></section>}
+          {!data.emailVerified && (
+            <section className="setup__mail">
+              <div>
+                <h2>Confirme seu e-mail</h2>
+                <p>Abra o link que enviamos por e-mail para liberar a assinatura da loja.</p>
+              </div>
+              <button className="setup__button" type="button" disabled={pending} onClick={() => void resend()}>Reenviar e-mail</button>
+            </section>
+          )}
           {message && <p role="status">{message}</p>}
           <section className="setup__steps">
             <header><h2>Configuração da loja</h2><p>{data.progress.done} de {data.progress.total} etapas essenciais concluídas</p></header>
             <progress aria-label="Etapas concluídas" value={data.progress.done} max={data.progress.total} />
-            {data.readyToShare && <p className="setup__ready">Seu cardápio está pronto para divulgar.</p>}
+            {data.readyToShare && <p className="setup__ready"><Icon name="check" size={16} /> Seu cardápio está pronto para compartilhar.</p>}
           </section>
 
           {data.guide.map((track, trackIndex) => {
@@ -109,14 +118,17 @@ export function OnboardingPage() {
                         <div>
                           <strong>{info.title}{step.optional && <span className="setup__optional"> · opcional</span>}</strong>
                           <p>{info.why}</p>
-                          {before.length > 0 && <p className="setup__before">Melhor fazer antes: {before.join(", ")}.</p>}
+                          {before.length > 0 && <p className="setup__before">Recomendamos começar por {before.join(", ")}.</p>}
                           {step.available
-                            ? <span className={`setup__status setup__status--${step.status.toLowerCase()}`}>{statusLabel[step.status]}</span>
-                            : <span className="setup__status">Disponível nos planos pagos</span>}
+                            ? <span className={`setup__status setup__status--${step.status.toLowerCase()}`}>
+                                {step.status === "DONE" && <Icon name="check" size={15} />}
+                                {statusLabel[step.status]}
+                              </span>
+                            : <span className="setup__status"><Icon name="lock" size={15} /> Disponível nos planos pagos</span>}
                         </div>
                         <div className="setup__actions">
                           {step.available
-                            ? <Link className="setup__button" href={info.href}>{info.linkLabel}</Link>
+                            ? <Link className={step.status === "PENDING" ? "setup__button setup__button--next" : "setup__button"} href={info.href}>{info.linkLabel}</Link>
                             : <Link className="setup__button" href="/dashboard/planos">Ver planos</Link>}
                           {step.available && OPENS_MENU.has(step.id) && publicHref && <Link className="setup__button" href={publicHref} target="_blank">Abrir cardápio</Link>}
                           {owner && step.available && step.status === "SKIPPED" && <button className="setup__button" type="button" disabled={pending} onClick={() => void update(step.id, "PENDING")}>Retomar</button>}

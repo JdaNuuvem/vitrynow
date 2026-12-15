@@ -163,7 +163,7 @@ export function DomainsPage() {
 
   return (
     <main className="domains">
-      <PageHeading title="Domínios e subdomínios" description="Seu cardápio já abre num endereço da plataforma. Se você comprou um domínio próprio, ligue ele aqui." actions={canEdit && (
+      <PageHeading title="Domínios e subdomínios" description="Seu cardápio já tem um endereço na Vitry. Se você comprou um domínio próprio, conecte-o aqui." actions={canEdit && (
         <Link className="ds-button ds-button--secondary" href="/dashboard/conta" aria-label="Voltar a Minha loja">
           <Icon name="chevronLeft" aria-hidden="true" />
           Voltar a Minha loja

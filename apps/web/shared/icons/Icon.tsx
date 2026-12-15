@@ -1,10 +1,15 @@
 import type { ReactNode, SVGProps } from "react";
 
 const ICON_PATHS = {
-  home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  home: <path d="m3 10 7.2-6a2.8 2.8 0 0 1 3.6 0L21 10v7.5c0 2.3-1.2 3.5-3.5 3.5h-3v-5a2.5 2.5 0 0 0-5 0v5h-3C4.2 21 3 19.8 3 17.5z" />,
+  arrowRight: <path d="M4 12h16m-7-7 7 7-7 7" />,
+  arrowUpRight: <path d="M5 19 19 5M6 5h13v13" />,
+  upload: <path d="M12 15V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4" />,
+  edit: <path d="m14.5 5.5 4 4M4 20l4.9-1.1L20 7.8a2.9 2.9 0 0 0-4.1-4.1L4.8 14.8 4 20ZM13 20h7" />,
+  monitor: <path d="M5 4h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 21h6m-3-4v4" />,
   orders: (
     <>
-      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+      <path d="M5 6q0-3 3-3h8q3 0 3 3v15l-3.5-2-3.5 2-3.5-2L5 21z" />
       <path d="M9 8h6M9 12h6" />
     </>
   ),

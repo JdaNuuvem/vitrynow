@@ -5,7 +5,7 @@ import type { Category, Product } from "@/core/domain/storefront";
 import { scrollBehavior } from "@/lib/motion";
 import { storeInitials } from "@/lib/storeInitials";
 import { Icon } from "@/shared/icons/Icon";
-import { useBrokenImage } from "../hooks/useBrokenImage";
+import { StoreWordmark } from "../components/StoreWordmark";
 import { ListIcon, PlusIcon } from "../icons";
 import { startingPrice } from "../productOptions";
 import { quickAddMode } from "../storeInfo";
@@ -50,7 +50,6 @@ export function ReelsMenu({
   const chips = useRef<HTMLElement>(null);
   const initialIndex = useRef(startIndex);
   const viewedProduct = useRef<string | null>(null);
-  const logo = useBrokenImage(logoUrl);
 
   useEffect(() => {
     const root = scroller.current;
@@ -104,15 +103,15 @@ export function ReelsMenu({
   }
 
   return (
-    <section className="reels-menu" aria-label={`Cardápio de ${storeName}`} onKeyDown={onKeyDown}>
+    <section className="reels-menu" aria-label={`Cardápio de ${storeName}`} onKeyDown={(event) => {
+      if (event.key === "Escape" && !covered && !event.defaultPrevented && !(event.target as Element).closest("[role='dialog'], .reels-menu__social")) {
+        event.preventDefault();
+        onShowList();
+      } else onKeyDown(event);
+    }}>
       <header className="reels-menu__top">
         <div className="reels-menu__brand">
-          <span className="reels-menu__logo" aria-hidden="true">
-            {logoUrl && !logo.failed
-              ? <img ref={logo.ref} src={logoUrl} onError={logo.onError} alt="" />
-              : storeInitials(storeName)}
-          </span>
-          <h1>{storeName}</h1>
+          <h1 aria-label={storeName}><StoreWordmark name={storeName} logoUrl={logoUrl} compact /></h1>
           <button type="button" className="reels-menu__list-btn" onClick={onShowList}><ListIcon />Ver em lista</button>
         </div>
         {slides.length > 0 && <div className="reels-menu__filters">
@@ -151,11 +150,22 @@ export function ReelsMenu({
             return (
               <article key={product.id} className="reels-menu__slide" aria-label={product.name} aria-hidden={!current || undefined}
                 ref={(el) => { el?.toggleAttribute("inert", !current); }}>
-                <div className="reels-menu__visual" data-photo-active={current && !covered && !reel && !!product.imageUrl || undefined}>
+                <div className="reels-menu__visual" data-photo-active={current && !covered && !reel && !!product.imageUrl || undefined} data-photo={!reel && !!product.imageUrl || undefined}>
+                  {!reel && product.imageUrl && Math.abs(index - i) <= 1 && (
+                    <img className="reels-menu__ambient" src={product.imageUrl} draggable={false} alt="" aria-hidden="true" />
+                  )}
                   <ReelMedia reel={reel} imageUrl={product.imageUrl} active={current && !covered} near={Math.abs(i - index) <= 1} muted={muted}
                     onToggleSound={() => setMuted((value) => !value)} fallback={
                       <div className="reels-menu__placeholder" aria-hidden="true"><span>{category.icon || storeInitials(product.name)}</span></div>
                     } />
+                  {i === 0 && current && !reel && slides.length > 1 && (
+                    <span className="reels-menu__hint" aria-hidden="true">
+                      <svg width="16" height="18" viewBox="0 0 16 18" fill="none">
+                        <path d="m3 8 5-5 5 5M3 14l5-5 5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span>Deslize para cima</span>
+                    </span>
+                  )}
                   {socialStoreSlug && (
                     <div className="reels-menu__social">
                       <ReelSocialActions key={product.id} productId={product.id} productName={product.name} storeSlug={socialStoreSlug} />

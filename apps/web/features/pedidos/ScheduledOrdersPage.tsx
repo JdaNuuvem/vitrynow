@@ -58,12 +58,12 @@ export function ScheduledOrdersPage() {
   };
 
   return <main className="pedidos">
-    <PageHeading title="Pedidos agendados" description="Entram sozinhos no quadro de pedidos no horário escolhido, menos o tempo de preparo."
+    <PageHeading title="Pedidos agendados" description="A Vitry desconta o tempo de preparo do horário agendado e envia o pedido ao quadro na hora de começar."
       actions={<Link href="/dashboard/pedidos" className="ds-button ds-button--secondary">Voltar aos pedidos</Link>} />
     <SetupHints screen="agendados" />
     {error && <StateMessage tone="danger" title="Agenda indisponível" action={<Button onClick={() => void reload()}>Tentar novamente</Button>}>{error}</StateMessage>}
     {!orders && !error && <StateMessage title="Carregando agenda" busy />}
-    {orders && orders.length === 0 && <StateMessage title="Nenhum pedido agendado">Quando um cliente agendar pelo cardápio, ele aparece aqui até a hora de preparar.</StateMessage>}
+    {orders && orders.length === 0 && <StateMessage title="Nenhum pedido agendado">Os pedidos agendados pelo cardápio ficam aqui até a hora do preparo.</StateMessage>}
     {[...groups.entries()].map(([key, list]) => <section key={key} className="pedidos__scheduled-day">
       <h2>{dayTitle(key)} <span className="pedidos__muted">· {list.length} pedido(s)</span></h2>
       <DataTable label={`Agendados ${dayTitle(key)}`} headers={["Horário", "Pedido", "Cliente", "Itens", "Pagamento", "Total", ""]}>

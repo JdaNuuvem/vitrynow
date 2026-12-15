@@ -25,7 +25,7 @@ function TrendLine({ days, unit, max, id }: { days: DayPoint[]; unit: Unit; max:
   return (
     <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" className="daily-chart__trendline">
       <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-        <stop offset="0" stopColor="currentColor" stopOpacity=".25" /><stop offset="1" stopColor="currentColor" stopOpacity=".015" />
+        <stop offset="0" stopColor="currentColor" stopOpacity=".28" /><stop offset="1" stopColor="currentColor" stopOpacity=".025" />
       </linearGradient></defs>
       {runs.map((points) => {
         const first = points[0], last = points[points.length - 1];
@@ -81,6 +81,7 @@ export function MonthChart({ series, hideMoney = false, continuous = false, tren
     ? `${shortDate(days[0].date)} – ${shortDate(days[days.length - 1].date)}`
     : month ? monthLabel(month) : "";
   const unit = hideMoney ? "orderCount" : selectedUnit;
+  const graphKey = unit + (continuous ? "week" : month);
   const observed = days.filter((day) => day[unit] !== null);
   const selected = days.find((day) => day.date === selectedDate) ?? observed[observed.length - 1];
   const displayed = days.find((day) => day.date === hoveredDate) ?? selected;
@@ -104,7 +105,7 @@ export function MonthChart({ series, hideMoney = false, continuous = false, tren
           </div>
         )}
       </div>
-      {!observed.length || !displayed ? <p className="daily-chart__empty">Sem registros diários neste período.</p> : (
+      {!observed.length || !displayed ? <p className="daily-chart__empty">Ainda não há dados por dia neste período.</p> : (
         <>
           <div className="daily-chart__readout" aria-live="polite" aria-atomic="true">
             <span>{shortDate(displayed.date)}</span>
@@ -115,16 +116,19 @@ export function MonthChart({ series, hideMoney = false, continuous = false, tren
           </div>
           <fieldset className="daily-chart__plot" onPointerLeave={() => setHoveredDate("")}>
             <legend className="sr-only">{units[unit]} por dia. Selecione uma data.</legend>
-            {trend && <TrendLine days={days} max={max} unit={unit} id={id + "-fill"} />}
-            {days.map((point) => {
+            {trend && <TrendLine key={graphKey} days={days} max={max} unit={unit} id={id + "-fill"} />}
+            {days.map((point, index) => {
               const value = point[unit];
               const selectedPoint = point.date === selected.date;
               return (
-                <label key={point.date} className="daily-chart__column" title={shortDate(point.date) + " · " + formatValue(value, unit)}
+                <label key={point.date} className="daily-chart__column" data-highlighted={point === displayed || undefined} title={shortDate(point.date) + " · " + formatValue(value, unit)}
                   onPointerEnter={(event) => { if (event.pointerType === "mouse") setHoveredDate(point.date); }}>
                   <input type="radio" name={id} aria-label={shortDate(point.date) + ", " + formatValue(value, unit)}
                     checked={selectedPoint} onChange={() => { setDate(point.date); setHoveredDate(""); }} />
-                  {trend ? value !== null && <span aria-hidden="true" className="daily-chart__point" style={{ bottom: (max > 0 ? value / max * 100 : 0) + "%" }} />
+                  {trend ? value !== null && <span key={graphKey} aria-hidden="true" className="daily-chart__point" style={{
+                    bottom: (max > 0 ? value / max * 100 : 0) + "%",
+                    animationDelay: `${80 + 560 * index / days.length}ms`,
+                  }} />
                     : <span aria-hidden="true" className="daily-chart__bar" data-missing={value === null}
                       style={{ height: max > 0 && value !== null ? (value / max) * 100 + "%" : "0%" }} />}
                 </label>

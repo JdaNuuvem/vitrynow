@@ -18,12 +18,12 @@ export function RevenueCard({ metrics, weekly, hidden, onToggleHidden, teamHref 
     <div className="inicio-revenue">
       <div className="inicio-revenue__total">
         <div className="inicio-revenue__value">
-          <strong>{metrics.revenueCents !== undefined ? money(metrics.revenueCents) : metrics.orderCount}</strong>
+          <strong key={weekly ? "week" : "month"}>{metrics.revenueCents !== undefined ? money(metrics.revenueCents) : metrics.orderCount}</strong>
           {hasMoney && <button type="button" onClick={onToggleHidden} aria-pressed={hidden} aria-label={hidden ? "Mostrar valores do gráfico" : "Ocultar valores do gráfico"}><Icon name={hidden ? "eyeOff" : "eye"} size={19} /></button>}
         </div>
       </div>
       <MonthChart series={metrics.monthSeries} hideMoney={!hasMoney || hidden} continuous={weekly} trend />
-      <dl className="inicio-revenue__figures">
+      <dl className="inicio-revenue__figures" key={weekly ? "week" : "month"}>
         {hasMoney && <div><dt>Vendas aceitas</dt><dd>{metrics.orderCount}</dd></div>}
         <div><dt>Clientes</dt><dd>{metrics.customerCount}</dd></div>
         {hasMoney && metrics.averageTicketCents !== undefined && <div><dt>Ticket médio</dt><dd>{money(metrics.averageTicketCents)}</dd></div>}
@@ -37,6 +37,7 @@ export function RevenueCard({ metrics, weekly, hidden, onToggleHidden, teamHref 
       {!metrics.awaitingKnown && <p className="inicio-muted">Não deu para separar os pedidos aguardando aceite agora: o valor pode incluí-los.</p>}
       {hasMoney && notice.visible && (
         <div className="inicio-revenue__notice" role="note">
+          <Icon name="info" size={17} />
           <p>Mudamos como contamos o faturamento. Agora contam só pedidos aceitos.</p>
           <button type="button" onClick={notice.dismiss}>Entendi</button>
         </div>

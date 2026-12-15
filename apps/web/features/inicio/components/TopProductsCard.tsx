@@ -40,16 +40,16 @@ export function TopProductsCard({ products, hidden, reportsHref, weekly }: Props
   return (
     <section className="inicio-card inicio-top">
       <div className="inicio-section-title">
-        <div><h2>Pratos mais vendidos</h2><p className="inicio-period">{weekly ? "Últimos 7 dias" : "Este mês"}</p></div>
+        <div><h2>Mais vendidos</h2><p className="inicio-period">{weekly ? "Últimos 7 dias" : "Este mês"}</p></div>
         <Link href={reportsHref}>Ver relatório <Icon name="chevronRight" size={15} /></Link>
       </div>
-      {!leader ? <p className="inicio-muted">O ranking aparece após os primeiros pedidos.</p> : (
+      {!leader ? <p className="inicio-muted">Depois das primeiras vendas, você verá aqui os itens mais pedidos.</p> : (
         <>
-          <div className="inicio-top__ranking">
+          <div className="inicio-top__ranking" key={weekly ? "week" : "month"}>
             <div className="inicio-top__leader">
               {photo && !leaderImage.failed && <img ref={leaderImage.ref} src={photo} onError={leaderImage.onError} alt="" loading="lazy" width={400} height={230} />}
               <div className="inicio-top__leader-copy">
-                <span>1º lugar</span>
+                <span><Icon name="plan" size={13} fill="currentColor" />1º lugar</span>
                 <strong>{leader.productName}</strong>
                 <p>{leader.quantity} un.{leader.revenueCents !== undefined && <> · {moneyOrHidden(leader.revenueCents, hidden)}</>}</p>
               </div>
@@ -62,7 +62,7 @@ export function TopProductsCard({ products, hidden, reportsHref, weekly }: Props
           </div>
           {products.length > 5 && (
             <details className="inicio-top__more">
-              <summary>Outras posições ({products.length - 5})</summary>
+              <summary>Ver mais itens ({products.length - 5})</summary>
               <ol className="inicio-top__list" start={6}>
                 {products.slice(5).map((product, index) => rankedItem(product, index + 6))}
               </ol>

@@ -27,14 +27,16 @@ export function TwoFactorLoginStep({ pending, loading, error, info, onCode, onEm
   }
 
   const hint = recovery
-    ? "Digite um dos códigos de recuperação que você guardou quando ligou a verificação (ex.: ABCD-2345). Cada um vale uma vez."
-    : pending.method === "APP"
-      ? "Abra o app autenticador no celular (Google Authenticator, Authy...) e digite o código de 6 números do Vitry."
-      : `Digite o código de 6 números que mandamos para ${pending.maskedEmail}.`;
+    ? "Digite um dos códigos de recuperação que você guardou ao ativar a verificação, como ABCD-2345. Cada código só vale uma vez."
+    : info
+      ? "Digite o código que chegou por e-mail."
+      : pending.method === "APP"
+        ? "Abra o app autenticador no celular, como o Google Authenticator ou o Authy. Digite os 6 números que aparecem para a Vitry."
+        : `Digite o código de 6 números que enviamos para ${pending.maskedEmail}.`;
 
   return (
     <form onSubmit={handleSubmit} className="auth__form">
-      <p className="auth__text">{hint}</p>
+      <p className="auth__text" id="login-code-hint">{hint}</p>
       {info && !recovery && <p className="auth__ok" role="status">{info}</p>}
       <label className="auth__field">
         {recovery ? "Código de recuperação" : "Código de 6 números"}
@@ -43,6 +45,7 @@ export function TwoFactorLoginStep({ pending, loading, error, info, onCode, onEm
           autoFocus
           required
           autoComplete="one-time-code"
+          aria-describedby="login-code-hint"
           inputMode={recovery ? "text" : "numeric"}
           maxLength={recovery ? 20 : 6}
           placeholder={recovery ? "ABCD-2345" : "000000"}
@@ -53,7 +56,7 @@ export function TwoFactorLoginStep({ pending, loading, error, info, onCode, onEm
       {error && <p className="auth__error" role="alert">{error}</p>}
       <button className="auth__button" type="submit" disabled={loading || !ready}>{loading ? "Conferindo..." : "Entrar"}</button>
       <div className="auth__two-factor-links">
-        {!recovery && <button type="button" className="auth__link-button" onClick={onEmail}>{pending.method === "APP" ? "Estou sem o celular: receber o código por e-mail" : "Não chegou? Mandar outro código"}</button>}
+        {!recovery && <button type="button" className="auth__link-button" onClick={onEmail}>{pending.method === "APP" ? "Estou sem o celular. Quero receber o código por e-mail" : "Não chegou? Reenviar código"}</button>}
         <button type="button" className="auth__link-button" onClick={switchMode}>{recovery ? "Usar o código de 6 números" : "Usar um código de recuperação"}</button>
         <button type="button" className="auth__link-button" onClick={onBack}>Voltar e entrar com outra conta</button>
       </div>

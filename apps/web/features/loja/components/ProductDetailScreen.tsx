@@ -13,6 +13,8 @@ import "../purchase.css";
 import "./hero3d.css";
 import "./detalhe-prato.css";
 
+const NOTES_LIMIT = 150;
+
 // Tela cheia de detalhe do produto: foto, descrição, adicionais, observação e a barra fixa
 // com quantidade + Adicionar. Não conhece carrinho — só devolve o que o cliente escolheu.
 export function ProductDetailScreen({
@@ -162,10 +164,13 @@ export function ProductDetailScreen({
             )}
 
             <div className="loja__notes">
-              <label className="loja__notes-label" htmlFor={detailId + "-notes"}>
-                Alguma observação?
-              </label>
-              <textarea id={detailId + "-notes"} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={150} className="loja__notes-input" />
+              <div className="dish-detail__notes-head">
+                <label className="loja__notes-label" htmlFor={detailId + "-notes"}>Alguma observação?</label>
+                <span aria-hidden="true">{notes.length}/{NOTES_LIMIT}</span>
+                <span id={detailId + "-limit"} className="sr-only">{`${notes.length}/${NOTES_LIMIT} caracteres`}</span>
+              </div>
+              <textarea id={detailId + "-notes"} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
+                placeholder="Por exemplo, molho à parte" maxLength={NOTES_LIMIT} aria-describedby={detailId + "-limit"} className="loja__notes-input" />
             </div>
           </div>
         </div>

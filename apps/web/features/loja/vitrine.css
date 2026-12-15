@@ -15,14 +15,14 @@
   position: static; width: auto; max-width: none; margin-inline: var(--loja-gutter);
 }
 .menu-opening--search .loja__menu-hero { overflow: visible; }
-.menu-opening .loja__hero-actions .loja__search { box-shadow: none; }
-.menu-opening .loja__category-picker button { border-radius: 12px; }
+.menu-opening .loja__hero-actions .loja__search { box-shadow: var(--ds-shadow-card); }
+.menu-opening .loja__category-picker button { border-radius: var(--loja-card-radius); box-shadow: var(--ds-shadow-card); }
 .menu-opening .store-masthead__row { padding-block: clamp(15px, 2.2cqi, 24px); }
 .menu-section-heading { display: flex; align-items: baseline; gap: 12px; justify-content: space-between; margin-bottom: 12px; }
-.menu-section-heading .loja__section-title { min-width: 0; margin: 0; }
-.menu-section-heading > span { color: var(--loja-ink-3); flex: none; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.menu-section-heading .loja__section-title { min-width: 0; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.menu-section-heading > span { color: var(--loja-ink-3); flex: none; font-size: .875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .menu-section { padding-block-start: clamp(24px, 3vw, 42px); }
-.menu-section .loja__section-title { font: 800 clamp(1.6rem, 2.4vw, 2.2rem)/1.12 var(--loja-title); letter-spacing: -.04em; }
+.menu-section .loja__section-title { font: 700 clamp(1.65rem, 2.4vw, 2.3rem)/1.12 var(--loja-title); letter-spacing: -.045em; }
 .menu-dishes { gap: 0 24px; min-width: 0; }
 .menu-dishes .loja__item {
   min-width: 0;
@@ -39,23 +39,36 @@
 .menu-dishes .loja__item--compact { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "info info" "price action"; min-height: auto; }
 .menu-dishes .loja__item-media {
   align-self: center;
-  border-radius: 15px;
+  border-radius: var(--ds-radius-lg);
   background: color-mix(in srgb, var(--loja-accent-soft) 24%, var(--loja-surface-2));
 }
 .menu-dishes .loja__item-media img { object-fit: contain; }
 .menu-dishes .loja__item-main { padding: 0; align-self: center; }
 .menu-dishes .loja__item-name {
   display: block; overflow: visible; text-align: start;
-  font: 800 clamp(1.08rem, 1.5vw, 1.35rem)/1.12 var(--loja-title);
-  letter-spacing: -.026em;
+  font: 680 clamp(1.1rem, 1.5vw, 1.4rem)/1.18 var(--loja-title);
+  letter-spacing: -.035em;
+  text-wrap: pretty;
 }
 .menu-dishes .loja__item-name:focus-visible::after { border-radius: 8px; outline-offset: 1px; }
-.menu-dishes .loja__item-desc { display: block; overflow: visible; margin-top: 5px; line-height: 1.38; }
-.menu-dishes .loja__item-options { margin-top: 4px; font-size: .75rem; }
-.menu-dishes .loja__item-price { align-self: center; font-size: 1rem; color: var(--loja-ink); }
+.menu-dishes .loja__item-desc { display: block; overflow: visible; margin-top: 5px; line-height: 1.42; overflow-wrap: anywhere; text-wrap: pretty; }
+.menu-dishes .loja__item-options {
+  display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--loja-accent-active-ink);
+  font-size: .8125rem; font-weight: 600;
+}
+.menu-dishes .loja__item-options::before { content: ""; width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
+.menu-dishes .loja__item-price { align-self: center; font-size: 1.0625rem; font-weight: 700; color: var(--loja-ink); letter-spacing: -.02em; }
 .menu-dishes .loja__add-button { margin: 0; }
-.menu-dishes .loja__add-dot { width: 34px; height: 34px; border-radius: 50%; }
-.menu-dishes .loja__stepper-card { border-radius: 24px; }
+.menu-dishes .loja__add-dot { width: 38px; height: 38px; border-radius: var(--loja-card-radius); box-shadow: var(--ds-shadow-card); }
+.menu-dishes .loja__add-dot svg { width: 20px; height: 20px; }
+.menu-dishes .loja__stepper-card { border-radius: var(--loja-card-radius); font-variant-numeric: tabular-nums; }
+.menu-dishes .loja__stepper-card button { border-radius: var(--loja-card-radius); }
+@media (hover: hover) and (pointer: fine) {
+  .menu-dishes .loja__item-media img { transition: transform var(--loja-dur-3) var(--loja-ease-out); }
+  .menu-dishes .loja__item:has(.loja__item-name:hover) .loja__item-media img { transform: scale(1.035); }
+  .menu-dishes .loja__item-name:hover { color: var(--loja-accent-active-ink); }
+  .menu-dishes .loja__stepper-card button:hover, .loja__nav-tab:hover { background: var(--loja-accent-soft); }
+}
 .menu-dishes .loja__item:has(.loja__stepper-card) { grid-template-areas: "photo info info" "photo price price" "photo action action"; }
 .menu-dishes .loja__item--compact:has(.loja__stepper-card) { grid-template-areas: "info info" "price action"; }
 .menu-dishes .loja__item:has(.loja__stepper-card) .loja__item-add { justify-self: start; }
@@ -64,7 +77,7 @@
 .loja__content > .menu-extras .loja__banner { width: 100%; margin: 0; }
 .loja__content > .menu-extras .reels-strip { padding: 0; }
 .menu-index .loja__screen-bar { flex: none; border: 0; width: min(100%, 66rem); margin-inline: auto; padding: 24px var(--loja-gutter) 12px; }
-.menu-index .loja__screen-title { font: 800 clamp(1.85rem, 3.4vw, 3rem)/1.15 var(--loja-title); letter-spacing: -.05em; }
+.menu-index .loja__screen-title { font: 700 clamp(1.85rem, 3.4vw, 3rem)/1.15 var(--loja-title); letter-spacing: -.05em; }
 .menu-index .loja__screen-title:focus { outline: none; }
 .menu-index .loja__close { border-radius: 50%; border: 1px solid var(--loja-line); }
 .menu-index__grid {
@@ -83,7 +96,7 @@
 .menu-index__photo img { width: 100%; height: 100%; max-height: 100%; min-height: 0; border-radius: 0; object-fit: contain; }
 .menu-index__photo .loja__chip-icon { font-size: 2rem; }
 .menu-index__label { display: grid; gap: 2px; min-width: 0; }
-.menu-index__label strong { overflow-wrap: anywhere; font: 800 1.18rem/1.2 var(--loja-title); }
+.menu-index__label strong { overflow-wrap: anywhere; font: 680 1.18rem/1.2 var(--loja-title); letter-spacing: -.02em; }
 .menu-index__label small { color: var(--loja-ink-3); font-size: .8125rem; }
 .menu-index__category:hover .menu-index__label strong { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 575px) {

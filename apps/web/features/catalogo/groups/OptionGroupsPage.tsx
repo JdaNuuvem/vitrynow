@@ -123,7 +123,7 @@ export function OptionGroupsPage() {
   return (
     <main className="catalogo opcoes">
       <Link className="catalogo__link" href="/dashboard/catalogo">← Voltar ao catálogo</Link>
-      <PageHeading title="Opções de produtos" description="Escolhas que o cliente faz dentro do produto: tamanho, ponto da carne, adicionais. Crie o grupo uma vez e use em vários produtos."
+      <PageHeading title="Opções de produtos" description="Crie grupos de opções, como tamanho, ponto da carne ou adicionais. Use o mesmo grupo em vários produtos para o cliente escolher ao pedir."
         actions={<Button variant="primary" icon="plus" onClick={() => setEditing({})}>Novo grupo</Button>} />
       <SetupHints screen="opcoes" />
       <HowTo id="opcoes" />

@@ -40,9 +40,12 @@ describe("ProductDetailScreen: botões nomeados (spec 09 §10.2)", () => {
     expect(screen.getByRole("group", { name: "Quantidade" })).toBeInTheDocument();
   });
 
-  it("o campo de observação tem rótulo ligado", () => {
+  it("o campo de observação tem rótulo ligado e indica o limite enquanto a pessoa digita", async () => {
     setup();
-    expect(screen.getByLabelText("Alguma observação?")).toBeInTheDocument();
+    const notes = screen.getByLabelText("Alguma observação?");
+    expect(notes).toHaveAccessibleDescription("0/150 caracteres");
+    await userEvent.type(notes, "sem gelo");
+    expect(notes).toHaveAccessibleDescription("8/150 caracteres");
   });
 
   it("'−' começa desabilitado em 1 e habilita ao aumentar", async () => {

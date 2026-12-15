@@ -97,7 +97,7 @@ export function StorePaymentsPage() {
 
   return (
     <main className="conta">
-      <PageHeading title="Recebimento por Pix" description="Gerencie a conta que recebe os pagamentos dos pedidos do cardápio."
+      <PageHeading title="Recebimento por Pix" description="Escolha a conta que recebe os pagamentos por Pix do cardápio."
         actions={<Link href="/dashboard/conta" className="ds-button ds-button--quiet">Voltar à minha loja</Link>} />
       <SetupHints screen="pagamentos" />
       <HowTo id="pagamentos" />

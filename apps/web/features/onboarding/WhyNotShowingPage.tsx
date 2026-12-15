@@ -10,9 +10,9 @@ import { SetupIssueList } from "./SetupHints";
 import "./onboarding.css";
 
 const GROUPS: { severity: SetupSeverity; title: string; empty?: string }[] = [
-  { severity: "BLOCK", title: "Isto impede o cliente de ver ou pedir" },
-  { severity: "WARN", title: "Funciona, mas está errado" },
-  { severity: "INFO", title: "Bom saber" },
+  { severity: "BLOCK", title: "O que impede o cliente de ver o cardápio ou pedir" },
+  { severity: "WARN", title: "O que precisa de ajuste" },
+  { severity: "INFO", title: "Dicas para sua loja" },
 ];
 
 // ONB-AVISOS: "Por que não aparece?" — o dono abre e entende, em português simples, por que algo não aparece
@@ -38,7 +38,7 @@ export function WhyNotShowingPage() {
   return (
     <main className="setup">
       <PageHeading title="Por que não aparece?"
-        description="Conferimos a sua loja e mostramos o que impede o cliente de ver ou pedir, e como resolver."
+        description="Veja o que pode impedir o cliente de ver o cardápio ou fazer um pedido e como resolver."
         actions={<>
           <Button disabled={loading} onClick={() => void load(true)}>{loading ? "Conferindo…" : "Conferir de novo"}</Button>
           {menuHref && <Link className="ds-button ds-button--secondary" href={menuHref} target="_blank">Ver meu cardápio</Link>}
@@ -49,7 +49,7 @@ export function WhyNotShowingPage() {
 
       {data && issues.length === 0 && (
         <StateMessage title="Tudo certo!" tone="success">
-          Não encontramos nada impedindo o cliente de ver ou pedir. Seu cardápio tem {data.visibleProducts} produto(s) à venda.
+          Não encontramos nenhum bloqueio nos pedidos ou no cardápio. Sua loja tem {data.visibleProducts} {data.visibleProducts === 1 ? "produto" : "produtos"} à venda.
         </StateMessage>
       )}
 

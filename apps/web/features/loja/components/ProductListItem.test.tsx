@@ -129,6 +129,17 @@ describe("ProductListItem: regra do '+' (spec 12 §3, Leonardo)", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it("indica quando é preciso escolher uma opção antes de adicionar o produto", async () => {
+    const { onOpen, onQuickAdd } = setup({ product: { ...base, optionGroups: [
+      { id: "size", name: "Tamanho", helpText: null, priceMode: "BASE", minSelect: 1, maxSelect: 1, maxPerOption: 1,
+        options: [{ id: "p", name: "Pequeno", priceCents: 1200 }] },
+    ] } });
+    expect(screen.getByText("Escolha as opções")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Adicionar Cheeseburguer" }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(onQuickAdd).not.toHaveBeenCalled();
+  });
+
   it("(b) com opções e itens no carrinho: selo com a quantidade total e SEM '−' no cartão", () => {
     setup({ product: withOptions, quantityInCart: 3 });
     expect(screen.getByRole("button", { name: "Adicionar Cheeseburguer (3 no carrinho)" })).toBeInTheDocument();

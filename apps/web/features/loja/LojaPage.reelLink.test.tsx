@@ -35,6 +35,18 @@ afterEach(() => {
 });
 
 describe("links públicos de Reels", () => {
+  it("abre o feed de fotos na lista clássica e mantém a posição ao alternar de visualização", async () => {
+    visit("", "CLASSIC", false);
+    const open = () => fireEvent.click(screen.getByRole("button", { name: "Ver em Reels" }));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Próximo produto" }));
+    expect(screen.getByLabelText("Produto 2 de 2")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Ver em lista" }));
+    expect(screen.getByRole("button", { name: "Ver em Reels" })).toBeVisible();
+    open();
+    expect(screen.getByLabelText("Produto 2 de 2")).toBeVisible();
+  });
+
   it.each(["CLASSIC", "REELS"] as const)("abre o vídeo do prato no modelo %s uma única vez, mesmo com o catálogo em cache", async (layout) => {
     let complete!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => { complete = resolve; });

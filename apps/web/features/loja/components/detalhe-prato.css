@@ -8,8 +8,9 @@
   border-radius: 0; pointer-events: auto;
 }
 .loja .dish-detail .loja__detail-back {
-  position: static; width: auto; min-width: 44px; gap: 4px; padding-inline: 8px 12px; border-radius: 99px;
+  position: static; width: auto; min-width: 44px; gap: 4px; padding-inline: 8px 12px; border-radius: var(--ds-radius-md);
   background: var(--loja-glass-solid); color: var(--loja-ink); font-size: .875rem; font-weight: 650;
+  box-shadow: var(--ds-shadow-control);
 }
 .loja .dish-detail .loja__detail-logo { width: 34px; height: 34px; margin-inline-start: auto; }
 .loja .dish-detail .loja__screen-body {
@@ -37,26 +38,29 @@
 }
 .dish-detail .loja__detail-heading { display: grid; justify-content: stretch; gap: 8px; }
 .loja .dish-detail .loja__detail-title {
-  margin: 0; font: 720 clamp(1.85rem, 4vw, 3.1rem)/1.1 var(--loja-title);
-  color: var(--loja-ink); letter-spacing: -.035em; overflow-wrap: anywhere;
+  margin: 0; font: 700 clamp(1.9rem, 4vw, 3.1rem)/1.1 var(--loja-title);
+  color: var(--loja-ink); letter-spacing: -.045em; overflow-wrap: anywhere; text-wrap: balance;
 }
 .dish-detail .loja__detail-price {
-  font: 720 1.15rem/1.35 var(--loja-title); color: var(--loja-accent-active-ink); font-variant-numeric: tabular-nums;
+  font: 700 1.25rem/1.28 var(--loja-title); color: var(--loja-accent-active-ink); font-variant-numeric: tabular-nums; letter-spacing: -.025em;
 }
-.loja .dish-detail .loja__detail-desc { margin-top: 10px; font-size: .96rem; line-height: 1.55; }
+.loja .dish-detail .loja__detail-desc { margin-top: 10px; font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
 
 .dish-detail .product-choice { margin-top: 20px; scroll-margin-block: 12px; }
 .dish-detail .product-choice:focus-visible { outline: 2px solid var(--loja-accent-active-ink); outline-offset: 4px; border-radius: 10px; }
-.dish-detail .product-choice legend, .dish-detail .loja__additionals-title { padding: 0; font: 700 1.04rem/1.45 var(--loja-title); overflow-wrap: anywhere; }
+.dish-detail .product-choice legend, .dish-detail .loja__additionals-title, .dish-detail .loja__notes-label {
+  padding: 0; font: 680 1.1rem/1.35 var(--loja-title); letter-spacing: -.025em; overflow-wrap: anywhere;
+}
 .dish-detail .product-choice__requirement[data-required], .dish-detail__optional {
   display: inline-block; margin-inline-start: 7px; padding: 2px 8px; border-radius: 99px;
-  vertical-align: middle; font: 650 .74rem/1.45 var(--loja-title);
+  vertical-align: middle; font: 600 .8125rem/1.45 var(--ds-font-body); letter-spacing: 0;
 }
 .dish-detail .product-choice__requirement[data-required] { background: var(--loja-accent-soft, var(--loja-surface-2)); color: var(--loja-accent-active-ink); }
 .dish-detail__optional { color: var(--loja-ink-3); background: var(--loja-surface-2); }
 .dish-detail .product-choice__help { margin: 3px 0 10px; }
 .dish-detail .product-choice__list, .dish-detail .loja__additionals-list {
-  display: grid; gap: 0; border: 1px solid var(--loja-line); border-radius: 14px; background: var(--loja-glass-solid);
+  display: grid; gap: 0; border: 1px solid var(--loja-line); border-radius: var(--ds-radius-md); background: var(--loja-glass-solid);
+  box-shadow: var(--ds-shadow-control);
 }
 .dish-detail .product-choice__list:empty { display: none; }
 .dish-detail .product-choice__entry, .loja .dish-detail .loja__additional {
@@ -75,9 +79,15 @@
 .dish-detail .product-choice__entry--step > span { grid-column: 1; align-self: end; }
 .dish-detail .product-choice__entry--step > strong { grid-column: 1; align-self: start; color: var(--loja-ink-3); }
 .dish-detail .product-choice__step { grid-column: 2; grid-row: 1 / span 2; }
-.dish-detail .loja__additional-price { flex: none; color: var(--loja-ink-2); font-weight: 650; }
+.dish-detail .loja__additional-price { flex: none; color: var(--loja-ink-2); font-weight: 650; font-variant-numeric: tabular-nums; }
+.loja .dish-detail .loja__additional:has(input:enabled) { cursor: pointer; }
+.loja .dish-detail .loja__additional input[type="checkbox"] { width: 20px; height: 20px; margin-right: 10px; accent-color: var(--loja-accent-active-ink); }
 .dish-detail .loja__notes { margin-top: 20px; }
-.dish-detail .loja__notes-input { min-height: 66px; font-size: 1rem; line-height: 1.45; }
+.dish-detail__notes-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dish-detail__notes-head > span { color: var(--loja-ink-3); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.dish-detail .loja__notes-input { min-height: 66px; font-size: 1rem; line-height: 1.45; background: var(--loja-glass-solid); color: var(--loja-ink); }
+.dish-detail .loja__notes-input::placeholder { color: var(--loja-muted); }
+.dish-detail .loja__notes-input:focus-visible { outline-color: var(--loja-accent-active-ink); outline-offset: 1px; }
 
 .loja .dish-detail .loja__detail-footer {
   display: grid; justify-items: center; justify-content: stretch; flex: none; gap: 0;
@@ -85,11 +95,11 @@
 }
 .dish-detail__purchase-row { display: flex; align-items: stretch; gap: 10px; width: min(100%, 36rem); }
 .loja .dish-detail .loja__stepper {
-  flex: none; gap: 0; border: 1px solid var(--loja-line); border-radius: 99px; background: var(--loja-surface);
+  flex: none; gap: 0; border: 1px solid var(--loja-line); border-radius: var(--ds-radius-md); background: var(--loja-surface);
 }
-.loja .dish-detail .loja__step { border: 0; border-radius: 99px; background: transparent; }
+.loja .dish-detail .loja__step { border: 0; border-radius: var(--ds-radius-md); background: transparent; }
 .loja .dish-detail .loja__stepper-qty { width: 2.6ch; color: var(--loja-ink); font-variant-numeric: tabular-nums; font-weight: 700; }
-.loja .dish-detail .loja__add { min-width: 0; max-width: none; min-height: 48px; border-radius: 14px; }
+.loja .dish-detail .loja__add { min-width: 0; max-width: none; min-height: 48px; border-radius: var(--ds-radius-md); font: 650 1rem/1.25 var(--loja-title); letter-spacing: -.015em; }
 .dish-detail .loja__add > span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dish-detail__pending {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; min-height: 44px;

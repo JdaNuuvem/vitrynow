@@ -48,6 +48,7 @@ export function CurrentOrdersCard(props: QueueProps) {
           <div className="inicio-queue__empty">
             <span><Icon name={waiting ? "payments" : "orders"} size={26} /></span>
             <strong>{waiting ? "Nenhum Pix pendente" : "Nenhum pedido em andamento"}</strong>
+            <p>{waiting ? "Os pedidos que aguardam pagamento por Pix aparecem aqui." : "Os próximos pedidos vão aparecer aqui."}</p>
           </div>
         )}
         {rows?.map((row) => (

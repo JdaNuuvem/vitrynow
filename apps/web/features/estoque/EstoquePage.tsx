@@ -91,7 +91,7 @@ export function EstoquePage() {
   const guide = tab === "visao" ? null : GUIDE[tab];
 
   return <main className="estoque">
-    <PageHeading title="Estoque" description="Ingredientes, receitas, compras e perdas. Cada pedido aceito baixa o estoque sozinho; usar o estoque é opcional."
+    <PageHeading title="Estoque" description="Registre ingredientes, receitas, compras e perdas. O controle é opcional. Ao aceitar um pedido, a Vitry desconta os ingredientes da receita."
       actions={<>
         {owner && <Button icon={hidden ? "eyeOff" : "eye"} aria-pressed={hidden} onClick={toggle}>{hidden ? "Mostrar valores" : "Ocultar valores"}</Button>}
         {owner && <Link className="ds-button ds-button--secondary" href="/dashboard/lucro">Lucro e margens</Link>}

@@ -17,7 +17,7 @@ export function NewCategoryForm({ onCreate }: { onCreate: (name: string, icon: s
     // Erro na própria tela, anunciado ao leitor de tela (antes era alert() nativo).
     if (failure) return setError(failure);
     // FACIL: diz o próximo passo (antes a categoria aparecia sem nenhum aviso).
-    setCreated(`Categoria "${name.trim()}" criada. Agora toque em "+ novo produto" nela.`);
+    setCreated(`Categoria “${name.trim()}” criada. Selecione “Novo produto” para adicionar o primeiro item.`);
     setName("");
     setIcon("");
   }

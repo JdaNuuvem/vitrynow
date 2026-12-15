@@ -104,7 +104,7 @@ export function PedidosPage() {
           <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/pix">Pix pendentes</Link>
           <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/agendados">Agendados</Link>
         </nav>
-        <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary">Novo pedido</Link>
+        <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary"><Icon name="plus" size={17} />Novo pedido</Link>
       </>} />
       <SetupHints screen="pedidos" />
 
@@ -112,7 +112,7 @@ export function PedidosPage() {
         <div role="alert" className="pedidos__notice">
           <span>{p.notice}</span>
           <button type="button" onClick={p.dismissNotice} aria-label="Fechar aviso">
-            ✕
+            <Icon name="close" size={18} />
           </button>
         </div>
       )}
@@ -152,7 +152,7 @@ export function PedidosPage() {
         <aside className="order-hint" aria-label="Como os pedidos chegam">
           <div>
             <strong>Nenhum pedido aberto agora</strong>
-            <p>Quando um cliente pedir pelo seu cardápio, o pedido aparece aqui sozinho. Para vender, mande o link do cardápio para os clientes. Pedido feito no balcão ou por telefone? Lance aqui mesmo.</p>
+            <p>Compartilhe o link do cardápio com seus clientes. Os pedidos aparecem aqui assim que chegam. Se o cliente pedir no balcão ou por telefone, registre o pedido nesta tela.</p>
           </div>
           <div className="setup__actions">
             <Link className="ds-button ds-button--primary" href="/dashboard/pedidos/novo">Lançar pedido do balcão</Link>

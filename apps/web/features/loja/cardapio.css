@@ -1,9 +1,10 @@
-/* Ramenku Home Menu. As medidas de referência são as do frame de 390 px. */
+/* A vitrine compartilha a tipografia da Vitry e usa a cor de ação de cada loja. */
 .loja {
   --loja-gutter: clamp(16px, 5.13vw, 24px);
-  --loja-card-radius: 12px;
-  --loja-title: "Urbanist", var(--font-loja-title), system-ui, sans-serif;
-  font-family: "Urbanist", system-ui, sans-serif;
+  --loja-card-radius: var(--ds-radius-md);
+  --loja-title: var(--ds-font-display, var(--font-loja-title, system-ui));
+  font-family: var(--ds-font-body);
+  font-kerning: normal;
 }
 
 .loja__store-header { max-width: var(--loja-col); margin-inline: auto; }
@@ -126,9 +127,10 @@
   border-radius: var(--loja-card-radius);
   background: var(--loja-glass-solid);
   box-shadow: 0 2px 8px rgb(32 40 32 / .07);
-  font-size: .9375rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 500;
 }
+.loja__menu-hero .loja__search-icon { color: var(--loja-accent-active-ink); }
 .loja__menu-hero .loja__search:hover { border-color: var(--loja-field-line); }
 .loja__menu-hero .loja__search--editing { padding-right: 2px; }
 .loja__search--editing input {
@@ -163,7 +165,7 @@
   text-align: center;
 }
 .loja__empty-search > span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--loja-surface-2); }
-.loja__empty-search p { font-weight: 600; }
+.loja__empty-search p { font-weight: 600; max-width: 32ch; line-height: 1.45; text-wrap: balance; }
 .loja__empty-search button { min-height: 44px; padding-inline: 14px; color: var(--loja-accent-active-ink); font-weight: 600; }
 .loja__category-picker button {
   display: grid;
@@ -189,18 +191,19 @@
 .loja__chip-body {
   min-height: 40px;
   height: auto;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 7px;
+  padding: 6px 13px 6px 10px;
   border: 1px solid var(--loja-line);
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--loja-surface);
-  font-size: .8125rem;
+  font-size: .875rem;
   line-height: 1rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 .loja__chip:hover .loja__chip-body { border-color: var(--loja-field-line); }
-.loja__chip--active .loja__chip-body { border-color: var(--loja-accent-active-ink); font-weight: 750; }
-.loja__chip-photo { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
+.loja__chip--active .loja__chip-body { border-color: var(--loja-accent-active-ink); font-weight: 700; }
+.loja__chip-photo { width: 25px; height: 25px; flex: none; border-radius: 50%; object-fit: contain; }
+.loja__chip:focus-visible { border-radius: 999px; outline-color: var(--loja-accent-active-ink); outline-offset: 0; }
 .loja__section { padding-top: 24px; }
 .loja__section-title {
   margin-bottom: 12px;
@@ -289,7 +292,18 @@
 .loja__item--photo-card:has(.loja__stepper-card) {
   grid-template-areas: "photo photo" "info info" "price price" "action action";
 }
-.loja__cart-bar { width: min(calc(100% - 2 * var(--loja-gutter)), 440px); min-height: 56px; border-radius: var(--loja-card-radius); font-variant-numeric: tabular-nums; }
+.loja__cart-bar {
+  width: min(calc(100% - 2 * var(--loja-gutter)), 440px);
+  gap: 8px;
+  height: auto;
+  min-height: 56px;
+  border-radius: var(--ds-radius-lg);
+  font: 650 1rem/1.2 var(--loja-title);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.015em;
+}
+.loja__cart-bar-count { padding-inline: 5px; border: 0; background: var(--loja-glass-solid); color: var(--loja-accent-active-ink); }
+.loja__cart-bar-total { text-align: end; }
 
 /* Texto HTML e fotografia independente ocupam as duas colunas da campanha do kit. */
 .loja__banner {
@@ -331,13 +345,13 @@
   gap: 9px;
   padding: clamp(16px, 4vw, 24px);
 }
-.loja__banner-title { font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 750; color: inherit; line-height: 1.08; }
-.loja__banner-description { color: inherit; font-size: .9375rem; line-height: 1.24; }
+.loja__banner-title { font-size: clamp(1.375rem, 3vw, 2rem); font-weight: 700; color: inherit; line-height: 1.08; letter-spacing: -.035em; text-wrap: balance; }
+.loja__banner-description { color: inherit; font-size: .9375rem; line-height: 1.38; text-wrap: pretty; }
 .loja__banner-action {
   gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 999px;
   border: 1px solid white;
   background: white;
   color: var(--loja-banner-surface);

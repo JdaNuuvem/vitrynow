@@ -82,7 +82,7 @@ export function PendingPixPage() {
 
   return (
     <main className="pedidos">
-      <PageHeading title="PIX pendentes" description="Consulte a confirmação do provedor antes de iniciar o preparo."
+      <PageHeading title="PIX pendentes" description="Antes de preparar o pedido, confira se o provedor confirmou o pagamento."
         actions={<Link href="/dashboard/pedidos" className="ds-button ds-button--secondary">Voltar aos pedidos</Link>} />
       {error && <StateMessage tone="danger" title={error} action={<Button onClick={reload}>Tentar novamente</Button>} />}
       {!list && !error && <StateMessage title="Consultando pagamentos…" busy />}

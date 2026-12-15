@@ -75,6 +75,7 @@ describe("ResetPasswordPage: token no fragmento (ST-56 / NG-17)", () => {
   it("sem token: 'Link inválido', sem formulário e SEM chamar a API (nem a conferência)", () => {
     const { resetPassword, inspectResetToken } = setup("/reset-senha");
     expect(screen.getByText(/Link inválido/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pedir um novo link" })).toHaveAttribute("href", "/esqueci-senha");
     expect(screen.queryByLabelText("Nova senha")).not.toBeInTheDocument();
     expect(resetPassword).not.toHaveBeenCalled();
     expect(inspectResetToken).not.toHaveBeenCalled();

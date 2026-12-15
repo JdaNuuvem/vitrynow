@@ -70,19 +70,19 @@ export function StoreHeader({ store, collapsed }: { store: StoreSettings; collap
       <StoreAvatar store={store} />
       {!collapsed && (
         <div className="shell-store__texts">
-          <h6 className="shell-store__name">{store.name}</h6>
+          <h3 className="shell-store__name">{store.name}</h3>
           <p className="shell-store__url" title="Link do seu cardápio">{menuUrl.replace(/^https?:\/\//, "")}</p>
           <div className="shell-store__share">
             <button type="button" className="shell-store__link" onClick={copyLink}>
               <Icon name={copied === "ok" ? "check" : "copy"} size={14} />
-              <span>{copied === "ok" ? "Copiado!" : "Copiar link"}</span>
+              <span aria-live="polite">{copied === "ok" ? "Link copiado" : "Copiar link"}</span>
             </button>
             <a className="shell-store__link" href={whatsappShare} target="_blank" rel="noopener noreferrer">
               <Icon name="whatsapp" size={14} />
               <span>Enviar no WhatsApp</span>
             </a>
           </div>
-          {copied === "failed" && <p className="shell-store__hint" role="alert">Não deu para copiar. Segure o dedo no link acima e escolha Copiar.</p>}
+          {copied === "failed" && <p className="shell-store__hint" role="alert">Selecione o link acima e escolha “Copiar”.</p>}
           <div className="shell-store__availability">
             <p>{store.acceptingOrders ? "Recebendo pedidos" : "Pedidos parados"}</p>
             <Switch checked={store.acceptingOrders} onChange={toggleAvailability} label="Receber pedidos" />
@@ -93,7 +93,7 @@ export function StoreHeader({ store, collapsed }: { store: StoreSettings; collap
       <ConfirmDialog
         open={confirmPause}
         title="Parar de receber pedidos?"
-        message="O cardápio vai mostrar a loja fechada e ninguém consegue pedir até você ligar de novo."
+        message="A loja vai aparecer como fechada no cardápio. Para receber novos pedidos, ative a opção de novo."
         confirmLabel="Parar pedidos"
         cancelLabel="Continuar recebendo"
         tone="danger"
