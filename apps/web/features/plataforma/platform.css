@@ -5,18 +5,33 @@
 }
 
 .platform-topbar {
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
+  /* Barra ameixa nos dois temas, como a do painel das lojas: identifica a plataforma (docs/frontend/DESIGN-SYSTEM.md). */
+  position: sticky;
+  top: 0;
+  z-index: var(--z-bar);
+  background: var(--brand-plum);
+  color: var(--brand-ivory);
+  box-shadow: var(--ds-shadow-control);
+  /* controle de tema sobre a ameixa (mesmas variáveis que o cardápio usa em components.css) */
+  --theme-ink: var(--brand-ivory);
+  --theme-muted: color-mix(in srgb, var(--brand-ivory) 78%, transparent);
 }
+.platform-topbar .platform-brand > span:last-child { border-inline-start-color: color-mix(in srgb, var(--brand-ivory) 30%, transparent); color: color-mix(in srgb, var(--brand-ivory) 78%, transparent); }
+.platform-topbar .platform-account__name small { color: color-mix(in srgb, var(--brand-ivory) 72%, transparent); }
+.platform-topbar .ds-button { border-color: color-mix(in srgb, var(--brand-ivory) 34%, transparent); background: transparent; color: var(--brand-ivory); box-shadow: none; }
+.platform-topbar .ds-button:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-ivory) 12%, transparent); }
+.platform-topbar :is(a, button):focus-visible { outline-color: var(--brand-guava); }
+.platform-topbar .ds-theme-auto { color: color-mix(in srgb, var(--brand-ivory) 78%, transparent); }
+.platform-topbar .ds-theme-auto:hover, .platform-topbar .ds-theme-auto[aria-pressed="true"] { background: color-mix(in srgb, var(--brand-ivory) 15%, transparent); color: var(--brand-ivory); }
 
 .platform-topbar__inner, .platform-body {
-  width: min(100%, 1500px);
+  width: min(100%, var(--ds-page-width));
   margin-inline: auto;
 }
 
 .platform-topbar__inner {
   min-height: 70px;
-  padding: 12px clamp(14px, 3vw, 34px);
+  padding: 8px var(--ds-page-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -30,16 +45,16 @@
   flex-wrap: wrap;
 }
 
-.platform-brand > span:last-child { align-self: center; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); color: var(--ink-soft); font-size: .85rem; }
+.platform-brand > span:last-child { align-self: center; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); color: var(--ink-soft); font-size: var(--ds-text-sm); }
 .platform-account { justify-content: flex-end; }
-.platform-account__name { display: grid; line-height: 1.25; font-size: .86rem; }
+.platform-account__name { display: grid; line-height: 1.25; font-size: var(--ds-text-sm); }
 .platform-account__name small { color: var(--ink-soft); overflow-wrap: anywhere; }
 
 .platform-body {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
   gap: clamp(16px, 3vw, 38px);
-  padding: 24px clamp(14px, 3vw, 34px) 50px;
+  padding: var(--ds-space-6) var(--ds-page-gutter) 50px;
 }
 
 .platform-nav { display: grid; gap: 4px; align-self: start; }
@@ -48,7 +63,8 @@
   display: flex;
   align-items: center;
   padding: 6px 12px;
-  border-radius: 8px;
+  transition: background-color var(--transition), color var(--transition);
+  border-radius: var(--ds-radius-sm);
   color: var(--ink-soft);
   font-weight: 600;
 }
@@ -65,20 +81,20 @@
 
 .platform-auth { position: relative; display: grid; place-items: center; padding: 74px 16px 32px; }
 .platform-auth__theme { position: absolute; inset: 16px 20px auto auto; }
-.platform-auth .platform-auth__card { width: min(100%, 420px); padding: clamp(18px, 4vw, 34px); }
-.platform-auth h1 { font-size: clamp(1.5rem, 4vw, 2rem); margin-block-end: 5px; font-weight: 760; line-height: 1.18; }
+.platform-auth .platform-auth__card { width: min(100%, 420px); padding: clamp(18px, 4vw, 34px); box-shadow: var(--shadow-float); }
+.platform-auth h1 { font: 650 clamp(1.5rem, 4vw, 2rem)/1.18 var(--ds-font-display); letter-spacing: -.04em; margin-block-end: 6px; }
 .platform-auth header p, .platform-dialog header p, .platform-muted { color: var(--ink-soft); }
 
-.platform-panel { min-width: 0; display: grid; align-content: start; gap: 14px; padding: clamp(13px, 2vw, 21px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.platform-panel h2, .platform-dialog h2 { color: var(--ink); font-weight: 720; font-size: 1.18rem; line-height: 1.3; }
+.platform-panel { min-width: 0; display: grid; align-content: start; gap: 14px; padding: clamp(13px, 2vw, 21px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-card); }
+.platform-panel h2, .platform-dialog h2 { color: var(--ink); font: 650 1.18rem/1.3 var(--ds-font-display); letter-spacing: -.028em; }
 .platform-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
-.platform-back { justify-self: start; font-size: .88rem; color: var(--color-primary) !important; font-weight: 650; }
+.platform-back { justify-self: start; font-size: var(--ds-text-sm); color: var(--color-primary) !important; font-weight: 650; }
 .platform-details { display: grid; gap: 5px; margin: 0; }
 .platform-details div { border-bottom: 1px solid var(--line); padding-block: 7px; display: grid; grid-template-columns: minmax(96px, 1fr) minmax(110px, 1fr); gap: 8px; }
 .platform-details dt { color: var(--ink-soft); }
-.platform-details dd { margin: 0; font-weight: 610; overflow-wrap: anywhere; }
+.platform-details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
-.platform-message { border-radius: 8px; padding: .6rem .8rem; overflow-wrap: anywhere; }
+.platform-message { border-radius: var(--ds-radius-sm); padding: .6rem .8rem; overflow-wrap: anywhere; }
 .platform-message--error { background: var(--danger-bg); color: var(--danger); }
 .platform-message--ok { background: var(--ok-bg); color: var(--ok); }
 
@@ -89,29 +105,33 @@
 .platform-dialog .platform-form { margin: 0; }
 .platform-dialog .platform-actions { justify-content: flex-end; }
 .platform-form__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.platform-field { min-width: 0; display: grid; gap: 5px; font-size: .88rem; font-weight: 650; color: var(--ink); }
+.platform-field { min-width: 0; display: grid; gap: 5px; font-size: var(--ds-text-sm); font-weight: 650; color: var(--ink); }
 .platform-field :is(input:not([type="checkbox"]), textarea, select) {
   display: block;
   min-width: 0;
   width: 100%;
   min-height: 44px;
-  padding: .5rem .6rem;
+  padding: .6rem .8rem;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--ds-radius-sm);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
   font-weight: 450;
 }
 .platform-field :is(input, textarea)::placeholder { color: var(--ink-soft); opacity: .85; }
+.platform-field :is(input, select, textarea):focus-visible { box-shadow: var(--ds-focus-ring); }
+@media (max-width: 800px) {
+  .platform-field :is(input:not([type="checkbox"]), textarea, select) { font-size: var(--ds-text-base); }
+}
 .platform-field .money-input { color: var(--ink); background: var(--surface); border-color: var(--line-strong); }
 .platform-field .money-input input { background: transparent; border: 0; }
 .platform-filter, .privacy-filter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, .55fr) auto auto; align-items: end; gap: 10px; }
 .privacy-filter { grid-template-columns: minmax(150px, .65fr) minmax(0, 1fr) auto; }
-.platform-results { font-size: .85rem; color: var(--ink-soft); }
+.platform-results { font-size: var(--ds-text-sm); color: var(--ink-soft); }
 
 .platform-content .ds-table :is(th, td) { vertical-align: top; }
-.platform-content .ds-table tbody a { color: var(--color-primary); font-weight: 700; display: inline-flex; align-items: center; min-height: 28px; }
+.platform-content .ds-table tbody a { color: var(--color-primary); font-weight: 650; display: inline-flex; align-items: center; min-height: 28px; }
 .platform-content .ds-table tbody a:hover { text-decoration: underline; }
 .platform-content .ds-table small { display: block; color: var(--ink-soft); line-height: 1.5; font-weight: 450; overflow-wrap: anywhere; }
 
@@ -121,11 +141,11 @@
 .platform-notices li + li { border-top: 1px solid var(--line); }
 .platform-notices li > button { justify-self: start; }
 .platform-notice-heading { justify-content: space-between; }
-.platform-notice-heading h3 { font-weight: 670; overflow-wrap: anywhere; }
+.platform-notice-heading h3 { font-weight: 650; overflow-wrap: anywhere; }
 .platform-notice-body { white-space: pre-line; overflow-wrap: anywhere; }
-.platform-credit-balance { display: grid; gap: 3px; max-width: max-content; padding: 12px; background: var(--surface-soft); border-radius: 8px; }
-.platform-credit-balance span, .privacy-summary span { color: var(--ink-soft); font-size: .82rem; font-weight: 630; }
-.platform-credit-balance strong, .privacy-summary strong { font-size: 1.28rem; }
+.platform-credit-balance { display: grid; gap: 3px; max-width: max-content; padding: 12px; background: var(--surface-soft); border-radius: var(--ds-radius-sm); }
+.platform-credit-balance span, .privacy-summary span { color: var(--ink-soft); font-size: var(--ds-text-sm); font-weight: 600; }
+.platform-credit-balance strong, .privacy-summary strong { font-size: var(--ds-text-lg); }
 .privacy-summary { display: grid; }
 .privacy-blockers { list-style: disc; padding-inline-start: 18px; }
 .privacy-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
@@ -146,6 +166,6 @@
 }
 /* Entrada da equipe: QR do app autenticador (13/12/2026). O próprio QrSvg tem fundo branco e margem: a câmera lê em qualquer tema. */
 .platform-auth__totp { display: grid; gap: 10px; justify-items: center; margin-block: 4px 14px; }
-.platform-auth__qr { padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.platform-auth__key { margin: 0; font-size: .85rem; color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; }
-.platform-auth__key code { color: var(--ink); font-size: .92rem; font-weight: 700; letter-spacing: .06em; }
+.platform-auth__qr { padding: 8px; border: 1px solid var(--line); border-radius: var(--ds-radius-md); background: var(--surface); }
+.platform-auth__key { margin: 0; font-size: var(--ds-text-sm); color: var(--ink-soft); text-align: center; overflow-wrap: anywhere; }
+.platform-auth__key code { color: var(--ink); font-size: var(--ds-text-sm); font-weight: 650; letter-spacing: .06em; }

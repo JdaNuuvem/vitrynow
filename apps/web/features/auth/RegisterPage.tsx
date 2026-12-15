@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 import { SETUP_WIZARD_HREF } from "@/features/onboarding/comecar/SetupWizardGate";
 import { Button } from "@/shared/design/components";
+import { Icon } from "@/shared/icons/Icon";
 import { isPasswordLongEnough, PASSWORD_HELP, PASSWORD_TOO_SHORT_MESSAGE } from "@/shared/auth/passwordPolicy";
 import { PasswordField } from "@/shared/ui/PasswordField";
 import { AuthCard } from "./components/AuthCard";
@@ -22,10 +23,12 @@ export function RegisterPage() {
   const [pending, setPending] = useState(false);
   const [availability, setAvailability] = useState<{ state: "checking" | "available" | "unavailable" | "error"; message: string } | null>(null);
   const checkVersion = useRef(0);
+  const validSlug = /^[a-z0-9-]{1,80}$/.test(slug);
+  const invalidSlug = slug.length > 0 && !validSlug;
 
   async function checkSlug() {
     const candidate = slug.trim();
-    if (!/^[a-z0-9-]{1,80}$/.test(candidate)) return;
+    if (!validSlug) return;
     const version = ++checkVersion.current;
     setAvailability({ state: "checking", message: "Verificando endereço…" });
     const result = await http.get<{ available: boolean }>("/auth/slug-availability?slug=" + encodeURIComponent(candidate));
@@ -60,24 +63,34 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthCard title="Criar minha loja" backToLogin>
+    <AuthCard title="Criar minha loja" description="Escolha o link do seu cardápio e crie seu acesso ao painel." backToLogin>
       <form className="auth__form" onSubmit={submit}>
-        <label className="auth__field">Nome da loja<input className="auth__input" name="storeName" autoComplete="organization" required maxLength={150} /></label>
-        <label className="auth__field">
-          Endereço do cardápio
-          <input className="auth__input" name="slug" autoCapitalize="none" spellCheck={false} pattern="[a-z0-9\-]+" required maxLength={80}
-            aria-describedby="register-slug-help register-slug-status" aria-invalid={availability?.state === "unavailable" || undefined} value={slug} onChange={(event) => {
-              checkVersion.current++;
-              setAvailability(null);
-              setSlug(event.target.value.toLowerCase());
-            }} />
-          <span className="auth__text" id="register-slug-help">Use letras minúsculas, números e hífen. Exemplo: /minha-loja</span>
+        <label className="auth__field">Nome da loja
+          <input className="auth__input" name="storeName" autoComplete="organization" placeholder="Cantina da Vila" required maxLength={150} />
         </label>
-        <div className="auth__path-check">
-          <Button variant="quiet" type="button" disabled={!/^[a-z0-9-]{1,80}$/.test(slug) || pending || availability?.state === "checking"} onClick={() => void checkSlug()}>Verificar endereço</Button>
-          <span id="register-slug-status" className={"auth__path-status auth__path-status--" + (availability?.state ?? "idle")} role="status">{availability?.message}</span>
+        <div className="auth__field">
+          <label htmlFor="register-slug">Endereço do cardápio</label>
+          <span className="auth__control auth__control--path">
+            <span aria-hidden="true">/</span>
+            <input className="auth__input" id="register-slug" name="slug" placeholder="cantina-da-vila" autoCapitalize="none" spellCheck={false} pattern="[a-z0-9\-]+" required maxLength={80}
+              aria-describedby="register-slug-help register-slug-status" aria-invalid={invalidSlug || availability?.state === "unavailable" || undefined} value={slug} onChange={(event) => {
+                checkVersion.current++;
+                setAvailability(null);
+                setSlug(event.target.value.toLowerCase());
+              }} />
+          </span>
+          <p className="auth__text" id="register-slug-help">Use letras minúsculas, números e hífen.</p>
+          <div className="auth__path-check">
+            <Button variant="quiet" type="button" icon="search" disabled={!validSlug || pending || availability?.state === "checking"} onClick={() => void checkSlug()}>Verificar endereço</Button>
+            <span id="register-slug-status" className={"auth__path-status auth__path-status--" + (invalidSlug ? "unavailable" : availability?.state ?? "idle")} role="status">
+              {availability?.state === "available" && <Icon name="check" size={16} />}
+              {invalidSlug ? "Retire espaços, acentos e outros símbolos." : availability?.message}
+            </span>
+          </div>
         </div>
-        <label className="auth__field">E-mail<input className="auth__input" name="email" type="email" maxLength={200} autoComplete="email" required /></label>
+        <label className="auth__field">E-mail
+          <input className="auth__input" name="email" type="email" maxLength={200} placeholder="voce@exemplo.com" autoComplete="email" required />
+        </label>
         <PasswordField label="Senha" value={password} onChange={(value) => { setPassword(value); setPasswordError(null); }} help={PASSWORD_HELP} error={passwordError} disabled={pending} inputClassName="auth__input" />
         {error && <p className="auth__error" role="alert">{error}</p>}
         <Button className="auth__button" variant="primary" type="submit" busy={pending}>{pending ? "Criando loja…" : "Criar loja"}</Button>

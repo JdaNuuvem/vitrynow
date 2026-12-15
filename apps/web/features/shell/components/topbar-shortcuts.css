@@ -14,15 +14,16 @@
   position: absolute; top: calc(100% + 8px); left: 0; z-index: var(--z-nav);
   display: grid; gap: 10px;
   width: min(340px, calc(100vw - 32px)); max-height: min(70vh, 540px); overflow-y: auto;
-  padding: 14px;
-  border: 1px solid var(--line); border-radius: var(--ds-radius-md);
+  padding: 18px;
+  border: 1px solid var(--line); border-radius: var(--ds-radius-lg);
   background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float);
+  overscroll-behavior: contain; scrollbar-width: thin;
 }
-.shell-shortcuts__title { font-size: 1rem; }
+.shell-shortcuts__title { font: 630 1.125rem/1.25 var(--ds-font-display); letter-spacing: -.025em; }
 .shell-shortcuts__hint { margin: 0; color: var(--ink-soft); font-size: .875rem; line-height: 1.4; }
 .shell-shortcuts__hint--full { color: var(--ink); font-weight: 600; }
 .shell-shortcuts__group { display: grid; gap: 4px; }
-.shell-shortcuts__group-title { color: var(--ink-soft); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.shell-shortcuts__group-title { color: var(--ink-soft); padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: .75rem; font-weight: 630; text-transform: uppercase; letter-spacing: .075em; }
 .shell-shortcuts__list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .shell-shortcuts__list li { display: flex; align-items: center; gap: 6px; }
 .shell-shortcuts__item {
@@ -32,6 +33,8 @@
   background: transparent; color: inherit; font: inherit; font-size: .9375rem; text-align: left; cursor: pointer;
 }
 .shell-shortcuts__item:hover:not(:disabled) { background: var(--surface-soft); }
+.shell-shortcuts__item svg { flex: none; }
+.shell-shortcuts__remove:hover { background: var(--surface-soft); }
 .shell-shortcuts__item:disabled { opacity: .5; cursor: not-allowed; }
 .shell-shortcuts__item--on { cursor: default; font-weight: 600; }
 .shell-shortcuts__plus { display: inline-flex; margin-left: auto; color: var(--ink-soft); }
@@ -42,6 +45,7 @@
   background: var(--surface); color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer;
 }
 .shell-shortcuts :is(button):focus-visible { outline: 2px solid var(--brand-guava); outline-offset: 2px; }
+.shell-shortcuts .shell-shortcuts__panel button:focus-visible { outline-color: var(--color-primary); }
 @media (max-width: 800px) { .shell-shortcuts { display: none; } }
 /* O "+" fica DENTRO da lista de páginas, logo depois do último atalho. A lista rola (overflow), então o painel
    abre em posição fixa para não ser cortado por ela. */
@@ -51,6 +55,6 @@
 /* tela larga: as páginas vão para a barra lateral escura; o "+" fica centrado embaixo de Relatórios e o painel abre ao lado */
 @media (min-width: 1200px) {
   .shell-tabs .shell-shortcuts { position: static; justify-content: center; padding: 4px 0; background: none; }
-  .shell-tabs .shell-shortcuts__add { width: 100%; min-height: 44px; }
+  .shell-tabs .shell-shortcuts__add { width: 100%; min-height: 44px; border-radius: var(--ds-radius-md); }
   .shell-tabs .shell-shortcuts__panel { top: auto; right: auto; bottom: 16px; left: calc(var(--shell-rail-width) + 8px); }
 }

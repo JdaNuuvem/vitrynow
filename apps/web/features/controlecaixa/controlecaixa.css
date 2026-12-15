@@ -18,7 +18,7 @@
   border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface);
 }
 .controlecaixa__status > div { display: grid; gap: 2px; min-width: 0; }
-.controlecaixa__status strong { font-size: var(--ds-text-md); }
+.controlecaixa__status strong { font: 650 var(--ds-text-md)/1.3 var(--ds-font-display); letter-spacing: -.02em; }
 .controlecaixa__status span:not(.controlecaixa__status-dot) { color: var(--ink-soft); font-size: var(--ds-text-sm); }
 .controlecaixa__status-dot {
   flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--line-strong);
@@ -33,11 +33,11 @@
 /* ---------- cartões ---------- */
 .controlecaixa__card {
   display: grid; gap: var(--ds-space-4); min-width: 0; padding: clamp(16px, 2.6cqi, 28px);
-  border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--shadow-float);
+  border: 1px solid var(--line); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--ds-shadow-card);
 }
 .controlecaixa__card[hidden] { display: none; }
 .controlecaixa__card > header { display: grid; gap: 6px; }
-.controlecaixa__card h2 { margin: 0; font-size: var(--ds-text-lg); font-weight: 720; }
+.controlecaixa__card h2 { margin: 0; font-size: var(--ds-text-lg); font-weight: 650; letter-spacing: -.025em; }
 .controlecaixa__card > header > p { margin: 0; max-width: 60ch; color: var(--ink-soft); font-size: var(--ds-text-sm); line-height: 1.45; }
 
 /* abrir caixa */

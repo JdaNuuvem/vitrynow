@@ -1,15 +1,15 @@
 /* Auditoria da plataforma (/plataforma/auditoria). Só tokens de tema; larguras de tela da escala (480/800). */
 .au-panel { gap: 12px; }
 .au-tab { display: grid; gap: 12px; min-width: 0; padding-top: 12px; }
-.au-hint { color: var(--ink-soft); font-size: .88rem; }
-.au-store { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px;
-  background: var(--surface-soft); color: var(--ink); font-size: .9rem; }
+.au-hint { color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.au-store { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--ds-radius-md);
+  background: var(--surface-soft); color: var(--ink); font-size: var(--ds-text-sm); }
 .au-filters { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(180px, 1.2fr) minmax(140px, .8fr) minmax(140px, .8fr) auto; align-items: end; gap: 10px; }
 .au-filters__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .au-filters__problem { grid-column: 1 / -1; }
 /* tabela larga: rola dentro da caixa (DataTable) em vez de espremer as colunas no celular */
 .au-panel .ds-table { min-width: 860px; }
-.au-panel .ds-table small { display: block; color: var(--ink-soft); font-size: .8rem; }
+.au-panel .ds-table small { display: block; color: var(--ink-soft); font-size: var(--ds-text-sm); }
 .au-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .au-what { min-width: 180px; color: var(--ink); font-weight: 650; }
 .au-details { min-width: 240px; }

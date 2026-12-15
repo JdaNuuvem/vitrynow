@@ -56,7 +56,7 @@ export function ShortcutPicker({ extras, candidates, add, remove }: Props) {
       {open && (
         <div className="shell-shortcuts__panel" id={panelId} role="dialog" aria-label="Atalhos do menu">
           <strong className="shell-shortcuts__title">Atalhos do menu</strong>
-          <p className="shell-shortcuts__hint">Escolha as páginas que você mais usa para ficarem no menu. Até {MAX_SHORTCUTS}.</p>
+          <p className="shell-shortcuts__hint">Fixe até {MAX_SHORTCUTS} páginas no menu para abrir com um toque.</p>
 
           {extras.length > 0 && (
             <ul className="shell-shortcuts__list" aria-label="Seus atalhos">

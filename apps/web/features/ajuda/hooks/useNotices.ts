@@ -9,10 +9,18 @@ const REFRESH_INTERVAL_MS = 5 * 60_000;
 export function useNotices() {
   const { notices: gateway } = usePanelServices();
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const result = await gateway.list();
-    if (result.ok) setNotices(result.data.notices);
+    setLoading(false);
+    if (result.ok) {
+      setNotices(result.data.notices);
+      setError(null);
+    } else {
+      setError("Não foi possível atualizar os avisos.");
+    }
   }, [gateway]);
 
   useEffect(() => {
@@ -24,10 +32,14 @@ export function useNotices() {
   const markRead = useCallback(
     async (noticeId: string) => {
       setNotices((current) => current.map((notice) => (notice.id === noticeId ? { ...notice, read: true } : notice)));
-      await gateway.markRead(noticeId);
+      const result = await gateway.markRead(noticeId);
+      if (!result.ok) {
+        setNotices((current) => current.map((notice) => (notice.id === noticeId ? { ...notice, read: false } : notice)));
+        setError("Não foi possível marcar o aviso como lido.");
+      }
     },
     [gateway],
   );
 
-  return { notices, unreadCount: notices.filter((notice) => !notice.read).length, markRead };
+  return { notices, unreadCount: notices.filter((notice) => !notice.read).length, markRead, loading, error, reload: load };
 }

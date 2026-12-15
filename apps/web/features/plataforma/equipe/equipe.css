@@ -2,31 +2,31 @@
 .tm-panel { gap: 12px; }
 /* tabela larga: rola dentro da caixa (DataTable) em vez de espremer as colunas no celular */
 .tm-panel .ds-table { min-width: 880px; }
-.tm-panel .ds-table small { display: block; color: var(--ink-soft); font-size: .8rem; font-weight: 400; }
+.tm-panel .ds-table small { display: block; color: var(--ink-soft); font-size: var(--ds-text-sm); font-weight: 400; }
 .tm-panel .ds-table :is(th, td) { vertical-align: middle; }
 .tm-who { white-space: nowrap; }
 .tm-status { min-width: 260px; }
 .tm-status small { margin-top: 4px; max-width: 300px; }
 .tm-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tm-foot { color: var(--ink-soft); font-size: .85rem; }
+.tm-foot { color: var(--ink-soft); font-size: var(--ds-text-sm); }
 
 /* diálogo: lista do que dá para fazer com a pessoa */
 .tm-choices { display: grid; gap: 10px; }
 .tm-choice { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: center; gap: 4px 12px; padding: 10px 0;
   border-bottom: 1px solid var(--line); }
 .tm-choice .ds-button { width: 100%; }
-.tm-choice p { color: var(--ink-soft); font-size: .88rem; }
+.tm-choice p { color: var(--ink-soft); font-size: var(--ds-text-sm); }
 .tm-roles { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .tm-roles legend { margin-bottom: 4px; color: var(--ink); font-weight: 650; }
-.tm-role { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+.tm-role { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--ds-radius-md);
   background: var(--surface-soft); cursor: pointer; }
 .tm-role input { margin-top: 3px; }
 .tm-role span { display: grid; gap: 2px; }
-.tm-role small { color: var(--ink-soft); font-size: .85rem; }
+.tm-role small { color: var(--ink-soft); font-size: var(--ds-text-sm); }
 .tm-role:has(input:disabled) { cursor: default; opacity: .65; }
 
 /* página pública de criar a senha */
-.tm-password-rules { color: var(--ink-soft); font-size: .88rem; }
+.tm-password-rules { color: var(--ink-soft); font-size: var(--ds-text-sm); }
 
 @media (max-width: 480px) {
   .tm-choice { grid-template-columns: minmax(0, 1fr); }

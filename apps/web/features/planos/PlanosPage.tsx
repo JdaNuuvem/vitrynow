@@ -55,7 +55,7 @@ export function PlanosPage() {
 
   return (
     <main className="planos">
-      <PageHeading title="Plano da loja" description="Acompanhe a assinatura, compare os planos e renove por Pix." />
+      <PageHeading title="Plano da loja" description="Confira sua assinatura, compare os recursos de cada plano e renove por Pix." />
       <HowTo id="planos" />
       <div className="planos__messages">
         {loading && <StateMessage title="Consultando assinatura e planos" busy />}

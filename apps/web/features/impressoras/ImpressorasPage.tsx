@@ -9,6 +9,7 @@ import { DeviceAlertsPanel } from "./components/DeviceAlertsPanel";
 import { NewTokenCard } from "./components/NewTokenCard";
 import { PrintConfigurationPanel } from "./components/PrintConfigurationPanel";
 import { CustomerReceiptPanel } from "./components/CustomerReceiptPanel";
+import { PrintClientDownloadPanel } from "./components/PrintClientDownloadPanel";
 import { TokenRow, tokenName } from "./components/TokenRow";
 import { useImpressoras } from "./hooks/useImpressoras";
 import "./impressoras.css";
@@ -51,6 +52,7 @@ export function ImpressorasPage() {
       {loading && !tokens && <StateMessage title="Consultando dispositivos…" busy />}
       {loadError && <StateMessage title="Falha ao consultar as chaves" tone="danger"
         action={<Button disabled={loading} onClick={() => void reload()}>Tentar novamente</Button>}>{loadError}</StateMessage>}
+      <PrintClientDownloadPanel />
       {tokens && <>
         <div className="print-settings__grid">
           <PrintConfigurationPanel />

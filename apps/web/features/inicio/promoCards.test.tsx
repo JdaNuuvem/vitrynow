@@ -16,7 +16,7 @@ vi.mock("./hooks/useHiddenValues", () => ({ useHiddenValues: () => ({ hidden: fa
 vi.mock("./hooks/useInicioData", () => ({
   useInicioData: () => {
     const loading = { data: null, error: null, updatedAt: null, retry: vi.fn() };
-    return { month: loading, week: loading, open: loading, waiting: loading, legacyOrders: loading };
+    return { today: loading, month: loading, week: loading, open: loading, waiting: loading, legacyOrders: loading };
   },
 }));
 

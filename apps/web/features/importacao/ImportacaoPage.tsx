@@ -107,7 +107,7 @@ export function ImportacaoPage() {
     <main className="importacao">
       <PageHeading
         title="Importar produtos"
-        description={`Cadastre vários produtos de uma vez com uma planilha (até ${IMPORT_MAX_ROWS} linhas). Você confere tudo numa prévia antes de publicar; nada que já existe é alterado.`}
+        description={`Importe uma planilha com até ${IMPORT_MAX_ROWS} linhas. Confira os produtos antes de publicar. Os itens já cadastrados continuam como estão.`}
         actions={<Link className="ds-button ds-button--secondary" href="/dashboard/catalogo">Voltar aos produtos</Link>}
       />
       <ol className="importacao__steps" aria-label="Etapas">

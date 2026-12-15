@@ -8,6 +8,7 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: clamp(18px, 3.2vw, 32px);
+  box-shadow: var(--ds-shadow-card);
   color: var(--ink);
   background: color-mix(in srgb, var(--brand-ivory) 66%, var(--loja-glass-solid));
   border: 1px solid color-mix(in srgb, var(--brand-plum) 12%, transparent);
@@ -112,8 +113,8 @@
 .dish-orbit__category {
   color: var(--orbit-subtle);
   font-size: max(.75rem, .73em);
-  font-weight: 800;
-  letter-spacing: .11em;
+  font-weight: 650;
+  letter-spacing: .085em;
   line-height: 1.35;
   text-transform: uppercase;
 }
@@ -121,9 +122,9 @@
   position: relative;
   font-family: var(--loja-title);
   font-size: 3.4em;
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -.04em;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -.055em;
 }
 /* Contém só a régua de medição. O título visível pode crescer e quebrar livremente. */
 .dish-orbit__measure-window {
@@ -138,7 +139,7 @@
 .dish-orbit__name-text {
   display: block;
   font-size: max(1.625rem, var(--dish-name-fit, .7em));
-  letter-spacing: -.04em;
+  letter-spacing: inherit;
   text-indent: -.04em;
   text-wrap: balance;
 }
@@ -155,7 +156,9 @@
   gap: .25em .45em;
   font-size: 1.3em;
   line-height: 1.3;
-  font-weight: 750;
+  font-family: var(--loja-title);
+  font-weight: 700;
+  letter-spacing: -.025em;
   font-variant-numeric: tabular-nums;
 }
 .dish-orbit__price > span { padding: .2em .6em; border-radius: 8px; background: var(--loja-danger-bg); font-size: max(.75rem, .62em); color: var(--loja-danger-ink); }
@@ -171,11 +174,11 @@
   align-items: center;
   min-height: 44px;
   gap: 5px;
-  padding-inline: 13px;
+  padding-inline: 16px;
   border-radius: 999px;
-  font-family: inherit;
-  font-size: .875rem;
-  font-weight: 750;
+  font-family: var(--ds-font-body);
+  font-size: .9375rem;
+  font-weight: 650;
   cursor: pointer;
 }
 .dish-orbit__primary { border: 1px solid rgb(255 255 255 / .5); color: var(--loja-accent-on); background: var(--loja-accent); }
@@ -198,6 +201,11 @@
   padding: 8px;
   border-radius: 50%;
   border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .dish-orbit__nav button:hover svg, .dish-orbit__detail:hover { background: color-mix(in srgb, var(--orbit-light) 16%, transparent); }
+  .dish-orbit__primary svg { transition: transform var(--loja-dur-2) var(--loja-ease-out); }
+  .dish-orbit__primary:not(.dish-orbit__play):hover svg { transform: translateX(3px); }
 }
 .dish-orbit__count { font-size: .76rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dish-orbit__detail:hover { text-decoration: underline; }

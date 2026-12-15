@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoreSettings } from "@/core/domain/store";
 
 const setAcceptingOrders = vi.fn();
 vi.mock("../StoreProvider", () => ({ useStoreActions: () => ({ setAcceptingOrders }) }));
-const { StoreHeader } = await import("./StoreHeader");
+const { StoreAvatar, StoreHeader } = await import("./StoreHeader");
 
 const store = {
   id: "s", name: "Lanchonete da Ana", slug: "ana", code: "ANA", logoUrl: null, coverImageUrl: null, primaryColor: null, customDomain: null,
@@ -14,6 +14,14 @@ const store = {
 } satisfies StoreSettings;
 
 describe("StoreHeader (Início): link do cardápio e parar pedidos (FACIL)", () => {
+  it("mostra iniciais quando a imagem falha e tenta outra vez quando o endereço muda", () => {
+    const { container, rerender } = render(<StoreAvatar store={{ ...store, logoUrl: "/antiga.jpg" }} />);
+    fireEvent.error(container.querySelector("img")!);
+    expect(screen.getByText("LD")).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+    rerender(<StoreAvatar store={{ ...store, logoUrl: "/nova.jpg" }} />);
+    expect(container.querySelector("img")).toHaveAttribute("src", "/nova.jpg");
+  });
   beforeEach(() => setAcceptingOrders.mockReset().mockResolvedValue(null));
 
   it("mostra o link do cardápio e oferece mandar no WhatsApp", () => {

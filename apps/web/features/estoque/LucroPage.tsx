@@ -71,7 +71,7 @@ export function LucroPage() {
 
   const losses = report?.losses;
   return <main className="estoque">
-    <PageHeading title="Lucro e margens" description="Quanto você realmente ganha: vendas menos o custo dos pratos e o que se perdeu."
+    <PageHeading title="Lucro e margens" description="Veja quanto sobra das vendas depois de descontar os ingredientes e as perdas registradas."
       actions={<>
         <Button icon={hidden ? "eyeOff" : "eye"} aria-pressed={hidden} onClick={toggle}>{hidden ? "Mostrar valores" : "Ocultar valores"}</Button>
         <Link className="ds-button ds-button--secondary" href="/dashboard/estoque">Ir para o estoque</Link>
@@ -110,12 +110,12 @@ export function LucroPage() {
           <tr><td>(−) Estragado ou vencido</td><td>{money(-losses.spoilageCents)}</td></tr>
           <tr><td>(−) Diferença de contagem</td><td>{money(-losses.adjustmentCents)}</td></tr>
           <tr><td><strong>= Resultado após perdas</strong></td><td><strong>{money(report.resultAfterLossesCents)}</strong></td></tr>
-          <tr><td className="estoque__muted">Compras de ingredientes no período (não entra no resultado: vira estoque)</td><td className="estoque__muted">{money(report.purchasesCents)}</td></tr>
+          <tr><td className="estoque__muted">Compras de ingredientes no período (entram no estoque e ficam fora deste cálculo)</td><td className="estoque__muted">{money(report.purchasesCents)}</td></tr>
         </DataTable>
       </Panel>
 
       <Panel title="Margem real por prato vendido">
-        {report.products.length === 0 ? <StateMessage title="Nenhuma venda com baixa de estoque no período">Monte as receitas dos pratos no Estoque: a partir daí cada venda aceita registra o custo.</StateMessage>
+        {report.products.length === 0 ? <StateMessage title="Nenhuma venda com baixa de estoque no período">Cadastre as receitas em Estoque. A Vitry registra o custo dos ingredientes a cada pedido aceito.</StateMessage>
           : <DataTable label="Margem por prato" headers={["Prato", "Vendidos", "Faturamento", "Custo", "Lucro", "Margem"]}>
             {report.products.map((p) => <tr key={p.productName}>
               <td>{p.productName}{!p.hasCost && <> <StatusBadge tone="warning">Sem receita</StatusBadge></>}</td>

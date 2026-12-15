@@ -47,6 +47,16 @@
   gap: 8px;
 }
 
+.print-download__steps {
+  width: 100%;
+  margin: 0;
+  padding-inline-start: 22px;
+  list-style: decimal outside;
+}
+
+.print-download__steps > li + li { margin-top: 10px; }
+.print-download__steps .impressoras-card__token { justify-items: start; margin-top: 8px; }
+
 .impressoras__list, .print-settings__alerts {
   display: grid;
   gap: 8px;

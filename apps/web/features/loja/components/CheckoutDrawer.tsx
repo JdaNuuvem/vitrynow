@@ -222,7 +222,7 @@ export function CheckoutDrawer({
           )}
 
           <section className="menu-checkout__group" aria-labelledby="checkout-contato">
-            <h3 id="checkout-contato"><Icon name="team" size={19} /> Contato</h3>
+            <h3 id="checkout-contato"><Icon name="team" size={19} /> Dados de contato</h3>
             <div className="menu-checkout__contact">
               <div>
                 <label className="loja__label" htmlFor={FIELD_ID.customerName}>
@@ -232,6 +232,7 @@ export function CheckoutDrawer({
                   {...fieldProps("customerName")}
                   className="loja__field"
                   autoComplete="name"
+                  placeholder="Seu nome"
                   maxLength={CHECKOUT_LIMITS.customerName}
                   value={form.customerName}
                   onChange={(e) => update("customerName", e.target.value)}
@@ -324,6 +325,7 @@ export function CheckoutDrawer({
                   {...fieldProps("address")}
                   className="loja__field"
                   autoComplete="street-address"
+                  placeholder="Rua, número e complemento"
                   maxLength={CHECKOUT_LIMITS.address}
                   value={form.address}
                   onChange={(e) => update("address", e.target.value)}
@@ -333,7 +335,7 @@ export function CheckoutDrawer({
             )}
             {canSchedule && (
               <fieldset className="loja__fieldset">
-                <legend>Quando você quer receber?</legend>
+                <legend>{delivery ? "Quando quer receber?" : "Quando quer retirar?"}</legend>
                 {closed && <p className="loja__hint">A loja está fechada agora, mas você pode agendar o seu pedido.</p>}
                 {!closed && <div className="loja__choices" role="radiogroup" aria-label="Quando">
                   <label><input type="radio" name="loja-quando" checked={when === "now"} onChange={() => setWhen("now")} /> Agora</label>
@@ -354,7 +356,7 @@ export function CheckoutDrawer({
                     </select>
                   </label>
                   {scheduleError && !scheduledFor && <p id="loja-agendar-erro" className="loja__error-text"><span aria-hidden="true">✕ </span>Escolha o horário do agendamento.</p>}
-                  <p className="loja__hint">Horários no fuso da loja. Se a loja não atender no horário escolhido, avisamos antes de enviar.</p>
+                  <p className="loja__hint">Os horários seguem o fuso da loja. Se o horário escolhido estiver indisponível, avisamos antes de enviar o pedido.</p>
                 </div>}
               </fieldset>
             )}
@@ -417,6 +419,7 @@ export function CheckoutDrawer({
             <input
               id="loja-cupom"
               className="loja__field loja__field--upper"
+              placeholder="Digite o código"
               autoComplete="off"
               aria-invalid={couponError ? true : undefined}
               aria-describedby={couponError ? "loja-cupom-erro" : undefined}
@@ -469,7 +472,8 @@ export function CheckoutDrawer({
               <span>{coupon && !activeQuote ? "Total antes do desconto" : "Total"}</span>
               <span>{pendingZone ? "A confirmar" : formatCents(totals.totalCents)}</span>
             </div>
-            {coupon && !activeQuote && <p className="loja__hint">A loja verifica o cupom ao receber o pedido.</p>}
+            {missingZone && !zonesLoading && !zonesFailed && <p className="loja__hint" role="status">Escolha o bairro para calcular a entrega.</p>}
+            {coupon && !activeQuote && <p className="loja__hint">A loja confere o cupom quando você envia o pedido.</p>}
           </section>
           <button type="submit" disabled={submitting || blocked || pendingZone || zoneMinMissing > 0 || missingPayment || (!store.pickupEnabled && !store.deliveryEnabled)} className="loja__cta">
             {submitting ? "Enviando…" : (activeQuote || errorCode === "ITEM_PRICE_CHANGED") ? (coupon && !activeQuote ? "Confirmar novo valor" : `Confirmar novo total · ${formatCents(totals.totalCents)}`) :

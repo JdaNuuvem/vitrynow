@@ -20,19 +20,21 @@
   max-width: 100%;
   gap: 2px;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: var(--ds-radius-md);
   background: var(--surface-soft);
 }
 .relatorios__presets .ds-button {
   min-height: 38px;
   padding: 5px clamp(6px, .7vw, 12px);
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--ds-radius-sm);
+  box-shadow: none;
   background: transparent;
   color: var(--ink-soft);
   font-size: .8125rem;
 }
 .relatorios__presets .ds-button[aria-pressed="true"] {
+  box-shadow: var(--ds-shadow-control);
   border-color: var(--line);
   color: var(--ink);
   background: var(--surface);
@@ -41,7 +43,7 @@
   min-width: 0;
   min-height: 44px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--ds-radius-sm);
   background: var(--surface);
   color: var(--ink);
   padding: 6px 10px;
@@ -60,6 +62,7 @@
 }
 .relatorios__cards {
   min-width: 0;
+  box-shadow: var(--ds-shadow-card);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -86,7 +89,7 @@
 }
 .relatorios__card:last-child { padding-block-end: 0; }
 .relatorios__card dt { font-size: .8125rem; color: var(--brand-ivory); }
-.relatorios__card dd { margin: 0; font: 700 1.05rem/1.15 var(--ds-font-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.relatorios__card dd { margin: 0; font: 650 1.1rem/1.15 var(--ds-font-display); letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .relatorios__card:first-child dd { font-size: clamp(1.8rem, 2.8vw, 2.9rem); letter-spacing: -.045em; }
 .relatorios__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .relatorios__grid > .ds-panel, .relatorios__chart { min-width: 0; }

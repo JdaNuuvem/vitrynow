@@ -72,7 +72,7 @@ export function CatalogoPage() {
     <main className="catalogo">
       <PageHeading title="Catálogo"
         actions={<>
-          {role === "OWNER" && <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/importar">Importar planilha</Link>}
+          {role === "OWNER" && <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/importar"><Icon name="upload" size={17} />Importar planilha</Link>}
           <Link className="ds-button ds-button--secondary" href="/dashboard/catalogo/opcoes"><Icon name="products" size={18} /> Opções de produtos</Link>
         </>} />
 
@@ -102,7 +102,7 @@ export function CatalogoPage() {
       {actionMessage && <p className={`catalogo__notice${actionMessage.failed ? " catalogo__notice--error" : ""}`}
         role={actionMessage.failed ? "alert" : "status"}>{actionMessage.text}</p>}
       {!catalogo.loading && !catalogo.error && !sections.length &&
-        <p className="catalogo__notice" role="status">{term ? "Nenhum produto ou categoria encontrado." : "Crie a primeira categoria para cadastrar seus produtos."}</p>}
+        <p className="catalogo__notice" role="status">{term ? "Nenhum produto ou categoria com esse nome. Tente buscar por uma parte do nome." : "Selecione “Nova categoria” para começar. Depois, adicione os produtos do cardápio."}</p>}
 
       <div className="catalogo__list" data-view={view}>
         {sections.map(({ category, products }, index) => (

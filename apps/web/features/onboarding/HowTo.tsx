@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { TUTORIALS, type Tutorial, type TutorialId } from "@meucardapio/shared-types";
 import { API_URL } from "@/lib/api";
+import { Icon } from "@/shared/icons/Icon";
 import "./onboarding.css";
 
 const seenKey = (id: TutorialId) => `vitry.howto.${id}.seen`;
@@ -27,7 +28,10 @@ export function HowTo({ id }: { id: TutorialId }) {
 
   return (
     <details className="howto" open={open} onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}>
-      <summary><span className="howto__icon" aria-hidden="true">?</span> {tutorial.title}</summary>
+      <summary>
+        <Icon className="howto__icon" name="help" size={22} /> {tutorial.title}
+        <Icon className="howto__chevron" name="chevronDown" size={18} />
+      </summary>
       <div className="howto__body">
         <p>{tutorial.intro}</p>
         <ol className="howto__steps">
@@ -42,7 +46,7 @@ export function HowTo({ id }: { id: TutorialId }) {
           ))}
         </ol>
         {tutorial.example && <p className="howto__example"><strong>Exemplo:</strong> {tutorial.example}</p>}
-        <button className="howto__close" type="button" onClick={() => setOpen(false)}>Entendi, fechar</button>
+        <button className="ds-button ds-button--secondary howto__close" type="button" onClick={() => setOpen(false)}>Entendi, fechar</button>
       </div>
     </details>
   );

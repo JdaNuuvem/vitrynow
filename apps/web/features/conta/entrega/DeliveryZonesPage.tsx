@@ -106,7 +106,7 @@ export function DeliveryZonesPage() {
 
   return (
     <main className="zones">
-      <PageHeading title="Bairros e taxas de entrega" description="Escolha os bairros que a loja atende, quanto cobra de taxa e em quanto tempo chega."
+      <PageHeading title="Bairros e taxas de entrega" description="Defina a taxa e o prazo de entrega para cada bairro atendido."
         actions={editable && list && <Button variant="primary" disabled={busy} onClick={() => open({ kind: "edit" })}>Adicionar bairro</Button>}>
         <Link className="ds-button ds-button--quiet" href="/dashboard/conta">Voltar a Minha loja</Link>
       </PageHeading>

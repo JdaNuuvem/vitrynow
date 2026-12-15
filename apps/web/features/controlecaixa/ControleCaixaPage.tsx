@@ -77,7 +77,7 @@ export function ControleCaixaPage() {
 
   return (
     <main className="controlecaixa">
-      <PageHeading title="Caixa" description="Dinheiro da gaveta: abertura, entradas, saídas e fechamento."
+      <PageHeading title="Caixa" description="Abra o caixa, registre o dinheiro que entra e sai e confira o saldo no fechamento."
         actions={<Link href="/dashboard/relatorios" className="ds-button ds-button--secondary">Ver relatórios</Link>} />
       <SetupHints screen="caixa" />
       <HowTo id="caixa" />

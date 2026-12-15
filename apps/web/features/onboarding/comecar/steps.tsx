@@ -78,18 +78,18 @@ export function StoreStep({ store, profile, saveSettings, onSaved, onSkip }: {
 
   return (
     <form className="comecar__form" onSubmit={(event) => void submit(event)} noValidate>
-      <Field id="comecar-nome" label="Nome da loja" error={errors.name} hint="Como o cliente vê no cardápio.">
+      <Field id="comecar-nome" label="Nome da loja" error={errors.name} hint="É o nome que seus clientes veem no cardápio.">
         <input id="comecar-nome" value={name} maxLength={150} autoComplete="organization" onChange={(e) => { setName(e.target.value); setErrors((c) => ({ ...c, name: undefined })); }} aria-invalid={Boolean(errors.name)} />
       </Field>
       <Field id="comecar-documento" label="CPF ou CNPJ" error={errors.taxId}
-        hint={kind ? `${kind} conferido` : "De quem vende: aparece no recibo e ajuda a liberar os pagamentos. Não fica público."}>
+        hint={kind ? `${kind} conferido` : "O documento de quem vende aparece no recibo e ajuda a liberar os pagamentos. Ele não fica exposto no cardápio."}>
         <div className="comecar__campo-ok">
-          <input id="comecar-documento" value={taxId} maxLength={18} autoComplete="off" spellCheck={false} placeholder="000.000.000-00 ou 00.000.000/0000-00"
+          <input id="comecar-documento" value={taxId} maxLength={18} autoComplete="off" spellCheck={false} placeholder="CPF ou CNPJ de quem vende"
             onChange={(e) => { setTaxId(formatTaxId(e.target.value)); setErrors((c) => ({ ...c, taxId: undefined })); }} aria-invalid={Boolean(errors.taxId)} />
           {kind && <Icon name="check" size={18} aria-hidden="true" />}
         </div>
       </Field>
-      <Field id="comecar-whatsapp" label="WhatsApp da loja" error={errors.whatsapp} hint="O cliente fala com a loja por aqui. Pode deixar para depois.">
+      <Field id="comecar-whatsapp" label="WhatsApp da loja" error={errors.whatsapp} hint="Seus clientes usam este número para falar com a loja. Você pode preencher depois.">
         <input id="comecar-whatsapp" {...PHONE_INPUT_PROPS} pattern={undefined} value={whatsapp} onChange={(e) => { setWhatsapp(maskPhoneInput(e.target.value)); setErrors((c) => ({ ...c, whatsapp: undefined })); }} aria-invalid={Boolean(errors.whatsapp)} />
       </Field>
       <FormError text={failure} />
@@ -155,7 +155,7 @@ export function AddressStep({ profile, onSaved, onSkip }: { profile: Profile; on
         </Field>
         <p id="comecar-cep-status" className="comecar__cep-status" data-state={lookup.state} aria-live="polite">
           {lookup.state === "busy" && "Buscando o endereço…"}
-          {lookup.state === "ok" && <><Icon name="check" size={16} aria-hidden="true" /> Achamos: {lookup.text}. Agora é só o número.</>}
+          {lookup.state === "ok" && <><Icon name="check" size={16} aria-hidden="true" /> {lookup.text}. Confira o endereço e informe o número.</>}
           {lookup.state === "error" && lookup.text}
         </p>
       </div>
@@ -235,11 +235,11 @@ export function PaymentStep({ store, profile, onSaved, onSkip, onLeaveTo }: {
       <div className="comecar__opcoes" role="radiogroup" aria-label="Como você quer receber o Pix">
         <button type="button" role="radio" aria-checked={mode === "KEY"} className="comecar__opcao" onClick={() => setMode("KEY")}>
           <strong>Minha chave Pix</strong>
-          <span>O cliente paga pelo QR Code do pedido, com o valor certo. Quando o dinheiro cair, a equipe confirma no pedido. Sem taxa.</span>
+          <span>O cliente paga pelo QR Code com o valor do pedido. Sua equipe confere o recebimento e confirma o Pix no painel. Sem taxa.</span>
         </button>
         <button type="button" role="radio" aria-checked={mode === "MP"} className="comecar__opcao" onClick={() => setMode("MP")}>
           <strong>Mercado Pago {profile.mercadoPagoConnected && <span className="comecar__ok">conectado</span>}</strong>
-          <span>O pagamento é confirmado sozinho e o pedido já entra na cozinha. Cobra a taxa do Mercado Pago.</span>
+          <span>O Pix é confirmado automaticamente e o pedido segue para a cozinha. O Mercado Pago cobra uma taxa.</span>
         </button>
       </div>
 
@@ -269,14 +269,14 @@ export function PaymentStep({ store, profile, onSaved, onSkip, onLeaveTo }: {
           </div>
           <FormError text={failure} />
           <StepActions submit primaryLabel="Salvar e continuar" busy={busy} onSkip={onSkip}
-            hint="Confira a chave no app do seu banco: o dinheiro vai direto para ela." />
+            hint="Confira a chave no aplicativo do banco. O Pix vai para a conta vinculada a ela." />
         </form>
       )}
 
       {mode === "MP" && (
         profile.mercadoPagoConnected
           ? <>
-              <StateMessage tone="success" title="Mercado Pago conectado">O Pix do cardápio já é confirmado sozinho.</StateMessage>
+              <StateMessage tone="success" title="Mercado Pago conectado">O Mercado Pago já confirma o Pix dos pedidos automaticamente.</StateMessage>
               <StepActions primaryLabel="Continuar" onPrimary={onSkip} onSkip={onSkip} />
             </>
           : <>
@@ -366,7 +366,7 @@ export function HoursStep({ store, saveSettings, onDone, onSkip }: {
               <label>Abre às <input value={open} maxLength={5} inputMode="numeric" placeholder="18:00" onChange={(e) => setOpen(e.target.value)} onBlur={(e) => setOpen(normalizeClock(e.target.value))} /></label>
               <label>Fecha às <input value={close} maxLength={5} inputMode="numeric" placeholder="23:00" onChange={(e) => setClose(e.target.value)} onBlur={(e) => setClose(normalizeClock(e.target.value))} /></label>
             </div>
-            <p className="comecar__dica">Fecha depois da meia-noite? Pode pôr 02:00, a gente entende. Horário de almoço e feriados você ajusta depois em Horários.</p>
+            <p className="comecar__dica">Se a loja fecha de madrugada, informe a hora normalmente, como 02:00. Depois, ajuste o intervalo de almoço e os feriados em Horários.</p>
           </>
         )}
       </fieldset>
@@ -380,7 +380,7 @@ export function HoursStep({ store, saveSettings, onDone, onSkip }: {
             <div className="ds-field">
               <label htmlFor="comecar-taxa">Taxa de entrega</label>
               <MoneyInput id="comecar-taxa" name="taxa" value={fee} onChange={setFee} />
-              <p>R$ 0,00 = entrega grátis. Taxa por bairro você monta depois em Entrega.</p>
+              <p>Use R$ 0,00 para oferecer entrega grátis. Em Entrega, você pode definir taxas por bairro.</p>
             </div>
           )}
           <div className="ds-field">

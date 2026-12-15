@@ -61,7 +61,7 @@ export function PartnerPortal() {
   return <div className="panel-root platform-layout">
     <header className="platform-topbar">
       <div className="platform-topbar__inner">
-        <Link className="platform-brand" href="/parceiro" aria-label="Vitry, portal do parceiro"><VitryBrand /><span>Parceiro</span></Link>
+        <Link className="platform-brand" href="/parceiro" aria-label="Vitry, portal do parceiro"><VitryBrand inverse /><span>Parceiro</span></Link>
         <div className="platform-account">
           <ThemeControls compact />
           <div className="platform-account__name"><strong>{partner.name}</strong><small>{partner.email}</small></div>

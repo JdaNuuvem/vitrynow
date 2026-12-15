@@ -58,12 +58,19 @@ function storeMessages({ store, qrDisabled, tableLabel }: Pick<Props, "store" | 
 export function StoreStatusRibbon(props: Props) {
   const { store, preview, onHeightChange } = props;
   const ribbon = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const element = ribbon.current;
-    const page = element?.closest<HTMLElement>(".loja__page, .mesa-cardapio__main");
-    if (preview || !element || !page) return;
+    const strip = track.current;
+    if (!element || !strip) return;
+    const page = preview ? null : element.closest<HTMLElement>(".loja__page, .mesa-cardapio__main");
     const measure = () => {
+      // O percurso é metade da faixa. A velocidade permanece em 44 px/s mesmo se a fonte ou os horários mudarem.
+      const distance = strip.getBoundingClientRect().width / 2;
+      if (distance > 0) strip.style.animationDuration = `${distance / 44}s`;
+      if (!page) return;
       const height = Math.ceil(element.getBoundingClientRect().height);
       if (!height) return;
       page.style.setProperty("--loja-ribbon-height", height + "px");
@@ -72,11 +79,12 @@ export function StoreStatusRibbon(props: Props) {
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(element);
+    observer?.observe(strip);
     if (!observer) window.addEventListener("resize", measure);
     return () => {
       observer?.disconnect();
       if (!observer) window.removeEventListener("resize", measure);
-      page.style.removeProperty("--loja-ribbon-height");
+      page?.style.removeProperty("--loja-ribbon-height");
     };
   }, [preview, onHeightChange]);
   const hasTimedStatus = Boolean(store.hours?.nextOpenAt || store.hours?.closesAt);
@@ -100,15 +108,27 @@ export function StoreStatusRibbon(props: Props) {
   const reading = messages.filter((message) => message !== "Recebendo pedidos").join(" · ");
   return (
     <div className={preview ? undefined : "store-ribbon-slot"}>
-      <div ref={ribbon} className="store-ribbon" data-closed={closed || undefined}>
+      <div ref={ribbon} className="store-ribbon" data-closed={closed || undefined} data-paused={paused || undefined}>
         <p className="store-ribbon__reading" role="status" aria-label="Disponibilidade da loja">{reading}</p>
         <div className="store-ribbon__window" aria-hidden="true">
-          <div className="store-ribbon__track">{[0, 1].map((copy) =>
+          <div ref={track} className="store-ribbon__track">{[0, 1].map((copy) =>
             <div className="store-ribbon__group" key={copy}>{Array.from({ length: copiesPerGroup }, (_, sequence) =>
-              messages.map((message) => <span key={sequence + message}>{message}</span>)
+              messages.map((message) => <span key={sequence + message}>
+                <svg viewBox="0 0 16 16" width="11" height="11" fill="currentColor" focusable="false">
+                  <path d="M8 0C9 5.8 10.2 7 16 8C10.2 9 9 10.2 8 16C7 10.2 5.8 9 0 8C5.8 7 7 5.8 8 0Z" />
+                </svg>
+                {message}
+              </span>)
             )}</div>
           )}</div>
         </div>
+        <button type="button" className="store-ribbon__toggle" onClick={() => setPaused((value) => !value)}
+          aria-label={paused ? "Retomar faixa de informações" : "Pausar faixa de informações"}>
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor" aria-hidden="true" focusable="false">
+            {paused ? <path d="M6 4.5a1 1 0 0 1 1.5-.86l9 5.5a1 1 0 0 1 0 1.72l-9 5.5A1 1 0 0 1 6 15.5Z" /> :
+              <><rect x="5" y="4" width="3.2" height="12" rx="1.3" /><rect x="11.8" y="4" width="3.2" height="12" rx="1.3" /></>}
+          </svg>
+        </button>
       </div>
     </div>
   );

@@ -71,7 +71,7 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
           </select>
         )}
         <button type="button" className="catalogo__btn catalogo-product__edit" onClick={onEdit}>
-          editar
+          <Icon name="edit" size={15} />Editar
         </button>
         {(onGroups || orderActions || onDelete) && <button type="button" className="catalogo__btn catalogo-product__more"
           aria-label={`Mais ações de ${product.name}`} title={`Mais ações de ${product.name}`} aria-expanded={more}

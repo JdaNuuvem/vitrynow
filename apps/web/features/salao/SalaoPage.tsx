@@ -139,7 +139,7 @@ export function SalaoPage() {
     <main className="salao">
       <PageHeading
         title="Salão 3D"
-        description="Suas mesas em tempo real. Gire com o mouse ou o dedo, aproxime com a roda ou pinça e clique numa mesa para ver a conta."
+        description="Acompanhe as mesas em tempo real. Arraste para girar o salão, use a roda do mouse ou dois dedos para aproximar e selecione uma mesa para ver a conta."
         actions={
           owner ? (
             editing ? (

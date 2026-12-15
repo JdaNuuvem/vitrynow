@@ -22,8 +22,9 @@ import { clearResetTokenFromUrl, readResetToken } from "./resetToken";
 
 function InvalidLink() {
   return (
-    <AuthCard>
-      <p className="auth__text">Link inválido — peça um novo em &quot;esqueci minha senha&quot;.</p>
+    <AuthCard title="Link inválido" backToLogin>
+      <p className="auth__text">Para criar uma nova senha, peça outro link de recuperação.</p>
+      <Link href="/esqueci-senha" className="auth__button">{RESET_REFUSED_NEW_LINK}</Link>
     </AuthCard>
   );
 }
@@ -85,7 +86,7 @@ function ResetFlow({ token }: { token: string }) {
   if (done) {
     return (
       <AuthCard>
-        <p className="auth__ok">Senha alterada com sucesso.</p>
+        <p className="auth__ok" role="status">Senha alterada com sucesso.</p>
         <button className="auth__button" onClick={() => router.push("/login")}>
           Ir para o login
         </button>
@@ -172,7 +173,7 @@ function ResetFlow({ token }: { token: string }) {
             {RESET_RATE_LIMITED_MESSAGE}
           </p>
         )}
-        {failure === "server" && error && <p className="auth__error">{error}</p>}
+        {failure === "server" && error && <p className="auth__error" role="alert">{error}</p>}
         <button className="auth__button" type="submit" disabled={loading || rateLimited || !emailOk || !passwordOk}>
           {loading ? "Salvando..." : "Salvar nova senha"}
         </button>

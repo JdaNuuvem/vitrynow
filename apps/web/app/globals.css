@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Fontes variáveis locais. Os cortes anteriores continuam disponíveis aos temas da loja. */
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+}
+
 @font-face {
   font-family: "Open Sans";
   src: url("/fonts/open-sans-variable.woff") format("woff");
@@ -39,6 +56,9 @@ body {
   background: var(--panel-canvas);
   color: var(--ink);
   font-family: var(--ds-font-body);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 :where(a, button, input, select, textarea, summary):focus-visible {

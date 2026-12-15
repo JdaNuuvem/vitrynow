@@ -122,7 +122,7 @@ export function Pratos3dPage() {
     <main className="pratos3d">
       <PageHeading
         title="Pratos 3D"
-        description="Seus clientes giram o prato na tela e veem ele em cima da mesa, do tamanho real, pela câmera do celular."
+        description="O cliente pode girar o prato no cardápio e usar a câmera do celular para ver como ele fica na mesa, em tamanho real."
       />
       <SetupHints screen="pratos3d" />
 

@@ -35,7 +35,7 @@ export function SearchResults({
       ) : (
         <div className="loja__empty-search">
           <span aria-hidden="true"><SearchIcon size="lg" /></span>
-          <p role="status">Nenhum item encontrado.</p>
+          <p role="status">{query ? "Não encontramos esse item. Tente outro nome ou ingrediente." : "Este cardápio ainda não tem produtos."}</p>
           {query && <button type="button" onClick={onClear}>Limpar busca</button>}
         </div>
       )}

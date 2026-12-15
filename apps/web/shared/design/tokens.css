@@ -41,8 +41,8 @@ html {
   --info-ink: #28558f;
   --info-bg: #ebf3ff;
   --on-info: #fff;
-  --ds-font-body: "Open Sans", "Segoe UI", system-ui, sans-serif;
-  --ds-font-display: "Plus Jakarta Sans", "Open Sans", system-ui, sans-serif;
+  --ds-font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --ds-font-display: "Space Grotesk", var(--ds-font-body);
   --ds-text-xs: .75rem;
   --ds-text-sm: .875rem;
   --ds-text-base: 1rem;
@@ -57,13 +57,17 @@ html {
   --ds-space-6: 24px;
   --ds-space-8: 32px;
   --ds-space-10: 40px;
-  --ds-radius-sm: 6px;
-  --ds-radius-md: 10px;
-  --ds-radius-lg: 14px;
+  --ds-radius-sm: 10px;
+  --ds-radius-md: 14px;
+  --ds-radius-lg: 20px;
   --ds-control: 44px;
   --ds-page-width: 1536px;
   --ds-page-gutter: clamp(16px, 2.2vw, 32px);
   --ds-scrim: color-mix(in srgb, var(--brand-plum) 50%, transparent);
+  --ds-shadow-card: 0 1px 2px color-mix(in srgb, var(--brand-plum) 4%, transparent),
+    0 8px 22px -14px color-mix(in srgb, var(--brand-plum) 14%, transparent);
+  --ds-shadow-control: 0 1px 2px color-mix(in srgb, var(--brand-plum) 8%, transparent);
+  --ds-focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 15%, transparent);
   --shadow-float: 0 12px 34px color-mix(in srgb, var(--brand-plum) 14%, transparent);
   --transition: 160ms;
   --ease-smooth-out: cubic-bezier(.22, 1, .36, 1);
@@ -96,6 +100,9 @@ html {
   --info-bg: #25384d;
   --on-info: #182839;
   --ds-scrim: rgb(0 0 0 / 62%);
+  --ds-shadow-card: 0 1px 2px rgb(0 0 0 / 10%), 0 8px 22px -14px rgb(0 0 0 / 32%);
+  --ds-shadow-control: 0 1px 2px rgb(0 0 0 / 20%);
+  --ds-focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-primary) 20%, transparent);
   --shadow-float: 0 12px 34px rgb(0 0 0 / 30%);
 }
 

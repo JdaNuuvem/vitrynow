@@ -153,6 +153,161 @@
 
 ---
 
+# Para o frontend (apps/web) — leia ao receber esta atualização
+
+**Para:** o agente/dev que cuida do `apps/web` (telas do sócio). **De:** o lado backend/infra. **Atualizado:** 25/11/2026.
+
+**Regra combinada:** o backend não altera o que já existe no `apps/web`, EXCETO quando o dono do produto autoriza. Em 25/11 ele autorizou: sanitização dos campos (§3b), 3 telas corrigidas (§3b) e as cores do §1 — **tudo isso JÁ ESTÁ APLICADO no main**; revise e ajuste o visual se quiser.
+
+## O QUE FICOU PARA VOCÊ (resumo)
+1. ~~Tela nova: importação de produtos por planilha~~ — **FEITO** (§3c, PR #178).
+2. **Ligar o catálogo de erros** (§2) — **textos revisados em 27/11/2026**: 240 aprovados (`ok`), 55 ficam com a frase da API (`api`, mais específica), 0 rascunhos (`docs/textos-de-erro-para-revisar.md`). **LIGADO em 27/11/2026 (autorizado):** `shared/errors/catalogMessage.ts` (+ teste) e `extractErrorMessage` em `core/http/FetchHttpClient.ts` consulta o catálogo pelo `code` antes de usar o texto da API. Ficou em `extractErrorMessage` (e não só em `toResult`) para valer também nos 5 lugares que a chamam direto (campanha, sangria, lucro, operação, relatórios). O 5xx genérico do Fastify continua com a frase padrão. Teste ajustado em `FetchHttpClient.test.ts` (STORE_UNAVAILABLE agora tem texto aprovado). Conferido no navegador: cadastro com e-mail já usado mostra "Este e-mail já tem cadastro. Entre com ele ou use outro." no lugar de "este e-mail já está cadastrado".
+3. **z-index e breakpoints** (§3) — **APLICADO em 27/11/2026 (autorizado)**: revisar.
+4. **Revisar o que foi aplicado nas suas telas**: §1 (cores), §3b (máscaras/limites e 3 telas).
+5. **iFood (§3t):** tela nova `/dashboard/conta/ifood` e 5 propostas para o card/detalhe do pedido e Minha loja.
+6. ~~Conferir se as telas criadas pelo backend seguem o seu padrão~~ — **CONFERIDO em 27/11/2026**: estoque/lucro, relatórios, salão, prato 3D, Reels, importação, equipe e caixa já usam `PageHeading`, `StateMessage` e `ds-button`. A exceção era `operacao/` (Mesas, Horários, QR da mesa), com um estilo de botão próprio (`.operacao button`, `operacao__primary`, `operacao__button`): **trocado** por `ds-button` / `--primary` / `--quiet` em `MesasPage.tsx`, `HorariosPage.tsx` e `TableQr.tsx`; `operacao.css` agora só estiliza botão SEM `ds-button`. `MesaCardapioPage` (tela do cliente, estilo da loja) não mudou. Espaçamento em px é o mesmo padrão das suas telas (catálogo, início), então ficou.
+
+---
+
+## Programa da impressora para baixar na página Impressoras — APLICADO em 15/12/2026 (a pedido do dono)
+
+- **Toque no existente:** `features/impressoras/ImpressorasPage.tsx` ganhou o painel novo **"Programa da impressora"** (`components/PrintClientDownloadPanel.tsx`), logo abaixo do "Como fazer" e fora do bloco das chaves (quem não é dono também baixa). Tem o botão **"Baixar para Windows"** (link para o instalador), o **endereço do servidor** (`API_URL`) com "Copiar endereço", o lembrete de gerar a chave em "Nova chave" e o aviso do Windows ("O Windows protegeu o computador" > "Mais informações" > "Executar assim mesmo", porque o instalador ainda não tem assinatura digital). CSS: só `.print-download__steps` em `impressoras.css` (o resto reaproveita `impressoras-card__token` e `print-settings__*`). Testes novos em `ImpressorasPage.test.tsx` (link, copiar endereço, download visível com 403 nas chaves).
+- **Link do instalador:** fonte única em `features/impressoras/printClientDownload.ts` (`PRINT_CLIENT_DOWNLOAD_URL` = `releases/latest/download/Vitry-Impressao-Setup.exe` do GitHub). A rotina `.github/workflows/print-client-release.yml` gera o instalador e publica a Release a cada tag `impressao-v*` (como publicar: `apps/print-client/README.md`, "Publicar uma versão"). Versão nova não mexe no web.
+- **Texto do "Como fazer" (`packages/shared-types/src/tutorials.ts`, lado backend):** o passo 1 dizia "Peça o instalador à equipe VitryNow"; agora manda tocar em "Baixar para Windows".
+
+## Limite de requisições (429) agora em português + cadastro direto ao assistente (14/12/2026, verificação de rotas a pedido do dono)
+
+- **O que mudou na API (nada no `apps/web`):** o limite do Fastify (teto global de 300 req/min por cliente e o `config.rateLimit` das rotas: login, cadastro, mídia, domínios etc.) respondia `{ statusCode: 429, error: "Too Many Requests", message: "Rate limit exceeded, retry in 1 minute" }`, sem `code`, e o painel mostrava o inglês cru (visto no card "Itens do cardápio" da Visão geral). Agora todo 429 tem o corpo único `{ error: "Muitas tentativas. Aguarde um minuto e tente de novo.", code: "RATE_LIMITED" }`, o mesmo do `tooMany()` (`RATE_LIMITED_BODY` em `apps/api/src/lib/slidingLimit.ts`), com `Retry-After`. O `extractErrorMessage` já resolve `RATE_LIMITED` pelo catálogo: nada a mudar no web.
+- **APLICADO em 14/12/2026 (a pedido do dono), toque no existente:** depois do cadastro, `features/auth/RegisterPage.tsx` fazia `router.replace("/dashboard/primeiros-passos")` e, um instante depois, o `SetupWizardGate` trocava para `/dashboard/comecar` (o dono via o checklist piscar antes do assistente). Agora o cadastro vai direto para `SETUP_WIZARD_HREF` (importado de `features/onboarding/comecar/SetupWizardGate.tsx`). Nada se perde: o dono já caía no assistente, e ele sai para `/dashboard`. Teste novo `features/auth/RegisterPage.test.tsx` (vai ao assistente; cadastro recusado fica na tela com o erro). O roteiro de QA (`scripts/qa/smoke.mjs`) espera o assistente e marca "fazer depois" pela API (`POST /api/store/profile/wizard-seen`).
+- **Roteiros de QA atualizados (`scripts/qa`, lado backend/infra):** `smoke.mjs`, `storefront.mjs` e `platform-acceptance.cjs` acompanham as telas atuais (cardápio na raiz, Caixa por ações, "Mesas e QR", "Opções de produtos", menu por grupos, assistente "Começar", Aparência sem o campo de URL da capa, vitrine sem seletor de tema). `compose-platform-fixture.ps1` funciona no Windows PowerShell 5.1. Rodadas seguidas do `smoke.mjs` precisam de ~1 min entre elas (o teto de 300 req/min vale para 127.0.0.1).
+
+## Portal do parceiro (/parceiro) — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
+
+- **O que é:** o parceiro entra no próprio portal para acompanhar as lojas que indicou e as comissões. Entrada com **e-mail + senha + código enviado por e-mail** (sem app autenticador). A senha é criada pelo próprio parceiro, por um link que a equipe manda da ficha do parceiro (convite) ou que ele pede em "Esqueci a senha" (só quem já tem acesso recebe).
+- **Telas novas** (`features/parceiro/*`, layout `app/parceiro/layout.tsx` com `noindex` e `no-referrer`; reaproveitam `platform.css` e `parceiros.css`, e o resto fica em `features/parceiro/parceiro.css`, só com tokens):
+  - **`/parceiro/entrar`** (`PartnerLogin.tsx`): e-mail e senha → código do e-mail. Senha errada mostra "E-mail ou senha incorretos."; código vencido ou bloqueado volta para a senha.
+  - **`/parceiro/senha#token=…`** (`PartnerSetPassword.tsx`): cria a senha (10+ caracteres, `MIN_PASSWORD_LENGTH`). O token vem no fragmento e sai da barra de endereço assim que é lido. Link vencido leva ao "Esqueci a senha".
+  - **`/parceiro/esqueci`** (`PartnerForgot.tsx`): a resposta é a mesma para qualquer e-mail.
+  - **`/parceiro`** (`PartnerPortal.tsx`): totais (a receber, já recebido, regra), link de indicação com "Copiar link" (desligado se a parceria estiver pausada), **Suas lojas** (nome, plano, desde quando, situação resumida), **Extrato de comissões**, **Pagamentos recebidos** e **Seus dados** (o parceiro muda só o telefone; e-mail e chave Pix ficam com a equipe). As tabelas têm poucas colunas (detalhe em letra menor embaixo) para caber no celular sem rolar para o lado. Sem sessão, volta para `/parceiro/entrar`.
+  - Na ficha do parceiro (`/plataforma/parceiros/[id]`), painel novo **"Portal do parceiro"**: situação (sem acesso, convite enviado, convite vencido, com acesso e a última entrada), "Mandar convite" / "Mandar link de senha nova" e "Tirar acesso" / "Cancelar convite" (com motivo). Tudo pede senha + código por e-mail (`PortalAccessDialogs.tsx`).
+- **Toques no existente:**
+  - `core/domain/auditLabels.ts`: rótulos de `partner.portal_access` ("equipe mandou acesso ao portal do parceiro") e `partner.portal_revoke` ("equipe tirou o acesso de um parceiro ao portal"); o teste dos rótulos exige.
+  - `features/plataforma/auditoria/auditModel.ts`: frases e detalhes das duas ações ("mandou acesso ao portal do parceiro · Maria Souza · convite").
+- **Para saber:** `parceiro` e `parceiros` entraram em `RESERVED_SLUGS` (nenhuma loja pode ter esse endereço) e `/parceiro` entrou na lista de páginas de topo do Caddy (fora do limite do cardápio).
+- **API:** `POST /api/partner/auth/{login,verify,logout,password,forgot}`, `GET /api/partner/me`, `GET /api/partner/portal`, `POST /api/partner/phone`; na equipe, `POST /api/platform/partners/:id/{portal-access,portal-revoke}`. Sessão própria (cookie `mc_partner_session`), separada da loja e da plataforma. Migração `20261217120000_portal_parceiro` (`Partner.passwordHash`, `tokenVersion`, `lastLoginAt` e a tabela `PartnerPasswordLink`).
+
+## Parceiros (vendedores que trazem lojas) — telas NOVAS + 6 toques no existente (14/12/2026, a pedido do dono)
+
+- **Regra do negócio:** o parceiro ganha **30% da taxa de implementação** e **5% de cada mensalidade** das lojas que trouxe, enquanto a loja pagar. Desativar o parceiro só fecha o link de indicação: as lojas que ele já trouxe continuam rendendo.
+- **Telas novas** (`features/plataforma/parceiros/*`), só para a equipe ADMIN:
+  - **`/plataforma/parceiros`** (`app/plataforma/(interno)/parceiros/page.tsx`): lista com código, número de lojas, quanto há a pagar e quanto já foi pago. Botão "Novo parceiro" (nome, e-mail, telefone, chave Pix, observação; o código é gerado se ficar vazio).
+  - **`/plataforma/parceiros/[id]`**: dados, **link de indicação** com "Copiar link", totais, lojas do parceiro (e como chegaram: link ou vínculo pela equipe), extrato de comissões (a pagar, paga, cancelada; estorno aparece negativo) e pagamentos feitos a ele. "Editar", "Desativar/Reativar" e "Registrar pagamento ao parceiro" (paga TODAS as comissões em aberto até hoje; se o total mudar entre a revisão e a confirmação, a tela mostra o valor novo e pede para confirmar de novo).
+  - **Painel "Parceiro e implementação"** (`StorePartnerPanel.tsx`) na ficha da loja: vincular, trocar ou tirar o parceiro (com motivo) e **registrar a taxa de implementação** recebida (valor, forma, data; mostra a comissão antes de confirmar).
+  - Toda mudança pede a mesma confirmação da cobrança: código por e-mail + a senha de quem faz (`ReauthForm.tsx`, genérico).
+- **Toques no existente:**
+  - `features/plataforma/PlatformShell.tsx`: item "Parceiros" no menu (depois de Equipe), só para ADMIN.
+  - `features/plataforma/PlatformStoreDetail.tsx`: o painel "Parceiro e implementação" antes dos créditos, só para ADMIN.
+  - `features/auth/RegisterPage.tsx`: lê a indicação (`usePartnerReferral`, arquivo novo `features/auth/partnerReferral.ts`), manda `partnerCode` no cadastro e mostra "Indicação do parceiro CÓDIGO" embaixo do botão. O código do link `/cadastro?parceiro=CODIGO` fica guardado 30 dias no navegador (chave `vitry:parceiro`), então vale mesmo se a pessoa navegar antes de se cadastrar. Código inválido ou de parceiro desativado é ignorado sem erro: o cadastro nunca falha por causa dele.
+  - `core/domain/auditLabels.ts`: rótulos das 8 ações novas (`partner.*`, `store.partner_link`, `store.implementation_payment`; o teste dos rótulos exige).
+  - `features/plataforma/auditoria/auditModel.ts` (+ teste): frases e detalhes das ações de parceiro ("registrou pagamento ao parceiro · Maria Souza · R$ 522,50 por Pix direto · 6 comissões · ganhas até 14/12/2026"), e a comissão gerada aparece no detalhe do pagamento manual da mensalidade.
+- **API:** `GET/POST /api/platform/partners`; `GET /api/platform/partners/:id`; `POST /api/platform/partners/:id/{update,disable,enable,payouts}`; `GET/POST /api/platform/stores/:id/partner`; `POST /api/platform/stores/:id/implementation-payments`. Escritas com senha no corpo e o código no cabeçalho `x-mfa-challenge` (propósito `platform_partner`; a implementação usa `platform_billing`, como a cobrança).
+  - Regras em `@meucardapio/shared-types`: `PARTNER_COMMISSION_RATE_BPS` (3000 e 500), `partnerCommissionCents`, `partnerReferralPath`, `PARTNER_CODE_PATTERN`, schemas `platformPartner*`, `platformStorePartnerSchema`, `platformImplementationPaymentSchema`, e os códigos de erro `PARTNER_*` e `STORE_PARTNER_UNCHANGED` (em rascunho, para revisar).
+  - `registerStoreSchema` ganhou `partnerCode` opcional.
+  - Migração `20261216120000_parceiros`: tabelas `Partner`, `PartnerCommission`, `PartnerPayout`, `ImplementationPayment` e as colunas `Store.partnerId`, `partnerLinkedAt`, `partnerSource`.
+
+## Equipe na Plataforma — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
+
+- **Telas novas** (`features/plataforma/equipe/*`):
+  - **`/plataforma/equipe`** (`app/plataforma/(interno)/equipe/page.tsx`), só para a equipe ADMIN. Lista quem entra na plataforma: papel, situação (Ativo, Convite enviado, Convite vencido, Falta a primeira entrada, Sem acesso), até quando vale o link e a última entrada.
+  - Botão "Convidar pessoa" e, em cada linha, "Gerenciar": trocar o papel, mandar link de senha nova (ou reenviar o convite), zerar o app autenticador, tirar e devolver o acesso. Tirar, devolver e zerar pedem motivo.
+  - Toda mudança passa pela mesma confirmação da cobrança: código por e-mail + a senha de quem faz. A própria conta não tem "Gerenciar" (só outro ADMIN muda).
+  - **`/plataforma/senha`** (`app/plataforma/senha/page.tsx`), pública: a pessoa abre o link do e-mail e cria a PRÓPRIA senha (12+ caracteres). O token vem depois do `#` e sai da barra de endereço assim que é lido. Não abre sessão: depois vem a entrada normal (senha → código do e-mail → app).
+- **Toques no existente:**
+  - `features/plataforma/PlatformShell.tsx`: item "Equipe" no menu (depois de Auditoria), só para ADMIN.
+  - `core/domain/auditLabels.ts`: rótulos das 8 ações novas (`team.*` e `platform.password_set`; o teste dos rótulos exige).
+- **Auditoria** (`auditoria/auditModel.ts`, tela nossa): frases e detalhes das ações da equipe ("trocou o papel na equipe · bia@… · Suporte → Administrador").
+- **API:** `GET /api/platform/team`; `POST /api/platform/team` (convite); `POST /api/platform/team/:id/{role,disable,enable,reset-2fa,password-link}`; `POST /api/platform/auth/password` (pública, com o token do link). As mudanças levam a senha no corpo e o código no cabeçalho `x-mfa-challenge` (propósito `platform_team`).
+  - Regras e textos em `@meucardapio/shared-types`: `PLATFORM_ROLES`, `PLATFORM_MIN_PASSWORD_LENGTH` (12), `PLATFORM_PASSWORD_LINK_HOURS` (24), schemas `platformTeam*` e os códigos de erro `TEAM_*` e `PLATFORM_LINK_INVALID` (em rascunho, para revisar).
+  - Migração: `PlatformAdmin.passwordHash` pode ficar vazio (convidada que ainda não criou a senha) e tabela nova `PlatformPasswordLink`.
+
+## Auditoria na Plataforma — tela NOVA + 4 toques no existente (14/12/2026, a pedido do dono)
+
+- **Tela nova:** `/plataforma/auditoria` (`app/plataforma/(interno)/auditoria/page.tsx` + `features/plataforma/auditoria/*`), só para a equipe ADMIN da plataforma.
+  - Mostra o que a equipe fez: quando, quem, o que fez, em qual loja, os detalhes (ex.: "Básico, 3 meses, R$ 540,00 por Pix direto · vale até 10/03/2027") e o motivo.
+  - Abas: Alterações (padrão), Consultas, Entradas e Tudo. Filtros: pessoa (inclui quem foi desativado), ação e período.
+  - Os filtros ficam na URL (`?tipo=&acao=&pessoa=&loja=&de=&ate=&pagina=`), então um link abre a tela já filtrada.
+  - Abrir a tela também fica registrado.
+- **Toques no existente:**
+  - `features/plataforma/PlatformShell.tsx`: item "Auditoria" no menu (depois de Saúde do sistema), só para ADMIN.
+  - `features/plataforma/PlatformStoreDetail.tsx`: botão "O que a equipe fez nesta loja" no painel Operação (só ADMIN). Abre a auditoria daquela loja, na aba Tudo.
+  - `features/plataforma/platform.css`: até 1099 px, o menu da plataforma quebra em mais linhas e cada item fica inteiro. Com 5 itens, "Auditoria" saía da tela em 390 px e "Saúde do sistema" quebrava em três linhas.
+  - `core/domain/auditLabels.ts`: rótulo de `platform_audit.view` (o teste dos rótulos exige).
+- **Frases:** `auditoria/auditModel.ts` escreve as ações na voz da equipe ("suspendeu a loja"), porque a linha já mostra quem fez. `core/domain/auditLabels.ts` continua na voz do dono, para a Auditoria do painel da loja.
+- **API:** `GET /api/platform/audit?kind=&action=&adminId=&storeId=&from=&to=&page=&pageSize=` (só ADMIN; SUPPORT recebe 403). As datas são dias no fuso padrão da operação, com o "até" inclusive.
+  - A lista de ações e o tipo de cada uma ficam em `@meucardapio/shared-types` (`PLATFORM_AUDIT_ACTIONS`). `platformAudit()` só aceita ações dessa lista: ação nova sem tipo não compila.
+  - Migração nova só cria um índice (`PlatformAuditLog.createdAt`).
+
+## Cobrança da loja na Plataforma — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
+
+- **Telas novas** (`features/plataforma/cobranca/*`), só para a equipe ADMIN da plataforma:
+  - **Registrar pagamento** (`ManualPaymentDialog.tsx`): dinheiro que entrou fora do Mercado Pago (Pix direto, transferência, dinheiro, boleto, cartão, outra forma). Plano, meses (1 a 12), valor (sugere preço × meses até a pessoa mexer), data do pagamento, referência e observação. Mexe com dinheiro, então pede revisão, código por e-mail e senha (igual à concessão de créditos) e usa chave de idempotência: repetir depois de uma falha conclui o MESMO registro. Cada mês soma 30 dias a partir do fim do período pago (ou de hoje, se já venceu).
+  - **Trocar plano / Cancelar assinatura / Desfazer cancelamento** (`SubscriptionChangeDialog.tsx`): com motivo (vai para a auditoria). Trocar plano só com período pago correndo, sem cobrança proporcional; cancelar mantém o acesso até o fim do período pago.
+  - **Painel "Cobrança"** (`StoreBilling.tsx`): os botões acima (escolhidos pela situação da assinatura) e o histórico com data do pagamento, plano, meses, forma (Mercado Pago ou manual, com referência, observação e quem registrou), situação e valor. SUPPORT vê o histórico, sem os botões.
+- **Toques no existente:**
+  - `features/plataforma/PlatformStoreDetail.tsx`: o painel "Pagamentos da assinatura" foi trocado por `<StoreBilling>` (saíram `PAYMENT_LABELS`, `DataTable`, `Panel` e `formatCents` desse arquivo).
+  - `features/plataforma/platformApi.ts`: `subscriptionPayments` agora é `PlatformSubscriptionPayment[]` (de `@meucardapio/shared-types`; ganhou `planName`, `paidAt`, `manual`, `method`, `reference`, `note`, `periods`, `recordedBy`). A tabela mostra o nome do plano (antes, o código, ex.: "BASICO").
+- **Gestão** (tela nova de 13/12): cada cliente da lista ganhou "Registrar pagamento", que abre o mesmo registro; ao concluir, a gestão recarrega.
+- **API:** `GET /api/platform/plans`; `POST /api/platform/stores/:id/subscription/payments` (senha + cabeçalho `x-mfa-challenge` com finalidade `platform_billing` + `idempotencyKey`); `POST .../subscription/plan`, `.../cancel`, `.../resume` (motivo). Tudo só ADMIN e auditado (`subscription.manual_payment`, `subscription.change_plan`, `subscription.cancel_by_platform`, `subscription.resume`, com rótulos em `core/domain/auditLabels.ts`). Códigos de erro novos entraram como rascunho no catálogo (`docs/textos-de-erro-para-revisar.md`).
+- **Campo de dinheiro na plataforma (BUG que já existia):** a base de `.money-input` (o `MoneyInput`) só existe em `features/caixa/caixa.css`, que não carrega na plataforma. Resultado: "R$" numa linha e o valor sem borda, inclusive no "Valor opcional" de **Registrar créditos**. `features/plataforma/cobranca/cobranca.css` estiliza `.platform-field .money-input` e corrige os dois na ficha da loja. **Proposta (não aplicada):** levar a base de `.money-input` para um CSS do próprio `shared/ui/MoneyInput.tsx`, para valer em qualquer tela.
+- **Mudou junto:** o pagamento agora guarda `paidAt` (aprovação do Mercado Pago ou data informada no registro manual) e a Gestão conta o "recebido por mês" por essa data.
+
+## Cardápio na raiz do app (app.vitryfood.com.br/<loja>) — APLICADO em 14/12/2026 (a pedido do dono)
+
+- **O que mudou:** o endereço público do cardápio passou de `/loja/<slug>` para `/<slug>` (ex.: `app.vitryfood.com.br/pizzaria`; o domínio raiz `vitryfood.com.br` fica para a landing page).
+  - O endereço antigo `/loja/<slug>` redireciona (308) para o novo, com os parâmetros (`?reels=1`, `?reel=`).
+  - Pedido (`/loja/<slug>/pedido/...`), mesa (`/loja/<slug>/m/...`) e links (`/loja/<slug>/links`) **não mudaram**.
+- **Como:** `next.config.mjs` serve `/<slug>` pela rota `app/loja/[slug]` (só quando nenhuma rota real atende o caminho) e redireciona o endereço antigo. A fonte única do endereço é `storeMenuPath(slug)` em `@meucardapio/shared-types`, usada pelo web e pela API (e-mail de boas-vindas, robô de WhatsApp, subdomínio).
+- **Toques no existente (só o link do cardápio, agora por `storeMenuPath`):** `app/loja/[slug]/links/page.tsx`, `features/conta/aparencia/AppearancePage.tsx`, `features/home/HomePage.tsx` (demonstração), `features/inicio/components/StoreOperations.tsx`, `features/loja/OrderLinkPage.tsx`, `features/loja/reels/ReelEngagement.tsx` (link compartilhado do prato), `features/onboarding/comecar/SetupWizardPage.tsx`, `features/onboarding/OnboardingPage.tsx`, `features/onboarding/WhyNotShowingPage.tsx`, `features/plataforma/PlatformStoreDetail.tsx`, `features/reels/ReelsPage.tsx`, `features/shell/components/StoreHeader.tsx` (link para copiar e mandar no WhatsApp) e o exemplo do cadastro em `features/auth/RegisterPage.tsx` ("Exemplo: /minha-loja"). Testes ajustados: `ReelsPage`, `ReelEngagement`, `ReelsMenu`, `StoreHeader`.
+- **Página nova no topo do web (ex.: `app/novidades`):** o nome precisa entrar em `RESERVED_SLUGS` (senão uma loja com esse slug some atrás da página) e, se a pasta tiver `page.tsx`, na lista `not path` do `@cardapio` no `infra/Caddyfile` (senão a página entra no limite de acessos do cardápio). A guarda `core/routing/storeRoutes.test.ts` reprova os dois casos. `RESERVED_SLUGS` ganhou agora as rotas e pastas de topo que faltavam (`media`, `dev`, `esqueci-senha`, `reset-senha`, `verificar-email`, `stores`, `ws`, `campanhas`, `fonts`, `local-ramenku` e os nomes de arquivo especiais do Next).
+- **Borda (Caddy):** o limite de 120 acessos por minuto por IP do cardápio vale também para a raiz, no mesmo balde do endereço antigo; painel e API ficam fora.
+
+## Gestão na Plataforma — tela NOVA + 1 toque no existente (13/12/2026, a pedido do dono)
+
+- **Tela nova:** `/plataforma/gestao` (`app/plataforma/(interno)/gestao/page.tsx` + `features/plataforma/gestao/*`), só para a equipe ADMIN da plataforma (mostra receita). Mostra:
+  - **MRR em destaque** (pagantes em dia × preço do plano), ticket médio e ARR;
+  - **cartões:** recebido no mês (com a variação contra o mês anterior), previsão dos próximos 30 dias, devendo (em Consulta), suspensas por falta de pagamento, perto de vencer (janela de 3, 7, 15 ou 30 dias), em teste (com a conversão de 90 dias), renovação de 90 dias e recebido em 12 meses;
+  - **recebido por mês** (12 meses, com dica no mouse ou nas setas e botão "Ver tabela");
+  - **lojas por situação**, **receita por plano** e **como a previsão é calculada** (com as suposições escritas);
+  - **Clientes** em abas (Devendo, Perto de vencer, Em teste, Pagantes, Inativas, Bloqueadas, Todas), com busca, vencimento ("venceu há 3 dias"), último pagamento, total pago e botão de WhatsApp com a mensagem pronta (`whatsappHref`, SSOT D9).
+- **Toque no existente:** `features/plataforma/PlatformShell.tsx` ganhou o item "Gestão" no menu da plataforma (entre Lojas e Avisos), visível só para ADMIN.
+- **API:** `GET /api/platform/business?dueDays=` e `GET /api/platform/business/accounts?group=&dueDays=&q=&page=` (ADMIN; SUPPORT recebe 403; cada consulta vai para a auditoria). A situação de cada loja é calculada só no servidor (`apps/api/src/lib/business/platformBusiness.ts`); a lista de situações e abas está em `@meucardapio/shared-types` (`BUSINESS_SITUATIONS`, `BUSINESS_GROUPS`); os rótulos ficam no web (`gestao/businessModel.ts`).
+- **Estilo:** `features/plataforma/gestao/gestao.css`, só tokens; cor de situação sempre com ícone e texto; gráfico de uma série com barras finas.
+
+## Entrada da plataforma com app autenticador — APLICADO em 13/12/2026 (a pedido do dono: "aberto com login + código e 2fa")
+
+- **Por quê:** o back-office (`/plataforma`) passou a ser aberto à internet. A entrada da equipe agora tem TRÊS etapas: senha → código do e-mail → código do **app autenticador** (obrigatório). Só a última etapa abre a sessão.
+- **API:**
+  - `POST /api/platform/auth/verify` não devolve mais `{ ok, role }` nem cria o cookie. Agora responde `PlatformVerifyResult` (em `@meucardapio/shared-types`):
+    - `{ step: "totp", ticket }` quando o app já está ligado;
+    - `{ step: "totp_setup", ticket, secret, otpauthUrl }` na primeira entrada.
+  - `POST /api/platform/auth/totp` (novo) recebe `{ ticket, code }`, responde `{ ok, role }` e cria o cookie.
+  - Erros:
+    - `PLATFORM_TOTP_INVALID` (novo, rascunho no catálogo);
+    - `TWO_FACTOR_TICKET_EXPIRED` e `TWO_FACTOR_LOCKED` (os mesmos da loja): a tela volta ao começo.
+- **Telas (toque no existente, autorizado):**
+  - `features/plataforma/PlatformLogin.tsx`:
+    - passou a ter as três etapas;
+    - na primeira entrada, mostra o QR (`shared/ui/QrSvg`) e a chave em grupos de 4;
+    - o botão do código do e-mail virou "Continuar" e o do app é "Confirmar entrada";
+    - "Voltar e entrar de novo" recomeça.
+  - `platformApi.ts`: o tipo de `verifyLogin` mudou e entrou `confirmTotp`.
+  - `platform.css`: novas classes `.platform-auth__totp`, `__qr` e `__key`.
+  - `core/domain/auditLabels.ts`: novo rótulo `platform.totp_enabled`.
+- **Teste:** `PlatformLogin.test.tsx` foi reescrito para as três etapas, com o QR na primeira entrada e o ticket vencido voltando ao começo.
+- **PROPOSTA (não aplicada):** uma tela da conta da equipe para trocar o app sem passar pelo servidor. Hoje a troca é pelo script; veja `docs/RUNBOOK-infra.md` §18.
+
+---
+
 ## Pedidos de ponta a ponta (auditoria de rotas) — APLICADO em 12/12/2026 (a pedido do dono: "tudo funcionando 100%")
 
 - **Por quê:** auditoria de todas as rotas do pedido, da chegada à finalização, no cliente e no servidor. Os achados de tela abaixo foram corrigidos; o lado servidor (pagamento, impressão, idempotência) está no mesmo PR.
