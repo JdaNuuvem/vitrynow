@@ -23,7 +23,7 @@ export function PrintClientDownloadPanel() {
     <Panel title="Programa da impressora">
       <div className="print-settings__section">
         <p>Instale no computador com Windows que fica ligado à impressora da loja.</p>
-        <a className="ds-button ds-button--primary" href={PRINT_CLIENT_DOWNLOAD_URL} rel="noopener">Baixar para Windows</a>
+        <a className="ds-button ds-button--primary" href={PRINT_CLIENT_DOWNLOAD_URL} download>Baixar para Windows</a>
         <ol className="print-download__steps">
           <li>Abra o arquivo baixado (Vitry-Impressao-Setup.exe) e siga a instalação.</li>
           <li>

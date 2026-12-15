@@ -1,4 +1,4 @@
-import type { RequestOptions } from "@/core/http/HttpClient";
+import type { HttpResult, RequestOptions } from "@/core/http/HttpClient";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 
 export type PrivacyReauth = "MFA" | "PASSWORD";
@@ -21,7 +21,13 @@ type AnonymizeResult = { anonymized: number; nothingToRemove: boolean };
 const http = new FetchHttpClient();
 
 export const privacyApi = {
-  status: () => http.get<{ reauth: PrivacyReauth }>("/api/privacy/status"),
+  /** Chave desligada vem como 200 `{ enabled: false }`; para a tela, continua sendo "indisponível" (FEATURE_DISABLED). */
+  status: async (): Promise<HttpResult<{ reauth: PrivacyReauth }>> => {
+    const result = await http.get<{ enabled?: boolean; reauth?: PrivacyReauth }>("/api/privacy/status");
+    if (!result.ok) return result;
+    if (result.data.enabled === false || !result.data.reauth) return { ok: false, status: 404, error: "Recurso indisponível.", code: "FEATURE_DISABLED" };
+    return { ok: true, data: { reauth: result.data.reauth } };
+  },
   preview: (target: PrivacyTarget) => http.post<PrivacyPreview>("/api/privacy/anonymize/preview", target),
   export: (target: PrivacyTarget, currentPassword?: string, options?: RequestOptions) =>
     http.post<ExportedCustomer>("/api/privacy/export", { ...target, currentPassword }, options),

@@ -1,0 +1,52 @@
+name: Programa da impressora
+
+# Conferência do programa da impressora (apps/print-client) numa máquina Windows, em PR que mexe nele.
+# Não publica nada: o instalador que o lojista baixa fica no próprio app (apps/web/public/downloads), copiado por
+# apps/print-client/tools/publish-web.ps1. Aqui só se confere que o programa compila, passa no autoteste e que o
+# instalador do web é da MESMA versão do código (esquecer de rodar o publish-web.ps1 reprova o PR).
+
+on:
+  pull_request:
+    paths:
+      - "apps/print-client/**"
+      - "apps/web/public/downloads/**"
+      - ".github/workflows/print-client.yml"
+
+concurrency:
+  group: print-client-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Programa da impressora (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+        working-directory: apps/print-client
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inno Setup 6
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if ($iscc) { Write-Host "Inno Setup ja instalado: $iscc"; exit 0 }
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw "falha ao instalar o Inno Setup ($LASTEXITCODE)" }
+
+      - name: Autoteste do programa
+        run: .\run-selftest.ps1
+
+      - name: Gerar o instalador
+        run: .\tools\build-installer.ps1
+
+      - name: Instalador do web na mesma versão do código
+        run: |
+          $iss = (Select-String -Path installer.iss -Pattern '#define AppVersion "([^"]+)"').Matches[0].Groups[1].Value
+          $web = (Get-Item "..\web\public\downloads\Vitry-Impressao-Setup.exe").VersionInfo.FileVersion.Trim() -replace '(\.0)+$', ''
+          if ($web -ne ($iss -replace '(\.0)+$', '')) { throw "O instalador em apps/web/public/downloads e da versao $web, mas o codigo e $iss. Rode .\tools\publish-web.ps1 e commite o .exe." }
+          Write-Host "Instalador do web: versao $web (= installer.iss $iss)"

@@ -169,11 +169,11 @@ describe("Impressoras: comprovante do cliente junto com o pedido", () => {
 });
 
 describe("Impressoras: baixar o programa da impressora", () => {
-  it("o botão baixa o instalador da versão mais nova e o endereço do servidor aparece para colar no programa", async () => {
+  it("o botão baixa o instalador servido pelo próprio app e o endereço do servidor aparece para colar no programa", async () => {
     setup({});
     const link = await screen.findByRole("link", { name: "Baixar para Windows" });
     expect(link).toHaveAttribute("href", PRINT_CLIENT_DOWNLOAD_URL);
-    expect(PRINT_CLIENT_DOWNLOAD_URL).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/latest\/download\/Vitry-Impressao-Setup\.exe$/);
+    expect(link).toHaveAttribute("download");
     expect(screen.getByText(API_URL)).toBeInTheDocument();
   });
 
