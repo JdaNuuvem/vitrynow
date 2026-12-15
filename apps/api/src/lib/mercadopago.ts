@@ -9,6 +9,11 @@ import { MercadoPagoConfig, Payment as MpPayment, PaymentRefund } from "mercadop
 // usam ESTE número (nunca um valor solto). Pagamento aprovado depois do prazo continua valendo (o dinheiro entrou).
 export const PIX_EXPIRATION_MINUTES = 30;
 
+/** A2: prazo do Pix pela CHAVE da loja (sem cobrança no provedor): o mesmo PIX_EXPIRATION_MINUTES, contado da criação do pedido. */
+export function proofPixExpiresAt(orderCreatedAt: Date): Date {
+  return new Date(orderCreatedAt.getTime() + PIX_EXPIRATION_MINUTES * 60_000);
+}
+
 /** Menor entre o prazo pedido e o que o provedor devolveu; `null` só se nenhum dos dois existe (a tela não inventa hora). */
 export function effectiveExpiry(requested: Date, fromProvider: Date | null): Date {
   return fromProvider && !Number.isNaN(fromProvider.getTime()) && fromProvider < requested ? fromProvider : requested;

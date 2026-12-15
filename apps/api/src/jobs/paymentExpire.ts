@@ -11,6 +11,7 @@ import type { Job } from "./types";
 // `cancelBySystem` (único caminho de cancelamento: ele trava a loja primeiro, resolve a corrida com um pagamento aprovado agora e, se o
 // dinheiro já entrou, vira estorno). O job é "por nível" e idempotente: cada tick reavalia tudo o que venceu.
 // Prazo = o menor entre o `expiresAt` do provedor e a criação + 30 min (constante única do PIX).
+// A2: Pix pela CHAVE da loja (sem registro de Payment) que não recebeu o comprovante expira pelo MESMO prazo, contado da criação do pedido.
 // S-14: o prazo é o MESMO da cobrança (constante única em lib/mercadopago); reexportado para quem já importava daqui.
 export { PIX_EXPIRATION_MINUTES };
 
@@ -26,10 +27,15 @@ export const paymentExpireJob: Job = {
     for (let batch = 0; batch < 5; batch += 1) {
     const claimed = await claimWithLock(db, JOB_LOCK_KEYS["payment.expire"], (tx) =>
       tx.$queryRaw<{ id: string; storeId: string; providerPaymentId: string | null }[]>`
-        SELECT o."id", o."storeId", p."providerPaymentId" FROM "Order" o JOIN "Payment" p ON p."orderId" = o."id"
-         WHERE o."awaitingPayment" = true AND o."status" <> 'CANCELADO' AND p."status" = 'PENDENTE' AND NOT (o."id" = ANY(${failed}::text[]))
-           AND LEAST(COALESCE(p."expiresAt", p."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int)), p."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int)) <= ${utc(now)}
-         ORDER BY p."createdAt" ASC LIMIT ${limit}`,
+        SELECT o."id", o."storeId", p."providerPaymentId" FROM "Order" o LEFT JOIN "Payment" p ON p."orderId" = o."id"
+         WHERE o."awaitingPayment" = true AND o."status" <> 'CANCELADO' AND NOT (o."id" = ANY(${failed}::text[]))
+           AND (
+             (p."id" IS NOT NULL AND p."status" = 'PENDENTE'
+               AND LEAST(COALESCE(p."expiresAt", p."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int)), p."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int)) <= ${utc(now)})
+             OR (p."id" IS NULL AND o."paymentProofRequired" = true AND o."paymentProofAt" IS NULL
+               AND o."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int) <= ${utc(now)})
+           )
+         ORDER BY COALESCE(p."createdAt", o."createdAt") ASC LIMIT ${limit}`,
     );
     if (!claimed.acquired) break;
     for (const { id, storeId, providerPaymentId } of claimed.value) {
@@ -50,8 +56,9 @@ export const paymentExpireJob: Job = {
   },
   async lagMs({ now, db }) {
     const rows = await db.$queryRaw<{ oldest: Date | null }[]>`
-      SELECT min(p."createdAt") AS oldest FROM "Order" o JOIN "Payment" p ON p."orderId" = o."id"
-       WHERE o."awaitingPayment" = true AND o."status" <> 'CANCELADO' AND p."status" = 'PENDENTE'`;
+      SELECT min(COALESCE(p."createdAt", o."createdAt")) AS oldest FROM "Order" o LEFT JOIN "Payment" p ON p."orderId" = o."id"
+       WHERE o."awaitingPayment" = true AND o."status" <> 'CANCELADO'
+         AND ((p."id" IS NOT NULL AND p."status" = 'PENDENTE') OR (p."id" IS NULL AND o."paymentProofRequired" = true AND o."paymentProofAt" IS NULL))`;
     const oldest = rows[0]?.oldest;
     return oldest ? Math.max(0, now.getTime() - oldest.getTime() - PIX_EXPIRATION_MINUTES * 60_000) : null;
   },
