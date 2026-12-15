@@ -5,7 +5,7 @@ import { PaymentNotFoundError, getPayment as platformGetPayment, mapMpStatus, ty
 import { PixUnavailableError } from "../storePayments/storePayments.service";
 import { gatewayForStore, gatewayOfPayment } from "../storePayments/gateway";
 import { canMovePayment, originsFor } from "../../lib/paymentStateMachine";
-import { activateSubscription } from "../../lib/subscription";
+import { activateSubscription, PERIOD_DAYS } from "../../lib/subscription";
 import { accrueMonthlyCommission, reverseMonthlyCommission } from "../../lib/partnerCommission";
 import type { OrderService } from "../orders/orders.service";
 import { enqueueOrderTicket } from "../printJobs/printJobs.queue";
@@ -289,6 +289,19 @@ export class PaymentService {
       } else if (mapped === "REEMBOLSADO" || mapped === "CONTESTADO") {
         // O dinheiro voltou para o cliente: a comissão do parceiro sobre ele é cancelada (ou estornada, se já foi paga).
         await reverseMonthlyCommission(tx, payment.id, mapped === "REEMBOLSADO" ? "Mensalidade devolvida ao cliente" : "Mensalidade contestada pelo cliente (chargeback)");
+        // A22: mensalidade ESTORNADA devolve o período que ela comprou (o mesmo tanto que activateSubscription somou). Só a data de fim volta:
+        // plano e status ficam, e a fase (carência, só leitura) sai da data como sempre. Contestação (chargeback) NÃO mexe no período: ela
+        // pode ser revertida a favor da plataforma (decisão de produto pendente, ver PR).
+        if (mapped === "REEMBOLSADO") {
+          await tx.$queryRaw`SELECT "id" FROM "Subscription" WHERE "id" = ${payment.subscriptionId} FOR UPDATE`;
+          const subscription = await tx.subscription.findUniqueOrThrow({ where: { id: payment.subscriptionId }, select: { currentPeriodEnd: true, storeId: true } });
+          if (subscription.currentPeriodEnd) {
+            const days = Math.max(1, payment.periods) * PERIOD_DAYS;
+            const currentPeriodEnd = new Date(subscription.currentPeriodEnd.getTime() - days * 24 * 60 * 60 * 1000);
+            await tx.subscription.update({ where: { id: payment.subscriptionId }, data: { currentPeriodEnd } });
+            await tx.auditLog.create({ data: { storeId: subscription.storeId, userId: null, action: "subscription.period_reverted", targetType: "SubscriptionPayment", targetId: payment.id, metadata: { days, from: subscription.currentPeriodEnd.toISOString(), to: currentPeriodEnd.toISOString() } } });
+          }
+        }
       }
       return mapped;
     });
