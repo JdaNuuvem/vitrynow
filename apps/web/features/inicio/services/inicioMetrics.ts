@@ -4,6 +4,8 @@ import { applySaleDefinition, awaitingInRange } from "./salesDefinition";
 import { toDateInput, toReportRange } from "@/features/relatorios/dateRange";
 
 export type DayPoint = { date: string; orderCount: number | null; revenueCents: number | null };
+export const periodLabels = { today: "Hoje", week: "Últimos 7 dias", month: "Este mês" } as const;
+export type SalesPeriod = keyof typeof periodLabels;
 
 export type InicioMetrics = {
   revenueCents?: number;
@@ -21,6 +23,12 @@ export type InicioMetrics = {
 };
 
 // SSOT D1: períodos e séries no calendário da LOJA (`timeZone`; sem ele, o fuso padrão).
+export function todayRange(now: Date, timeZone?: string): ReportRange {
+  const today = toDateInput(now, timeZone);
+  // O servidor inclui o último dia inteiro a partir de "to".
+  return toReportRange({ from: today, to: today }, timeZone);
+}
+
 export function monthRange(now: Date, timeZone?: string): ReportRange {
   const today = toDateInput(now, timeZone);
   return toReportRange({ from: today.slice(0, 8) + "01", to: today }, timeZone);

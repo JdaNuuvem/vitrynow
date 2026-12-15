@@ -2,26 +2,29 @@
   position: fixed;
   right: 24px;
   top: 72px;
-  z-index: 4;
+  z-index: var(--z-overlay);
 }
 
 .help-widget__panel {
-  width: 336px;
+  width: 404px;
   max-width: calc(100vw - 32px);
-  border: 0.5px solid var(--line);
-  border-radius: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-float);
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   max-height: calc(100dvh - 88px);
 }
+.help-widget__panel > [role="tabpanel"] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.help-widget__panel :is(button, [role="tabpanel"]):focus-visible { outline-offset: -3px; }
 
 .help-widget__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 8px 0 12px;
-  border-bottom: 0.5px solid var(--line);
+  padding: 6px 8px 2px 12px;
+  border-bottom: 1px solid var(--line);
 }
 
 .help-widget__tabs {
@@ -34,6 +37,7 @@
   align-items: center;
   gap: 4px;
   padding: 8px;
+  min-height: var(--ds-control);
   border: none;
   border-bottom: 2px solid transparent;
   background: none;
@@ -52,8 +56,8 @@
 .help-widget__minimize {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--ds-control);
+  height: var(--ds-control);
   border: none;
   border-radius: 8px;
   background: none;
@@ -125,7 +129,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: 36px;
+  min-height: var(--ds-control);
   padding: 6px 12px;
   border: none;
   border-radius: 8px;
@@ -152,6 +156,10 @@
 }
 
 .shell-tool--help { position: relative; }
+.shell-tools .shell-tool--help[aria-expanded=true] {
+  background: var(--color-primary-ten);
+  color: var(--color-primary);
+}
 
 .help-widget__badge,
 .help-widget__count {
@@ -170,18 +178,20 @@
 
 .help-widget__badge {
   position: absolute;
-  top: 1px;
-  right: 0;
+  top: 0;
+  right: -2px;
+  background: var(--brand-guava);
+  color: var(--brand-plum);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .help-notices {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 320px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
@@ -192,7 +202,18 @@
 }
 
 .help-notices__item.is-unread {
-  border-color: var(--color-primary);
+  background: var(--color-primary-ten);
+  border-color: var(--color-primary-twenty-five);
+}
+.help-notices__item.is-unread .help-notices__title::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--color-primary);
 }
 
 .help-notices__item button {
@@ -201,6 +222,7 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
+  min-height: var(--ds-control);
   padding: 10px 12px;
   border: none;
   background: none;
@@ -210,6 +232,8 @@
 }
 
 .help-notices__title {
+  flex: 1;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
@@ -226,6 +250,7 @@
 }
 
 .help-notices__body {
+  overflow-wrap: anywhere;
   padding: 0 12px 12px;
   color: var(--ink);
   font-size: 13px;
@@ -237,4 +262,24 @@
   width: 100%;
   margin-top: 8px;
   border-radius: 8px;
+}
+.help-notices__item button svg { flex: none; transition: transform var(--transition) var(--ease-smooth-out); }
+.help-notices__item.is-expanded button svg { transform: rotate(180deg); }
+.help-notices__empty { display: grid; justify-items: center; text-align: center; gap: 6px; padding-block: 16px; }
+.help-notices__empty > svg { margin-bottom: 6px; color: var(--color-primary); }
+@media (max-width: 480px) {
+  .help-widget__header { padding-inline: 6px; }
+  .help-widget__tabs { gap: 1px; }
+  .help-widget__tabs button { font-size: .8125rem; padding-inline: 5px; }
+  .help-widget__tabs svg { display: none; }
+}
+@media (max-width: 340px) {
+  .help-widget__tabs button { padding-inline: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes help-arrive {
+    from { opacity: .15; transform: translateY(-6px) scale(.98); }
+  }
+  .help-widget__panel { transform-origin: right top; animation: help-arrive 200ms var(--ease-smooth-out); }
+  .help-notices__body { animation: help-arrive 160ms var(--ease-smooth-out); }
 }

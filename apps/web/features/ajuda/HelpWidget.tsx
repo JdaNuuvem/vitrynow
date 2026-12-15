@@ -10,7 +10,7 @@ import "./ajuda.css";
 export type HelpTab = "avisos" | "suporte" | "feedback";
 type HelpView = HelpTab | "enviado";
 
-type HelpApi = { openHelp: (tab: HelpTab) => void; unreadCount: number; opened: boolean };
+type HelpApi = { openHelp: (tab: HelpTab) => void; closeHelp: () => void; unreadCount: number; opened: boolean };
 
 const HelpContext = createContext<HelpApi | null>(null);
 
@@ -30,7 +30,7 @@ const SUPPORT_URL = process.env.NEXT_PUBLIC_SUPPORT_URL;
 
 export function HelpProvider({ children }: { children: ReactNode }) {
   const { feedback } = usePanelServices();
-  const { notices, unreadCount, markRead } = useNotices();
+  const { notices, unreadCount, markRead, loading, error: noticeError, reload } = useNotices();
   const [opened, setOpened] = useState(false);
   const [view, setView] = useState<HelpView>("avisos");
   const [message, setMessage] = useState("");
@@ -45,12 +45,27 @@ export function HelpProvider({ children }: { children: ReactNode }) {
     setOpened(true);
     panelRef.current?.focus();
   }, []);
-  const closeHelp = () => {
+  const closeHelp = useCallback(() => {
     setOpened(false);
     if (triggerRef.current?.isConnected) triggerRef.current.focus();
-  };
-  useEffect(() => { if (opened) panelRef.current?.focus(); }, [opened]);
-  const api = useMemo<HelpApi>(() => ({ openHelp, opened, unreadCount }), [openHelp, opened, unreadCount]);
+  }, []);
+  useEffect(() => {
+    if (!opened) return;
+    panelRef.current?.focus();
+    const dismissOutside = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element) || panelRef.current?.contains(target) || target.closest(".shell-tool--help")) return;
+      setOpened(false);
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
+    };
+  }, [opened]);
+  const api = useMemo<HelpApi>(() => ({ openHelp, closeHelp, opened, unreadCount }), [openHelp, closeHelp, opened, unreadCount]);
+  const activeTab = view === "enviado" ? "feedback" : view;
 
   async function sendFeedback() {
     setSending(true);
@@ -70,33 +85,47 @@ export function HelpProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="help-widget">
         {opened && (
-          <section id="shell-help" ref={panelRef} tabIndex={-1} className="help-widget__panel" aria-label="Ajuda, avisos e feedback"
+          <section id="shell-help" role="dialog" ref={panelRef} tabIndex={-1} className="help-widget__panel" aria-label="Ajuda, avisos e feedback"
             onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeHelp(); } }}>
             <header className="help-widget__header">
-              <div className="help-widget__tabs" role="tablist">
-                {TABS.map((tab) => (
+              <div className="help-widget__tabs" role="tablist" aria-label="Avisos e ajuda">
+                {TABS.map((tab, index) => (
                   <button
                     key={tab.id}
+                    id={`help-tab-${tab.id}`}
                     type="button"
                     role="tab"
-                    aria-selected={view === tab.id}
-                    className={view === tab.id ? "is-selected" : undefined}
+                    aria-controls="help-tab-content"
+                    tabIndex={activeTab === tab.id ? 0 : -1}
+                    aria-selected={activeTab === tab.id}
+                    className={activeTab === tab.id ? "is-selected" : undefined}
                     onClick={() => setView(tab.id)}
+                    onKeyDown={(event) => {
+                      if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+                      event.preventDefault();
+                      const next = event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1
+                        : (index + (event.key === "ArrowRight" ? 1 : -1) + TABS.length) % TABS.length;
+                      setView(TABS[next].id);
+                      document.getElementById(`help-tab-${TABS[next].id}`)?.focus();
+                    }}
                   >
                     {tab.id === "avisos" && <Icon name="bell" size={16} />}
                     {tab.label}
-                    {tab.id === "avisos" && unreadCount > 0 && <span className="help-widget__count">{unreadCount}</span>}
+                    {tab.id === "avisos" && unreadCount > 0 && <span className="help-widget__count">{unreadCount > 99 ? "99+" : unreadCount}</span>}
                   </button>
                 ))}
               </div>
               <button type="button" className="help-widget__minimize" aria-label="Fechar ajuda" onClick={closeHelp}>
-                <Icon name="chevronDown" size={20} />
+                <Icon name="close" size={20} />
               </button>
             </header>
 
+            <div id="help-tab-content" role="tabpanel" aria-labelledby={`help-tab-${activeTab}`} tabIndex={0}>
             {view === "avisos" && (
               <div className="help-widget__body">
-                <NoticesList notices={notices} onRead={markRead} />
+                {loading && <p role="status" className="help-widget__muted">Carregando avisos…</p>}
+                {noticeError && <div className="help-widget__error" role="alert">{noticeError} <button type="button" className="ds-button ds-button--quiet" onClick={() => void reload()}>Atualizar</button></div>}
+                {!loading && (!noticeError || notices.length > 0) && <NoticesList notices={notices} onRead={markRead} />}
               </div>
             )}
 
@@ -115,14 +144,15 @@ export function HelpProvider({ children }: { children: ReactNode }) {
 
             {view === "feedback" && (
               <div className="help-widget__body">
-                <p className="help-widget__question">Como podemos melhorar?</p>
+                <label htmlFor="help-suggestion" className="help-widget__question">Como podemos melhorar?</label>
                 <textarea
+                  id="help-suggestion"
                   value={message}
                   maxLength={2000}
                   placeholder="Descreva o problema ou uma sugestão"
                   onChange={(event) => setMessage(event.target.value)}
                 />
-                {error && <p className="help-widget__error">{error}</p>}
+                {error && <p className="help-widget__error" role="alert">{error}</p>}
                 <button type="button" className="help-widget__primary" disabled={!message.trim() || sending} onClick={sendFeedback}>
                   {sending ? "Enviando..." : "Enviar"}
                 </button>
@@ -139,6 +169,7 @@ export function HelpProvider({ children }: { children: ReactNode }) {
                 </button>
               </div>
             )}
+            </div>
           </section>
         )}
 

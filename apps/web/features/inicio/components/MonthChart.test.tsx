@@ -4,6 +4,29 @@ import { buildMonthSeries } from "../services/inicioMetrics";
 import { MonthChart } from "./MonthChart";
 
 describe("evolução diária", () => {
+  it("mostra a data e o indicador de um dia sem desenhar uma tendência ou revelar valores ocultos", () => {
+    const series = [{ date: "2026-11-08", orderCount: 1, revenueCents: 1420 }];
+    const { rerender } = render(<MonthChart series={series} trend />);
+    expect(screen.getByText("08/11/2026")).toBeInTheDocument();
+    expect(screen.getByText("R$ 14,20")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pedidos" }));
+    expect(screen.getByText("1 pedido")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Valor" }));
+    rerender(<MonthChart series={series} trend hideMoney />);
+    expect(screen.getByText("1 pedido")).toBeInTheDocument();
+    expect(screen.queryByText(/R\$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Valor" })).not.toBeInTheDocument();
+  });
+
+  it("distingue um dia sem vendas de um dia sem informação", () => {
+    const date = "2026-11-08";
+    const { rerender } = render(<MonthChart series={[{ date, orderCount: 0, revenueCents: 0 }]} trend />);
+    expect(screen.getByText("R$ 0,00")).toBeInTheDocument();
+    rerender(<MonthChart series={[{ date, orderCount: null, revenueCents: null }]} trend />);
+    expect(screen.getByText("Ainda não há registros para este dia.")).toBeInTheDocument();
+  });
+
   it("preserva o valor zero e distingue dias ausentes do futuro no calendário da loja", () => {
     const series = buildMonthSeries([
       { date: "2026-11-01", orderCount: 1, revenueCents: 0 },

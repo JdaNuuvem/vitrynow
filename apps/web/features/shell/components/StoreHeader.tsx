@@ -19,9 +19,11 @@ function initialsOf(name: string): string {
 }
 
 export function StoreAvatar({ store }: { store: StoreSettings }) {
-  return store.logoUrl ? (
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const logo = store.logoUrl;
+  return logo && logo !== failedUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className="shell-avatar" src={store.logoUrl} alt="" />
+    <img key={logo} className="shell-avatar" src={logo} alt="" onError={() => setFailedUrl(logo)} />
   ) : (
     <div className="shell-avatar shell-avatar--initials" aria-hidden="true">
       {initialsOf(store.name)}

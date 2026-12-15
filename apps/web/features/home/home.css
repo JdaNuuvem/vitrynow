@@ -163,5 +163,5 @@
 }
 @media (max-width: 340px) {
   .home__actions .ds-button { flex-grow: 1; }
-  .home__nav .ds-theme-control span { display: none; }
+  .home__nav .ds-theme-auto span { display: none; }
 }

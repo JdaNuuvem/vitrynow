@@ -27,26 +27,12 @@
   font-size: .875rem;
 }
 .loja__summary-title { min-width: 0; flex: 1; }
-.loja__store-summary-row .ds-theme-control { flex: none; }
-@media (max-width: 480px) {
-  .loja__store-summary-row .ds-theme-control {
-    position: relative;
-    width: 44px;
-    justify-content: center;
-    padding-inline: 0;
-    border-radius: 10px;
-  }
-  .loja__store-summary-row .ds-theme-control select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-  }
-  .loja__store-summary-row .ds-theme-control:focus-within {
-    outline: 2px solid var(--loja-accent-active-ink);
-    outline-offset: 2px;
-  }
+.loja__store-summary-row .ds-theme-switch {
+  --theme-ink: var(--loja-ink);
+  --theme-muted: var(--loja-ink-3);
+  --theme-accent: var(--loja-accent-active-ink);
+  --theme-track: var(--loja-surface-2);
+  --theme-thumb: var(--loja-glass-solid);
 }
 .loja__store-summary .loja__name {
   color: var(--loja-ink);

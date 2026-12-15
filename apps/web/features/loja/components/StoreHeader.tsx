@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { StoreThemeSwitch } from "@/features/loja/components/StoreThemeSwitch";
+import { ThemeSwitch } from "@/shared/design/ThemeControls";
 import { StoreStatusRibbon } from "./StoreStatusRibbon";
 import { StoreWordmark } from "./StoreWordmark";
 import "./store-header.css";
@@ -63,7 +63,7 @@ export function StoreHeader({
               aria-expanded={showInfo} aria-controls="loja-horarios" onClick={() => setShowInfo(!showInfo)}>
               <InfoIcon />
             </button>}
-            <StoreThemeSwitch />
+            <ThemeSwitch />
           </div>}
         </div>
         {!preview && hasInfo && <section className="store-masthead__details" id="loja-horarios" aria-label="Informações da loja" hidden={!showInfo}>

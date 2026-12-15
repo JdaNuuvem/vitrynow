@@ -5,10 +5,11 @@ import { useBrokenImage } from "@/features/loja/hooks/useBrokenImage";
 import { useStoreCatalog } from "@/features/shell/StoreProvider";
 import { moneyOrHidden } from "@/shared/format/money";
 import { Icon } from "@/shared/icons/Icon";
+import { periodLabels, type SalesPeriod } from "../services/inicioMetrics";
 
-type Props = { products: ReportTopProduct[]; hidden: boolean; reportsHref: string; weekly?: boolean };
+type Props = { products: ReportTopProduct[]; hidden: boolean; reportsHref: string; period: SalesPeriod };
 
-export function TopProductsCard({ products, hidden, reportsHref, weekly }: Props) {
+export function TopProductsCard({ products, hidden, reportsHref, period }: Props) {
   const { categories } = useStoreCatalog();
   const leader = products[0];
   const photo = useMemo(() => {
@@ -40,12 +41,12 @@ export function TopProductsCard({ products, hidden, reportsHref, weekly }: Props
   return (
     <section className="inicio-card inicio-top">
       <div className="inicio-section-title">
-        <div><h2>Mais vendidos</h2><p className="inicio-period">{weekly ? "Últimos 7 dias" : "Este mês"}</p></div>
+        <div><h2>Mais vendidos</h2><p className="inicio-period">{periodLabels[period]}</p></div>
         <Link href={reportsHref}>Ver relatório <Icon name="chevronRight" size={15} /></Link>
       </div>
       {!leader ? <p className="inicio-muted">Depois das primeiras vendas, você verá aqui os itens mais pedidos.</p> : (
         <>
-          <div className="inicio-top__ranking" key={weekly ? "week" : "month"}>
+          <div className="inicio-top__ranking" key={period}>
             <div className="inicio-top__leader">
               {photo && !leaderImage.failed && <img ref={leaderImage.ref} src={photo} onError={leaderImage.onError} alt="" loading="lazy" width={400} height={230} />}
               <div className="inicio-top__leader-copy">

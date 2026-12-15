@@ -9,6 +9,13 @@
   font-variant-numeric: tabular-nums;
 }
 .daily-chart__tools, .daily-chart__readout, .daily-chart__empty, .daily-chart__data { grid-column: 1 / -1; }
+.daily-chart__day {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: center; gap: 6px 16px; margin-block: 6px; padding: 14px;
+  border-radius: var(--ds-radius-md); background: var(--surface-soft);
+  font-size: .875rem; color: var(--ink-soft);
+}
+.daily-chart__day strong { color: var(--ink); font: 620 1.125rem/1.25 var(--ds-font-display); overflow-wrap: anywhere; }
 .daily-chart__tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 .daily-chart__month, .daily-chart__tools select { font-size: .875rem; font-weight: 600; }
 .daily-chart__month::first-letter { text-transform: uppercase; }
@@ -109,7 +116,7 @@
     transition: bottom .28s var(--ease-smooth-out), box-shadow var(--transition), background-color var(--transition);
   }
   .daily-chart__column[data-highlighted]::before { animation: daily-chart-marker .2s ease-out; }
-  .daily-chart__data[open] table { animation: daily-chart-marker .22s ease-out; }
+  .daily-chart__data[open] table, .daily-chart__day strong { animation: daily-chart-marker .22s ease-out; }
   @keyframes daily-chart-draw {
     from { clip-path: inset(-6px 100% -6px -6px); }
     to { clip-path: inset(-6px); }

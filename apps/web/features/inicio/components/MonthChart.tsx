@@ -77,7 +77,8 @@ export function MonthChart({ series, hideMoney = false, continuous = false, tren
   const months = [...groups.keys()];
   const month = groups.has(selectedMonth) ? selectedMonth : months[months.length - 1];
   const days = continuous ? series : monthDays(groups.get(month) ?? []);
-  const periodLabel = continuous && days.length
+  const singleDay = trend && days.length === 1;
+  const periodLabel = singleDay ? shortDate(days[0].date) : continuous && days.length
     ? `${shortDate(days[0].date)} – ${shortDate(days[days.length - 1].date)}`
     : month ? monthLabel(month) : "";
   const unit = hideMoney ? "orderCount" : selectedUnit;
@@ -105,7 +106,12 @@ export function MonthChart({ series, hideMoney = false, continuous = false, tren
           </div>
         )}
       </div>
-      {!observed.length || !displayed ? <p className="daily-chart__empty">Ainda não há dados por dia neste período.</p> : (
+      {!observed.length || !displayed ? <p className="daily-chart__empty">{singleDay ? "Ainda não há registros para este dia." : "Ainda não há dados por dia neste período."}</p> : singleDay ? (
+        <div className="daily-chart__day" aria-live="polite" aria-atomic="true">
+          <span>{units[unit]}</span>
+          <strong key={unit}>{formatValue(displayed[unit], unit)}</strong>
+        </div>
+      ) : (
         <>
           <div className="daily-chart__readout" aria-live="polite" aria-atomic="true">
             <span>{shortDate(displayed.date)}</span>

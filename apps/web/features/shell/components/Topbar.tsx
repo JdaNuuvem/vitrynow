@@ -6,6 +6,7 @@ import { useMemo } from "react";
 import { currentSection, isRouteActive, panelSections } from "@/core/navigation/panelNavigation";
 import { useHelp } from "@/features/ajuda/HelpWidget";
 import { useSearch } from "@/features/busca/SearchProvider";
+import { ThemeSwitch } from "@/shared/design/ThemeControls";
 import { Icon } from "@/shared/icons/Icon";
 import { VitryBrand } from "@/shared/ui/VitryBrand";
 import { useStore } from "../StoreProvider";
@@ -22,7 +23,7 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
   const doorIds = useMemo(() => sections.map((section) => section.entries[0].id), [sections]);
   const current = currentSection(pathname, routes);
   const shortcuts = useTopbarShortcuts(routes, doorIds);
-  const { openHelp, opened, unreadCount } = useHelp();
+  const { openHelp, closeHelp, opened, unreadCount } = useHelp();
 
   return (
     <header className="shell-topbar">
@@ -53,15 +54,16 @@ export function Topbar({ onOpenMenu, menuOpen }: { onOpenMenu: () => void; menuO
           <span className="shell-store-shortcut__name">{store.name}</span>
         </Link>}
         <div className="shell-tools">
+          <ThemeSwitch />
           <button type="button" className="shell-tool shell-tool--search" onClick={openSearch} aria-label="Buscar no painel" title="Buscar (Ctrl K)">
             <Icon name="search" size={20} />
             <span className="shell-search-hint" aria-hidden="true">Buscar no painel <kbd>Ctrl K</kbd></span>
           </button>
-          <button type="button" className="shell-tool shell-tool--help" onClick={() => openHelp("avisos")}
+          <button type="button" className="shell-tool shell-tool--help" aria-haspopup="dialog" onClick={() => opened ? closeHelp() : openHelp("avisos")}
             aria-expanded={opened} aria-controls={opened ? "shell-help" : undefined}
             aria-label={unreadCount ? `Avisos e ajuda, ${unreadCount} por ler` : "Avisos e ajuda"} title="Avisos e ajuda">
             <Icon name="bell" size={20} />
-            {unreadCount > 0 && <span className="help-widget__badge" aria-hidden="true">{unreadCount}</span>}
+            {unreadCount > 0 && <span className="help-widget__badge" aria-hidden="true">{unreadCount > 99 ? "99+" : unreadCount}</span>}
           </button>
         </div>
         <button type="button" className="shell-pages-trigger" onClick={onOpenMenu} aria-expanded={menuOpen} aria-controls="shell-sidebar" aria-haspopup="dialog">

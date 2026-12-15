@@ -5,6 +5,67 @@ import { PanelServicesProvider, type PanelServices } from "@/core/services/Panel
 import { useInicioData } from "./useInicioData";
 
 describe("filas da visão geral", () => {
+  it("limpa o faturamento quando o relatório excede o limite e orienta escolher um período menor", async () => {
+    const getSummary = vi.fn().mockResolvedValue({ ok: true, data: { openCount: 0, revenueCents: 4200 } });
+    const services = {
+      orders: {
+        history: vi.fn().mockResolvedValue({ ok: true, data: { total: 1, rows: [] } }),
+        awaitingPayments: vi.fn().mockResolvedValue({ ok: true, data: { count: 0, orders: [] } }),
+      },
+      reports: { getSummary },
+    } as unknown as PanelServices;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <PanelServicesProvider services={services}>{children}</PanelServicesProvider>
+    );
+    const { result } = renderHook(() => useInicioData("month"), { wrapper });
+    await waitFor(() => expect(result.current.month.data?.revenueCents).toBe(4200));
+
+    getSummary.mockResolvedValueOnce({ ok: false, status: 422, code: "REPORT_TOO_LARGE", error: "Limite excedido" });
+    act(() => result.current.month.retry());
+    await waitFor(() => expect(result.current.month.error).toMatch(/período menor/i));
+    expect(result.current.month.data).toBeNull();
+    expect(result.current.month.updatedAt).toBeNull();
+    expect(result.current.week.data?.revenueCents).toBe(4200);
+  });
+
+  it("consulta Hoje sob demanda e não reutiliza as vendas de ontem se a atualização da meia-noite falhar", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T02:59:59Z"));
+    const getSummary = vi.fn().mockResolvedValue({ ok: true, data: { openCount: 0, orderCount: 8 } });
+    const services = {
+      orders: {
+        history: vi.fn().mockResolvedValue({ ok: true, data: { total: 1, rows: [] } }),
+        awaitingPayments: vi.fn().mockResolvedValue({ ok: true, data: { count: 0, orders: [] } }),
+      },
+      reports: { getSummary },
+    } as unknown as PanelServices;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <PanelServicesProvider services={services}>{children}</PanelServicesProvider>
+    );
+    try {
+      const { result, rerender, unmount } = renderHook(
+        (period: "week" | "today") => useInicioData(period), { initialProps: "week" as "week" | "today", wrapper },
+      );
+      await act(async () => {});
+      const previous = new Date("2026-11-30T03:00:00Z");
+      expect(getSummary).not.toHaveBeenCalledWith({ from: previous, to: previous });
+      await act(async () => { rerender("today"); });
+      expect(getSummary).toHaveBeenCalledWith({ from: previous, to: previous });
+      expect(result.current.today.data?.orderCount).toBe(8);
+
+      getSummary.mockResolvedValue({ ok: false, status: 500, error: "Sem conexão" });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      const next = new Date("2026-12-01T03:00:00Z");
+      expect(getSummary).toHaveBeenCalledWith({ from: next, to: next });
+      expect(result.current.today.error).toBeTruthy();
+      expect(result.current.today.data).toBeNull();
+      expect(result.current.open.data?.total).toBe(1);
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("isola os erros e descarta o último total quando o servidor revoga o acesso", async () => {
     let waitingStatus = 200;
     const history = vi.fn().mockResolvedValue({ ok: true, data: { total: 7, rows: [], period: null, nextCursor: null, timezone: "America/Sao_Paulo" } });

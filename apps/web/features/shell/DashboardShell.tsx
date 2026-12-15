@@ -20,7 +20,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { StoreProvider } from "./StoreProvider";
 import { ErrorFixToast } from "@/features/onboarding/ErrorFixToast";
-import { SetupHints } from "@/features/onboarding/SetupHints";
+import { SetupHints, SetupHintsProvider } from "@/features/onboarding/SetupHints";
 import { StaffLimitNote } from "@/features/onboarding/StaffLimitNote";
 import { SetupWizardGate } from "@/features/onboarding/comecar/SetupWizardGate";
 import "@/shared/styles/panel-tokens.css";
@@ -50,10 +50,15 @@ function ShellLayout({ children, routes, role }: { children: ReactNode; routes: 
       <Sidebar open={menuOpen} onClose={closeMenu} triggerRef={menuTrigger} routes={routes} />
       <div className="shell-content" ref={contentRef}>
         <Topbar onOpenMenu={openMenu} menuOpen={menuOpen} />
-        <div className="shell-global-hints"><SetupHints screen="global" /><StaffLimitNote pathname={pathname} role={role} /></div>
-        <SectionNav routes={routes} />
-        <PageTabs routes={routes} />
-        {children}
+        <SetupHintsProvider>
+          <div className="shell-global-hints">
+            {pathname !== "/dashboard/por-que-nao-aparece" && <SetupHints key={pathname} screen="global" />}
+            <StaffLimitNote pathname={pathname} role={role} />
+          </div>
+          <SectionNav routes={routes} />
+          <PageTabs routes={routes} />
+          {children}
+        </SetupHintsProvider>
         <ErrorFixToast />
         <SetupWizardGate role={role} />
         <Bottombar onOpenMenu={openMenu} onNavigate={closeMenu} menuOpen={menuOpen} />

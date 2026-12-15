@@ -28,11 +28,12 @@ type ReelsMenuProps = {
   startIndex?: number;
   onIndexChange?: (index: number) => void;
   covered?: boolean;
+  preview?: boolean;
 };
 
 export function ReelsMenu({
   storeName, storeSlug, logoUrl, categories, reels, quantityByProduct, closed, onAdd, onOpen, onShowList,
-  startIndex = 0, onIndexChange, covered = false,
+  startIndex = 0, onIndexChange, covered = false, preview = false,
 }: ReelsMenuProps) {
   const slides = useMemo(() => {
     const byProduct = new Map(reels.map((reel) => [reel.product.id, reel]));
@@ -181,11 +182,11 @@ export function ReelsMenu({
                   {product.description && <p className="reels-menu__description">{product.description}</p>}
                   <div className="reels-menu__buy">
                     <strong className="reels-menu__price">{startingPrice(product, product.promoCents)}</strong>
-                    <button type="button" className="reels-menu__more" onClick={() => onOpen(product)} data-product-id={product.id}>
+                    <button type="button" className="reels-menu__more" disabled={preview} onClick={() => onOpen(product)} data-product-id={product.id}>
                       Detalhes <Icon name="chevronRight" size={14} />
                     </button>
                   </div>
-                  <button type="button" className="reels-menu__add" disabled={unavailable || closed} onClick={() => onAdd(product)}
+                  <button type="button" className="reels-menu__add" disabled={preview || unavailable || closed} onClick={() => onAdd(product)}
                     aria-label={`${action} ${product.name}`}>
                     {!unavailable && !closed && !configure && (quantity ? <Icon name="check" size={18} /> : <PlusIcon />)}
                     <span key={quantity} className="reels-menu__add-label" data-in-cart={quantity > 0 || undefined} aria-live="polite">

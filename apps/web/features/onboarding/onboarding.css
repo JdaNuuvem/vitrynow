@@ -102,7 +102,78 @@
 .setup-hint--warn { border-left-color: var(--warn); background: var(--warn-bg); }
 .setup-hint--info { border-left-color: var(--line-strong); }
 .setup-hint__tag { justify-self: start; padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-.setup-hints__more { justify-self: start; color: var(--color-primary); font-size: 14px; font-weight: 600; }
+.setup-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  align-items: start;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-md);
+  background: var(--surface);
+  box-shadow: var(--ds-shadow-card);
+  color: var(--ink);
+  text-align: left;
+  font-size: var(--ds-text-sm);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.setup-summary__toggle, .setup-summary__action, .setup-hints__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ds-control);
+  font-weight: 600;
+}
+.setup-summary__toggle {
+  grid-area: 1 / 2;
+  justify-self: end;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.setup-summary__toggle:hover { color: var(--ink); }
+.setup-summary svg { flex: none; }
+.setup-summary__toggle svg { transition: transform var(--transition) var(--ease-smooth-out); }
+.setup-summary__toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+.setup-summary__list { grid-area: 1 / 1; list-style: none; }
+.setup-summary__list li {
+  --severity: var(--info-ink);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: start;
+  min-height: var(--ds-control);
+}
+.setup-summary__list li[data-severity="BLOCK"] { --severity: var(--danger); }
+.setup-summary__list li[data-severity="WARN"] { --severity: var(--warn); }
+.setup-summary__list li + li { border-top: 1px solid var(--line); }
+.setup-summary__list li > svg { color: var(--severity); margin-top: 13px; }
+.setup-summary__list li > div { padding-block: 12px; }
+.setup-summary__list strong { font-weight: 600; }
+.setup-summary__level { color: var(--severity); margin-right: 10px; font-weight: 650; }
+.setup-summary__list p { margin-top: 4px; color: var(--ink-soft); max-width: 68ch; line-height: 1.5; }
+.setup-summary .setup-summary__action, .setup-summary .setup-hints__more { color: var(--color-primary); justify-self: start; }
+.setup-summary__action:hover, .setup-hints__more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.setup-summary .setup-hints__more { grid-column: 1 / -1; padding-left: 28px; }
+.setup-summary[data-expanded=true] .setup-summary__list li { padding-block: 4px; }
+.setup-summary[data-expanded=true] .setup-summary__list li > svg { margin-top: 13px; }
+.setup-summary[data-expanded=true] .setup-summary__toggle { margin-top: 4px; }
+@media (max-width: 800px) {
+  .setup-summary { padding-inline: 12px; gap: 0; }
+  .setup-summary__toggle { position: relative; font-size: .8125rem; }
+  .setup-summary__list { grid-column: 1 / -1; }
+  .setup-summary__list li { grid-template-columns: auto minmax(0, 1fr); }
+  .setup-summary__list li > div { padding-bottom: 0; }
+  .setup-summary__list li > div:last-child { padding-bottom: 12px; }
+  .setup-summary__level { display: block; margin-bottom: 4px; }
+  .setup-summary__list li:first-child .setup-summary__level { padding-right: 6rem; }
+  .setup-summary .setup-summary__action { grid-column: 2; }
+  .setup-summary .setup-hints__more { justify-self: stretch; border-top: 1px solid var(--line); }
+}
 /* ONB-TUTORIAL: "Como fazer" passo a passo (abre na 1ª visita, depois fica recolhido) */
 .howto { margin-bottom: var(--ds-space-4); border: 1px solid var(--color-primary-twenty-five); border-radius: var(--ds-radius-md); background: var(--surface); }
 .howto > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 12px 16px; color: var(--color-primary); font-size: var(--ds-text-base); font-weight: 650; cursor: pointer; list-style: none; }

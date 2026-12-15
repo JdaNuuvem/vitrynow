@@ -519,6 +519,10 @@ body:has(.shell-sidebar:not([hidden])) { overflow: hidden; }
 .shell-pages-trigger:hover { background: var(--brand-guava); }
 .shell-tabs, .shell-tools { display: flex; align-items: center; gap: 4px; }
 .shell-tools { margin-left: auto; }
+/* A barra intermediária divide espaço com as abas. O controle continua no menu. */
+@media (min-width: 801px) and (max-width: 1199px) {
+  .shell-tools > .ds-theme-switch { display: none; }
+}
 .shell-tabs a {
   gap: 7px;
   padding: 0 10px;
