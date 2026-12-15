@@ -89,6 +89,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
           {session.role === "ADMIN" && <Link href="/plataforma/gestao" aria-current={pathname === "/plataforma/gestao" ? "page" : undefined}>Gestão</Link>}
           <Link href="/plataforma/avisos" aria-current={pathname === "/plataforma/avisos" ? "page" : undefined}>Avisos</Link>
           {session.role === "ADMIN" && <Link href="/plataforma/saude" aria-current={pathname === "/plataforma/saude" ? "page" : undefined}>Saúde do sistema</Link>}
+          {session.role === "ADMIN" && <Link href="/plataforma/fluxos" aria-current={pathname === "/plataforma/fluxos" ? "page" : undefined}>Fluxos</Link>}
           {session.role === "ADMIN" && <Link href="/plataforma/auditoria" aria-current={pathname === "/plataforma/auditoria" ? "page" : undefined}>Auditoria</Link>}
           {session.role === "ADMIN" && <Link href="/plataforma/equipe" aria-current={pathname === "/plataforma/equipe" ? "page" : undefined}>Equipe</Link>}
           {session.role === "ADMIN" && <Link href="/plataforma/parceiros" aria-current={pathname.startsWith("/plataforma/parceiros") ? "page" : undefined}>Parceiros</Link>}

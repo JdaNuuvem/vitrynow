@@ -1,0 +1,10 @@
+/* Página /dev/fluxos: só arranjo; cores, fontes e o fluxograma vêm do design system e de health.css. */
+.fluxos { max-width: var(--ds-page-width); margin-inline: auto; padding: var(--ds-space-6) var(--ds-page-gutter) var(--ds-space-10); display: grid; gap: var(--ds-space-6); }
+.fluxos__fluxo { display: grid; gap: var(--ds-space-4); }
+.fluxos__legenda { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-6); margin: 0 0 var(--ds-space-3); padding: 0; list-style: none; font-size: var(--ds-text-sm); }
+.fluxos__legenda li { display: inline-flex; align-items: center; gap: var(--ds-space-2); }
+.fluxos__efeito { margin: var(--ds-space-1) 0 0; color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.fluxos__onde { font-size: var(--ds-text-xs); color: var(--ink-soft); overflow-wrap: normal; word-break: normal; }
+td .fluxos__onde { display: inline-block; min-width: 26ch; }
+.fluxos__onde-linha { color: var(--ink-soft); font-size: var(--ds-text-sm); }
+.fluxos .ds-table td:nth-child(2) { min-width: 30ch; }
