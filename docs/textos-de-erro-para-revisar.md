@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **377 códigos: 269 aprovados, 62 com o texto da API (decidido), 46 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **378 códigos: 267 aprovados, 64 com o texto da API (decidido), 47 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -32,6 +32,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `PAID_AT_INVALID` | painel | A data do pagamento não pode ser no futuro nem de mais de um ano atrás. | |
 | `NO_PAID_PERIOD` | painel | Só dá para trocar o plano com um período pago em curso. Para quem está em teste ou vencido, registre um pagamento já com o plano desejado. | |
 | `SAME_PLAN` | painel | A loja já está neste plano. | |
+| `COURTESY_UNTIL_INVALID` | painel | A cortesia precisa terminar depois de hoje e do período já pago, e em no máximo 5 anos. | |
 | `SUBSCRIPTION_NOT_ACTIVE` | painel | Só dá para cancelar uma assinatura ativa. | |
 | `SUBSCRIPTION_NOT_CANCELED` | painel | A assinatura não está cancelada. | |
 | `PAID_PERIOD_OVER` | painel | O período pago já acabou. Para a loja voltar, registre um pagamento. | |
@@ -71,6 +72,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `CASH_REQUIRED` | painel | Abra o caixa para continuar. |
 | `COUPON_CODE_INVALID` | painel | Código de cupom inválido. |
 | `COUPON_EXPIRY_INVALID` | painel | Data de validade do cupom inválida. |
+| `COUPON_MIN_ORDER` | loja | Este cupom vale a partir de um valor mínimo. Adicione mais itens. |
 | `COUPON_VALUE_INVALID` | painel | Valor do cupom inválido. |
 | `CREDIT_LIMIT_EXCEEDED` | painel | Limite de crédito excedido. |
 | `FEATURE_LOCKED` | painel | Recurso não incluído no seu plano. |
@@ -81,6 +83,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `INVALID_TRANSITION` | painel | Não é possível mudar o pedido para este status. |
 | `ITEM_UNAVAILABLE` | loja | Um item do pedido não está disponível. |
 | `MIN_ABOVE_ACTIVE_OPTIONS` | painel | O mínimo é maior que as opções ativas. |
+| `MIN_ORDER` | loja | O pedido ainda não atingiu o valor mínimo da loja. |
 | `NOT_AWAITING_PAYMENT` | painel | O pedido não está aguardando pagamento. |
 | `NOTE_TOO_LONG` | loja, painel | A observação é longa demais. |
 | `OPENING_HOURS_DERIVED` | painel | O texto de horário foi ignorado: vale a grade. Edite em Horário de funcionamento. |
@@ -196,7 +199,6 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `COUPON_EXHAUSTED` | loja | Este cupom atingiu o limite de usos. |
 | `COUPON_EXPIRED` | loja | Este cupom expirou. |
 | `COUPON_INVALID` | loja | Este cupom não existe ou não vale nesta loja. |
-| `COUPON_MIN_ORDER` | loja | Este cupom vale a partir de um valor mínimo. Adicione mais itens. |
 | `CREDIT_NEGATIVE_BALANCE` | painel | Não há créditos suficientes para isso. |
 | `CUSTOM_DOMAIN_PLATFORM_ZONE` | painel | Esse domínio fica dentro da zona da plataforma. Use um domínio seu, ex. cardapio.sualoja.com.br. |
 | `CUSTOM_DOMAIN_TAKEN` | painel | Este domínio já está ligado a outra loja. |
@@ -221,7 +223,6 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `MFA_INVALID` | painel | Código incorreto. Confira e tente de novo. |
 | `MFA_LOCKED` | painel | Muitas tentativas com o código. Aguarde alguns minutos. |
 | `MFA_REQUIRED` | painel | Informe o código de verificação. |
-| `MIN_ORDER` | loja | O pedido ainda não atingiu o valor mínimo da loja. |
 | `MODE_QUEUE` | impressao | Esta loja imprime pela fila de impressão. |
 | `NEIGHBORHOOD_NOT_FOUND` | loja | Não achamos este bairro. Escolha um da lista. |
 | `NEIGHBORHOOD_REQUIRED` | loja | Informe o bairro. |

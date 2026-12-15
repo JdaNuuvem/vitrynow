@@ -99,7 +99,7 @@ export const errorMessages = {
   COUPON_EXPIRED: ok("Este cupom expirou.", "loja"),
   COUPON_EXPIRY_INVALID: api("Data de validade do cupom inválida.", "painel"),
   COUPON_INVALID: ok("Este cupom não existe ou não vale nesta loja.", "loja"),
-  COUPON_MIN_ORDER: ok("Este cupom vale a partir de um valor mínimo. Adicione mais itens.", "loja"),
+  COUPON_MIN_ORDER: api("Este cupom vale a partir de um valor mínimo. Adicione mais itens.", "loja"), // A28: a API manda o valor mínimo
   COUPON_VALUE_INVALID: api("Valor do cupom inválido.", "painel"),
   CREDIT_LIMIT_EXCEEDED: api("Limite de crédito excedido.", "painel"),
   CREDIT_NEGATIVE_BALANCE: ok("Não há créditos suficientes para isso.", "painel"),
@@ -134,7 +134,7 @@ export const errorMessages = {
   MFA_LOCKED: ok("Muitas tentativas com o código. Aguarde alguns minutos.", "painel"),
   MFA_REQUIRED: ok("Informe o código de verificação.", "painel"),
   MIN_ABOVE_ACTIVE_OPTIONS: api("O mínimo é maior que as opções ativas.", "painel"),
-  MIN_ORDER: ok("O pedido ainda não atingiu o valor mínimo da loja.", "loja"),
+  MIN_ORDER: api("O pedido ainda não atingiu o valor mínimo da loja.", "loja"), // A28: a API manda o valor mínimo
   MODE_QUEUE: ok("Esta loja imprime pela fila de impressão.", "impressao"),
   NEIGHBORHOOD_NOT_FOUND: ok("Não achamos este bairro. Escolha um da lista.", "loja"),
   NEIGHBORHOOD_REQUIRED: ok("Informe o bairro.", "loja"),

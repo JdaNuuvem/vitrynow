@@ -14,6 +14,15 @@
 
 ---
 
+## Achados de pagamentos/pedidos (A2, A3, A4, A21, A22, A27, A28, A29) — só API; PROPOSTAS para o web (15/12/2026)
+
+Nada foi alterado no `apps/web`. O que mudou na API e o que o web pode aproveitar:
+- **A2 — Pix pela chave sem comprovante:** agora expira em 30 min (cancelado pelo sistema, `PAGAMENTO_NAO_APROVADO`) e aparece em `GET /api/orders/awaiting-payment` com `expiresAt`/`secondsLeft`. A resposta do pedido (`payment.kind = "PIX_KEY"`) passou a trazer `expiresAt` (antes `null`). **Proposta:** a tela do cliente pode mostrar o prazo para enviar o comprovante (hoje `useOrderFlow` ignora o `expiresAt` do PIX_KEY).
+- **A27:** com Pix expirado/cancelado que o provedor aprova depois, `payment-status` e `tracking` passam a dizer "O pagamento chegou depois do cancelamento do pedido." + linha de estorno (antes "não foi aprovado"). Nada a mudar.
+- **A28:** erros do pedido público agora têm `code` (`VALIDATION_ERROR`, `MIN_ORDER`, `COUPON_INVALID`, `COUPON_EXPIRED`, `COUPON_MIN_ORDER`, `CHANGE_ONLY_CASH`, `CHANGE_TOO_LOW`), todos já no catálogo. Para a mensagem com o VALOR continuar aparecendo, `MIN_ORDER` e `COUPON_MIN_ORDER` passaram de `ok(...)` para `api(...)` no catálogo (o web mostra a frase da API, com o mínimo em reais; vale também para mesa e pedido manual, que já mandavam `MIN_ORDER`). Os demais códigos mostram a frase aprovada do catálogo (iguais ou equivalentes).
+- **A29 (iFood):** `GET /api/store/ifood` ganhou `lostOrders` (pedidos do iFood NÃO importados nos últimos 7 dias). **Proposta:** na tela `/dashboard/conta/ifood`, um aviso "N pedidos do iFood não chegaram aqui. Confira no Portal do Parceiro." quando `lostOrders > 0`; rótulo de auditoria `"ifood.order_lost": "não recebeu um pedido do iFood (detalhes não chegaram)"` em `core/domain/auditLabels.ts`. Aviso em tempo real exigiria um tipo novo no canal WS (decisão pendente).
+- **A22:** auditoria nova `subscription.period_reverted` (mensalidade estornada devolveu o período). **Proposta:** rótulo "teve o período da mensalidade devolvido (estorno)".
+
 ## Conceder cortesia na Cobrança da loja (Plataforma) — diálogo NOVO + 1 botão (15/12/2026, a pedido do dono)
 
 - **O que é:** só ADMIN. A loja fica no plano escolhido (só os à venda), **sem cobrança**, até o fim do dia escolhido (no máximo 5 anos). Vale para loja em teste ou ativa (desfaz cancelamento); nunca encurta um período já pago; não registra pagamento nem gera comissão de parceiro. Motivo obrigatório, código por e-mail e senha (como o pagamento manual). Auditado como `subscription.courtesy`.
