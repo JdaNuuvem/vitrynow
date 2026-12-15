@@ -3,6 +3,7 @@ import { clientKey, UNKNOWN_CLIENT } from "../src/lib/clientKey";
 import { LoginThrottle } from "../src/lib/loginThrottle";
 import { trustProxySetting } from "../src/lib/securityConfig";
 import { trustProxyEntryProblem } from "../src/lib/trustProxyPolicy";
+import { RATE_LIMITED_BODY } from "../src/lib/slidingLimit";
 
 // SEC-23 (ST-37, ST-37b): chave do cliente normalizada · SEC-22 (ST-36): TRUST_PROXY_CIDR só privado e estreito.
 
@@ -160,5 +161,33 @@ describe("limite global de requisições usa a chave normalizada (SEC-23)", () =
 
   it("clientes de /64 diferentes não se atrapalham: 320 requisições de 320 /64 distintas ⇒ nenhum 429", async () => {
     expect(await hits((i) => `2001:db8:${(i + 1).toString(16)}::1`, 320)).toBe(0);
+  }, 60000);
+});
+
+// CA-CP-17: o 429 do @fastify/rate-limit tem o MESMO corpo do `tooMany()` (código do catálogo + texto em português), no teto global e no
+// `config.rateLimit` das rotas, com ou sem `useDomainErrors` no módulo. Antes vinha `error: "Too Many Requests"` e a tela mostrava o inglês.
+describe("corpo único do 429 do limite do Fastify (CA-CP-17)", () => {
+  async function lastOf(method: "GET" | "POST", url: string, total: number, remoteAddress: string) {
+    const { buildApp } = await import("../src/app");
+    const app = buildApp();
+    await app.ready();
+    let last;
+    for (let i = 0; i < total; i++) last = await app.inject({ method, url, remoteAddress });
+    await app.close();
+    return last!;
+  }
+
+  it("teto global (rota sem useDomainErrors): a 301ª requisição leva RATE_LIMITED em português e Retry-After", async () => {
+    const res = await lastOf("POST", "/auth/logout", 301, "198.51.100.77");
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toEqual(RATE_LIMITED_BODY);
+    expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
+  }, 60000);
+
+  it("limite da própria rota num módulo com useDomainErrors (POST /api/reels, 10/h): a 11ª leva o mesmo corpo", async () => {
+    const res = await lastOf("POST", "/api/reels", 11, "198.51.100.78");
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toEqual(RATE_LIMITED_BODY);
+    expect(Number(res.headers["retry-after"])).toBeGreaterThan(0);
   }, 60000);
 });

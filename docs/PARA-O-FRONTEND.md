@@ -14,6 +14,12 @@
 
 ---
 
+## Limite de requisições (429) agora em português + 1 PROPOSTA (14/12/2026, verificação de rotas a pedido do dono)
+
+- **O que mudou na API (nada no `apps/web`):** o limite do Fastify (teto global de 300 req/min por cliente e o `config.rateLimit` das rotas: login, cadastro, mídia, domínios etc.) respondia `{ statusCode: 429, error: "Too Many Requests", message: "Rate limit exceeded, retry in 1 minute" }`, sem `code`, e o painel mostrava o inglês cru (visto no card "Itens do cardápio" da Visão geral). Agora todo 429 tem o corpo único `{ error: "Muitas tentativas. Aguarde um minuto e tente de novo.", code: "RATE_LIMITED" }`, o mesmo do `tooMany()` (`RATE_LIMITED_BODY` em `apps/api/src/lib/slidingLimit.ts`), com `Retry-After`. O `extractErrorMessage` já resolve `RATE_LIMITED` pelo catálogo: nada a mudar no web.
+- **PROPOSTA (não aplicada):** depois do cadastro, `features/auth/RegisterPage.tsx` faz `router.replace("/dashboard/primeiros-passos")` e, um instante depois, o `SetupWizardGate` troca para `/dashboard/comecar` (o dono vê o checklist piscar antes do assistente). Sugestão: ir direto para `SETUP_WIZARD_HREF` no cadastro. O roteiro de QA (`scripts/qa/smoke.mjs`) já espera o assistente e marca "fazer depois" pela API (`POST /api/store/profile/wizard-seen`).
+- **Roteiros de QA atualizados (`scripts/qa`, lado backend/infra):** `smoke.mjs`, `storefront.mjs` e `platform-acceptance.cjs` acompanham as telas atuais (cardápio na raiz, Caixa por ações, "Mesas e QR", "Opções de produtos", menu por grupos, assistente "Começar", Aparência sem o campo de URL da capa, vitrine sem seletor de tema). `compose-platform-fixture.ps1` funciona no Windows PowerShell 5.1. Rodadas seguidas do `smoke.mjs` precisam de ~1 min entre elas (o teto de 300 req/min vale para 127.0.0.1).
+
 ## Portal do parceiro (/parceiro) — telas NOVAS + 2 toques no existente (14/12/2026, a pedido do dono)
 
 - **O que é:** o parceiro entra no próprio portal para acompanhar as lojas que indicou e as comissões. Entrada com **e-mail + senha + código enviado por e-mail** (sem app autenticador). A senha é criada pelo próprio parceiro, por um link que a equipe manda da ficha do parceiro (convite) ou que ele pede em "Esqueci a senha" (só quem já tem acesso recebe).

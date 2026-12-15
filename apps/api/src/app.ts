@@ -57,6 +57,7 @@ import { clientKey } from "./lib/clientKey";
 import { CAPTCHA_HEADER, captchaMode } from "./lib/captcha";
 import { isPrismaError, loggerOptions, redactLogUrl } from "./lib/logging";
 import { sendServerBusy } from "./shared/errors";
+import { RATE_LIMITED_BODY, RateLimitedError } from "./lib/slidingLimit";
 import { ORDER_TOKEN_HEADER } from "./lib/orderToken";
 import { currentKey } from "./lib/paymentCrypto";
 import { assertPaymentsBootConfig } from "./modules/storePayments/oauth";
@@ -114,9 +115,12 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
 
   // SEC-31 (ST-71): erro 5xx (e QUALQUER erro do Prisma) nunca vai para o log nem para a resposta com `message`/`stack`: a mensagem do Prisma
   // renderiza a chamada com os VALORES dos argumentos (nome, e-mail, telefone, endereço) e o caminho do arquivo do servidor. O log leva o erro
-  // reduzido (`safeError`: código, tabela/campo, operação) com mensagem FIXA; o cliente recebe um corpo genérico. Erros abaixo de 500 (validação,
-  // limite de taxa) seguem o tratamento padrão do Fastify. Os tratadores de DomainError dos módulos delegam para cá com `reply.send(error)`.
+  // reduzido (`safeError`: código, tabela/campo, operação) com mensagem FIXA; o cliente recebe um corpo genérico. Erros abaixo de 500 (validação etc.)
+  // seguem o tratamento padrão do Fastify, exceto o 429 do limite de taxa (corpo único, logo abaixo). Os tratadores de DomainError dos módulos delegam para cá com `reply.send(error)`.
   app.setErrorHandler((error, request, reply) => {
+    // 429 do @fastify/rate-limit (ver `errorResponseBuilder` abaixo): mesmo corpo do `tooMany()`. Os módulos com `useDomainErrors` chegam ao
+    // mesmo corpo por conta própria (é um DomainError); aqui ficam as rotas sem esse tratador (autenticação, plataforma, parceiro...).
+    if (error instanceof RateLimitedError) return reply.code(429).send(RATE_LIMITED_BODY);
     const status = (error as { statusCode?: number }).statusCode;
     // Erros TRANSITÓRIOS do banco viram resposta determinística (nunca um 500 mudo), logada com o código do Prisma:
     //  - P2034 (conflito de escrita/deadlock entre duas operações simultâneas): 409, a pessoa atualiza e tenta de novo (nada foi gravado);
@@ -157,7 +161,13 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   // Teto global por IP; rotas sensíveis (login, cadastro, pedido público, webhook) têm limites
   // mais estritos definidos na própria rota via `config.rateLimit`.
   // SEC-23: a chave do limite é o cliente normalizado (IPv6 /64, alias IPv4-mapeado ⇒ IPv4), não o endereço cru.
-  app.register(rateLimit, { max: (_request, key) => rateLimitMax(String(key)), timeWindow: "1 minute", keyGenerator: (request) => rateLimitKey(request) });
+  // O `errorResponseBuilder` vale também para o `config.rateLimit` das rotas (o plugin herda a configuração global): todo 429 tem o corpo único.
+  app.register(rateLimit, {
+    max: (_request, key) => rateLimitMax(String(key)),
+    timeWindow: "1 minute",
+    keyGenerator: (request) => rateLimitKey(request),
+    errorResponseBuilder: () => new RateLimitedError(),
+  });
   app.register(websocket);
   app.register(authPlugin);
   app.register(platformAuthPlugin);

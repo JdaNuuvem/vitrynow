@@ -54,7 +54,7 @@ export async function storefrontAcceptance({ browser, web, api, ownerContext, st
   await post("/api/store/qr-settings", { qrOrderingEnabled: true, qrOrdersNeedApproval: true }, 200);
 
   const menuPath = `/stores/${encodeURIComponent(storeSlug)}`;
-  const publicPath = `/loja/${encodeURIComponent(storeSlug)}`;
+  const publicPath = `/${encodeURIComponent(storeSlug)}`; // cardápio na raiz; /loja/<slug> só redireciona
   const expectedSelections = [
     { optionId: tamanho.options[1].id, quantity: 1 },
     { optionId: borda.options[0].id, quantity: 2 },
@@ -94,7 +94,9 @@ export async function storefrontAcceptance({ browser, web, api, ownerContext, st
     await assertViewport(page);
 
     await page.goto(`${web}${table.qrPath}`, { waitUntil: "networkidle", timeout: 90_000 });
-    await page.getByRole("combobox", { name: "Tema de cores" }).selectOption("dark");
+    // A vitrine segue o tema salvo no aparelho (não tem seletor próprio): grava a preferência e recarrega.
+    await page.evaluate(() => localStorage.setItem("vitrynow-theme", "dark"));
+    await page.reload({ waitUntil: "networkidle", timeout: 90_000 });
     await page.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
     await addPizza(page);
     const qr = page.getByRole("dialog", { name: "Revisar pedido da mesa" });

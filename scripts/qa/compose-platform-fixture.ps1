@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$FixturePath = (Join-Path ([System.IO.Path]::GetTempPath()) 'vitry-platform-fixture.json')
 )
 
@@ -23,7 +23,8 @@ if ($LASTEXITCODE -ne 0 -or $webPort -cne '127.0.0.1:3400') { throw 'A web deve 
 
 $qaMountData = docker inspect --format '{{json .Mounts}}' $qaDb
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar o volume do PostgreSQL.' }
-$qaMount = $qaMountData | ConvertFrom-Json | Where-Object Destination -ceq '/var/lib/postgresql/data'
+# Parênteses: no Windows PowerShell 5.1 o ConvertFrom-Json entrega o array inteiro como um item só, sem enumerar as montagens.
+$qaMount = ($qaMountData | ConvertFrom-Json) | Where-Object Destination -ceq '/var/lib/postgresql/data'
 if ($qaMount.Name -cne "${qaProject}_db") { throw 'O PostgreSQL precisa usar o volume descartável exclusivo do projeto.' }
 $qaVolumeData = docker volume inspect --format '{{json .Labels}}' $qaMount.Name
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao consultar o projeto do volume do PostgreSQL.' }
@@ -31,8 +32,16 @@ $qaVolume = $qaVolumeData | ConvertFrom-Json
 if ($qaVolume.'com.docker.compose.project' -cne $qaProject) { throw 'O volume do PostgreSQL pertence a outro projeto.' }
 
 $fixtureSource = Join-Path $PSScriptRoot 'seed-platform-fixture.cjs'
-$payload = Get-Content -Raw -Encoding UTF8 -LiteralPath $fixtureSource | docker exec -i -w /repo/apps/api $qaApi node -
-if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar a fixture do navegador.' }
+# Windows PowerShell 5.1: o texto enviado ao docker e a saída lida dele usam UTF-8 só nesta chamada (a fixture tem acentos).
+$previousConsoleEncoding = [Console]::OutputEncoding
+$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+try {
+  $payload = Get-Content -Raw -Encoding UTF8 -LiteralPath $fixtureSource | docker exec -i -w /repo/apps/api $qaApi node -
+  $seedExitCode = $LASTEXITCODE
+} finally {
+  [Console]::OutputEncoding = $previousConsoleEncoding
+}
+if ($seedExitCode -ne 0) { throw 'Falha ao preparar a fixture do navegador.' }
 $fixture = $payload | ConvertFrom-Json
 if ($fixture.store.slug -cnotmatch '^qa-platform-[a-f0-9]{10}$') { throw 'O resultado da preparação não é uma fixture de plataforma.' }
 [System.IO.File]::WriteAllText([System.IO.Path]::GetFullPath($FixturePath), ($fixture | ConvertTo-Json -Depth 8 -Compress))

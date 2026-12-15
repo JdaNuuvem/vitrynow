@@ -93,20 +93,25 @@ async function register(page) {
     new URL(response.url()).pathname === "/auth/register" && response.request().method() === "POST", { timeout: 60000 });
   await page.getByRole("button", { name: "Criar loja", exact: true }).click();
   const { store: registered } = await checked(await registration, 201);
-  await page.waitForURL(`${web}/dashboard/primeiros-passos`, { timeout: 60000 });
-  await page.getByRole("heading", { name: "Configuração da loja", exact: true }).waitFor({ timeout: 60000 });
-  await page.getByRole("link", { name: "Abrir catálogo", exact: true }).waitFor();
+  // O cadastro abre /dashboard/primeiros-passos e o SetupWizardGate leva o dono novo ao assistente logo depois (assíncrono).
+  await page.waitForURL(`${web}/dashboard/comecar`, { timeout: 60000 });
   const { store } = await checked(await page.context().request.get(`${api}/api/store/settings`));
   assert.equal(store.id, registered.id);
   assert.equal(store.slug, storeSlug);
   assert.equal(store.name, storeName);
   await checked(await page.context().request.post(`${api}/api/store/settings`, { data: { pickupEnabled: true } }));
   await checked(await page.context().request.post(`${api}/api/store/availability`, { data: { acceptingOrders: true } }));
+  // "Fazer depois" no assistente: visto uma vez, ele não volta a abrir sozinho e o checklist fica acessível.
+  await checked(await page.context().request.post(`${api}/api/store/profile/wizard-seen`, { data: {} }));
+  await ready(page, "/dashboard/primeiros-passos", "Primeiros passos");
+  assert.equal(new URL(page.url()).pathname, "/dashboard/primeiros-passos", "assistente visto não volta a abrir sozinho");
+  await page.getByRole("heading", { name: "Configuração da loja", exact: true }).waitFor({ timeout: 60000 });
+  await page.getByRole("link", { name: "Abrir catálogo", exact: true }).waitFor();
 }
 
 async function appearance(page, browser) {
   await ready(page, "/dashboard/conta/aparencia", "Aparência do cardápio", "#appearance-color-hex");
-  await page.getByLabel("Código HEX").fill("#7d385d");
+  await page.getByLabel("Código da cor").fill("#7d385d");
   await page.locator('input[type="file"][aria-label="Arquivo de banner principal"]').setInputFiles(
     fileURLToPath(new URL("../../apps/web/public/local-ramenku/fachada.webp", import.meta.url)),
   );
@@ -117,18 +122,18 @@ async function appearance(page, browser) {
       getComputedStyle(cover).getPropertyValue("--loja-accent").trim() === "#7d385d";
   });
   await page.screenshot({ path: join(output, "02-aparencia.png") });
-  await page.getByRole("button", { name: "Salvar aparência" }).click();
+  await page.getByRole("button", { name: "Salvar cor e imagens" }).click();
   await page.getByText(/^Aparência salva/).waitFor({ timeout: 60000 });
   const { store } = await checked(await page.context().request.get(`${api}/api/store/settings`));
   assert.equal(store.primaryColor, "#7d385d");
   assert.match(store.coverImageUrl, /^\/media\/stores\//);
   await page.reload();
-  await page.waitForFunction((url) => document.querySelector("#appearance-color-hex")?.value === "#7d385d" &&
-    document.querySelector("#appearance-cover")?.value === url, store.coverImageUrl);
+  // A capa salva já foi conferida pela API (coverImageUrl) e aparece na vitrine abaixo; a tela não tem mais o campo de URL.
+  await page.waitForFunction(() => document.querySelector("#appearance-color-hex")?.value === "#7d385d");
   await assertViewport(page, [360, 768, 1440]);
   const visitor = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
-    await ready(visitor, `/loja/${storeSlug}`, storeName);
+    await ready(visitor, `/${storeSlug}`, storeName); // cardápio na raiz; /loja/<slug> só redireciona
     // A vitrine usa o menu inicial do servidor. Recarregue entre tentativas enquanto a revalidação propaga.
     for (let attempt = 1; attempt <= 4; attempt++) {
       try {
@@ -152,10 +157,14 @@ async function cashier(page) {
   await ready(page, "/dashboard/caixa", "Caixa");
   await page.getByLabel("Saldo inicial em dinheiro").fill("1000");
   await page.getByRole("button", { name: "Abrir caixa" }).click();
-  await page.getByLabel("Valor", { exact: true }).fill("900");
-  await page.getByLabel("Motivo", { exact: true }).selectOption("TROCO");
-  await page.getByRole("button", { name: "Registrar movimentação" }).click();
-  await page.getByText("Movimentação registrada.").waitFor();
+  // Cada ação do caixa abre o próprio painel (os campos "Valor" e "Motivo" existem em mais de um).
+  await page.getByRole("button", { name: /^Colocar dinheiro/ }).click();
+  const supply = page.getByRole("region", { name: "Colocar dinheiro na gaveta" });
+  await supply.getByLabel("Valor", { exact: true }).fill("900");
+  await supply.getByLabel("Motivo", { exact: true }).selectOption("TROCO");
+  await supply.getByRole("button", { name: "Registrar movimentação" }).click();
+  await supply.getByText("Movimentação registrada.").waitFor();
+  await page.getByRole("button", { name: /^Fechar caixa\s*Fim do expediente/ }).click();
   const counted = page.getByLabel("Valor contado na gaveta");
   const closing = page.locator("form").filter({ has: counted });
   await counted.fill("1000");
@@ -224,15 +233,16 @@ async function developmentTools(page) {
   await page.getByText("Campanha retirada do cardápio.").waitFor();
   assert.equal(await published.isDisabled(), true);
   assert.equal(await title.inputValue(), "Festival de inverno QA");
-  assert.equal((await page.goto(`${web}/dashboard/conta/campanha`, { waitUntil: "domcontentloaded", timeout: 90000 })).status(), 404);
+  // O Compose local liga NEXT_PUBLIC_MENU_CAMPAIGN_ENABLED=1: a rota real da campanha existe aqui (em produção a flag fica desligada).
+  assert.equal((await page.goto(`${web}/dashboard/conta/campanha`, { waitUntil: "domcontentloaded", timeout: 90000 })).status(), 200);
 }
 
 const dashboardPaths = [
   ["/dashboard", "Visão geral"], ["/dashboard/primeiros-passos", "Primeiros passos"],
   ["/dashboard/pedidos", "Pedidos"], ["/dashboard/pedidos/novo", "Novo pedido"],
   ["/dashboard/pedidos/historico", "Histórico"], ["/dashboard/pedidos/pix", "PIX pendentes"],
-  ["/dashboard/mesas", "Mesas"], ["/dashboard/caixa", "Caixa"],
-  ["/dashboard/catalogo", "Catálogo"], ["/dashboard/catalogo/opcoes", "Grupos de opções"],
+  ["/dashboard/mesas", "Mesas e QR"], ["/dashboard/caixa", "Caixa"],
+  ["/dashboard/catalogo", "Catálogo"], ["/dashboard/catalogo/opcoes", "Opções de produtos"],
   ["/dashboard/conta", "Minha loja"], ["/dashboard/conta/aparencia", "Aparência do cardápio"],
   ["/dashboard/conta/horarios", "Horários e preparo"], ["/dashboard/conta/entrega", "Bairros e taxas de entrega"],
   ["/dashboard/cupons", "Cupons"], ["/dashboard/equipe", "Equipe"],
@@ -287,7 +297,8 @@ try {
   const desktopMenu = owner.getByRole("button", { name: "Todas as páginas", exact: true });
   await desktopMenu.click();
   const directory = owner.getByRole("dialog", { name: "Todas as páginas" });
-  await directory.getByRole("link", { name: "Pedidos agendados" }).waitFor();
+  // Sem busca, o menu mostra um item por grupo de abas: "Pedidos" reúne pedidos, novo pedido e agendados.
+  await directory.getByRole("link", { name: "Pedidos", exact: true }).waitFor();
   await owner.getByRole("combobox", { name: "Tema de cores" }).first().selectOption("dark");
   await owner.locator('html[data-theme="dark"]').waitFor({ state: "attached" });
   await directory.getByRole("button", { name: "Fechar menu", exact: true }).click();
@@ -301,7 +312,7 @@ try {
   await owner.getByRole("heading", { name: "Pedidos agendados", level: 1 }).waitFor();
   assert.equal(new URL(owner.url()).pathname, "/dashboard/pedidos/agendados");
   const customer = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
-  await ready(customer, "/loja/ramenku", "Ramenku");
+  await ready(customer, "/ramenku", "Ramenku");
   await customer.evaluate(() => document.fonts.ready);
   await customer.screenshot({ path: join(output, "04-cardapio-mobile.png"), fullPage: true });
   await writeFile(join(output, "browser.json"), JSON.stringify(report, null, 2) + "\n");
