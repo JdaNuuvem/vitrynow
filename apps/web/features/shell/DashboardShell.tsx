@@ -14,7 +14,7 @@ import { StaffAreaGuard } from "./StaffAreaGuard";
 import type { PanelRole } from "@/core/gateways/AuthGateway";
 import { availablePanelRoutes, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { campaignEnabled } from "@/features/conta/campanha/campaignGateways";
-import { FetchHttpClient } from "@/core/http/FetchHttpClient";
+import { privacyApi } from "@/features/privacidade/privacyApi";
 import { Bottombar } from "./components/Bottombar";
 import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
@@ -29,7 +29,6 @@ import { SectionNav } from "./components/SectionNav";
 import "./shell.css";
 
 const PLANS_HREF = "/dashboard/planos";
-const capabilities = new FetchHttpClient();
 
 function ShellLayout({ children, routes, role }: { children: ReactNode; routes: readonly PanelRoute[]; role: PanelRole | null }) {
   const pathname = usePathname();
@@ -73,7 +72,7 @@ function PanelNavigation({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (role !== "OWNER") return;
     let active = true;
-    capabilities.get("/api/privacy/status").then((result) => { if (active) setPrivacyAvailable(result.ok); });
+    privacyApi.status().then((result) => { if (active) setPrivacyAvailable(result.ok); });
     return () => { active = false; };
   }, [role]);
   const routes = useMemo(() => availablePanelRoutes(role, privacyAvailable, campaignEnabled, areas), [role, privacyAvailable, areas]);
