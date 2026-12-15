@@ -202,7 +202,7 @@
 	}
 }
 
-# ── Sites: o mesmo corpo, três formas de chegar ─────────────────────────────────────────────────────────────
+# ── Sites: o mesmo corpo, duas formas de chegar ─────────────────────────────────────────────────────────────
 # 1) O domínio da plataforma ({DOMAIN}): emissão NORMAL no startup, como era antes (ACME HTTP-01; a borda resolve o
 #    nome em DNS antes de qualquer cliente).
 {$DOMAIN} {
@@ -212,14 +212,8 @@
 # Sem site www aqui: o app fica num subdomínio próprio (app.vitryfood.com.br); o domínio raiz e o www são da landing page,
 # servida fora deste Caddy.
 
-# 2) Subdomínio padrão da plataforma <slug>.{PLATFORM_SUBDOMAIN_BASE}: ON-DEMAND — cada slug só ganha certificado no
-#    primeiro acesso e o ask da API valida que a zona é a configurada (sem a variável no servidor, nada desta zona emite).
-*.{$PLATFORM_SUBDOMAIN_BASE} {
-	tls {
-		on_demand
-	}
-	import standard_site
-}
+# 2) SEM subdomínio por loja (14/12/2026, decisão de produto): a loja abre só em {DOMAIN}/<slug>. O site *.{PLATFORM_SUBDOMAIN_BASE}
+#    saiu daqui; com a variável vazia na API, o ask de TLS também recusa qualquer host dessa zona (tls-ask.test.ts).
 
 # 3) Tudo o mais que chega na borda por HTTPS — domínios PRÓPRIOS das lojas (cardapio.sualoja.com.br, verificados via TXT)
 #    e hosts desconhecidos: também ON-DEMAND. Host não VERIFIED no banco ⇒ o Caddy nega o handshake (o navegador vê erro de

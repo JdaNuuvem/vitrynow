@@ -56,9 +56,9 @@ echo "== validando $ENVF"
 pg="$(get POSTGRES_PASSWORD)"
 if [[ "$pg" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then ok "POSTGRES_PASSWORD com 24+ caracteres seguros"; else bad "POSTGRES_PASSWORD precisa de 24+ caracteres [A-Za-z0-9_-] (gere com: openssl rand -hex 24); '/', '+', '@' quebram a DATABASE_URL"; fi
 strong JWT_SECRET; strong MFA_HMAC_KEY; strong API_INTERNAL_SECRET
-for n in DOMAIN ACME_EMAIL APP_VERSION PLATFORM_SUBDOMAIN_BASE; do [ -n "$(get $n)" ] || bad "$n está vazio ou ausente"; done
-# Domínios e subdomínios por loja (fase 2): nome de host puro, em minúsculas, sem esquema/porta/barra. O Caddy monta o
-# site *.{base} com ela e a API responde o ask de TLS on-demand; sem variável válida nenhum subdomínio de loja emite.
+for n in DOMAIN ACME_EMAIL APP_VERSION; do [ -n "$(get $n)" ] || bad "$n está vazio ou ausente"; done
+# Subdomínio por loja: desligado desde 14/12/2026 (a loja abre só em {DOMAIN}/<slug>); a variável é opcional e o normal é vazia.
+# Se preenchida, ainda precisa ser nome de host puro, em minúsculas, sem esquema/porta/barra.
 pbase="$(get PLATFORM_SUBDOMAIN_BASE)"
 if [ -n "$pbase" ] && [[ ! "$pbase" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$ ]]; then bad "PLATFORM_SUBDOMAIN_BASE deve ser um nome de host em minúsculas (ex.: loja.sualoja.com.br), sem https://, porta nem barra"; fi
 https_url WEB_ORIGIN; https_url NEXT_PUBLIC_API_URL
