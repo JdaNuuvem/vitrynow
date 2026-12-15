@@ -95,6 +95,16 @@ export const RESERVATION_SOON_BEFORE_MIN = 30;
 export const RESERVATION_SOON_AFTER_MIN = 15;
 export const RESERVATION_STATUSES = ["BOOKED", "SEATED", "CANCELED", "NO_SHOW"] as const;
 export const RESERVATION_STATUS_LABEL: Record<(typeof RESERVATION_STATUSES)[number], string> = { BOOKED: "Reservada", SEATED: "Chegou", CANCELED: "Cancelada", NO_SHOW: "Não veio" };
+type ReservationStatusValue = (typeof RESERVATION_STATUSES)[number];
+// A14: trocas de situação permitidas (fonte única; o servidor recusa as demais com RESERVATION_INVALID_TRANSITION).
+// "Chegou" é final. "Cancelada" e "Não veio" podem voltar a "Reservada" (engano) e "Não veio" pode virar "Chegou" (atrasou).
+export const RESERVATION_TRANSITIONS: Record<ReservationStatusValue, readonly ReservationStatusValue[]> = {
+  BOOKED: ["SEATED", "CANCELED", "NO_SHOW"],
+  SEATED: [],
+  CANCELED: ["BOOKED"],
+  NO_SHOW: ["BOOKED", "SEATED"],
+};
+export const canChangeReservationStatus = (from: ReservationStatusValue, to: ReservationStatusValue): boolean => from === to || RESERVATION_TRANSITIONS[from].includes(to);
 
 const isoInstant = z.string().max(40).refine((v) => !Number.isNaN(new Date(v).getTime()), "data inválida");
 

@@ -26,7 +26,7 @@ const derivedKey = (purpose: string) => createHmac("sha256", getJwtSecret()).upd
 // HMAC com chave derivada do segredo do servidor (LGPD, Nightingale): o corpo tem nome, telefone e endereço do cliente; um SHA-256 puro de telefone se
 // reverte por força bruta com o banco na mão. Com o segredo, o valor gravado não é reversível e não liga o pedido a um telefone conhecido.
 // `purpose` separa os domínios (painel x vitrine): a mesma entrada nunca dá a mesma impressão em dois lugares.
-export function orderBodyHash(purpose: "manual-order-body-v1" | "storefront-order-body-v1", body: unknown): string {
+export function orderBodyHash(purpose: "manual-order-body-v1" | "storefront-order-body-v1" | "table-order-body-v1", body: unknown): string {
   return createHmac("sha256", derivedKey(purpose)).update(canonical(body)).digest("hex");
 }
 
@@ -44,4 +44,15 @@ export async function isStorefrontReplay(storeId: string, headers: Record<string
 export function storefrontOrderToken(storeId: string, key: string): { token: string; hash: string } {
   const token = "mco_" + createHmac("sha256", derivedKey("storefront-order-token-v1")).update(`${storeId}:${key}`).digest("base64url");
   return { token, hash: hashToken(token) };
+}
+
+/**
+ * Mesa (QR, A6): mesma ideia da vitrine. O token do pedido E o token do aparelho (quando o aparelho ainda não tinha um) são derivados do
+ * segredo + loja + chave: a repetição devolve os MESMOS tokens sem guardá-los em claro.
+ */
+export function tableOrderTokens(storeId: string, key: string): { order: { token: string; hash: string }; device: { token: string; hash: string } } {
+  const derive = (purpose: string) => createHmac("sha256", derivedKey(purpose)).update(`${storeId}:${key}`).digest("base64url");
+  const order = "mco_" + derive("table-order-token-v1");
+  const device = "mcd_" + derive("table-device-token-v1");
+  return { order: { token: order, hash: hashToken(order) }, device: { token: device, hash: hashToken(device) } };
 }

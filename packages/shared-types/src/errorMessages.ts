@@ -73,6 +73,7 @@ export const errorMessages = {
   USER_NOT_FOUND: ok("Esta pessoa não está mais na equipe. Atualize a página.", "painel"),
   RESERVATION_OVERLAP: ok("Esta mesa já tem reserva nesse horário.", "painel"),
   RESERVATION_NOT_FOUND: ok("Reserva não encontrada.", "painel"),
+  RESERVATION_INVALID_TRANSITION: e("Esta reserva não pode mudar para essa situação.", "painel"),
   DISH3D_UNAVAILABLE: ok("O prato 3D ainda não está disponível.", "painel"),
   IFOOD_UNAVAILABLE: e("A integração com o iFood ainda não está disponível.", "painel"),
   IFOOD_MERCHANT_IN_USE: e("Esta loja do iFood já está ligada a outra loja da Vitry.", "painel"),

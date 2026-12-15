@@ -89,9 +89,12 @@ export class CatalogImportService {
     if (!input.skipInvalid && rows.some((r) => r.status === "REVIEW")) {
       throw new CodedError(409, "IMPORT_HAS_PENDING_ROWS", "Há linhas para revisar. Corrija a planilha ou publique só as válidas.", { review: rows.filter((r) => r.status === "REVIEW").length });
     }
+    // A31: tentativa anterior que falhou no meio deixou anotado o que já criou; repetir NÃO cria essas linhas de novo (nem com duplicates="create").
+    const progress = partialProgressOf(batch.result);
+    const done = new Set(progress.doneLines);
     const existingKeys = await this.repo.existingProductKeys(actor.storeId);
-    const toCreate = rows.filter((r) => r.status === "OK" && r.priceCents !== null && (input.duplicates === "create" || !existingKeys.has(`${normalizeName(r.category)}|${normalizeName(r.name)}`)));
-    const skippedExisting = rows.filter((r) => r.status === "OK").length - toCreate.length;
+    const toCreate = rows.filter((r) => r.status === "OK" && r.priceCents !== null && !done.has(r.line) && (input.duplicates === "create" || !existingKeys.has(`${normalizeName(r.category)}|${normalizeName(r.name)}`)));
+    const skippedExisting = rows.filter((r) => r.status === "OK" && !done.has(r.line)).length - toCreate.length;
 
     // Tetos conferidos ANTES de gravar (nada pela metade por falta de espaço).
     const categories = await this.catalog.listCategories(actor.storeId);
@@ -109,8 +112,9 @@ export class CatalogImportService {
       if (again.status === "CONFIRMED" && again.result) return again.result as ConfirmResult;
       throw new CodedError(409, "IMPORT_NOT_PENDING", "Esta importação já foi finalizada.");
     }
-    let createdProducts = 0;
-    let createdCategories = 0;
+    let createdProducts = progress.createdProducts;
+    let createdCategories = progress.createdCategories;
+    const doneLines = [...progress.doneLines];
     try {
       for (const r of toCreate) {
         const key = normalizeName(r.category);
@@ -123,12 +127,16 @@ export class CatalogImportService {
         }
         await this.catalog.createProduct(actor, { categoryId, name: r.name, description: r.description || undefined, priceCents: r.priceCents! });
         createdProducts++;
+        doneLines.push(r.line);
       }
     } catch (error) {
-      await this.repo.reopen(actor.storeId, id); // permite repetir: o que já foi criado vira "Já existe" e é pulado
+      // Permite repetir: anota o que já foi criado (A31) e reabre o lote. A repetição continua de onde parou.
+      const partial: PartialProgress = { partial: true, doneLines, createdProducts, createdCategories };
+      await this.repo.setResult(actor.storeId, id, partial);
+      await this.repo.reopen(actor.storeId, id);
       throw error;
     }
-    const result: ConfirmResult = { batchId: id, status: "CONFIRMED", createdProducts, createdCategories, skippedExisting, ignoredRows: rows.length - toCreate.length - skippedExisting };
+    const result: ConfirmResult = { batchId: id, status: "CONFIRMED", createdProducts, createdCategories, skippedExisting, ignoredRows: rows.length - toCreate.length - done.size - skippedExisting };
     await this.repo.setResult(actor.storeId, id, result);
     this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "catalog.import.confirm", targetType: "ImportBatch", targetId: id, metadata: { createdProducts, createdCategories, skippedExisting, ignoredRows: result.ignoredRows } });
     return result;
@@ -156,3 +164,11 @@ export class CatalogImportService {
 }
 
 export type ConfirmResult = { batchId: string; status: "CONFIRMED"; createdProducts: number; createdCategories: number; skippedExisting: number; ignoredRows: number };
+
+// A31: progresso de uma confirmação que falhou no meio (guardado em `ImportBatch.result` enquanto o lote volta a PREVIEW).
+type PartialProgress = { partial: true; doneLines: number[]; createdProducts: number; createdCategories: number };
+function partialProgressOf(result: unknown): PartialProgress {
+  const r = result as Partial<PartialProgress> | null | undefined;
+  if (!r || r.partial !== true || !Array.isArray(r.doneLines)) return { partial: true, doneLines: [], createdProducts: 0, createdCategories: 0 };
+  return { partial: true, doneLines: r.doneLines.filter((n): n is number => typeof n === "number"), createdProducts: Number(r.createdProducts) || 0, createdCategories: Number(r.createdCategories) || 0 };
+}

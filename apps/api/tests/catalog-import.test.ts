@@ -3,6 +3,7 @@ import { prisma } from "@meucardapio/db";
 import { IMPORT_COLUMN_KEYS } from "@meucardapio/shared-types";
 import { activateSubscription } from "../src/lib/subscription";
 import { buildDraft, parseCsv, parsePriceCents, toRawRows, type Warning } from "../src/modules/catalogImport/importParse";
+import { CatalogService } from "../src/modules/catalog/catalog.service";
 import { login, makeApp, registerStore, resetDb } from "./helpers";
 
 // IMP-1 (e1..e3): importação assistida de produtos, fase 1 (sem conta de IA). CA-IMP2-01/02/03/13/14/19.
@@ -131,6 +132,24 @@ describe("importação — rotas (e1..e3)", () => {
     expect(await prisma.product.count()).toBe(3);
     // descartar depois de confirmar é recusado
     expect(json(await call("POST", `/api/catalog/import/${batchId}/discard`)).code).toBe("IMPORT_NOT_PENDING");
+  });
+
+  it("A31: falha no meio + repetir com duplicates=create NÃO duplica o que já foi criado", async () => {
+    const { batchId } = json(await previewCsv(CSV));
+    const real = CatalogService.prototype.createProduct;
+    let calls = 0;
+    const spy = vi.spyOn(CatalogService.prototype, "createProduct").mockImplementation(async function (this: CatalogService, ...args: Parameters<CatalogService["createProduct"]>) {
+      if (++calls === 2) throw new Error("queda simulada");
+      return real.apply(this, args);
+    });
+    const failed = await call("POST", `/api/catalog/import/${batchId}/confirm`, { duplicates: "create" });
+    expect(failed.statusCode).toBe(500);
+    expect(await prisma.product.count()).toBe(1);
+    spy.mockRestore();
+    const retry = await call("POST", `/api/catalog/import/${batchId}/confirm`, { duplicates: "create" });
+    expect(retry.statusCode, retry.body).toBe(200);
+    expect(json(retry)).toMatchObject({ createdProducts: 3, skippedExisting: 0 });
+    expect(await prisma.product.count()).toBe(3);
   });
 
   it("RN-IMP2-06: produto que já existe é pulado (nunca sobrescreve) e 'create' cria mesmo assim", async () => {

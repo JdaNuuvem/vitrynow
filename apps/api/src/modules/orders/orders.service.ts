@@ -15,6 +15,7 @@ import {
   UNDO_WINDOW_MS,
   allowedTransitions,
   blockedTransitions,
+  isRefundInProgress,
   type BlockedTransition,
   canCancel,
   holdsMoney,
@@ -149,7 +150,8 @@ export class OrderService {
 
     const orders = [...open, ...closed];
     const roles = await this.rolesOf(orders.flatMap((o) => o.statusHistory.map((h) => h.userId)));
-    const decorate = ({ statusHistory, ...order }: (typeof orders)[number]) => this.decorate(order, statusHistory, actor.role, roles);
+    const closedCash = await this.closedCashOrderIds(actor.storeId, orders);
+    const decorate = ({ statusHistory, ...order }: (typeof orders)[number]) => this.decorate(order, statusHistory, actor.role, roles, undefined, closedCash.has(order.id));
     const decoratedOpen = open.map(decorate);
     // Dentro de cada coluna, quem espera há mais tempo no estado fica no topo (RN-KB-04); a tela agrupa por status.
     decoratedOpen.sort((a, b) => a.statusChangedAt.getTime() - b.statusChangedAt.getTime());
@@ -236,7 +238,7 @@ export class OrderService {
     if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
     const { statusHistory, ...rest } = order;
     const roles = await this.rolesOf(statusHistory.map((h) => h.userId));
-    return this.decorate(rest, statusHistory, actor.role, roles);
+    return this.decorate(rest, statusHistory, actor.role, roles, undefined, await this.inClosedCash(rest));
   }
 
   // Detalhe do pedido (PRD-15): contato completo conforme papel e idade; a abertura com dado completo é auditada
@@ -252,7 +254,7 @@ export class OrderService {
     const closedAt = statusHistory[0]?.createdAt ?? null;
     // Contato completo só depois de o rastro estar gravado (falha fechada; ver contactAccess.ts).
     const decision = await authorizeContactView({ db: this.db, audit: this.audit, now: this.now }, actor, order, closedAt);
-    return this.decorate(rest, statusHistory, actor.role, roles, { detail: true, access: decision.access, contactUnavailable: decision.unavailable });
+    return this.decorate(rest, statusHistory, actor.role, roles, { detail: true, access: decision.access, contactUnavailable: decision.unavailable }, await this.inClosedCash(rest));
   }
 
   private async rolesOf(userIds: (string | null)[]) {
@@ -269,6 +271,7 @@ export class OrderService {
     role: Role,
     roles: Map<string, string>,
     opts: { detail: boolean; access: ContactAccess; contactUnavailable?: "AUDIT_UNAVAILABLE" | null } = { detail: false, access: "MASKED" },
+    closedCash = false,
   ) {
     const last = history[0];
     const undo = this.undoInfo(order, history, role);
@@ -278,8 +281,8 @@ export class OrderService {
       {
         statusChangedAt: last?.createdAt ?? order.createdAt,
         serverNow: this.now(),
-        allowedTransitions: allowedTransitions(order, role),
-        blocked: [...blockedTransitions(order, role), ...this.undoBlocked(order, history, role)],
+        allowedTransitions: allowedTransitions(order, role, { closedCash }),
+        blocked: [...blockedTransitions(order, role, { closedCash }), ...this.undoBlocked(order, history, role)],
         canUndo: undo.canUndo,
         undoUntil: undo.until?.toISOString() ?? null,
         cancel: cancelRow && {
@@ -313,7 +316,7 @@ export class OrderService {
   private undoBlocked(order: OrderWithPayment, history: HistoryRow[], role: Role): BlockedTransition[] {
     const [last, prev] = history;
     if (!last || !prev || FINAL_STATUSES.includes(order.status) || last.kind !== "ADVANCE" || last.status !== order.status) return [];
-    if (order.payment?.status === "ESTORNO_PENDENTE") return [{ to: prev.status, kind: "UNDO", reason: "REFUND_PENDING" }];
+    if (isRefundInProgress(order.payment)) return [{ to: prev.status, kind: "UNDO", reason: "REFUND_PENDING" }];
     if (role !== panelRoleSchema.enum.OWNER && this.now().getTime() - last.createdAt.getTime() > UNDO_WINDOW_MS) {
       return [{ to: prev.status, kind: "UNDO", reason: "UNDO_WINDOW_EXPIRED" }];
     }
@@ -326,12 +329,19 @@ export class OrderService {
     if (order.payment?.status === "ESTORNO_PENDENTE") throw err(409, "REFUND_PENDING", "Há um estorno em andamento neste pedido.");
     if (!isAdvanceAllowed(order, to)) throw err(409, "INVALID_TRANSITION", "Esta mudança de status não é permitida.");
 
+    // RN-CX-02(b): pedido pago na entrega/retirada em DINHEIRO só vira dinheiro recebido ao ser CONCLUIDO (quem vence a corrida grava `paidAt`)
+    const receivesCash = to === "CONCLUIDO" && order.paymentMethod === "DINHEIRO" && !order.paidAt && order.totalCents > 0;
     let stockAlerts: StockAlert[] = [];
     await this.runTx(async (tx) => {
+      // A13 (RN-B2-07, igual ao lançamento manual e à mesa): dinheiro recebido só com caixa ABERTO. FOR SHARE: o fechamento
+      // (FOR UPDATE) espera esta conclusão terminar, e o dinheiro nunca cai num caixa já fechado.
+      if (receivesCash) {
+        const open = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CashSession" WHERE "storeId" = ${actor.storeId} AND "closedAt" IS NULL FOR SHARE`;
+        if (open.length === 0) throw err(409, "CASH_REQUIRED", "Abra o caixa para concluir este pedido pago em dinheiro.");
+      }
       const moved = await tx.order.updateMany({
         where: { id: order.id, storeId: actor.storeId, status: order.status, refundLockedAt: null },
-        // RN-CX-02(b): pedido pago na entrega/retirada em DINHEIRO só vira dinheiro recebido ao ser CONCLUIDO (quem vence a corrida grava `paidAt`)
-        data: { status: to, ...(to === "CONCLUIDO" && order.paymentMethod === "DINHEIRO" && !order.paidAt && order.totalCents > 0 ? { paidAt: this.now() } : {}) },
+        data: { status: to, ...(receivesCash ? { paidAt: this.now() } : {}) },
       });
       if (moved.count !== 1) throw STATE_CHANGED();
       await tx.orderStatusHistory.create({ data: { orderId: order.id, storeId: actor.storeId, status: to, userId: actor.userId, source: "PANEL", kind: "ADVANCE" } });
@@ -404,6 +414,24 @@ export class OrderService {
       where: { storeId: order.storeId, closedAt: { not: null, gte: order.paidAt }, openedAt: { lte: order.paidAt } },
       select: { id: true },
     });
+  }
+
+  // A11: o botão de cancelar precisa saber do caixa fechado (só pedido ativo interessa: final não cancela).
+  private async inClosedCash(order: Pick<Order, "storeId" | "paymentMethod" | "paidAt" | "type" | "status">): Promise<boolean> {
+    if (FINAL_STATUSES.includes(order.status)) return false;
+    return !!(await this.closedCashSessionOf(order));
+  }
+
+  // Mesma regra de `closedCashSessionOf`, em lote para a lista (uma consulta só).
+  private async closedCashOrderIds(storeId: string, orders: Pick<Order, "id" | "paymentMethod" | "paidAt" | "type" | "status">[]): Promise<Set<string>> {
+    const candidates = orders.filter((o) => o.paymentMethod === "DINHEIRO" && o.paidAt && o.type !== "MESA" && !FINAL_STATUSES.includes(o.status));
+    if (candidates.length === 0) return new Set();
+    const times = candidates.map((o) => o.paidAt!.getTime());
+    const sessions = await this.db.cashSession.findMany({
+      where: { storeId, closedAt: { not: null, gte: new Date(Math.min(...times)) }, openedAt: { lte: new Date(Math.max(...times)) } },
+      select: { openedAt: true, closedAt: true },
+    });
+    return new Set(candidates.filter((o) => sessions.some((c) => c.openedAt <= o.paidAt! && c.closedAt! >= o.paidAt!)).map((o) => o.id));
   }
 
   async cancelByPanel(actor: PanelActor, orderId: string, reason: CancelReason | undefined, acknowledgeClosedCash = false, stockWasted = false) {

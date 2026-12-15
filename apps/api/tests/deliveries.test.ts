@@ -78,6 +78,8 @@ describe("entregadores e entregas", () => {
     for (const id of [a, b]) {
       await l.mover(id, "CONFIRMADO");
       await l.call("POST", `/api/orders/${id}/deliverer`, { delivererId: joao });
+      // A13: concluir em dinheiro exige caixa aberto; aqui o caixa precisa estar FECHADO no pagamento, então o dinheiro já conta como recebido antes.
+      await prisma.order.update({ where: { id }, data: { paidAt: new Date(Date.now() - 60_000) } });
       await l.mover(id, "EM_PREPARO", "PRONTO", "SAIU_PARA_ENTREGA", "CONCLUIDO");
     }
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
