@@ -140,6 +140,31 @@ com o Windows (`/autostart`) e desinstalador. Requer o [Inno Setup 6](https://jr
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" .\installer.iss   # gera bin\Installer\Vitry-Impressao-Setup.exe
 ```
 
+### Publicar uma versão (download no painel)
+
+O lojista baixa o instalador no painel, em **Impressoras > Programa da impressora > "Baixar para Windows"**. O botão aponta para
+`https://github.com/JdaNuuvem/vitrynow/releases/latest/download/Vitry-Impressao-Setup.exe` (fonte única:
+`apps/web/features/impressoras/printClientDownload.ts`), que sempre entrega a Release mais nova. Ninguém sobe binário no git:
+a rotina `.github/workflows/print-client-release.yml` gera o instalador numa máquina Windows do GitHub.
+
+- **Em todo PR que mexe em `apps/print-client/`:** roda o selftest e gera o instalador (fica como artefato do run, para conferir).
+- **Para publicar a versão X.Y.Z:** suba a versão em `Properties\AssemblyInfo.cs` e em `installer.iss` (`build.ps1` falha se forem
+  diferentes), escreva a seção `## X.Y.Z` no `CHANGELOG.md`, faça o merge e crie a tag **no commit do `main`**:
+
+  ```powershell
+  git tag impressao-vX.Y.Z origin/main
+  git push origin impressao-vX.Y.Z
+  ```
+
+  A rotina confere se a tag bate com o `installer.iss`, gera o instalador e cria a Release com `Vitry-Impressao-Setup.exe`, o
+  `.sha256` e as notas tiradas do CHANGELOG. Ela é marcada como a mais nova (`--latest`): o botão do painel passa a baixar essa versão.
+- **Cuidado:** qualquer outra Release criada neste repositório precisa sair com `--latest=false`; senão o "mais nova" deixa de ser o
+  instalador e o botão do painel quebra. Se o repositório virar privado, o link deixa de funcionar para o lojista (Release de repositório
+  privado exige login): aí o instalador precisa de outro lugar público e `printClientDownload.ts` muda junto.
+- **Sem certificado de assinatura** (seção abaixo) o Windows mostra "O Windows protegeu o computador" na instalação; o painel já explica
+  ao lojista como seguir ("Mais informações" > "Executar assim mesmo"). Quando houver certificado, configure-o como segredo da rotina e
+  passe `-RequireSignature` no passo "Gerar o instalador".
+
 ### Marca Vitry e atualização a partir do nome antigo
 
 O app aparece como **Vitry Impressão** (`Services\Brand.cs` é a fonte única do que o lojista lê); o EXE é `Vitry Impressao.exe` e o instalador
@@ -177,11 +202,10 @@ limite de impressoras do plano. Depois cole a chave nova em "Configurar chave...
 
 ### Guia de instalação para um lojista novo
 
-1. Baixe e rode `Vitry-Impressao-Setup.exe` no PC do balcão/cozinha.
+1. No painel, em **Impressoras**, toque em "Baixar para Windows" e rode `Vitry-Impressao-Setup.exe` no PC do balcão/cozinha.
 2. Marque "Iniciar automaticamente com o Windows" (vem marcado por padrão) se o PC ficar sempre ligado.
-3. Na primeira abertura, cole a URL da API (ex. `https://api.sualoja.com`) e a "chave de impressora"
-   gerada no painel (Conta → ainda não tem tela dedicada; gerar via `POST /api/device-tokens`
-   autenticado como dono — ver `apps/api/src/routes/deviceTokens.ts`).
+3. Na primeira abertura, cole o "Endereço do servidor" (a mesma página do painel mostra o endereço com um botão de copiar) e a
+   "chave de impressora" gerada em **Impressoras > Nova chave** (só o dono da loja gera).
 4. Escolha a impressora térmica instalada no Windows e o som de alerta.
 5. Pedidos novos tocam o som, mostram um toast e imprimem automaticamente.
 

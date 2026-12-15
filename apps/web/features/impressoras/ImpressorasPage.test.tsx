@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceToken } from "@/core/domain/deviceTokens";
@@ -6,7 +6,9 @@ import type { DeviceTokensGateway } from "@/core/gateways/DeviceTokensGateway";
 import type { PrintQueueGateway } from "@/core/gateways/PrintQueueGateway";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { PanelServicesProvider, type PanelServices } from "@/core/services/PanelServices";
+import { API_URL } from "@/lib/api";
 import { ImpressorasPage } from "./ImpressorasPage";
+import { PRINT_CLIENT_DOWNLOAD_URL } from "./printClientDownload";
 
 // Objeto estável: um novo a cada render refaria o `reload` do hook em laço.
 const router = { push: vi.fn() };
@@ -163,5 +165,36 @@ describe("Impressoras: comprovante do cliente junto com o pedido", () => {
     await userEvent.click(await screen.findByRole("radio", { name: /Não imprimir/ }));
     expect(await screen.findByText("Só o dono da loja pode fazer isso.")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Todos os pedidos/ })).toBeChecked();
+  });
+});
+
+describe("Impressoras: baixar o programa da impressora", () => {
+  it("o botão baixa o instalador da versão mais nova e o endereço do servidor aparece para colar no programa", async () => {
+    setup({});
+    const link = await screen.findByRole("link", { name: "Baixar para Windows" });
+    expect(link).toHaveAttribute("href", PRINT_CLIENT_DOWNLOAD_URL);
+    expect(PRINT_CLIENT_DOWNLOAD_URL).toMatch(/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/latest\/download\/Vitry-Impressao-Setup\.exe$/);
+    expect(screen.getByText(API_URL)).toBeInTheDocument();
+  });
+
+  it("Copiar endereço põe o endereço do servidor na área de transferência e avisa", async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    try {
+      setup({});
+      fireEvent.click(await screen.findByRole("button", { name: "Copiar endereço" }));
+      expect(await screen.findByText("Endereço copiado.")).toBeInTheDocument();
+      expect(writeText).toHaveBeenCalledWith(API_URL);
+    } finally {
+      if (original) Object.defineProperty(navigator, "clipboard", original);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
+  it("quem não é dono (403 nas chaves) também consegue baixar o programa", async () => {
+    setup({ list: vi.fn().mockResolvedValue(fail(403)) });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Essa ação é restrita ao dono da loja.");
+    expect(screen.getByRole("link", { name: "Baixar para Windows" })).toHaveAttribute("href", PRINT_CLIENT_DOWNLOAD_URL);
   });
 });
