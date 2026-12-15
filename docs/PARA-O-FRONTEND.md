@@ -14,10 +14,10 @@
 
 ---
 
-## Programa da impressora para baixar na página Impressoras — APLICADO em 15/12/2026 (a pedido do dono)
+## Programa da impressora para baixar na página Impressoras — APLICADO em 15/12/2026 (a pedido do dono; feito sobre os PRs #281 e #282)
 
 - **Toque no existente:** `features/impressoras/ImpressorasPage.tsx` ganhou o painel novo **"Programa da impressora"** (`components/PrintClientDownloadPanel.tsx`), logo abaixo do "Como fazer" e fora do bloco das chaves (quem não é dono também baixa). Tem o botão **"Baixar para Windows"** (link para o instalador), o **endereço do servidor** (`API_URL`) com "Copiar endereço", o lembrete de gerar a chave em "Nova chave" e o aviso do Windows ("O Windows protegeu o computador" > "Mais informações" > "Executar assim mesmo", porque o instalador ainda não tem assinatura digital). CSS: só `.print-download__steps` em `impressoras.css` (o resto reaproveita `impressoras-card__token` e `print-settings__*`). Testes novos em `ImpressorasPage.test.tsx` (link, copiar endereço, download visível com 403 nas chaves).
-- **Link do instalador:** fonte única em `features/impressoras/printClientDownload.ts` (`PRINT_CLIENT_DOWNLOAD_URL` = `releases/latest/download/Vitry-Impressao-Setup.exe` do GitHub). A rotina `.github/workflows/print-client-release.yml` gera o instalador e publica a Release a cada tag `impressao-v*` (como publicar: `apps/print-client/README.md`, "Publicar uma versão"). Versão nova não mexe no web.
+- **Instalador servido pelo próprio app:** o arquivo fica em `public/downloads/Vitry-Impressao-Setup.exe` (2,4 MB) e o link é `/downloads/Vitry-Impressao-Setup.exe`, fonte única em `features/impressoras/printClientDownload.ts` (`PRINT_CLIENT_DOWNLOAD_URL`), com o atributo `download`. `downloads` entrou em `RESERVED_SLUGS` (guarda de `core/routing/storeRoutes.test.ts`); o Caddy já manda esse caminho para o web fora do limite do cardápio. Teste novo `features/impressoras/printClientDownload.test.ts`: o arquivo existe e é um executável do Windows. Versão nova do programa só troca o `.exe` (`apps/print-client/tools/publish-web.ps1`; ver `apps/print-client/README.md`, "Publicar uma versão").
 - **Texto do "Como fazer" (`packages/shared-types/src/tutorials.ts`, lado backend):** o passo 1 dizia "Peça o instalador à equipe VitryNow"; agora manda tocar em "Baixar para Windows".
 
 ## /api/privacy/status sem 404 no console — 1 toque no existente (15/12/2026, a pedido do dono)
