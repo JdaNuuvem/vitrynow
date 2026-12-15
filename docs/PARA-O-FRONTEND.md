@@ -14,6 +14,12 @@
 
 ---
 
+## Programa da impressora para baixar na página Impressoras — APLICADO em 15/12/2026 (a pedido do dono)
+
+- **Toque no existente:** `features/impressoras/ImpressorasPage.tsx` ganhou o painel novo **"Programa da impressora"** (`components/PrintClientDownloadPanel.tsx`), logo abaixo do "Como fazer" e fora do bloco das chaves (quem não é dono também baixa). Tem o botão **"Baixar para Windows"** (link para o instalador), o **endereço do servidor** (`API_URL`) com "Copiar endereço", o lembrete de gerar a chave em "Nova chave" e o aviso do Windows ("O Windows protegeu o computador" > "Mais informações" > "Executar assim mesmo", porque o instalador ainda não tem assinatura digital). CSS: só `.print-download__steps` em `impressoras.css` (o resto reaproveita `impressoras-card__token` e `print-settings__*`). Testes novos em `ImpressorasPage.test.tsx` (link, copiar endereço, download visível com 403 nas chaves).
+- **Link do instalador:** fonte única em `features/impressoras/printClientDownload.ts` (`PRINT_CLIENT_DOWNLOAD_URL` = `releases/latest/download/Vitry-Impressao-Setup.exe` do GitHub). A rotina `.github/workflows/print-client-release.yml` gera o instalador e publica a Release a cada tag `impressao-v*` (como publicar: `apps/print-client/README.md`, "Publicar uma versão"). Versão nova não mexe no web.
+- **Texto do "Como fazer" (`packages/shared-types/src/tutorials.ts`, lado backend):** o passo 1 dizia "Peça o instalador à equipe VitryNow"; agora manda tocar em "Baixar para Windows".
+
 ## Limite de requisições (429) agora em português + cadastro direto ao assistente (14/12/2026, verificação de rotas a pedido do dono)
 
 - **O que mudou na API (nada no `apps/web`):** o limite do Fastify (teto global de 300 req/min por cliente e o `config.rateLimit` das rotas: login, cadastro, mídia, domínios etc.) respondia `{ statusCode: 429, error: "Too Many Requests", message: "Rate limit exceeded, retry in 1 minute" }`, sem `code`, e o painel mostrava o inglês cru (visto no card "Itens do cardápio" da Visão geral). Agora todo 429 tem o corpo único `{ error: "Muitas tentativas. Aguarde um minuto e tente de novo.", code: "RATE_LIMITED" }`, o mesmo do `tooMany()` (`RATE_LIMITED_BODY` em `apps/api/src/lib/slidingLimit.ts`), com `Retry-After`. O `extractErrorMessage` já resolve `RATE_LIMITED` pelo catálogo: nada a mudar no web.
