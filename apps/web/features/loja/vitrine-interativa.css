@@ -21,13 +21,13 @@
 .loja__hero-actions .reels-menu-return svg { transform-origin: 50% 80%; }
 .loja__hero-actions .reels-menu-return:hover { border-color: currentColor; }
 .loja .loja__hero-actions:has(.reels-menu-return) .loja__search { gap: 8px; }
-@media(max-width:420px) {
+@media (max-width: 480px) {
   .loja .loja__hero-actions:has(.reels-menu-return) .loja__search { padding-inline: 10px; }
   .loja__hero-actions .reels-menu-return { padding-inline: 10px; gap: 5px; }
   .loja__hero-actions:has(.reels-menu-return) .loja__search-label { font-size: 0; }
   .loja__hero-actions:has(.reels-menu-return) .loja__search-label::after { content: "Pesquisar"; font-size: .96rem; }
 }
-@media(max-width:350px) {
+@media (max-width: 340px) {
   .loja .loja__hero-actions:has(.reels-menu-return) { gap: 5px; }
   .loja__hero-actions .reels-menu-return { padding-inline: 8px; }
 }
@@ -129,14 +129,6 @@
   .loja .menu-dishes .loja__item:has(.loja__item-name:hover) .loja__item-media img { transform: scale(1.08) rotate(-2deg); }
   .loja .loja__item-add .loja__add-dot { transition: transform var(--loja-dur-2) var(--loja-ease-spring); }
   .loja .loja__item-add:hover .loja__add-dot { transform: scale(1.1); }
-}
-@media (min-width: 1024px) {
-  .menu-opening--split .reels-strip--photos { width: 100%; }
-  .menu-opening--split .reels-strip--photos .reels-strip__list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: start; }
-  .menu-opening--split .reels-strip--photos .reels-strip__item { width: 100%; }
-  .menu-opening--split .reels-strip--photos .reels-strip__cover { aspect-ratio: .78; border-radius: 17px; background: linear-gradient(to bottom right, var(--loja-accent-soft), var(--loja-surface-2)); }
-  .reels-strip--photos .reel-artwork { object-fit: contain; }
-  .reels-strip--photos .reels-strip__name { font-size: .8rem; }
 }
 .reels-menu .reels-menu__ambient {
   position: absolute; inset: -15%; width: 130%; height: 130%; object-fit: cover;
