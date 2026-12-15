@@ -21,7 +21,12 @@ const subscriptionRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get("/api/store/subscription", { preHandler: app.requirePanelAuth }, async (request) => {
-    return { subscription: await getSubscriptionView(request.user.storeId) };
+    // A20: a suspensão pela PLATAFORMA (suporte) é outra coisa que a do plano; vai junto para a faixa não confundir as duas.
+    const [view, store] = await Promise.all([
+      getSubscriptionView(request.user.storeId),
+      prisma.store.findUnique({ where: { id: request.user.storeId }, select: { platformSuspendedAt: true } }),
+    ]);
+    return { subscription: { ...view, platformSuspended: Boolean(store?.platformSuspendedAt) } };
   });
 
   // "Quero ser avisado" (RN-B10-05): grava o interesse da loja num recurso que o plano não tem.

@@ -1,8 +1,8 @@
 import { prisma } from "@meucardapio/db";
 
-// Registro de ações sensíveis. Fire-and-forget deliberado: uma falha ao gravar o log não
-// pode derrubar a ação de negócio em si (ex. revogar token continua valendo mesmo se o
-// INSERT do log falhar) — só logamos o erro.
+// Registro de ações sensíveis. Uma falha ao gravar o log não pode derrubar a ação de negócio em si (ex. revogar token continua valendo
+// mesmo se o INSERT do log falhar): o erro vai para o log da API, nunca para a resposta. A23: a promessa devolvida NUNCA rejeita; quem
+// quer o rastro gravado antes de responder (login, senha, convite, cadastro) faz `await logAudit(...)`; quem não espera, não perde nada.
 export type AuditInput = {
   storeId: string;
   userId?: string | null;
@@ -23,8 +23,12 @@ export function toRow(input: AuditInput) {
   };
 }
 
-export function logAudit(input: AuditInput) {
-  prisma.auditLog.create({ data: toRow(input) }).catch((error) => console.error("[audit] falha ao gravar log:", error));
+export async function logAudit(input: AuditInput): Promise<void> {
+  try {
+    await prisma.auditLog.create({ data: toRow(input) });
+  } catch (error) {
+    console.error(`[audit] falha ao gravar log (${input.action}):`, error);
+  }
 }
 
 // Gravação ESTRITA: espera o INSERT e PROPAGA o erro. Para toda divulgação de dado pessoal (contato completo do cliente,

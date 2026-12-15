@@ -1,13 +1,13 @@
 import { Resend } from "resend";
+import { emailConfigured } from "./emailConfig";
 import { brandSubject, emailFrom, emailLayout, escapeHtml } from "./emailLayout";
 
 // Sem RESEND_API_KEY configurado, cai no modo dev: loga o link no console em vez de
 // mandar e-mail de verdade. Isso é intencional (não quer gastar quota do Resend em dev
 // nem exigir chave pra rodar o projeto localmente).
 function client() {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return null;
-  return new Resend(apiKey);
+  if (!emailConfigured()) return null;
+  return new Resend(process.env.RESEND_API_KEY);
 }
 
 // LGPD (ST-62): nos logs de ERRO o destinatário vai mascarado (primeira letra + domínio); o endereço inteiro só no modo de
@@ -155,12 +155,16 @@ export async function sendPlatformAppResetEmail(input: { to: string }): Promise<
   return true;
 }
 
-export async function sendMfaCodeEmail(input: { to: string; code: string; purposeLabel: string }) {
+// A34: `false` = o código NÃO saiu (sem provedor fora do modo de log, ou erro do provedor); a rota responde 503 EMAIL_NOT_SENT.
+export async function sendMfaCodeEmail(input: { to: string; code: string; purposeLabel: string }): Promise<boolean> {
   const resend = client();
   if (!resend) {
-    if (mayLogEmailSecrets()) console.warn(`[email] RESEND_API_KEY não configurado — código de confirmação (${input.purposeLabel}) para ${input.to}: ${input.code}`);
-    else console.error("[email] RESEND_API_KEY não configurado: o código de confirmação NÃO foi enviado (o código não é registrado no log).");
-    return;
+    if (mayLogEmailSecrets()) {
+      console.warn(`[email] RESEND_API_KEY não configurado — código de confirmação (${input.purposeLabel}) para ${input.to}: ${input.code}`);
+      return true;
+    }
+    console.error("[email] RESEND_API_KEY não configurado: o código de confirmação NÃO foi enviado (o código não é registrado no log).");
+    return false;
   }
 
   const { error } = await resend.emails.send({
@@ -173,7 +177,11 @@ export async function sendMfaCodeEmail(input: { to: string; code: string; purpos
       <p>Ele vale por 10 minutos. Se não foi você, ignore este e-mail.</p>
     `),
   });
-  if (error) console.error(`[email] falha ao enviar código de confirmação para ${maskEmail(input.to)}:`, error);
+  if (error) {
+    console.error(`[email] falha ao enviar código de confirmação para ${maskEmail(input.to)}:`, error);
+    return false;
+  }
+  return true;
 }
 
 // SEC-20 / ST-33: aviso ao dono quando a conta recebe muitas tentativas de senha errada (de vários IPs).

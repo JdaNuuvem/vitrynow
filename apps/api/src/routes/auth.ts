@@ -19,6 +19,7 @@ import { RESET_FAIL_MIN_DURATION_MS, RESET_MAX_EMAIL_FAILURES, constantTimeEqual
 import { NOW_UTC as NOW } from "../lib/sqlTime";
 import { clientIpOf } from "../lib/clientIp";
 import { securityEvent } from "../lib/securityEvents";
+import { logAudit } from "../lib/audit";
 import { sendWelcomeEmail } from "../lib/accountEmails";
 import { startTwoFactorLogin } from "./twoFactor";
 import { partnerFromReferral } from "../lib/partnerReferral";
@@ -90,6 +91,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const user = store.users[0];
+    await logAudit({ storeId: store.id, userId: user.id, action: "store.register", targetType: "Store", targetId: store.id, metadata: { slug: store.slug, viaPartner: Boolean(partnerId) } });
     reply.setCookie(SESSION_COOKIE, signSession(app, user), sessionCookieOptions());
     // RN-ONB-03: o cardápio já pode ser montado sem verificar; o e-mail de confirmação sai em segundo plano (falha não derruba o cadastro).
     void sendVerificationEmail({ id: user.id, email: user.email }).catch((error) => request.log.warn({ err: error }, "falha ao enviar o e-mail de verificação"));
@@ -141,6 +143,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
       return startTwoFactorLogin({ id: user.id, email: user.email, twoFactorMethod: user.twoFactorMethod });
     }
     securityEvent(request, "login_ok", { email, userId: user.id });
+    await logAudit({ storeId: user.storeId, userId: user.id, action: "auth.login", targetType: "User", targetId: user.id });
 
     reply.setCookie(SESSION_COOKIE, signSession(app, user), sessionCookieOptions());
     return { ok: true };
@@ -152,10 +155,13 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     const token = request.cookies?.[SESSION_COOKIE];
     if (token) {
       try {
-        const payload = await app.jwt.verify<{ sid?: string; exp?: number }>(token);
+        const payload = await app.jwt.verify<{ sid?: string; exp?: number; sub?: string }>(token);
         if (typeof payload.sid === "string" && typeof payload.exp === "number") {
           await revokeSession(payload.sid, payload.exp);
           disconnectSession(payload.sid);
+          // A23: saída registrada na auditoria da loja (só quando o cookie era válido: sabemos quem saiu).
+          const owner = typeof payload.sub === "string" ? await prisma.user.findUnique({ where: { id: payload.sub }, select: { storeId: true } }) : null;
+          if (owner) await logAudit({ storeId: owner.storeId, userId: payload.sub, action: "auth.logout", targetType: "User", targetId: payload.sub });
         }
       } catch {
         // token inválido ou vencido: nada a revogar
@@ -175,6 +181,7 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     });
     disconnectUser(user.id);
     securityEvent(request, "logout_all", { userId: user.id });
+    await logAudit({ storeId: request.user.storeId, userId: user.id, action: "auth.logout_all", targetType: "User", targetId: user.id });
     reply.setCookie(SESSION_COOKIE, signSession(app, user), sessionCookieOptions());
     return { ok: true };
   });
