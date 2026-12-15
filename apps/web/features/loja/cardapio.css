@@ -27,7 +27,7 @@
   font-size: .875rem;
 }
 .loja__summary-title { min-width: 0; flex: 1; }
-.loja__store-summary-row .ds-theme-switch {
+.loja__store-header .ds-theme-switch {
   --theme-ink: var(--loja-ink);
   --theme-muted: var(--loja-ink-3);
   --theme-accent: var(--loja-accent-active-ink);

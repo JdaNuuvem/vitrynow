@@ -567,6 +567,11 @@ body:has(.shell-sidebar:not([hidden])) { overflow: hidden; }
 .shell-bottombar { display: none; }
 
 @media (max-width: 1199px) { .shell-store-shortcut__name { display: none; } }
+@media (max-width: 480px) {
+  .shell-topbar .shell-topbar__inner { gap: 4px; padding-inline: 10px; }
+  .shell-brand .vitry-brand { width: clamp(68px, 22vw, 100px); }
+  .shell-topbar .shell-store-shortcut { margin-inline-start: 0; padding-inline: 6px; }
+}
 
 @media (min-width: 801px) and (max-width: 1199px) {
   .shell-topbar__inner { gap: 10px; }
