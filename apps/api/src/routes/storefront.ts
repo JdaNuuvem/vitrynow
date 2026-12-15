@@ -45,7 +45,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
   const existing = await prisma.order.findUnique({
     where: { storeId_manualKey: { storeId, manualKey: key } },
     select: {
-      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true,
+      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true, createdAt: true,
       payment: { select: { providerPaymentId: true, pixQrCode: true, pixQrCodeBase64: true, expiresAt: true } },
     },
   });
@@ -72,7 +72,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
     const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: existing.totalCents, txid: existing.code });
-      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(order.createdAt), receiverName: pixKey.receiverName } } };
+      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(existing.createdAt), receiverName: pixKey.receiverName } } };
     }
   }
   return { status: 200, body: base };
