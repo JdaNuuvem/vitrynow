@@ -373,6 +373,7 @@ export const errorMessages = {
   PAID_AT_INVALID: e("A data do pagamento não pode ser no futuro nem de mais de um ano atrás.", "painel"),
   NO_PAID_PERIOD: e("Só dá para trocar o plano com um período pago em curso. Para quem está em teste ou vencido, registre um pagamento já com o plano desejado.", "painel"),
   SAME_PLAN: e("A loja já está neste plano.", "painel"),
+  COURTESY_UNTIL_INVALID: e("A cortesia precisa terminar depois de hoje e do período já pago, e em no máximo 5 anos.", "painel"),
   SUBSCRIPTION_NOT_ACTIVE: e("Só dá para cancelar uma assinatura ativa.", "painel"),
   SUBSCRIPTION_NOT_CANCELED: e("A assinatura não está cancelada.", "painel"),
   PAID_PERIOD_OVER: e("O período pago já acabou. Para a loja voltar, registre um pagamento.", "painel"),

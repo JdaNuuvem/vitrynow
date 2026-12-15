@@ -194,6 +194,49 @@ describe("cobrança da loja pelo back-office", () => {
     expect(json(await change(paying, "PRO")).code).toBe("NO_PAID_PERIOD");
   });
 
+  it("cortesia: só ADMIN com senha + código; vale para teste e ativa; não encurta período pago; limite de 5 anos; audita", async () => {
+    const trial = await store();
+    const paying = await store("PRO");
+    const { cookie: supportCookie } = await staff("SUPPORT");
+    const { cookie, admin } = await staff("ADMIN");
+    const until = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+    const body = (over: Record<string, unknown> = {}) => ({ planCode: "PRO", until: until(730), reason: "loja parceira de lançamento", password: PASSWORD, ...over });
+    const grant = async (storeId: string, over: Record<string, unknown> = {}, proof = true) =>
+      post(`/api/platform/stores/${storeId}/subscription/courtesy`, cookie, body(over), proof ? { "x-mfa-challenge": await platformCreditProof(app, cookie, "platform_billing") } : {});
+
+    const denied = await post(`/api/platform/stores/${trial}/subscription/courtesy`, supportCookie, body());
+    expect(denied.statusCode).toBe(403);
+    expect(json(denied).code).toBe("PLATFORM_ROLE_REQUIRED");
+    expect((await post(`/api/platform/stores/${trial}/subscription/courtesy`, cookie, body({ reason: "x" }))).statusCode).toBe(400);
+    expect(json(await grant(trial, { password: `${PASSWORD}-x` }, false)).code).toBe("REAUTH_FAILED");
+    expect(json(await grant(trial, {}, false)).code).toBe("MFA_REQUIRED");
+    expect(json(await grant(trial, { until: until(-1) }, false)).code).toBe("COURTESY_UNTIL_INVALID");
+    expect(json(await grant(trial, { until: until(5 * 366 + 2) }, false)).code).toBe("COURTESY_UNTIL_INVALID");
+    expect((await grant(trial, { planCode: await ensureRestrictedPlan() }, false)).statusCode).toBe(422);
+    expect((await subscriptionOf(trial)).status).toBe("TRIAL");
+
+    // Loja em teste: vira ACTIVE no plano escolhido até a data.
+    const end = until(730);
+    const ok = await grant(trial, { until: end });
+    expect(ok.statusCode).toBe(200);
+    const sub = await subscriptionOf(trial);
+    expect(sub.status).toBe("ACTIVE");
+    expect(sub.plan!.code).toBe("PRO");
+    expect(sub.currentPeriodEnd!.toISOString()).toBe(end);
+    expect(await prisma.subscriptionPayment.count({ where: { subscriptionId: sub.id } })).toBe(0);
+    const audit = await prisma.platformAuditLog.findFirstOrThrow({ where: { adminId: admin.id, action: "subscription.courtesy", storeId: trial } });
+    expect(audit.reason).toBe("loja parceira de lançamento");
+    expect(audit.metadata).toMatchObject({ fromPlan: null, fromStatus: "TRIAL", planCode: "PRO", until: end });
+
+    // Loja ativa (cancelada): não encurta o período já pago; prolongar troca o plano e desfaz o cancelamento.
+    await prisma.subscription.update({ where: { storeId: paying }, data: { status: "CANCELED", canceledAt: new Date() } });
+    expect(json(await grant(paying, { until: until(10) })).code).toBe("COURTESY_UNTIL_INVALID");
+    expect((await grant(paying, { planCode: "BASICO", until: until(365) })).statusCode).toBe(200);
+    const after = await subscriptionOf(paying);
+    expect(after).toMatchObject({ status: "ACTIVE", canceledAt: null });
+    expect(after.plan!.code).toBe("BASICO");
+  });
+
   it("cancelar e desfazer: cancela só ativa; desfaz só cancelada com período em curso; tudo auditado", async () => {
     const storeId = await store("PRO");
     const { cookie, admin } = await staff("ADMIN");

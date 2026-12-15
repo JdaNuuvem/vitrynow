@@ -60,3 +60,20 @@ export function paidAtFromInput(day: string, now: Date = new Date()): string {
   if (day === todayInput(now)) return now.toISOString();
   return `${day}T15:00:00.000Z`;
 }
+
+/** "AAAA-MM-DD" somando anos (29/02 vira 28/02 em ano comum), para o limite da cortesia. */
+export function addYearsInput(day: string, years: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  const last = new Date(Date.UTC(y + years, m, 0)).getUTCDate();
+  return `${String(y + years).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** Fim do dia escolhido (23:59:59) no fuso da operação → instante ISO: a cortesia vale o dia inteiro. */
+export function courtesyUntilFromInput(day: string, timeZone: string = DEFAULT_STORE_TIMEZONE): string {
+  const wall = Date.parse(`${day}T23:59:59.000Z`);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(new Date(wall)).map((p) => [p.type, p.value]));
+  const seen = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+  return new Date(wall - (seen - wall)).toISOString();
+}
