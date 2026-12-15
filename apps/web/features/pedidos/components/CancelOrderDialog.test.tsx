@@ -35,7 +35,7 @@ describe("CancelOrderDialog: recusar (spec 02 §5.1)", () => {
   it("é um diálogo 'Recusar pedido #0123' com a lista de motivos da spec", () => {
     setup();
     expect(screen.getByRole("dialog", { name: "Recusar pedido #0123" })).toBeInTheDocument();
-    expect(screen.getAllByRole("radio")).toHaveLength(7);
+    expect(screen.getAllByRole("radio")).toHaveLength(8); // A15: + "Agendamento não atendido";
     expect(screen.getByRole("radio", { name: "Item em falta" })).toBeInTheDocument();
     expect(screen.queryByText(/Pagamento não aprovado/)).not.toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readPartnerReferral } from "./partnerReferral";
+import { clearPartnerReferral, readPartnerReferral } from "./partnerReferral";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -29,5 +29,14 @@ describe("link do parceiro no cadastro", () => {
     const storage = memoryStorage();
     storage.data.set("vitry:parceiro", "{quebrado");
     expect(readPartnerReferral("", storage, now)).toBeNull();
+  });
+});
+
+describe("A25: a indicação vale para um cadastro", () => {
+  it("depois do cadastro concluído, o código sai do navegador", () => {
+    const storage = memoryStorage();
+    expect(readPartnerReferral("?parceiro=MARIA-7K3P", storage)).toBe("MARIA-7K3P");
+    clearPartnerReferral(storage);
+    expect(readPartnerReferral("", storage)).toBeNull();
   });
 });

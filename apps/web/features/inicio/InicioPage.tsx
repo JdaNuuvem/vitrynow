@@ -17,6 +17,7 @@ import { StoreOperations } from "./components/StoreOperations";
 import { TopProductsCard } from "./components/TopProductsCard";
 import { useHiddenValues } from "./hooks/useHiddenValues";
 import { useInicioData } from "./hooks/useInicioData";
+import { useCurrentAccess } from "@/core/session/useCurrentAccess";
 import { visiblePromoCards } from "./promoCards";
 import { buildPeriodMetrics, buildPeriodSeries, periodLabels, type SalesPeriod } from "./services/inicioMetrics";
 import "./inicio.css";
@@ -36,7 +37,8 @@ function UpdateNotice({ label, source }: { label: string; source: Update }) {
 
 export function InicioPage() {
   const [period, setPeriod] = useState<SalesPeriod>("week");
-  const data = useInicioData(period);
+  const access = useCurrentAccess();
+  const data = useInicioData(period, access);
   const { open, waiting, legacyOrders, ranges } = data;
   const { hidden, toggle } = useHiddenValues();
   const store = useStore();

@@ -11,6 +11,7 @@ import { PlanStatusProvider } from "@/features/planos/usePlanStatus";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
 import { useCurrentAccess } from "@/core/session/useCurrentAccess";
 import { StaffAreaGuard } from "./StaffAreaGuard";
+import { RealtimeNotices } from "./realtimeNotices/RealtimeNotices";
 import type { PanelRole } from "@/core/gateways/AuthGateway";
 import { availablePanelRoutes, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { campaignEnabled } from "@/features/conta/campanha/campaignGateways";
@@ -83,6 +84,7 @@ function PanelNavigation({ children }: { children: ReactNode }) {
         <SecurityConfirmProvider>
           <ShellLayout routes={routes} role={role}>
             <StaffAreaGuard role={role} areas={areas} routes={routes}>{children}</StaffAreaGuard>
+            <RealtimeNotices role={role} areas={areas} />
           </ShellLayout>
         </SecurityConfirmProvider>
       </HelpProvider>

@@ -12,6 +12,7 @@ vi.mock("./components/RevenueCard", () => ({ RevenueCard: () => null }));
 vi.mock("./components/TopProductsCard", () => ({ TopProductsCard: () => null }));
 vi.mock("./components/OrderTypesCard", () => ({ OrderTypesCard: () => null }));
 vi.mock("./components/CurrentOrdersCard", () => ({ CurrentOrdersCard: () => null }));
+vi.mock("@/core/session/useCurrentAccess", () => ({ useCurrentAccess: () => ({ userId: null, role: null, areas: null }) }));
 vi.mock("./hooks/useHiddenValues", () => ({ useHiddenValues: () => ({ hidden: false, toggle: vi.fn() }) }));
 vi.mock("./hooks/useInicioData", () => ({
   useInicioData: () => {

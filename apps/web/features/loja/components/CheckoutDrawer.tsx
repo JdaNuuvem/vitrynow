@@ -24,6 +24,7 @@ import "../purchase-flow.css";
 import { applyFreeShipping } from "@meucardapio/shared-types/quote";
 import { scheduleDays, scheduleLabel, scheduleTimes } from "../scheduleSlots";
 import { safeTimeZone } from "@/shared/format/storeTime";
+import { checkoutErrorText, isCouponError } from "../checkoutErrors";
 
 const FIELD_ID: Record<CheckoutField, string> = {
   customerName: "loja-nome",
@@ -131,7 +132,8 @@ export function CheckoutDrawer({
       }
     }
   }, [errorCode, errorDetails, reloadZones]);
-  const couponRejected = Boolean(error && /cupom/i.test(error) && submittedCoupon.current);
+  // A28: cupom pelo código da API (COUPON_*); sem código, pelo texto como antes.
+  const couponRejected = Boolean(isCouponError(error, errorCode) && submittedCoupon.current);
   const couponError = couponRejected && coupon === submittedCoupon.current && !blocked ? error : null;
   const update = <K extends keyof CheckoutForm>(key: K, value: CheckoutForm[K]) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -213,7 +215,7 @@ export function CheckoutDrawer({
           )}
           {error && !blocked && !couponRejected && (
             <div role="alert" className="loja__error-summary">
-              <p>{error}</p>
+              <p>{checkoutErrorText(error)}</p>
               {errorCode === "CAPTCHA_REQUIRED" && !submitting && <TurnstileWidget onToken={(token) => submit(token)} />}
               {!errorCode && <button type="button" className="loja__empty-menu-link" onClick={() => submit()} disabled={submitting}>
                 Tentar de novo
