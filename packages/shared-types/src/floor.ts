@@ -82,6 +82,39 @@ export const TABLE_UNDELIVERED_STATUSES = ["CONFIRMADO", "EM_PREPARO", "PRONTO"]
 /** Por quantas horas depois de receber a mesa ainda avisa "aguardando pratos" (pedido esquecido sem baixa não marca a mesa para sempre). */
 export const TABLE_PAID_AWAITING_HOURS = 6;
 export const TABLE_PAID_AWAITING_LABEL = "Paga, aguardando pratos";
+
+// SALÃO 3D — etapa da cozinha na mesa: quantos pedidos da conta (ainda não recebida) estão em cada etapa.
+// Vem de GET /api/tables (`kitchen`); muda pelo tempo real `order.updated`. Não muda o status da mesa (continua "Ocupada").
+export type TableKitchenStage = (typeof TABLE_UNDELIVERED_STATUSES)[number];
+export type TableKitchen = Record<TableKitchenStage, number>;
+export const TABLE_KITCHEN_LABEL: Record<TableKitchenStage, string> = {
+  CONFIRMADO: "Na cozinha",
+  EM_PREPARO: "Em preparo",
+  PRONTO: "Pronto para servir",
+};
+export const emptyTableKitchen = (): TableKitchen =>
+  Object.fromEntries(TABLE_UNDELIVERED_STATUSES.map((s) => [s, 0])) as TableKitchen;
+// SALÃO 3D — tempo médio de atendimento (HUD), pedidos de MESA do dia (fuso da loja), pelo histórico de status:
+// preparo = aceito → pronto; atendimento = pedido feito → entregue na mesa. Cancelado não entra.
+export const SERVICE_TIME_MARKS = { accepted: "CONFIRMADO", ready: "PRONTO", served: "CONCLUIDO" } as const;
+export type ServiceTimeSummary = {
+  /** Início do dia da loja (ISO) — a janela vai daí até agora. */
+  since: string;
+  prepAvgSeconds: number | null;
+  prepCount: number;
+  serveAvgSeconds: number | null;
+  serveCount: number;
+};
+
+/** Etapa que a mesa mostra: a mais adiantada com pedido (pronto pede o garçom; depois em preparo; depois na cozinha). */
+export function tableKitchenStage(kitchen: Partial<TableKitchen> | null | undefined): TableKitchenStage | null {
+  if (!kitchen) return null;
+  for (let i = TABLE_UNDELIVERED_STATUSES.length - 1; i >= 0; i -= 1) {
+    const stage = TABLE_UNDELIVERED_STATUSES[i];
+    if ((kitchen[stage] ?? 0) > 0) return stage;
+  }
+  return null;
+}
 export const tableJoinSchema = z.object({ tableIds: z.array(z.string().min(1).max(50)).min(1).max(TABLE_JOIN_MAX - 1) }).strict()
   .refine((v) => new Set(v.tableIds).size === v.tableIds.length, "mesa repetida");
 
