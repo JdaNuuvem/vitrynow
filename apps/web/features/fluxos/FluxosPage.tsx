@@ -7,7 +7,7 @@ import { DataTable, PageHeading, Panel, StateMessage, StatusBadge } from "@/shar
 import { Tabs } from "@/shared/design/Tabs";
 import { FlowChart, LevelChip } from "@/features/plataforma/saude/FlowChart";
 import type { ChartLevel } from "@/features/plataforma/saude/flowModel";
-import { ACHADOS, GRAVIDADE_LABEL, VERIFICACAO_LABEL, achadosDe, type Achado } from "./achados";
+import { ACHADOS, GRAVIDADE_LABEL, SITUACAO_LABEL, achadosDe, type Achado, type Situacao } from "./achados";
 import { FLUXOS, type Fluxo } from "./fluxos";
 
 // Documentação viva dos fluxos do sistema (auditoria de 15/12/2026). Na plataforma (/plataforma/fluxos, só ADMIN). Reaproveita o fluxograma da Saúde do sistema sem alterá-lo.
@@ -15,6 +15,7 @@ const TODOS = "achados";
 type TabId = string;
 
 const TONE: Record<Achado["gravidade"], "danger" | "warning" | "neutral"> = { alta: "danger", media: "warning", baixa: "neutral" };
+const SITUACAO_TONE: Record<Situacao, "success" | "warning" | "info" | "neutral"> = { corrigido: "success", parcial: "warning", proposta: "info", adiado: "neutral", mantido: "neutral" };
 
 export function achadosDoFluxo(fluxo: Fluxo): Achado[] {
   const ids = new Set(Object.values(fluxo.detalhes).flatMap((d) => d.achados ?? []));
@@ -29,7 +30,7 @@ function TabelaAchados({ itens, label }: { itens: readonly Achado[]; label: stri
       <td><strong>{a.titulo}</strong><p className="fluxos__efeito">{a.efeito}</p></td>
       <td><code className="fluxos__onde">{a.onde}</code></td>
       <td><StatusBadge tone={TONE[a.gravidade]}>{GRAVIDADE_LABEL[a.gravidade]}</StatusBadge></td>
-      <td><StatusBadge tone={a.verificacao === "conferido" ? "success" : "info"}>{VERIFICACAO_LABEL[a.verificacao]}</StatusBadge></td>
+      <td><StatusBadge tone={SITUACAO_TONE[a.situacao]}>{SITUACAO_LABEL[a.situacao]}</StatusBadge><p className="fluxos__efeito">{a.resolucao}</p></td>
     </tr>)}
   </DataTable>;
 }
@@ -79,12 +80,13 @@ export function FluxosPage() {
     alta: ACHADOS.filter((a) => a.gravidade === "alta").length,
     media: ACHADOS.filter((a) => a.gravidade === "media").length,
     baixa: ACHADOS.filter((a) => a.gravidade === "baixa").length,
+    corrigido: ACHADOS.filter((a) => a.situacao === "corrigido").length,
   }), []);
 
   return <div className="fluxos">
     <PageHeading
       title="Fluxos do sistema"
-      description="Auditoria de 15/12/2026: cada caixa é um passo que existe no código. Nada aqui foi alterado; os pontos de atenção são propostas para decidir com o sócio." />
+      description="Auditoria de 15/12/2026: cada caixa é um passo que existe no código naquela data. A coluna Situação diz o que foi feito com cada ponto de atenção depois (16/12/2026)." />
 
     {!fluxo?.legenda && <Panel title="Como ler">
       <ul className="fluxos__legenda">
@@ -93,7 +95,7 @@ export function FluxosPage() {
         <li><LevelChip level="warn" /> passo com ponto de atenção</li>
         <li><LevelChip level="fail" /> passo com ponto de gravidade alta</li>
       </ul>
-      <p className="hc-note">{ACHADOS.length} pontos de atenção: {contagem.alta} de gravidade alta, {contagem.media} média e {contagem.baixa} baixa.</p>
+      <p className="hc-note">{ACHADOS.length} pontos de atenção: {contagem.alta} de gravidade alta, {contagem.media} média e {contagem.baixa} baixa. {contagem.corrigido} já corrigidos.</p>
     </Panel>}
 
     <Tabs label="Fluxos" items={items} selected={tab} onSelect={setTab}>

@@ -8,6 +8,7 @@ Leitura do código de ponta a ponta (painel da loja, cardápio do cliente, pagam
 - **Fonte única dos dados:**
   - fluxos: `apps/web/features/fluxos/fluxos.ts`
   - pontos de atenção (34): `apps/web/features/fluxos/achados.ts`
+  - Situação de cada achado (corrigido, em parte, proposta, adiado) também está lá.
   - Este documento não repete a lista para não ficar duas cópias; ela está na aba "Todos os achados".
 - **Guarda:** `apps/web/features/fluxos/fluxos.test.ts` reprova se uma seta apontar para caixa inexistente, se duas caixas ocuparem o mesmo lugar, se um ponto citado não existir ou se um arquivo citado sumir do repositório.
 - **Exceções da operação** (erros, cancelamentos, correções, quem pode o quê): auditoria à parte em `docs/AUDITORIA-EXCECOES.md` e na página `/dev/excecoes`.
