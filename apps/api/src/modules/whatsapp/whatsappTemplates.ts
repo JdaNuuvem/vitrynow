@@ -128,7 +128,8 @@ export function renderTemplate(text: string, values: TemplateValues): string {
     // "Acompanhe: {link_pedido}" sem link: a linha era só rótulo + a variável vazia, então sai inteira.
     if (emptied && /^[^{}]{0,24}\{[a-z_]+\}\s*$/.test(line)) continue;
     // "Olá, {nome}!" sem nome vira "Olá!".
-    out.push(rendered.replace(/,\s*([!?.])/g, "$1").replace(/[ \t]+([!?.])/g, "$1"));
+    // trimEnd: variável vazia no fim da linha ("…fechados. {quando_abre}") não deixa espaço sobrando.
+    out.push(rendered.replace(/,\s*([!?.])/g, "$1").replace(/[ \t]+([!?.])/g, "$1").trimEnd());
   }
   return out
     .join("\n")

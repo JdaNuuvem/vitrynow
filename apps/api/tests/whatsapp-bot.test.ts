@@ -37,6 +37,14 @@ describe("modelos de mensagem (funções puras)", () => {
     expect(renderTemplate(TEMPLATES.RECEIVED.defaultText, { pedido: "#0007" })).toBe("Olá! Recebemos seu pedido #0007 📝\n\nAvisamos por aqui assim que a loja confirmar.");
   });
 
+  it("ausência: com previsão diz quando volta; sem previsão a frase termina limpa (sem espaço sobrando)", () => {
+    const link = "https://app.exemplo/burgeria";
+    expect(renderTemplate(TEMPLATES.ABSENCE.defaultText, { quando_abre: "Abrimos amanhã às 18:00.", link_cardapio: link })).toBe(
+      `Olá! No momento estamos fechados. Abrimos amanhã às 18:00.\n\nSe quiser, já pode olhar o cardápio:\n👉 ${link}`,
+    );
+    expect(renderTemplate(TEMPLATES.ABSENCE.defaultText, { quando_abre: "", link_cardapio: link })).toBe(`Olá! No momento estamos fechados.\n\nSe quiser, já pode olhar o cardápio:\n👉 ${link}`);
+  });
+
   it("variável que não existe fica como está e a validação recusa com a lista do que vale", () => {
     expect(renderTemplate("Pedido {numero}", { pedido: "#0007" })).toBe("Pedido {numero}");
     expect(templateProblem("CONFIRMED", "Pedido {numero}")).toBe("A variável {numero} não existe nesta mensagem. Use: {nome}, {loja}, {pedido}, {link_pedido}, {link_cardapio}.");
@@ -696,7 +704,8 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await handleCustomerMessage(storeId, "5521988887777");
     await __waitOutboxForTests();
     const [message] = sentTexts();
-    expect(message.text).toContain("No momento estamos fechados.");
+    // desligada: sem previsão de volta, a frase para no "fechados." (sem repetir "não está recebendo pedidos")
+    expect(message.text.split("\n")[0]).toBe("Olá! No momento estamos fechados.");
     expect(message.text).toContain("/burgeria-do-ze");
     await app.close();
     await resetDb();
