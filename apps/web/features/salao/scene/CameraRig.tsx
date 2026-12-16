@@ -26,6 +26,8 @@ export type CameraApi = {
   zoom: (factor: number) => void;
   /** Leva o centro da tela até o ponto (mesa selecionada), aproximando se estiver longe. */
   focus: (x: number, z: number) => void;
+  /** Ângulo da câmera em volta do salão (radianos; 0 = olhando de +z para -z). As setas do modo organizar seguem a tela. */
+  azimuth: () => number;
 };
 
 type Props = { box: RoomBox; enabled: boolean; reducedMotion: boolean };
@@ -71,6 +73,7 @@ export const CameraRig = forwardRef<CameraApi, Props>(function CameraRig({ box, 
       void c.moveTo(x, 0, z, animate);
       if (c.distance > FOCUS_DISTANCE * 1.4) void c.dollyTo(FOCUS_DISTANCE, animate);
     },
+    azimuth: () => controls.current?.azimuthAngle ?? ISO_AZIMUTH,
   }));
 
   // entrada: a câmera "pousa" no salão vindo de mais alto (sem animação para quem pediu menos movimento)

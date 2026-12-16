@@ -17,6 +17,8 @@ import { roomPlan } from "./roomPlan";
 import { CameraRig, type CameraApi } from "./CameraRig";
 import { KitchenIcon, StatusIcon } from "./statusIcons";
 import People from "./People";
+import { resolveDrop } from "../dropTable";
+import { collision, elementKey, elementRect, pieces, tableBlocker, tableRect, type Rect } from "../construcao/collision";
 import { STATUS_LABELS } from "@/core/domain/orderLabels";
 
 // SALÃO 3D — a cena. Organização:
@@ -53,6 +55,12 @@ type Props = {
   onMoveElement: (index: number, posX: number, posZ: number) => void;
   /** Formato das paredes em volta (retangular, quadrado ou em U). */
   roomShape?: RoomShape;
+  /** Começou a arrastar (o histórico de desfazer guarda a planta de antes). */
+  onDragStart?: () => void;
+  /** Soltou um elemento arrastado: a página tira de cima de outra coisa, se for o caso. */
+  onDropElement?: (index: number) => void;
+  /** Acesso à câmera de fora (as setas do modo organizar seguem a direção da tela). */
+  cameraRef?: RefObject<CameraApi>;
 };
 
 function elapsed(iso: string | null): string | null {
@@ -386,6 +394,48 @@ function DragFollower({ active, onMove, onEnd }: { active: boolean; onMove: (x: 
   return null;
 }
 
+type GhostState = "ok" | "join" | "blocked";
+
+/**
+ * Marca no piso do que está sendo arrastado (modo organizar), como num jogo de construção: verde = lugar livre;
+ * vermelho = em cima de parede/balcão/planta/porta ou de mesa que não junta (ao soltar, vai para o lugar livre mais perto);
+ * cor da marca = encostou numa mesa e vai JUNTAR ao soltar. Mesma regra que a página aplica ao soltar.
+ */
+function DragGhost({ drag, tables, elements, accent }: { drag: { kind: "table"; id: string } | { kind: "element"; index: number }; tables: SalaoTable[]; elements: FloorElement[]; accent: string }) {
+  let rect: Rect | null = null;
+  let state: GhostState = "ok";
+  const all = pieces(tables, elements);
+  if (drag.kind === "table") {
+    const me = tables.find((t) => t.id === drag.id);
+    if (me) {
+      rect = tableRect(me);
+      const drop = resolveDrop(tables, me.id);
+      state = drop.kind === "join" ? "join" : drop.kind === "push" && drop.reason ? "blocked" : tableBlocker(tables, elements, me.id) ? "blocked" : "ok";
+    }
+  } else {
+    const el = elements[drag.index];
+    if (el) {
+      rect = elementRect(el);
+      state = collision(el.kind, rect, all, elementKey(drag.index)) ? "blocked" : "ok";
+    }
+  }
+  if (!rect) return null;
+  const color = state === "join" ? accent : statusColor(state === "ok" ? "FREE" : "OCCUPIED");
+  return (
+    <group position={[rect.x, 0, rect.z]} rotation={[0, rect.rot, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} renderOrder={3}>
+        <planeGeometry args={[rect.hw * 2, rect.hd * 2]} />
+        <meshBasicMaterial color={color} transparent opacity={0.32} depthWrite={false} toneMapped={false} />
+      </mesh>
+      {state !== "ok" ? (
+        <Html position={[0, 0.2, rect.hd + 0.3]} center zIndexRange={[30, 21]} style={{ pointerEvents: "none" }}>
+          <div className="salao-ghost" data-state={state}>{state === "join" ? "Solte para juntar" : "Sem espaço aqui"}</div>
+        </Html>
+      ) : null}
+    </group>
+  );
+}
+
 function bounds(tables: SalaoTable[], elements: FloorElement[]) {
   const xs = [...tables.map((t) => t.layout.posX), ...elements.map((e) => e.posX)];
   const zs = [...tables.map((t) => t.layout.posZ), ...elements.map((e) => e.posZ)];
@@ -400,11 +450,12 @@ function bounds(tables: SalaoTable[], elements: FloorElement[]) {
   return { cx, cz, size: Math.max(8, maxX - minX + 4, maxZ - minZ + 4), room };
 }
 
-export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement, roomShape = "RECT" }: Props) {
+export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement, roomShape = "RECT", onDragStart, onDropElement, cameraRef }: Props) {
   const [drag, setDrag] = useState<{ kind: "table"; id: string } | { kind: "element"; index: number } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const onHover = useCallback((id: string | null) => setHovered(id), []);
-  const camera = useRef<CameraApi>(null);
+  const ownCamera = useRef<CameraApi>(null);
+  const camera = cameraRef ?? ownCamera;
   // enquadramento calculado UMA vez por carga (mexer numa mesa não pula a câmera)
   const frame = useMemo(() => bounds(tables, elements), [tables.length, elements.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => roomPlan(frame.room, roomShape), [frame.room, roomShape]);
@@ -439,18 +490,22 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
     onSelect(null);
   };
   // funções ESTÁVEIS (o memo de cada mesa compara a referência): passar o mouse numa mesa não redesenha as outras
-  const latest = useRef({ onSelect, editing });
-  latest.current = { onSelect, editing };
+  const latest = useRef({ onSelect, editing, onDragStart });
+  latest.current = { onSelect, editing, onDragStart };
   const pickTable = useCallback((e: ThreeEvent<PointerEvent>, id: string) => {
     e.stopPropagation();
     lastPick.current = performance.now();
     latest.current.onSelect({ kind: "table", id });
-    if (latest.current.editing) setDrag({ kind: "table", id });
+    if (latest.current.editing) {
+      latest.current.onDragStart?.();
+      setDrag({ kind: "table", id });
+    }
   }, []);
   const pickElement = useCallback((e: ThreeEvent<PointerEvent>, index: number) => {
     e.stopPropagation();
     lastPick.current = performance.now();
     latest.current.onSelect({ kind: "element", index });
+    latest.current.onDragStart?.();
     setDrag({ kind: "element", index });
   }, []);
 
@@ -500,6 +555,7 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
         }}
         onEnd={() => {
           if (drag?.kind === "table") onDropTable?.(drag.id);
+          else if (drag) onDropElement?.(drag.index);
           setDrag(null);
         }}
       />
@@ -522,6 +578,7 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
           onHover={onHover}
         />
       ))}
+      {drag && editing ? <DragGhost drag={drag} tables={tables} elements={elements} accent={accent} /> : null}
       <People groups={groups} elements={elements} plan={plan} visible={!editing} reducedMotion={reducedMotion} />
     </Canvas>
     <CameraBar camera={camera} />
