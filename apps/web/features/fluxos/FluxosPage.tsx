@@ -7,10 +7,10 @@ import { DataTable, PageHeading, Panel, StateMessage, StatusBadge } from "@/shar
 import { Tabs } from "@/shared/design/Tabs";
 import { FlowChart, LevelChip } from "@/features/plataforma/saude/FlowChart";
 import type { ChartLevel } from "@/features/plataforma/saude/flowModel";
-import { ACHADOS, GRAVIDADE_LABEL, SITUACAO_LABEL, achadosDe, type Achado, type Situacao } from "./achados";
+import { ACHADOS, GRAVIDADE_LABEL, SITUACAO_LABEL, achadosDe, emAberto, type Achado, type Situacao } from "./achados";
 import { FLUXOS, type Fluxo } from "./fluxos";
 
-// Documentação viva dos fluxos do sistema (auditoria de 15/12/2026). Na plataforma (/plataforma/fluxos, só ADMIN). Reaproveita o fluxograma da Saúde do sistema sem alterá-lo.
+// Documentação viva dos fluxos do sistema (estado atual, depois da auditoria de 15/12/2026). Na plataforma (/plataforma/fluxos, só ADMIN). Reaproveita o fluxograma da Saúde do sistema sem alterá-lo.
 const TODOS = "achados";
 type TabId = string;
 
@@ -81,21 +81,22 @@ export function FluxosPage() {
     media: ACHADOS.filter((a) => a.gravidade === "media").length,
     baixa: ACHADOS.filter((a) => a.gravidade === "baixa").length,
     corrigido: ACHADOS.filter((a) => a.situacao === "corrigido").length,
+    abertos: ACHADOS.filter(emAberto).length,
   }), []);
 
   return <div className="fluxos">
     <PageHeading
       title="Fluxos do sistema"
-      description="Auditoria de 15/12/2026: cada caixa é um passo que existe no código naquela data. A coluna Situação diz o que foi feito com cada ponto de atenção depois (16/12/2026)." />
+      description="Como o sistema funciona hoje (16/12/2026): cada caixa é um passo que existe no código, já com as correções da auditoria de 15/12/2026. A cor da caixa vem dos pontos de atenção que seguem em aberto; a coluna Situação diz o que foi feito com cada um." />
 
     {!fluxo?.legenda && <Panel title="Como ler">
       <ul className="fluxos__legenda">
         <li><LevelChip level="ok" /> passo do caminho normal</li>
         <li><LevelChip level="note" /> desvio previsto (erro esperado ou ramo alternativo)</li>
-        <li><LevelChip level="warn" /> passo com ponto de atenção</li>
-        <li><LevelChip level="fail" /> passo com ponto de gravidade alta</li>
+        <li><LevelChip level="warn" /> passo com ponto de atenção em aberto</li>
+        <li><LevelChip level="fail" /> passo com ponto de gravidade alta em aberto</li>
       </ul>
-      <p className="hc-note">{ACHADOS.length} pontos de atenção: {contagem.alta} de gravidade alta, {contagem.media} média e {contagem.baixa} baixa. {contagem.corrigido} já corrigidos.</p>
+      <p className="hc-note">{ACHADOS.length} pontos de atenção: {contagem.alta} de gravidade alta, {contagem.media} média e {contagem.baixa} baixa. {contagem.corrigido} já corrigidos e {contagem.abertos} em aberto (em parte, proposta ou adiado).</p>
     </Panel>}
 
     <Tabs label="Fluxos" items={items} selected={tab} onSelect={setTab}>

@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **379 códigos: 267 aprovados, 64 com o texto da API (decidido), 48 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **379 códigos: 268 aprovados, 64 com o texto da API (decidido), 47 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -13,7 +13,6 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
 | `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
 | `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
-| `RESERVATION_INVALID_TRANSITION` | painel | Esta reserva não pode mudar para essa situação. | |
 | `IFOOD_UNAVAILABLE` | painel | A integração com o iFood ainda não está disponível. | |
 | `IFOOD_MERCHANT_IN_USE` | painel | Esta loja do iFood já está ligada a outra loja da Vitry. | |
 | `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
@@ -183,6 +182,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `USER_NOT_FOUND` | painel | Esta pessoa não está mais na equipe. Atualize a página. |
 | `RESERVATION_OVERLAP` | painel | Esta mesa já tem reserva nesse horário. |
 | `RESERVATION_NOT_FOUND` | painel | Reserva não encontrada. |
+| `RESERVATION_INVALID_TRANSITION` | painel | Esta reserva já foi marcada e não pode mudar para essa situação. Atualize a lista para ver como ela está agora. |
 | `DISH3D_UNAVAILABLE` | painel | O prato 3D ainda não está disponível. |
 | `DISH3D_PHOTOS_COUNT` | painel | Envie de 1 a 4 fotos do prato. |
 | `DISH3D_PHOTO_INVALID` | painel | Use fotos JPG, PNG ou WebP. |
