@@ -483,7 +483,7 @@ const integracoes: Fluxo = {
   id: "integracoes",
   label: "iFood e WhatsApp",
   titulo: "Pedidos de fora e avisos ao cliente",
-  resumo: "A integração com o iFood está SUSPENSA: saiu do produto por ora e fica para o futuro (as caixas do iFood mostram o código que existe, fora de uso). Os avisos de WhatsApp ao cliente saem das mudanças de status dos pedidos da Vitry.",
+  resumo: "A integração com o iFood está SUSPENSA: saiu do produto por ora e fica para o futuro (as caixas do iFood mostram o código que existe, fora de uso). Os avisos de WhatsApp ao cliente saem das mudanças de status, só para entrega e retirada pedidas no cardápio online ou reels.",
   model: {
     nodes: [
       { id: "poll", col: 0, row: 0, title: "Eventos do iFood", subtitle: "suspenso · fica para o futuro", metric: "Job", level: "note", icon: "delivery" },
@@ -509,7 +509,7 @@ const integracoes: Fluxo = {
     cardapio: { texto: "Mesmo caminho de criação (orders.create).", onde: "apps/api/src/modules/orders/orders.create.ts" },
     quadro: { texto: "Mudanças de status geram o aviso de WhatsApp. Pedido do iFood (suspenso): cancelar no painel só pede o cancelamento lá; vira cancelado quando o evento volta.", onde: "apps/api/src/modules/orders/orders.service.ts" },
     volta: { texto: "Suspenso. Quando ligado: fila criada na mesma transação da mudança de status; erro 4xx é permanente.", onde: "apps/api/src/modules/ifood/ifood.outbox.ts" },
-    whats: { texto: "Só com Evolution configurado, recurso do plano e telefone fora da lista de não contatar. Pedido do iFood não gera aviso (quem avisa é o próprio iFood).", onde: "apps/api/src/modules/whatsapp/notifications.ts", achados: ["A4", "A5"] },
+    whats: { texto: "Só entrega e retirada pedidas pelo cliente no cardápio online ou reels (nunca mesa, painel ou iFood), com Evolution configurado, recurso do plano e telefone fora da lista de não contatar.", onde: "apps/api/src/modules/whatsapp/notifications.ts", achados: ["A4", "A5"] },
     cliente: { texto: "Mensagem com o link do pedido (o token vai no fragmento).", onde: "apps/api/src/lib/orderLink.ts" },
   },
 };

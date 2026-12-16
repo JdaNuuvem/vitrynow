@@ -35,6 +35,15 @@ export async function allowedByTestMode(db: PrismaClient, storeId: string, rawPh
   return to !== null && store.whatsappBotTestNumbers.includes(to);
 }
 
+/**
+ * O robô só acompanha pedido de ENTREGA ou RETIRADA feito pelo próprio cliente no cardápio online (ou no reels, que usa o mesmo
+ * checkout). Fora disso não manda nada: mesa (o cliente está no salão), pedido lançado pela equipe no painel (quem lançou já falou
+ * com o cliente) e iFood (A5: quem avisa é o próprio iFood, e o telefone vem mascarado). Decisão de produto de 16/12/2026.
+ */
+export function robotCovers(order: { source: string; type: string }): boolean {
+  return order.source === "CLIENTE" && (order.type === "DELIVERY" || order.type === "BALCAO");
+}
+
 /** Qual mensagem cada status do pedido dispara. PRONTO só para retirada no balcão (entrega recebe "saiu"; mesa, o garçom leva). */
 export function templateForStatus(status: OrderStatus, orderType: "DELIVERY" | "BALCAO" | "MESA"): WhatsAppTemplateKind | null {
   switch (status) {
@@ -75,7 +84,7 @@ export async function notifyOrderStatus(input: { storeId: string; orderId: strin
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
     if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
-    if (order.source === "IFOOD") return; // A5: quem avisa o cliente do iFood é o próprio iFood (e o telefone é mascarado por lá)
+    if (!robotCovers(order)) return;
     const kind = templateForStatus(input.status, order.type);
     if (!kind) return;
     const to = whatsappNumber(order.customerPhone);
@@ -106,7 +115,7 @@ export async function notifyOrderCanceled(input: { storeId: string; orderId: str
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
     if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
-    if (order.source === "IFOOD") return; // A5: quem avisa o cliente do iFood é o próprio iFood (e o telefone é mascarado por lá)
+    if (!robotCovers(order)) return;
     if (order.awaitingPayment) return; // PIX nunca pago: o pedido não chegou a ser anunciado (a tela da loja já mostra a expiração)
     const to = whatsappNumber(order.customerPhone);
     if (!to) return;
