@@ -1,5 +1,6 @@
 // P8 (auditoria de exceções, E2): estornar o recebimento da mesa e reabrir a conta. Só o dono, com o código de segurança e motivo.
 // O recebimento fica marcado (nunca apagado) e deixa de ser venda; os pedidos voltam para a conta; o dinheiro sai do caixa aberto.
+import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { sendMfaCodeEmail } from "../src/lib/email";
@@ -38,8 +39,9 @@ describe("P8 — estornar o recebimento da mesa", () => {
     const p40 = await product("Pizza", 4000);
     const p25 = await product("Massa", 2500);
     const email = `s-${Math.random().toString(36).slice(2, 8)}@t.com`;
-    await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: { email, password: "provisoria-12" } });
-    const staff = ((await app.inject({ method: "POST", url: "/auth/login", payload: { email, password: "provisoria-12" } })).headers["set-cookie"] as string).split(";")[0]!;
+    const secret = randomUUID();
+    await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: { email, password: secret } });
+    const staff = ((await app.inject({ method: "POST", url: "/auth/login", payload: { email, password: secret } })).headers["set-cookie"] as string).split(";")[0]!;
     const mesa = json(await app.inject({ method: "POST", url: "/api/tables", headers: { cookie: cookie! }, payload: { label: "4" } })).table as { id: string; qrToken: string };
     return { owner: cookie!, staff, store, p40, p25, mesa };
   }

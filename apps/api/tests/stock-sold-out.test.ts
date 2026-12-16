@@ -1,7 +1,7 @@
 // Auditoria de exceções, fase 2 — P12 (decisão D4 do dono: "o estoque zerado zera o produto sozinho"), 15/12/2026.
 // Insumo CONTROLADO (já comprado ou contado) que zera esgota os produtos da ficha em todos os canais; volta sozinho com a compra.
 // Vitrine e QR recusam; balcão, Salão e "acrescentar" pedem confirmação do funcionário; pedido ainda não aceito ganha o aviso.
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
@@ -75,8 +75,11 @@ describe("P12 — esgotado pelo estoque", { timeout: 90_000 }, () => {
     expect([semConfirmar.statusCode, json(semConfirmar).code, json(semConfirmar).details]).toEqual([409, "ITEM_SOLD_OUT", { items: [{ id: l.pizza, name: "Pizza" }] }]);
     const confirmado = await balcao(l, l.pizza, { confirmSoldOut: true });
     expect(confirmado.statusCode, confirmado.body).toBe(201);
-    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "order.manual_create", targetId: json(confirmado).orderId } });
-    expect(audit.metadata).toMatchObject({ soldOutConfirmed: [l.pizza] });
+    // a auditoria é gravada sem bloquear a resposta: espera ela aparecer
+    await vi.waitFor(async () => {
+      const audit = await prisma.auditLog.findFirst({ where: { action: "order.manual_create", targetId: json(confirmado).orderId } });
+      expect(audit?.metadata).toMatchObject({ soldOutConfirmed: [l.pizza] });
+    }, { timeout: 10_000, interval: 100 });
 
     // a compra traz de volta (saldo -100 + 300 = 200)
     await comprar(l, l.carne, 300);
