@@ -10,6 +10,8 @@ export type Subscription = {
   daysLeft: number;
   /** Fase de acesso (entitlements.ts): só consulta e suspensa vêm depois do vencimento. */
   phase?: "TRIAL" | "ACTIVE" | "READ_ONLY" | "SUSPENDED";
+  /** A33: suspensa pela plataforma (GET /api/store/subscription). Painel só leitura, salvo pagar o plano, trocar a senha e sair de todas as sessões. */
+  platformSuspended?: boolean;
 };
 
 export type PlanOffer = {

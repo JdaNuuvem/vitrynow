@@ -20,7 +20,7 @@ export function PlanStatusProvider({ children }: { children: ReactNode }) {
     ]);
     if (!result.ok) return;
     const sub = detail?.ok ? detail.data.subscription : null;
-    setStatus(sub ? { ...result.data, subscription: { state: sub.state, currentPeriodEnd: sub.currentPeriodEnd, daysLeft: sub.daysLeft, phase: sub.phase } } : result.data);
+    setStatus(sub ? { ...result.data, subscription: { state: sub.state, currentPeriodEnd: sub.currentPeriodEnd, daysLeft: sub.daysLeft, phase: sub.phase, platformSuspended: sub.platformSuspended } } : result.data);
   }, [plan, subscription]);
 
   useEffect(() => {

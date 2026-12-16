@@ -40,6 +40,8 @@ export type PlanStatus = {
     currentPeriodEnd: string | null;
     daysLeft: number;
     phase?: "TRIAL" | "ACTIVE" | "READ_ONLY" | "SUSPENDED";
+    /** A33: loja suspensa pela plataforma (suporte), outro eixo que a fase do plano. */
+    platformSuspended?: boolean;
   };
 };
 

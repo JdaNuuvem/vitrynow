@@ -12,8 +12,13 @@ const days = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 export function shouldShowPlanBanner(plan: PlanStatus | null): plan is PlanStatus {
   if (!plan) return false;
   const detail = plan.subscription?.state;
-  return plan.state !== "active" || detail === "canceled" || detail === "past_due";
+  return plan.state !== "active" || detail === "canceled" || detail === "past_due" || plan.subscription?.platformSuspended === true;
 }
+
+// A33: a suspensão pela plataforma (suporte) não tinha aviso no painel: o dono só via "Fale com o suporte" ao tentar salvar algo.
+// Ela vem antes das frases do plano, porque é ela que trava o painel; o que a API ainda libera vai escrito na faixa.
+export const PLATFORM_SUSPENDED_MESSAGE =
+  "A loja foi suspensa pela plataforma e está só para consulta. Fale com o suporte. Você ainda pode pagar o plano, trocar a senha e sair de todos os aparelhos";
 
 function phaseNote(plan: PlanStatus): string {
   const phase = plan.subscription?.phase;
@@ -24,6 +29,7 @@ function phaseNote(plan: PlanStatus): string {
 
 export function describePlanBanner(plan: PlanStatus): PlanBannerView {
   const detail = plan.subscription;
+  if (detail?.platformSuspended) return { tone: "error", message: PLATFORM_SUSPENDED_MESSAGE };
   if (detail?.state === "past_due") return { tone: "error", message: `Sua assinatura venceu${phaseNote(plan)}` };
   if (detail?.state === "canceled") return { tone: "warning", message: `Sua assinatura foi cancelada e termina em ${days(detail.daysLeft)}` };
   if (plan.state === "expired") {
