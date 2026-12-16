@@ -14,6 +14,19 @@
 
 ---
 
+## Mesa (QR/NFC): telefone opcional para promoções — 1 campo novo no existente (16/12/2026, a pedido do dono)
+
+**Pedido do dono:** "ao colocar o nome, ele também pode colocar o número de telefone para receber promoções ou cupons; colocar o telefone é opcional."
+
+Tela tocada: `features/operacao/MesaCardapioPage.tsx`, folha "Revisar pedido da mesa" (o único lugar onde o cliente da mesa põe o nome; o QR e o NFC abrem a mesma página).
+1. Campo novo **"Seu telefone (opcional)"** logo abaixo de "Seu nome (opcional)", com os MESMOS componentes e classes do formulário (`loja__label`, `loja__field`), a máscara e os atributos do checkout (`maskPhoneInput` e `PHONE_INPUT_PROPS` de `shared/format/phone`) e a linha de ajuda `loja__hint` "Para receber promoções e cupons da loja. Deixe em branco se não quiser.". Nenhum CSS novo.
+2. Envio: `customerPhone` vai no corpo do pedido só quando preenchido. Telefone incompleto não envia e mostra "Confira o telefone com DDD ou deixe o campo em branco." no aviso que a folha já tem.
+3. Teste novo em `MesaCardapioPage.test.tsx`.
+
+**API:** `createTableOrderSchema` aceita `customerPhone` (mesma regra do checkout). O pedido grava o telefone e `promoOptInAt` (data do consentimento; mandar o telefone é autorizar). O telefone **não** vai para o tíquete da cozinha, e o robô de WhatsApp continua sem avisar pedido de mesa. Anonimizar o cliente apaga o telefone e o consentimento juntos.
+
+**Ainda não existe** uma lista de contatos para mandar as promoções: os telefones ficam gravados nos pedidos da mesa, com a data do consentimento. Se o dono quiser a lista, é tela NOVA.
+
 ## iFood desligado no produto — 3 toques no existente (16/12/2026, a pedido do dono)
 
 **Decisão do dono:** "Vamos tirar a integração com o iFood da nossa plataforma; isso vai ficar para o futuro. Tire visualmente." O código da integração **não foi apagado**: tudo fica atrás de UMA chave.
