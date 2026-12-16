@@ -1,10 +1,13 @@
 // Cliente da Merchant API do iFood (app CENTRALIZADO: grant client_credentials, sem refresh token).
 // Docs: developer.ifood.com.br › Authentication / Events / Order. Só HTTPS; o token vale `expiresIn` segundos (renovamos
 // só quando vence ou quando a API responde 401: a homologação reprova quem pede token antes da hora).
+import { IFOOD_ENABLED } from "@meucardapio/shared-types";
 
 export type IfoodConfig = { baseUrl: string; clientId: string; clientSecret: string };
 
-export function ifoodConfig(env: NodeJS.ProcessEnv = process.env): IfoodConfig | null {
+/** null = iFood desligado: chave `IFOOD_ENABLED` (shared-types) em false OU sem as credenciais. */
+export function ifoodConfig(env: NodeJS.ProcessEnv = process.env, enabled: boolean = IFOOD_ENABLED): IfoodConfig | null {
+  if (!enabled) return null;
   const clientId = env.IFOOD_CLIENT_ID?.trim();
   const clientSecret = env.IFOOD_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;

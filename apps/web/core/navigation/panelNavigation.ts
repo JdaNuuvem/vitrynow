@@ -1,5 +1,5 @@
 import type { PanelRole } from "@/core/gateways/AuthGateway";
-import type { StaffArea } from "@meucardapio/shared-types/constants";
+import { IFOOD_ENABLED, type StaffArea } from "@meucardapio/shared-types/constants";
 import type { IconName } from "@/shared/icons/Icon";
 
 // As 6 portas do painel (menu de cima, abas da porta e "Todas as páginas" usam os mesmos nomes).
@@ -60,7 +60,8 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   { id: "equipe", group: "Minha loja", ownerOnly: true, label: "Equipe", tooltip: "Equipe", href: "/dashboard/equipe", icon: "team", keywords: ["usuários", "funcionários", "acessos", "permissões"] },
   { id: "auditoria", group: "Minha loja", ownerOnly: true, label: "Auditoria", tooltip: "Auditoria", href: "/dashboard/auditoria", icon: "audit", keywords: ["log", "histórico", "segurança"] },
   { id: "robou-whatsapp", group: "Minha loja", label: "Robô de WhatsApp", tooltip: "Mensagens automáticas no WhatsApp: parear instância e testar envio", href: "/dashboard/conta/whatsapp", icon: "whatsapp", keywords: ["whatsapp", "robô", "robo", "bot", "evolution", "automático", "mensagem automática"] },
-  { id: "ifood", group: "Minha loja", label: "iFood", tooltip: "Receber os pedidos do iFood no painel", href: "/dashboard/conta/ifood", icon: "delivery", keywords: ["ifood", "marketplace", "aplicativo de entrega", "pedidos do ifood", "integração"] },
+  // iFood desligado no produto (decisão do dono, 16/12/2026): só volta ao menu com a chave IFOOD_ENABLED (shared-types).
+  ...(IFOOD_ENABLED ? [{ id: "ifood", group: "Minha loja", label: "iFood", tooltip: "Receber os pedidos do iFood no painel", href: "/dashboard/conta/ifood", icon: "delivery", keywords: ["ifood", "marketplace", "aplicativo de entrega", "pedidos do ifood", "integração"] } satisfies PanelRoute] : []),
   { id: "planos", group: "Minha loja", label: "Plano", tooltip: "Gerenciamento de plano", href: "/dashboard/planos", icon: "plan", keywords: ["assinatura", "pagamento", "pix", "teste grátis", "upgrade", "cancelar"] },
 ];
 

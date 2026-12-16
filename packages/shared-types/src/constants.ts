@@ -39,6 +39,15 @@ export const STORE_TIMEZONES = [
 export type StoreTimezone = (typeof STORE_TIMEZONES)[number];
 export const isStoreTimezone = (value: unknown): value is StoreTimezone => typeof value === "string" && (STORE_TIMEZONES as readonly string[]).includes(value);
 
+/**
+ * CHAVE ÚNICA do iFood no produto (decisão do dono, 16/12/2026: "tirar a integração com o iFood; fica para o futuro").
+ * `false` = some do painel (menu, Minha loja, página /dashboard/conta/ifood), do diagrama de Saúde da plataforma, e a API
+ * não registra os jobs `ifood.poll`/`ifood.sync` nem liga a loja (o cliente do iFood fica nulo mesmo com credenciais).
+ * O código da integração continua inteiro. Para RELIGAR: mude para `true` aqui (web e API leem esta mesma constante) e
+ * configure IFOOD_CLIENT_ID/IFOOD_CLIENT_SECRET na API. Pedidos antigos do iFood continuam mostrando a origem.
+ */
+export const IFOOD_ENABLED: boolean = false;
+
 export const PANEL_ROLES = ["OWNER", "STAFF"] as const;
 export type PanelRole = (typeof PANEL_ROLES)[number];
 

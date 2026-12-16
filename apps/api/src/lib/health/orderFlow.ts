@@ -1,6 +1,7 @@
 // SAÚDE DA PLATAFORMA — CAMINHO DO PEDIDO: do cardápio ao fim, cada passo com as rotas REAIS que o atendem (modelo registrado no Fastify).
 // Fonte única do fluxograma da tela /plataforma/saude. O teste `platform-health.test.ts` reprova se uma rota daqui deixar de existir na API
 // (rota renomeada sem atualizar o mapa = passo cinza para sempre) e se um job citado não estiver registrado.
+import { IFOOD_ENABLED } from "@meucardapio/shared-types";
 
 export type FlowActor = "cliente" | "loja" | "impressora" | "provedor" | "sistema";
 
@@ -50,7 +51,8 @@ export const ORDER_FLOW_STAGES: readonly FlowStageDef[] = [
       { id: "createStorefront", label: "Pedido da loja online", detail: "Servidor recalcula preço, frete e cupom e grava", actor: "cliente", routes: ["POST /stores/:slug/orders"], business: "created_storefront" },
       { id: "createTable", label: "Pedido da mesa", detail: "Pedido feito pelo celular na mesa", actor: "cliente", routes: ["POST /stores/:slug/tables/:qrToken/orders"], business: "created_table" },
       { id: "createPanel", label: "Pedido lançado no painel", detail: "Balcão ou telefone, pela equipe", actor: "loja", routes: ["POST /api/orders"], business: "created_panel" },
-      { id: "ifood", label: "Pedido do iFood", detail: "Busca pedidos novos no iFood", actor: "provedor", routes: [], jobs: ["ifood.poll"], business: "created_ifood" },
+      // iFood: o passo só aparece com a chave `IFOOD_ENABLED` (shared-types) ligada; desligada, os jobs nem são registrados.
+      ...(IFOOD_ENABLED ? [{ id: "ifood", label: "Pedido do iFood", detail: "Busca pedidos novos no iFood", actor: "provedor", routes: [], jobs: ["ifood.poll"], business: "created_ifood" } satisfies FlowNodeDef] : []),
     ],
   },
   {
@@ -124,7 +126,7 @@ export const ORDER_FLOW_EDGES: readonly FlowEdgeDef[] = [
   { from: "createStorefront", to: "panelLive", label: "na entrega", kind: "alt" },
   { from: "createTable", to: "panelLive", kind: "alt" },
   { from: "createPanel", to: "panelLive", kind: "alt" },
-  { from: "ifood", to: "panelLive", kind: "alt" },
+  ...(IFOOD_ENABLED ? [{ from: "ifood", to: "panelLive", kind: "alt" } satisfies FlowEdgeDef] : []),
   { from: "payStatus", to: "webhook", kind: "main" },
   { from: "webhook", to: "panelLive", label: "pago", kind: "main" },
   { from: "reconcile", to: "panelLive", label: "pago", kind: "alt" },
