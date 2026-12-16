@@ -3,7 +3,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { availablePanelRoutes, panelRouteBlock } from "./panelNavigation";
+import { IFOOD_ENABLED } from "@meucardapio/shared-types/constants";
+import { availablePanelRoutes, PANEL_ROUTES, panelRouteBlock } from "./panelNavigation";
 
 function staticPages(folder: string, href: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
@@ -18,7 +19,14 @@ describe("Índice de páginas do painel", () => {
   it("cobre cada página estática existente uma única vez quando todos os recursos estão disponíveis", () => {
     const dashboard = fileURLToPath(new URL("../../app/dashboard/", import.meta.url));
     const hrefs = availablePanelRoutes("OWNER", true, true).map((route) => route.href);
-    expect(hrefs.sort()).toEqual(staticPages(dashboard, "/dashboard").sort());
+    // iFood desligado (IFOOD_ENABLED): a página continua no disco só para mandar o endereço antigo de volta a Minha loja.
+    const pages = staticPages(dashboard, "/dashboard").filter((href) => IFOOD_ENABLED || href !== "/dashboard/conta/ifood");
+    expect(hrefs.sort()).toEqual(pages.sort());
+  });
+
+  it("iFood segue a chave IFOOD_ENABLED (desligada em 16/12/2026 pelo dono): fora do menu e da busca enquanto estiver false", () => {
+    expect(PANEL_ROUTES.some((route) => route.id === "ifood")).toBe(IFOOD_ENABLED);
+    expect(availablePanelRoutes("OWNER", true, true).some((route) => route.href === "/dashboard/conta/ifood")).toBe(IFOOD_ENABLED);
   });
 });
 

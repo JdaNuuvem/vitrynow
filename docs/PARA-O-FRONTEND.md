@@ -9,10 +9,27 @@
 2. **Ligar o catálogo de erros** (§2) — **textos revisados em 27/11/2026**: 240 aprovados (`ok`), 55 ficam com a frase da API (`api`, mais específica), 0 rascunhos (`docs/textos-de-erro-para-revisar.md`). **LIGADO em 27/11/2026 (autorizado):** `shared/errors/catalogMessage.ts` (+ teste) e `extractErrorMessage` em `core/http/FetchHttpClient.ts` consulta o catálogo pelo `code` antes de usar o texto da API. Ficou em `extractErrorMessage` (e não só em `toResult`) para valer também nos 5 lugares que a chamam direto (campanha, sangria, lucro, operação, relatórios). O 5xx genérico do Fastify continua com a frase padrão. Teste ajustado em `FetchHttpClient.test.ts` (STORE_UNAVAILABLE agora tem texto aprovado). Conferido no navegador: cadastro com e-mail já usado mostra "Este e-mail já tem cadastro. Entre com ele ou use outro." no lugar de "este e-mail já está cadastrado".
 3. **z-index e breakpoints** (§3) — **APLICADO em 27/11/2026 (autorizado)**: revisar.
 4. **Revisar o que foi aplicado nas suas telas**: §1 (cores), §3b (máscaras/limites e 3 telas).
-5. **iFood (§3t):** tela nova `/dashboard/conta/ifood` e 5 propostas para o card/detalhe do pedido e Minha loja.
+5. ~~**iFood (§3t):** tela nova `/dashboard/conta/ifood` e 5 propostas para o card/detalhe do pedido e Minha loja.~~ **DESLIGADO em 16/12/2026** (decisão do dono): ver a seção "iFood desligado no produto" logo abaixo.
 6. ~~Conferir se as telas criadas pelo backend seguem o seu padrão~~ — **CONFERIDO em 27/11/2026**: estoque/lucro, relatórios, salão, prato 3D, Reels, importação, equipe e caixa já usam `PageHeading`, `StateMessage` e `ds-button`. A exceção era `operacao/` (Mesas, Horários, QR da mesa), com um estilo de botão próprio (`.operacao button`, `operacao__primary`, `operacao__button`): **trocado** por `ds-button` / `--primary` / `--quiet` em `MesasPage.tsx`, `HorariosPage.tsx` e `TableQr.tsx`; `operacao.css` agora só estiliza botão SEM `ds-button`. `MesaCardapioPage` (tela do cliente, estilo da loja) não mudou. Espaçamento em px é o mesmo padrão das suas telas (catálogo, início), então ficou.
 
 ---
+
+## iFood desligado no produto — 3 toques no existente (16/12/2026, a pedido do dono)
+
+**Decisão do dono:** "Vamos tirar a integração com o iFood da nossa plataforma; isso vai ficar para o futuro. Tire visualmente." O código da integração **não foi apagado**: tudo fica atrás de UMA chave.
+
+**Chave única:** `IFOOD_ENABLED` em `packages/shared-types/src/constants.ts` (hoje `false`). Web e API leem a MESMA constante (não há env nem flag separada do web: `docs/SSOT.md` §2). **Para religar:** trocar para `true` e configurar `IFOOD_CLIENT_ID`/`IFOOD_CLIENT_SECRET` na API; menu, Minha loja, página e Saúde voltam sozinhos, e os testes seguem a chave (não precisam mudar).
+
+Telas/arquivos do `apps/web` tocados (só uma condição pela chave; nenhum layout, CSS ou componente mudou):
+1. `core/navigation/panelNavigation.ts` — o item "iFood" de "Minha loja" só entra em `PANEL_ROUTES` com a chave ligada. Por quê: some do menu, das abas, de "Todas as páginas" e da busca de uma vez (todos leem a mesma lista). Teste: `panelNavigation.test.ts` (o índice de páginas ignora `/dashboard/conta/ifood` com a chave desligada + teste novo da chave).
+2. `features/conta/ContaPage.tsx` — o atalho "iFood — Receber os pedidos do iFood no painel" (só do dono) só aparece com a chave ligada.
+3. `app/dashboard/conta/ifood/page.tsx` — com a chave desligada, o endereço antigo **redireciona para `/dashboard/conta`** (Minha loja). A tela `features/conta/ifood/IfoodPage.tsx` continua inteira, sem mudança.
+
+**O que NÃO mudou (de propósito):** em Pedidos, o selo "iFood #1234", o prazo de aceite (`OrderCard`), o bloco "Pagamento e cupons do iFood" (`OrderDetailView`) e o aviso de cancelamento pedido ao iFood (`usePedidos`) aparecem **só em pedidos que vieram do iFood**; com a integração desligada não entram pedidos novos de lá, e os antigos continuam mostrando a origem certa. Rótulos da Auditoria (`auditLabels.ts`) ficam pelo histórico. Não há filtro de origem iFood em Pedidos nem menção ao iFood em Planos.
+
+**Saúde da plataforma (`features/plataforma/saude`):** sem mudança no web. O passo "Pedido do iFood" do caminho do pedido vem da API (`apps/api/src/lib/health/orderFlow.ts`), que não o manda mais com a chave desligada; os jobs `ifood.poll`/`ifood.sync` não são registrados, então também não aparecem na lista de trabalhos automáticos.
+
+**Fora do web:** API — `ifoodConfig()` devolve `null` com a chave desligada (rotas `/api/store/ifood` respondem `available: false`/503 `IFOOD_UNAVAILABLE`, como antes sem credenciais); `registeredJobs` sem os 2 jobs do iFood. Landing — o item "iFood" saiu do menu da demonstração (`apps/landing/site/demo/painel.html`, bundle estático). `apps/web/features/fluxos` (lista de achados) não foi tocado: outra frente cuida.
 
 ## Achados de auditoria A7, A20, A23, A33, A34 e A1: lado API pronto, PROPOSTAS para o web (15/12/2026)
 
