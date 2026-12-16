@@ -47,7 +47,7 @@ function sampleValues(store: { name: string; slug: string }): TemplateValues {
     link_cardapio: menu,
     link_pedido: `${orderTrackingBaseUrl(store.slug)}/…`,
     motivo: "Item indisponível no momento.",
-    quando_abre: "Abre hoje às 18:00.",
+    quando_abre: "Abrimos hoje às 18:00.",
   };
 }
 
