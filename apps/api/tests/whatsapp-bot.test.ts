@@ -5,7 +5,7 @@ import { renderTemplate, TEMPLATES, templateProblem } from "../src/modules/whats
 import { storeMenuUrl } from "../src/lib/storeMenuUrl";
 import { evolutionConfig, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "../src/modules/whatsapp/evolution";
 import type { BotStatus } from "../src/modules/whatsapp/bot";
-import { handleCustomerMessage, handleStoreMessage, notifyOrderCanceled, notifyOrderStatus } from "../src/modules/whatsapp/notifications";
+import { handleCustomerMessage, handleStoreMessage, notifyOrderCanceled, notifyOrderStatus, robotCovers } from "../src/modules/whatsapp/notifications";
 import { __waitOutboxForTests, OUTBOX_MAX_ATTEMPTS, ORDER_STATUS_STALE_MS, processOutbox } from "../src/modules/whatsapp/outbox";
 import { addDoNotContact } from "../src/modules/privacy/doNotContact";
 
@@ -25,6 +25,19 @@ function evolutionEnv(token = "token-webhook-teste-01") {
 function clearEvolutionEnv() {
   for (const key of EVOLUTION_VARS) delete process.env[key];
 }
+
+describe("escopo do robô (decisão de 16/12/2026)", () => {
+  it("só pedido de entrega ou retirada feito pelo cliente no cardápio; nunca mesa, painel ou iFood", () => {
+    expect(robotCovers({ source: "CLIENTE", type: "DELIVERY" })).toBe(true);
+    expect(robotCovers({ source: "CLIENTE", type: "BALCAO" })).toBe(true);
+    for (const type of ["DELIVERY", "BALCAO", "MESA"]) {
+      expect(robotCovers({ source: "PAINEL", type })).toBe(false);
+      expect(robotCovers({ source: "IFOOD", type })).toBe(false);
+    }
+    expect(robotCovers({ source: "QR_MESA", type: "MESA" })).toBe(false);
+    expect(robotCovers({ source: "CLIENTE", type: "MESA" })).toBe(false);
+  });
+});
 
 describe("modelos de mensagem (funções puras)", () => {
   it("as variáveis viram os dados do pedido", () => {

@@ -13,7 +13,6 @@ import { limited, tooMany } from "../lib/slidingLimit";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { assertOrderMoneyFits } from "../lib/orderItems";
 import { quoteOrder } from "../lib/quoteOrder";
-import { notifyOrderStatus } from "../modules/whatsapp/notifications";
 import { sealOrderToken } from "../lib/orderLink";
 
 // API-13 — pedido lançado no PAINEL (B2). O servidor decide TODO preço (RN-B2-01); o pedido nasce CONFIRMADO (o atendente já o aceitou), com tíquete na MESMA
@@ -192,9 +191,6 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
       }
       throw error;
     }
-
-    // API-41: o pedido nasce CONFIRMADO ⇒ avisa o cliente de WhatsApp já na abertura (fire-and-forget; nunca lança).
-    void notifyOrderStatus({ storeId, orderId: order.id, status: "CONFIRMADO" }).catch(() => {});
 
     return reply.code(201).send({ orderId: order.id, code: order.code, token: accessToken.token });
   });

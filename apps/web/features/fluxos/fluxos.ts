@@ -463,7 +463,7 @@ const integracoes: Fluxo = {
   id: "integracoes",
   label: "iFood e WhatsApp",
   titulo: "Pedidos de fora e avisos ao cliente",
-  resumo: "Pedidos do iFood entram pelo mesmo caminho de criação; mudanças no painel voltam ao iFood e viram aviso de WhatsApp.",
+  resumo: "Pedidos do iFood entram pelo mesmo caminho de criação; mudanças no painel voltam ao iFood. O aviso de WhatsApp é só para entrega e retirada pedidas no cardápio da loja.",
   model: {
     nodes: [
       { id: "poll", col: 0, row: 0, title: "Eventos do iFood", subtitle: "a cada 30 s, com ACK", metric: "Job", level: "ok", icon: "delivery" },
@@ -489,7 +489,7 @@ const integracoes: Fluxo = {
     cardapio: { texto: "Mesmo caminho de criação (orders.create).", onde: "apps/api/src/modules/orders/orders.create.ts" },
     quadro: { texto: "Cancelar pedido do iFood no painel só pede o cancelamento lá; vira cancelado quando o evento volta.", onde: "apps/api/src/modules/orders/orders.service.ts:911" },
     volta: { texto: "Fila criada na mesma transação da mudança de status; erro 4xx é permanente.", onde: "apps/api/src/modules/ifood/ifood.outbox.ts" },
-    whats: { texto: "Só com Evolution configurado, recurso do plano e telefone fora da lista de não contatar. Não olha a origem do pedido.", onde: "apps/api/src/modules/whatsapp/notifications.ts:21-95", achados: ["A4", "A5"] },
+    whats: { texto: "Só entrega e retirada pedidas pelo cliente no cardápio online ou reels (nunca mesa, painel ou iFood), com Evolution configurado, recurso do plano e telefone fora da lista de não contatar.", onde: "apps/api/src/modules/whatsapp/notifications.ts", achados: ["A4", "A5"] },
     cliente: { texto: "Mensagem com o link do pedido (o token vai no fragmento).", onde: "apps/api/src/lib/orderLink.ts:20" },
   },
 };

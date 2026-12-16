@@ -570,7 +570,50 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       return `Pedido ${o.code}: cancelado pelo cliente, HTTP ${r.statusCode}.`;
     }, []);
 
-    log("## 11. Modo teste desligado e desconexão");
+    log("## 11. Pedidos que o robô não acompanha (lançados pela equipe e mesa)");
+    log("");
+    log("O robô só acompanha entrega e retirada pedidas pelo próprio cliente no cardápio online/reels. Todos estes usam o número da Maria, que está na lista de teste: se algo vazasse, a mensagem chegaria.");
+    log("");
+    const manual = async (payload: Record<string, unknown>) => {
+      const r = await send("POST", "/api/orders", { items: [{ productId, quantity: 1 }], ...payload });
+      if (r.statusCode !== 201) throw new Error(`pedido manual recusado ${r.statusCode}: ${r.body.slice(0, 200)}`);
+      const id = (JSON.parse(r.body) as { orderId: string }).orderId;
+      const o = await prisma.order.findUniqueOrThrow({ where: { id }, select: { code: true, source: true, status: true } });
+      check(o.source === "PAINEL", `pedido manual nasce com origem PAINEL (veio ${o.source})`);
+      return { id, code: o.code };
+    };
+    await step("Equipe lança no painel um pedido de ENTREGA por telefone, com o número da Maria", async () => {
+      const o = await manual({ type: "DELIVERY", customerName: "Maria Souza", customerPhone: "21988887777", address: "Rua das Flores, 100", paymentMethod: "DINHEIRO" });
+      await move(o.id, "EM_PREPARO");
+      await move(o.id, "PRONTO");
+      await move(o.id, "SAIU_PARA_ENTREGA");
+      return `Pedido ${o.code}: lançado (já confirmado) → preparo → pronto → saiu para entrega.`;
+    }, []);
+    await step("Equipe lança um pedido de RETIRADA para a Maria e depois cancela", async () => {
+      const o = await manual({ type: "BALCAO", customerName: "Maria Souza", customerPhone: "21988887777", paymentMethod: "DINHEIRO" });
+      const r = await send("POST", `/api/orders/${o.id}/cancel`, { reason: { code: "ITEM_EM_FALTA" } });
+      check(r.statusCode === 200, `cancelamento (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      return `Pedido ${o.code}: lançado e cancelado (HTTP ${r.statusCode}).`;
+    }, []);
+    let tableId = "";
+    await step("Garçom lança um pedido na MESA 5 com o telefone da Maria", async () => {
+      const t = await send("POST", "/api/tables", { label: "5" });
+      check(t.statusCode === 201, `mesa criada (HTTP ${t.statusCode}: ${t.body.slice(0, 120)})`);
+      tableId = (JSON.parse(t.body) as { table: { id: string } }).table.id;
+      const o = await manual({ type: "MESA", tableId, customerName: "Maria Souza", customerPhone: "21988887777" });
+      await move(o.id, "EM_PREPARO");
+      return `Pedido ${o.code}: lançado na mesa 5 → preparo.`;
+    }, []);
+    await step("Cliente pede pelo QR da mesa 5 e a loja aceita", async () => {
+      const { qrToken } = await prisma.table.findUniqueOrThrow({ where: { id: tableId }, select: { qrToken: true } });
+      const r = await app.inject({ method: "POST", url: `/stores/${slug}/tables/${qrToken}/orders`, payload: { items: [{ productId, quantity: 1 }], customerName: "Maria" } });
+      check(r.statusCode === 201, `pedido pelo QR (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      const o = JSON.parse(r.body) as { orderId: string; code: string };
+      await move(o.orderId, "CONFIRMADO");
+      return `Pedido ${o.code}: feito pelo QR da mesa → aceito.`;
+    }, []);
+
+    log("## 12. Modo teste desligado e desconexão");
     log("");
     await step("Dono desliga o modo teste e o contato de fora escreve", async () => {
       const r = await send("PUT", "/api/store/whatsapp/bot/test-mode", { enabled: false, numbers: [] });
