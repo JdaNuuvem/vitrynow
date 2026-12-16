@@ -14,6 +14,29 @@
 
 ---
 
+## "O quanto você economizou ao usar a Vitry" — backend PRONTO, falta o card no Início (16/12/2026, a pedido do dono)
+
+**Pedido do dono:** "colocar o quanto a pessoa economizou por utilizar o app fora do iFood: cada pedido feito, pegar o total do pedido, tirar 25%, somar o resultado de tudo e mostrar na dashboard como 'o quanto você economizou ao usar a Vitry'". **Nada foi mexido no `apps/web`:** a tela é sua.
+
+**Rota:** `GET /api/reports/savings`. Só o **dono** (dinheiro, RN-R-06): STAFF recebe 403 e sem sessão 401. Não tem parâmetros. Resposta (tipo `VitrySavings`, exportado de `@meucardapio/shared-types`):
+```json
+{
+  "commissionPercent": 25,
+  "allTime":   { "orderCount": 4, "revenueCents": 16000, "savedCents": 4000, "since": "2026-11-06T15:20:00.000Z" },
+  "thisMonth": { "orderCount": 3, "revenueCents": 15000, "savedCents": 3750, "from": "2026-12-01" }
+}
+```
+- `savedCents` é o número do card (centavos; formate com `formatCents`). Use `allTime` como número principal; `thisMonth` serve de linha de apoio ("R$ 37,50 só este mês").
+- `since` é a primeira venda que entrou na conta (null se a loja ainda não vendeu). `thisMonth.from` é o dia 1 do mês no fuso da loja.
+- `commissionPercent` serve para o texto de rodapé ("considerando 25% de comissão do iFood"), sem fixar 25 no web. A regra mora em `packages/shared-types/src/savings.ts` (`IFOOD_COMMISSION_PERCENT`, `savedCentsFor`).
+
+**Regra (igual à do relatório, API-21):** venda = pedido confirmado em diante, fora de "aguardando pagamento"; faturamento = total − gorjeta. Entram **entrega e retirada** (cardápio online, reels e pedido lançado no painel). Ficam de fora o pedido de **mesa** (o iFood não atende o salão) e o que **veio pelo iFood** (esse já pagou a comissão). Economia = 25% do faturamento somado.
+
+**Proposta para o front (NÃO aplicada):**
+1. `core/gateways/ReportsGateway.ts` + `HttpReportsGateway.ts`: `getSavings()` → `this.http.get<VitrySavings>("/api/reports/savings")`.
+2. `features/inicio`: um card no padrão do `StatCard`, título **"O quanto você economizou ao usar a Vitry"**, valor `allTime.savedCents`, apoio `thisMonth.savedCents` e rodapé com `commissionPercent`. Só para o dono: o STAFF nem chama a rota. Respeitar o "esconder valores" (`useHiddenValues`), como os outros cards de dinheiro.
+3. Loja sem vendas (`allTime.orderCount === 0`): mostrar R$ 0,00 ou esconder o card, à sua escolha.
+
 ## iFood desligado no produto — 3 toques no existente (16/12/2026, a pedido do dono)
 
 **Decisão do dono:** "Vamos tirar a integração com o iFood da nossa plataforma; isso vai ficar para o futuro. Tire visualmente." O código da integração **não foi apagado**: tudo fica atrás de UMA chave.
