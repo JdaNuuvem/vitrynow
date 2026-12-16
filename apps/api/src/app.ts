@@ -6,6 +6,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import websocket from "@fastify/websocket";
 import authPlugin from "./plugins/auth";
+import { storeOriginAllowed } from "./lib/storeOrigins";
 import { withTextTooLongCode } from "./lib/textErrors";
 import healthRoutes from "./routes/health";
 import authRoutes from "./routes/auth";
@@ -147,12 +148,19 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
     done(null, reply.statusCode === 400 && typeof payload === "string" ? withTextTooLongCode(payload) : payload);
   });
 
-  app.register(cors, {
-    origin: allowedOrigin(),
+  const corsBase = {
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
     // Lista explícita (NG-16): só estes cabeçalhos de requisição passam no preflight do navegador.
     allowedHeaders: ["content-type", ORDER_TOKEN_HEADER, CAPTCHA_HEADER, "x-mfa-challenge", "x-device-token", "idempotency-key"], // C11: captcha também em outra origem
+  };
+  // A1: além da origem do app, as rotas PÚBLICAS da loja aceitam o domínio próprio VERIFICADO (ou o subdomínio da plataforma) da mesma loja.
+  app.register(cors, {
+    delegator: async (request: { headers: { origin?: string }; url: string }) => {
+      const origin = request.headers.origin;
+      const extra = origin !== undefined && origin !== allowedOrigin() && (await storeOriginAllowed(origin, request.url));
+      return { ...corsBase, origin: extra ? origin : allowedOrigin() };
+    },
   });
   // API JSON pura — CSP não se aplica a respostas que o browser nunca renderiza como HTML.
   app.register(helmet, { contentSecurityPolicy: false });

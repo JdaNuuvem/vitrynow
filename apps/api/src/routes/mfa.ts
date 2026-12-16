@@ -30,7 +30,8 @@ const mfaRoutes: FastifyPluginAsync = async (app) => {
       if (!user) return reply.code(401).send({ error: "não autenticado" });
 
       const { challenge, code } = await createChallenge(user.id, parsed.data.purpose);
-      await sendMfaCodeEmail({ to: user.email, code, purposeLabel: PURPOSE_LABELS[parsed.data.purpose] });
+      // A34: e-mail que não saiu vira erro, não "código enviado".
+      if ((await sendMfaCodeEmail({ to: user.email, code, purposeLabel: PURPOSE_LABELS[parsed.data.purpose] })) === false) return reply.code(503).send({ error: "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.", code: "EMAIL_NOT_SENT" });
       return reply.code(201).send({ challengeId: challenge.id, expiresAt: challenge.expiresAt, maskedEmail: maskEmail(user.email) });
     },
   );

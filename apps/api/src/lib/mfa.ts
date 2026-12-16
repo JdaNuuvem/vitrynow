@@ -2,6 +2,7 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 import { nanoid } from "nanoid";
 import { prisma } from "@meucardapio/db";
 import { mfaHmac } from "./securityConfig";
+import { emailConfigured } from "./emailConfig";
 
 export const CODE_TTL_MS = 10 * 60 * 1000;
 export const PROOF_TTL_MS = 10 * 60 * 1000;
@@ -17,8 +18,14 @@ export function generateCode(): string {
   return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
+// A7: a confirmação por código liga sozinha quando o envio de e-mail está configurado (o código chega de verdade).
+// MFA_ENFORCED=true força (ex.: produção com EMAIL_LOG_LINKS); MFA_ENFORCED=false explícito desliga. Sem e-mail e sem a variável,
+// fica desligada (o código não teria como chegar) e a saúde da plataforma mostra o alerta "mfa-off".
 export function mfaEnforced(): boolean {
-  return process.env.MFA_ENFORCED === "true";
+  const flag = process.env.MFA_ENFORCED;
+  if (flag === "true") return true;
+  if (flag === "false") return false;
+  return emailConfigured();
 }
 
 export function maskEmail(email: string): string {

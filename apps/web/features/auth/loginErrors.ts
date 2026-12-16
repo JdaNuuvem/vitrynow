@@ -1,10 +1,11 @@
+import { errorMessages } from "@meucardapio/shared-types/errors";
 import { catalogMessage } from "@/shared/errors/catalogMessage";
 
 // A19: o login separava só 429 do resto, e servidor ocupado, fora do ar ou sem internet aparecia como "E-mail ou senha inválidos".
 // Só 401 (e 400, e-mail em formato inválido) é senha errada; o resto diz o que aconteceu.
 export const INVALID_CREDENTIALS_MESSAGE = "E-mail ou senha inválidos.";
 export const SERVER_UNAVAILABLE_MESSAGE = "Não conseguimos falar com o servidor agora. Confira a internet e tente de novo em instantes.";
-const TOO_MANY_FALLBACK = "Muitas tentativas. Aguarde um minuto e tente de novo.";
+const TOO_MANY_FALLBACK = errorMessages.RATE_LIMITED.message; // fonte única (SSOT D6)
 
 export type LoginFailure = { status: number; error?: string; code?: string };
 

@@ -120,7 +120,8 @@ const partnerPortalRoutes: FastifyPluginAsync = async (app) => {
 
     // Senha certa NÃO abre sessão: só gera o código. O cookie nasce em /auth/verify.
     const { challenge, code } = await createChallenge(partner.id, LOGIN_PURPOSE);
-    await sendMfaCodeEmail({ to: partner.email, code, purposeLabel: "entrada no portal do parceiro" });
+    // A34: e-mail que não saiu vira erro, não "código enviado".
+    if ((await sendMfaCodeEmail({ to: partner.email, code, purposeLabel: "entrada no portal do parceiro" })) === false) return reply.code(503).send({ error: "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.", code: "EMAIL_NOT_SENT" });
     return reply.code(202).send({ challengeId: challenge.id, maskedEmail: maskEmail(partner.email) });
   });
 

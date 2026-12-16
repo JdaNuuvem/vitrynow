@@ -96,6 +96,7 @@ const twoFactorRoutes: FastifyPluginAsync = async (app) => {
       logAudit({ storeId: user.storeId, userId: user.id, action: "user.two_factor_recovery_used", targetType: "User", targetId: user.id });
     }
     securityEvent(request, "login_ok", { email: user.email, userId: user.id });
+    await logAudit({ storeId: user.storeId, userId: user.id, action: "auth.login", targetType: "User", targetId: user.id, metadata: { twoFactor: true } });
     reply.setCookie(SESSION_COOKIE, signSession(app, user), sessionCookieOptions());
     const result: LoginResult = { ok: true };
     return result;

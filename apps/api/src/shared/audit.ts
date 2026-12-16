@@ -4,8 +4,8 @@ export type AuditEntry = Parameters<typeof logAudit>[0];
 
 // Porta de auditoria: os serviços registram "quem fez o quê" sem saber onde isso é gravado.
 export interface AuditLogger {
-  // Fire-and-forget: mudança de estado (uma falha de log não pode derrubar a ação de negócio).
-  log(entry: AuditEntry): void;
+  // Mudança de estado: a falha de log vai para o log da API e nunca derruba a ação de negócio (a promessa não rejeita; `await` é opcional).
+  log(entry: AuditEntry): Promise<void> | void;
   // Estrita: espera a gravação e propaga o erro. Divulgação de dado pessoal só acontece depois que isto resolve.
   logStrict(entry: AuditEntry): Promise<void>;
 }

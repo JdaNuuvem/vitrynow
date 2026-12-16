@@ -18,7 +18,8 @@ export class UsersService {
   }
 
   // `laneKey`: a origem do pedido (`clientKey(ip)`), para a faixa de hash (SEC-34). O hash vem ANTES de qualquer escrita: 503 não deixa nada pela metade.
-  async invite(storeId: string, input: CreateStaffUserInput, laneKey: string) {
+  async invite(actor: Actor, input: CreateStaffUserInput, laneKey: string) {
+    const { storeId } = actor;
     if (await this.repo.findByEmail(input.email)) {
       throw new ConflictError("Já existe alguém da equipe com este e-mail.");
     }
@@ -29,7 +30,10 @@ export class UsersService {
     const staffAreas = staffFunction
       ? normalizeStaffAreas(input.areas?.length ? input.areas : STAFF_FUNCTION_PRESETS[staffFunction].areas)
       : [];
-    return this.repo.create({ storeId, email: input.email, passwordHash, role, displayName: input.displayName?.trim() || null, staffFunction, staffAreas });
+    const created = await this.repo.create({ storeId, email: input.email, passwordHash, role, displayName: input.displayName?.trim() || null, staffFunction, staffAreas });
+    // A23: convite entra na auditoria da loja (quem convidou, com que papel/função). Sem senha no rastro.
+    await this.audit.log({ ...actor, action: "user.invite", targetType: "User", targetId: created.id, metadata: { email: input.email, role, staffFunction } });
+    return created;
   }
 
   /** Função e áreas de um FUNCIONÁRIO (o dono não tem área: usa tudo). Vale na próxima requisição dele (relido do banco). */
@@ -69,6 +73,8 @@ export class UsersService {
     if (!user || !(await this.hasher.verify(input.currentPassword, user.passwordHash, laneKey))) {
       throw new UnauthorizedError("senha atual incorreta");
     }
-    return this.repo.updatePasswordHash(userId, await this.hasher.hash(input.newPassword, laneKey));
+    const updated = await this.repo.updatePasswordHash(userId, await this.hasher.hash(input.newPassword, laneKey));
+    await this.audit.log({ storeId: user.storeId, userId, action: "user.password_changed", targetType: "User", targetId: userId });
+    return updated;
   }
 }

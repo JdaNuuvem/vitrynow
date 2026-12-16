@@ -40,7 +40,7 @@ export function buildUserRoutes(service: UsersService): FastifyPluginAsync {
         if (parsed.data.role === panelRoleSchema.enum.OWNER && !(await mfaProofAccepted(request, "invite_owner"))) {
           return reply.code(403).send({ error: "Confirmação de segurança necessária.", code: "MFA_REQUIRED", purpose: "invite_owner" });
         }
-        const user = await service.invite(request.user.storeId, parsed.data, clientKey(clientIpOf(request)));
+        const user = await service.invite(request.user, parsed.data, clientKey(clientIpOf(request)));
         return reply.code(201).send({ user });
       },
     );
