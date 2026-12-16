@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { prisma, type PrismaClient, type WhatsAppOutboxKind } from "@meucardapio/db";
 import { evolutionConfig, sendEvolutionText, whatsappInstanceOf } from "./evolution";
 
@@ -107,7 +108,11 @@ async function deliver(db: PrismaClient, row: Claimed, now: Date): Promise<void>
   await db.whatsAppOutbox.update({ where: { id: row.id }, data: { availableAt: new Date(now.getTime() + wait), lastError: "Falha ao enviar; nova tentativa agendada." } });
 }
 
-/** O eco de uma mensagem do PRÓPRIO robô (fromMe) não é resposta da equipe: pelo id da Evolution ou por envio recente. */
+/**
+ * O eco de uma mensagem do PRÓPRIO robô (fromMe) não é resposta da equipe. O eco traz o mesmo id (key.id) que a Evolution
+ * devolveu no envio: quando os dois ids são conhecidos, só o id decide. Assim a equipe que responde à mão logo depois de
+ * um aviso do robô continua contando como equipe. A janela de tempo fica para o que não dá para comparar pelo id.
+ */
 export async function isRobotEcho(db: PrismaClient, storeId: string, to: string, providerMessageId: string | null, now: Date): Promise<boolean> {
   const recent = new Date(now.getTime() - 2 * 60_000);
   const hit = await db.whatsAppOutbox.findFirst({
@@ -116,14 +121,46 @@ export async function isRobotEcho(db: PrismaClient, storeId: string, to: string,
       to,
       OR: [
         ...(providerMessageId ? [{ providerMessageId }] : []),
-        // Envio em andamento ou acabado de sair: o eco pode chegar antes de gravarmos o id.
-        { status: "SENT" as const, sentAt: { gte: recent } },
+        // Acabou de sair e não dá para comparar o id (a Evolution não devolveu o do envio, ou o eco veio sem id).
+        { status: "SENT" as const, sentAt: { gte: recent }, ...(providerMessageId ? { providerMessageId: null } : {}) },
+        // Envio em andamento: o eco pode chegar antes de gravarmos o id.
         { status: "PENDING" as const, attempts: { gt: 0 }, availableAt: { gte: now } },
       ],
     },
     select: { id: true },
   });
   return hit !== null;
+}
+
+/**
+ * Envio feito FORA da fila (o "Enviar teste" do painel) fica registrado como enviado: sem isso, o eco dele parece a equipe
+ * respondendo e o robô deixa de responder aquele número por HUMAN_QUIET_MS (o dono testava a saudação e nada vinha).
+ * Nunca lança.
+ */
+export async function recordDirectSend(
+  db: PrismaClient,
+  input: { storeId: string; to: string; text: string; providerMessageId: string | null },
+  now: Date = new Date(),
+): Promise<void> {
+  try {
+    await db.whatsAppOutbox.create({
+      data: {
+        storeId: input.storeId,
+        to: input.to,
+        kind: "WELCOME",
+        dedupeKey: `direct:${input.storeId}:${input.to}:${randomUUID()}`,
+        text: input.text,
+        status: "SENT",
+        attempts: 1,
+        availableAt: now,
+        createdAt: now,
+        sentAt: now,
+        providerMessageId: input.providerMessageId,
+      },
+    });
+  } catch (error) {
+    console.warn(`[whatsapp] envio direto da loja ${input.storeId} não foi registrado:`, error instanceof Error ? error.message : String(error));
+  }
 }
 
 /** Limpeza (LGPD): mensagens finalizadas e conversas paradas há mais de 30 dias saem do banco. */

@@ -16,13 +16,18 @@ export function sealOrderToken(storeId: string, token: string): string | null {
   }
 }
 
+/** Começo do endereço da página de acompanhamento (sem o id do pedido): também serve à prévia do painel. */
+export function orderTrackingBaseUrl(slug: string): string {
+  const origin = (process.env.WEB_ORIGIN ?? "http://localhost:3000").replace(/\/+$/, "");
+  return `${origin}/loja/${encodeURIComponent(slug)}/pedido`;
+}
+
 /** URL pública do acompanhamento. A chave vai no fragmento (#): o navegador não a manda ao servidor nem a grava em log. */
 export function orderTrackingUrl(input: { storeId: string; slug: string; orderId: string; publicTokenEnc: string | null }): string | null {
   if (!input.publicTokenEnc) return null;
   try {
     const token = decryptSecret(input.publicTokenEnc, ctxFor(input.storeId));
-    const origin = (process.env.WEB_ORIGIN ?? "http://localhost:3000").replace(/\/+$/, "");
-    return `${origin}/loja/${encodeURIComponent(input.slug)}/pedido/${encodeURIComponent(input.orderId)}#${token}`;
+    return `${orderTrackingBaseUrl(input.slug)}/${encodeURIComponent(input.orderId)}#${token}`;
   } catch {
     return null;
   }
