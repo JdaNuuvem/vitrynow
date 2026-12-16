@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **377 códigos: 269 aprovados, 62 com o texto da API (decidido), 46 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **379 códigos: 269 aprovados, 62 com o texto da API (decidido), 48 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -13,6 +13,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
 | `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
 | `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
+| `RESERVATION_INVALID_TRANSITION` | painel | Esta reserva não pode mudar para essa situação. | |
 | `IFOOD_UNAVAILABLE` | painel | A integração com o iFood ainda não está disponível. | |
 | `IFOOD_MERCHANT_IN_USE` | painel | Esta loja do iFood já está ligada a outra loja da Vitry. | |
 | `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
@@ -32,6 +33,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `PAID_AT_INVALID` | painel | A data do pagamento não pode ser no futuro nem de mais de um ano atrás. | |
 | `NO_PAID_PERIOD` | painel | Só dá para trocar o plano com um período pago em curso. Para quem está em teste ou vencido, registre um pagamento já com o plano desejado. | |
 | `SAME_PLAN` | painel | A loja já está neste plano. | |
+| `COURTESY_UNTIL_INVALID` | painel | A cortesia precisa terminar depois de hoje e do período já pago, e em no máximo 5 anos. | |
 | `SUBSCRIPTION_NOT_ACTIVE` | painel | Só dá para cancelar uma assinatura ativa. | |
 | `SUBSCRIPTION_NOT_CANCELED` | painel | A assinatura não está cancelada. | |
 | `PAID_PERIOD_OVER` | painel | O período pago já acabou. Para a loja voltar, registre um pagamento. | |

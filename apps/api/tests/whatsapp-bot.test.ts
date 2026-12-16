@@ -561,6 +561,18 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await resetDb();
   });
 
+  it("A5: pedido do iFood nunca recebe aviso nosso (status nem cancelamento): quem avisa é o iFood", async () => {
+    const { app, storeId, orderId } = await proStoreWithOrder();
+    await prisma.order.update({ where: { id: orderId }, data: { source: "IFOOD", externalId: "ifood-a5" } });
+    await notifyOrderStatus({ storeId, orderId, status: "CONFIRMADO" });
+    await notifyOrderCanceled({ storeId, orderId, reasonCode: "CANCELADO_NO_IFOOD", source: "WEBHOOK" });
+    await __waitOutboxForTests();
+    expect(await prisma.whatsAppOutbox.count()).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await app.close();
+    await resetDb();
+  });
+
   it("fila: falha agenda nova tentativa e SEGURA a mensagem seguinte do mesmo cliente (a ordem nunca inverte)", async () => {
     const { app, storeId, orderId } = await proStoreWithOrder();
     fetchMock.mockImplementation(async () => new Response("fora do ar", { status: 503 }));
