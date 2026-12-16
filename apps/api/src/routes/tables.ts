@@ -5,7 +5,7 @@ import { quoteOrder } from "../lib/quoteOrder";
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
-import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, reverseReceiptSchema, floorLayoutSchema, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_HOURS, TABLE_UNDELIVERED_STATUSES } from "@meucardapio/shared-types";
+import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, reverseReceiptSchema, floorLayoutSchema, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_HOURS, TABLE_UNDELIVERED_STATUSES, emptyTableKitchen, type TableKitchen, type TableKitchenStage } from "@meucardapio/shared-types";
 import { getRequestEntitlements, requireFeature } from "../lib/subscription";
 import { logAudit, toRow } from "../lib/audit";
 import { buildMenuView } from "../lib/menuView";
@@ -23,6 +23,7 @@ import { orderService } from "../modules/orders/orders.module";
 import { publishToStore } from "../realtime/hub";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { groupLabel, tableGroupOf } from "../lib/tableGroups";
+import { serviceTimeToday } from "../lib/serviceTime";
 
 // API-22 — mesa e QR (ADR-0002 nível 1; spec do Leonardo B, RN-MB-01..13).
 // Segurança (ADR-0002 §7): o QR é estático e NÃO abre a conta da mesa. O primeiro pedido emite um token anônimo do APARELHO (256 bits; só o hash vai ao banco)
@@ -114,7 +115,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   // ---------- Painel ----------
   app.get("/api/tables", { preHandler: app.requirePanelAuth }, async (request) => {
     const { storeId } = request.user;
-    const [store, tables, pending, account, awaiting] = await Promise.all([
+    const [store, tables, pending, account, awaiting, inKitchen] = await Promise.all([
       prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { slug: true, qrOrderingEnabled: true, qrOrdersNeedApproval: true, serviceFeePercent: true } }),
       prisma.table.findMany({ where: { storeId }, orderBy: [{ position: "asc" }, { label: "asc" }], include: { waiter: { select: { id: true, email: true, displayName: true } } } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, status: "PENDENTE" }, _count: { _all: true }, _min: { createdAt: true } }),
@@ -125,8 +126,17 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         where: { storeId, tableId: { not: null }, receiptId: { not: null }, status: { in: [...TABLE_UNDELIVERED_STATUSES] }, paidAt: { gte: new Date(Date.now() - TABLE_PAID_AWAITING_HOURS * 3600_000) } },
         _count: { _all: true },
       }),
+      // SALÃO 3D: pedidos da conta em cada etapa da cozinha (na cozinha, em preparo, pronto sem entregar)
+      prisma.order.groupBy({ by: ["tableId", "status"], where: { storeId, tableId: { not: null }, receiptId: null, status: { in: [...TABLE_UNDELIVERED_STATUSES] } }, _count: { _all: true } }),
     ]);
     const awaitingBy = new Map(awaiting.map((a) => [a.tableId, a._count._all]));
+    const kitchenBy = new Map<string, TableKitchen>();
+    for (const k of inKitchen) {
+      if (!k.tableId) continue;
+      const row = kitchenBy.get(k.tableId) ?? emptyTableKitchen();
+      row[k.status as TableKitchenStage] = k._count._all;
+      kitchenBy.set(k.tableId, row);
+    }
     // próxima reserva de cada mesa: a mais antiga ainda "Reservada" que pode prender a mesa (regra em shared-types:
     // reservationHoldsTable, sem expirar até o gerente marcar Chegou/Não veio) ou a próxima das 24 h seguintes
     const now = Date.now();
@@ -173,10 +183,13 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         const alone = tableStatusOf({ active: t.active, pendingOrders, accountOrders, callWaiterAt: t.callWaiterAt, askBillAt: t.askBillAt, reservedSoon, guests: t.guests });
         const group = groupInput.get(leaderOf(t))!;
         const status = t.active ? tableStatusOf(group) : alone;
-        return { ...tableView(t, store.slug), pendingOrders, accountOrders, paidAwaitingOrders: awaitingBy.get(t.id) ?? 0, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString(), holdsTable: reservedSoon } : null };
+        return { ...tableView(t, store.slug), pendingOrders, accountOrders, paidAwaitingOrders: awaitingBy.get(t.id) ?? 0, kitchen: kitchenBy.get(t.id) ?? emptyTableKitchen(), accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString(), holdsTable: reservedSoon } : null };
       }),
     };
   });
+
+  // SALÃO 3D (HUD): tempo médio de preparo e de atendimento dos pedidos de mesa de hoje, do histórico real de status.
+  app.get("/api/tables/service-time", { preHandler: app.requirePanelAuth }, async (request) => serviceTimeToday(request.user.storeId));
 
   app.post("/api/tables", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
     const { storeId, userId } = request.user;

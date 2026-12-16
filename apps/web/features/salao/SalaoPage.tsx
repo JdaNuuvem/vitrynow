@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_LABEL, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
+import { joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_KITCHEN_LABEL, TABLE_PAID_AWAITING_LABEL, TABLE_STATUS_LABEL, TABLE_STATUSES, TABLE_UNDELIVERED_STATUSES, type TableKitchenStage, type TableStatus } from "@meucardapio/shared-types";
+import { statusLabel } from "@/core/domain/orderLabels";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { ServeAlert } from "@/features/operacao/servir/ServeAlert";
@@ -12,6 +13,7 @@ import { formatCents } from "@/shared/format/money";
 import { STATUS_TOKEN_VAR } from "./scene/palette";
 import type { FloorElement, FloorElementKind, SalaoTable, Selection, TableAccount, TableShape } from "./types";
 import { resolveDrop } from "./dropTable";
+import { SalaoHud } from "./SalaoHud";
 import { clearAlert, joinTables, loadAccount, saveFloor, separateTables, useSalao } from "./useSalao";
 import { groupOf, groupTables, heldReservation, joinCandidates, type TableGroup } from "./groups";
 import { AddOrderDialog, ReservationsDrawer, TableCrew, timeOf } from "./SalaoExtras";
@@ -25,6 +27,14 @@ const SalaoCanvas = dynamic(() => import("./scene/SalaoCanvas"), { ssr: false, l
 const STATUS_TONE: Record<TableStatus, "neutral" | "success" | "warning" | "danger" | "info"> = {
   FREE: "success", OCCUPIED: "danger", WAITING: "info", RESERVED: "neutral", CALL_WAITER: "warning", ASK_BILL: "warning", INACTIVE: "neutral",
 };
+// pedido da conta: etapa da cozinha com o mesmo nome da etiqueta do 3D; os outros status com o rótulo de sempre
+const KITCHEN_TONE: Record<TableKitchenStage, "info" | "warning" | "success"> = { CONFIRMADO: "info", EM_PREPARO: "warning", PRONTO: "success" };
+const isKitchenStage = (s: string): s is TableKitchenStage => (TABLE_UNDELIVERED_STATUSES as readonly string[]).includes(s);
+function OrderStage({ status }: { status: string }) {
+  return isKitchenStage(status)
+    ? <StatusBadge tone={KITCHEN_TONE[status]}>{TABLE_KITCHEN_LABEL[status]}</StatusBadge>
+    : <StatusBadge tone="neutral">{statusLabel(status)}</StatusBadge>;
+}
 const SHAPE_LABEL: Record<TableShape, string> = { SQUARE: "Quadrada", ROUND: "Redonda", RECT: "Retangular" };
 const ELEMENT_LABEL: Record<FloorElementKind, string> = { WALL: "Parede", COUNTER: "Balcão", PLANT: "Planta", DOOR: "Porta" };
 const NEW_ELEMENT: Record<FloorElementKind, Omit<FloorElement, "posX" | "posZ">> = {
@@ -149,7 +159,7 @@ export function SalaoPage() {
     <main className="salao">
       <PageHeading
         title="Salão 3D"
-        description="Acompanhe as mesas em tempo real. Arraste para girar o salão, use a roda do mouse ou dois dedos para aproximar e selecione uma mesa para ver a conta."
+        description="Acompanhe as mesas em tempo real. Arraste para girar o salão, botão direito (ou dois dedos) para mover, roda do mouse para aproximar e toque numa mesa para ver a conta."
         actions={
           owner ? (
             editing ? (
@@ -242,6 +252,7 @@ export function SalaoPage() {
             }}
           />
         )}
+        {tables && tables.length > 0 && !editing ? <SalaoHud tables={visibleTables} /> : null}
 
         {selectedTable ? (
           editing ? (
@@ -358,6 +369,7 @@ function TablePanel({ group, candidates, owner, me, team, onClose, onChanged }: 
             <li key={o.id}>
               <div className="salao-panel__order-head">
                 <strong>Pedido #{o.code}</strong>
+                <OrderStage status={o.status} />
                 <span className="salao__muted">{new Date(o.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}{o.customerName ? ` · ${o.customerName}` : ""}</span>
               </div>
               {o.items.map((it, i) => (

@@ -299,4 +299,23 @@ describe("API-24 — receber a mesa", () => {
     await app.inject({ method: "POST", url: `/api/orders/${aCaminho}/transition`, headers: { cookie: l.staff }, payload: { to: "CONCLUIDO" } });
     expect((await mesas()).paidAwaitingOrders).toBe(0);
   });
+
+  // SALÃO 3D: a mesa mostra a etapa da cozinha dos pedidos da conta (só os ainda não recebidos; entregue sai da conta da cozinha).
+  it("SALÃO 3D: GET /api/tables conta os pedidos da conta em cada etapa da cozinha", async () => {
+    const l = await loja();
+    const mesas = async () => json(await app.inject({ method: "GET", url: "/api/tables", headers: { cookie: l.staff } })).tables.find((t: { id: string }) => t.id === l.mesa.id);
+    expect((await mesas()).kitchen).toEqual({ CONFIRMADO: 0, EM_PREPARO: 0, PRONTO: 0 });
+    const a = await pedidoAceito(l, l.p40);
+    const b = await pedidoAceito(l, l.p25);
+    expect((await mesas()).kitchen).toEqual({ CONFIRMADO: 2, EM_PREPARO: 0, PRONTO: 0 });
+    const ir = (id: string, to: string) => app.inject({ method: "POST", url: `/api/orders/${id}/transition`, headers: { cookie: l.staff }, payload: { to } });
+    expect((await ir(a, "EM_PREPARO")).statusCode).toBe(200);
+    expect((await ir(a, "PRONTO")).statusCode).toBe(200);
+    expect((await ir(b, "EM_PREPARO")).statusCode).toBe(200);
+    expect(await mesas()).toMatchObject({ status: "OCCUPIED", kitchen: { CONFIRMADO: 0, EM_PREPARO: 1, PRONTO: 1 } });
+    expect((await ir(a, "CONCLUIDO")).statusCode).toBe(200);
+    expect((await mesas()).kitchen).toEqual({ CONFIRMADO: 0, EM_PREPARO: 1, PRONTO: 0 });
+    expect((await receber(l, { paymentMethod: "PIX" })).statusCode).toBe(201);
+    expect((await mesas()).kitchen).toEqual({ CONFIRMADO: 0, EM_PREPARO: 0, PRONTO: 0 }); // recebida: vira "Paga, aguardando pratos"
+  });
 });

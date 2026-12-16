@@ -1,4 +1,4 @@
-import type { ReservationStatus, TableStatus } from "@meucardapio/shared-types";
+import type { ReservationStatus, TableKitchen, TableStatus } from "@meucardapio/shared-types";
 
 // SALÃO 3D: o que a tela recebe de GET /api/tables e GET /api/floor (a API calcula o status).
 export type TableShape = "SQUARE" | "ROUND" | "RECT";
@@ -16,6 +16,8 @@ export type SalaoTable = {
   accountOrders: number;
   /** P15: mesa já recebida com prato ainda a caminho ("Paga, aguardando pratos"). API antiga não manda. */
   paidAwaitingOrders?: number;
+  /** SALÃO 3D: pedidos da conta em cada etapa da cozinha (na cozinha, em preparo, pronto sem entregar). API antiga não manda. */
+  kitchen?: TableKitchen;
   accountCents: number;
   openedAt: string | null;
   callWaiterAt: string | null;

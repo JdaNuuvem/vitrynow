@@ -1,7 +1,7 @@
 // SALÃO 3D: planta (posição/formato/lugares/setor das mesas + elementos do salão), status calculado na API e avisos do QR guardados.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
-import { RESERVATION_HOLD_MAX_LATE_MIN, RESERVATION_SOON_BEFORE_MIN, reservationHoldsTable, tableStatusOf } from "@meucardapio/shared-types";
+import { RESERVATION_HOLD_MAX_LATE_MIN, RESERVATION_SOON_BEFORE_MIN, emptyTableKitchen, reservationHoldsTable, tableKitchenStage, tableStatusOf } from "@meucardapio/shared-types";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
@@ -30,6 +30,13 @@ describe("salão 3D — regra pura do status", () => {
     for (const status of ["SEATED", "NO_SHOW", "CANCELED"]) expect(reservationHoldsTable({ ...booked(0), status }, now)).toBe(false);
     expect(reservationHoldsTable({ ...booked(0), tableId: null }, now)).toBe(false); // sem mesa não prende nenhuma
     expect(reservationHoldsTable({ ...booked(0), startsAt: at(0).toISOString() }, now)).toBe(true); // aceita ISO
+  });
+  it("etapa da cozinha na mesa: a mais adiantada com pedido (pronto > em preparo > na cozinha); sem pedido = nenhuma", () => {
+    expect(tableKitchenStage(null)).toBeNull();
+    expect(tableKitchenStage(emptyTableKitchen())).toBeNull();
+    expect(tableKitchenStage({ ...emptyTableKitchen(), CONFIRMADO: 2 })).toBe("CONFIRMADO");
+    expect(tableKitchenStage({ CONFIRMADO: 2, EM_PREPARO: 1, PRONTO: 0 })).toBe("EM_PREPARO");
+    expect(tableKitchenStage({ CONFIRMADO: 1, EM_PREPARO: 1, PRONTO: 1 })).toBe("PRONTO");
   });
 });
 

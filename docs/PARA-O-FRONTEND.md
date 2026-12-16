@@ -14,6 +14,29 @@
 
 ---
 
+## Salão 3D, etapa 2 (figuras, HUD e tempo médio) — APLICADO em 16/12/2026 (a pedido do dono)
+Decisões do dono: figuras feitas em código (estilizadas, sem modelo baixado) e **animação só de evento real**; incluir o tempo médio de atendimento.
+- **Figuras** (`features/salao/scene/People.tsx`, NOVO): clientes e garçons desenhados com `InstancedMesh` (uma chamada de desenho por parte do corpo para todas as figuras). Cores de roupa, pele e cabelo geradas em HSL no código (nenhuma cor nova na paleta). Somem no modo "Organizar salão".
+- **O que aparece** (`sim/crowd.ts`, NOVO, função pura): clientes só em mesa ocupada, aguardando, chamando ou pedindo a conta. A quantidade é a de pessoas informadas (sem número, 1). Comem quando a conta já tem prato entregue; quem chamou o garçom acena; quem pediu a conta levanta a mão. Garçom: uma figura por tarefa real (chamou, pediu a conta, prato pronto); os garçons atribuídos às mesas esperam no balcão. Pratos prontos aparecem no balcão. **Sem fila na entrada** (a chegada não é registrada no sistema).
+- **Movimento** (`sim/agents.ts` + `sim/navGrid.ts`, NOVOS): na primeira carga todos já aparecem no lugar (nada de chegada inventada). Depois: cliente novo entra pela porta e senta; mesa recebida, o cliente levanta, sai e some; prato pronto, o garçom passa no balcão, pega o prato e leva à mesa, e volta quando o pedido é entregue. O caminho é calculado em grade com A* e desvia de mesas, cadeiras, balcões, plantas, paredes e do vão do U: **ninguém atravessa móvel**. O tempo de cada quadro (delta-time) entra no cálculo. Parada, a cena não redesenha; gestos contínuos (comer, acenar) redesenham a ~8 quadros/s. Com `prefers-reduced-motion`, tudo aparece direto no lugar, sem gesto.
+- **HUD** (`features/salao/SalaoHud.tsx`, NOVO; CSS `.salao-hud*`): indicadores em cima da cena: quem está chamando (primeiro), ocupação (mesas e %), pessoas, na cozinha, prontos, preparo médio e serviço médio de hoje. Some no modo organizar. No celular vira uma linha que rola de lado.
+- **API nova:** `GET /api/tables/service-time` (painel; área Mesas da equipe) devolve `{ since, prepAvgSeconds, prepCount, serveAvgSeconds, serveCount }` de HOJE no fuso da loja. Considera pedidos de mesa não cancelados. Preparo = do aceite até ficar pronto; serviço = do pedido até a entrega. Marcos e tipo em `shared-types` (`SERVICE_TIME_MARKS`, `ServiceTimeSummary`). O HUD recarrega no máximo a cada 20 s.
+- Testes: `sim/sim.test.ts` (caminho sem atravessar móvel, quem aparece, primeira carga sem caminhada, entrar/sentar/sair, ciclo do prato pronto), `SalaoHud.test.ts`, `apps/api/tests/service-time.test.ts`.
+
+---
+
+## Salão 3D, etapa 1 (câmera, seleção, status) — APLICADO em 16/12/2026 (a pedido do dono: "evolução do Salão 3D")
+O Salão 3D é tela criada pelo lado backend; o dono pediu que ela evolua para uma visão de gestão "tipo jogo". Esta é a 1ª etapa (cena, câmera, seleção e interação com mesas). Personagens, modo construção e HUD de gestão vêm nas próximas etapas.
+- **Câmera** (`features/salao/scene/CameraRig.tsx`, NOVO): troca o `OrbitControls` por `CameraControls` do drei (já instalado; sem dependência nova). Abre em visão isométrica, com transição suave; limites de inclinação, distância e área (o alvo não sai do salão). Tocar numa mesa leva a câmera até ela. Botões no canto da cena: girar ±45°, visão geral, aproximar e afastar. Respeita `prefers-reduced-motion` (sem animação).
+- **Seleção**: passar o mouse destaca a mesa (contorno de luz quente, cursor de mão); a selecionada ganha contorno na cor da marca (`Outlines` do drei, espessura em pixels).
+- **Status sem depender de cor** (`scene/statusIcons.tsx`, NOVO): a etiqueta da mesa tem ícone por status. Ficou **compacta** (ícone + número + tempo) e mostra o texto completo ao passar o mouse ou selecionar.
+- **Etapa da cozinha na mesa** (dado real): `GET /api/tables` agora manda `kitchen: { CONFIRMADO, EM_PREPARO, PRONTO }` por mesa (pedidos da conta ainda não recebida). A mesa ocupada mostra "Na cozinha" ou "Em preparo"; prato pronto sem entregar ganha a plaquinha verde "Pronto". Regra e textos em `shared-types` (`tableKitchenStage`, `TABLE_KITCHEN_LABEL`). O status da mesa não mudou.
+- **Painel da mesa**: cada pedido da conta mostra a etapa (mesmo texto do 3D; os outros status com `statusLabel`).
+- **Correção**: com "Organizar salão" aberto, um pedido de reserva do cliente ou a volta da conexão recarregavam a planta e **apagavam paredes, balcões e formato ainda não salvos**. Agora a recarga respeita a edição (teste `useSalaoFloor.test.tsx`).
+- CSS novo em `salao.css`: `.salao-view`, `.salao-camera`, `.salao-ready`, `.salao-tag__icon`, `.salao-tag--hover`, `.salao-tag__soft` (o antigo `.salao-tag__dot` virou `.salao-tag__icon`).
+
+---
+
 ## iFood desligado no produto — 3 toques no existente (16/12/2026, a pedido do dono)
 
 **Decisão do dono:** "Vamos tirar a integração com o iFood da nossa plataforma; isso vai ficar para o futuro. Tire visualmente." O código da integração **não foi apagado**: tudo fica atrás de UMA chave.

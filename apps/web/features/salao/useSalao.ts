@@ -19,7 +19,8 @@ export function useSalao() {
   const [reservationRequests, setReservationRequests] = useState(0);
   const version = useRef(0);
   // ORGANIZANDO O SALÃO: as posições ainda não salvas valem mais que as do servidor. A recarga (aviso em tempo real,
-  // a de 60 s, a da junção de mesas) continua trazendo status, conta e junções, mas mantém o `layout` da tela.
+  // a de 60 s, a da junção de mesas) continua trazendo status, conta e junções, mas mantém o `layout` da tela e a planta
+  // (elementos e formato) da tela.
   const holdLayout = useRef(false);
   const setHoldLayout = useCallback((hold: boolean) => { holdLayout.current = hold; }, []);
 
@@ -41,6 +42,9 @@ export function useSalao() {
       else setError(result.error);
       return;
     }
+    // ORGANIZANDO O SALÃO: paredes, balcões, plantas, portas e o formato ainda não salvos valem mais que os do servidor.
+    // Um pedido de reserva do cliente (table.updated "*") ou a volta da conexão recarregam a planta: antes isso desfazia a edição.
+    if (holdLayout.current) return;
     setElements(result.data.elements);
     setRoomShape(result.data.roomShape ?? "RECT");
   }, []);

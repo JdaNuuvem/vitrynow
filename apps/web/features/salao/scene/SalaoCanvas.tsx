@@ -1,10 +1,11 @@
 "use client";
 
-import { Environment, Html, Lightformer, OrbitControls } from "@react-three/drei";
+import { Environment, Html, Lightformer, Outlines } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DoubleSide, Plane, Raycaster, Vector2, Vector3, type Mesh, type Texture } from "three";
-import { FLOOR_LIMIT_METERS, TABLE_STATUS_LABEL, type RoomShape } from "@meucardapio/shared-types";
+import { FLOOR_LIMIT_METERS, TABLE_KITCHEN_LABEL, TABLE_STATUS_LABEL, emptyTableKitchen, tableKitchenStage, type RoomShape, type TableKitchen } from "@meucardapio/shared-types";
+import { Button } from "@/shared/design/components";
 import type { FloorElement, SalaoTable, Selection } from "../types";
 import { groupTables, heldReservation, type TableGroup } from "../groups";
 import { timeOf } from "../SalaoExtras";
@@ -13,6 +14,10 @@ import { MATERIALS, statusColor, themeColor } from "./palette";
 import { softDiscTexture } from "./textures";
 import Room, { type RoomBox } from "./Room";
 import { roomPlan } from "./roomPlan";
+import { CameraRig, type CameraApi } from "./CameraRig";
+import { KitchenIcon, StatusIcon } from "./statusIcons";
+import People from "./People";
+import { STATUS_LABELS } from "@/core/domain/orderLabels";
 
 // SALÃO 3D — a cena. Organização:
 //  - SalaoCanvas: câmera, luz, ambiente, controles e o piso (montados uma vez; `frameloop="demand"` só redesenha quando
@@ -21,7 +26,13 @@ import { roomPlan } from "./roomPlan";
 //    entre mesas iguais) + brilho/anel de status + etiqueta. Memo por mesa: mudar o status de uma mesa re-renderiza só ela.
 //    Mesa RESERVADA: toalha e almofadas cinza + plaquinha "Reservada" em cima, até o gerente marcar Chegou/Não veio.
 //    Mesas JUNTAS (fora do modo edição) viram UMA mesa comprida no lugar da principal, com uma toalha e a etiqueta "01 + 02".
+//    Passar o mouse destaca a mesa (contorno); selecionada, o contorno fica na cor da marca e a câmera vai até ela.
+//    A etiqueta tem ícone + texto do status (não só cor) e, com a mesa ocupada, a etapa da cozinha (na cozinha, em preparo);
+//    prato pronto sem entregar ganha a plaquinha "Pronto para servir" em cima. Tudo vem de GET /api/tables (dados reais).
 //  - ElementObject: parede, balcão, planta ou porta.
+//  - CameraRig (CameraRig.tsx): visão isométrica, transições suaves e limites; os botões de câmera ficam no canto da cena.
+//  - People (People.tsx): clientes e garçons, só de eventos reais (pessoas na mesa, chamou garçom, pediu a conta, prato
+//    pronto). Somem no modo edição (a planta fica limpa para arrumar).
 //  - Room (Room.tsx): o ambiente em volta (laje, piso, paredes "casa de bonecas", janelas, quadros, luzes, plantas).
 //    Só enfeite: não recebe clique nem muda a posição de nada.
 // Tudo é gerado no código (sem baixar modelos nem texturas): leve no celular.
@@ -85,14 +96,41 @@ const ReservedSign = () => (
   </div>
 );
 
-type TableObjectProps = { group: TableGroup; selected: boolean; editing: boolean; glow: Texture; onPick: (e: ThreeEvent<PointerEvent>, id: string) => void };
+/** Plaquinha "Pronto": prato pronto na cozinha e ainda não entregue nesta mesa (some quando o garçom entrega). */
+const ReadySign = ({ count, expanded }: { count: number; expanded: boolean }) => (
+  <div className="salao-ready" title={TABLE_KITCHEN_LABEL.PRONTO}>
+    <KitchenIcon stage="PRONTO" />
+    {expanded ? TABLE_KITCHEN_LABEL.PRONTO : STATUS_LABELS.PRONTO}{count > 1 ? ` (${count})` : ""}
+  </div>
+);
+
+/** Pedidos da conta em cada etapa da cozinha, somados nas mesas do grupo (mesas juntas). */
+function groupKitchen(group: TableGroup): TableKitchen {
+  const sum = emptyTableKitchen();
+  for (const t of group.tables) for (const k of Object.keys(sum) as (keyof TableKitchen)[]) sum[k] += t.kitchen?.[k] ?? 0;
+  return sum;
+}
+
+type TableObjectProps = {
+  group: TableGroup; selected: boolean; hovered: boolean; editing: boolean; glow: Texture; outline: string;
+  onPick: (e: ThreeEvent<PointerEvent>, id: string) => void; onHover: (id: string | null) => void;
+};
 
 /** Mesma mesa (ou mesmas mesas do grupo, pela referência que o useSalao preserva): não redesenha. */
 const sameGroup = (a: TableObjectProps, b: TableObjectProps) =>
-  a.selected === b.selected && a.editing === b.editing && a.glow === b.glow && a.onPick === b.onPick &&
+  a.selected === b.selected && a.hovered === b.hovered && a.editing === b.editing && a.glow === b.glow && a.outline === b.outline &&
+  a.onPick === b.onPick && a.onHover === b.onHover &&
   a.group.tables.length === b.group.tables.length && a.group.tables.every((t, i) => t === b.group.tables[i]);
 
-const TableObject = memo(function TableObject({ group, selected, editing, glow, onPick }: TableObjectProps) {
+/**
+ * Contorno da mesa: fino ao passar o mouse, mais grosso na cor da marca quando selecionada. Espessura em PIXELS da tela.
+ * ATENÇÃO (drei 9.114): o shader do Outlines tem os ramos trocados: `screenspace` DESLIGADO é que mede em pixels; ligado, mede
+ * em metros (com 3 a casca estoura em pontas). Ao atualizar o drei, conferir se isso mudou.
+ */
+const Edge = ({ show, selected, color }: { show: boolean; selected: boolean; color: string }) =>
+  show ? <Outlines thickness={selected ? 3 : 2} color={color} opacity={selected ? 1 : 0.85} transparent={!selected} angle={Math.PI / 4} /> : null;
+
+const TableObject = memo(function TableObject({ group, selected, hovered, editing, glow, outline, onPick, onHover }: TableObjectProps) {
   const table = group.leader;
   const joined = group.tables.length > 1;
   const sizes = group.tables.map((t) => tableSize(t.layout));
@@ -118,18 +156,36 @@ const TableObject = memo(function TableObject({ group, selected, editing, glow, 
   const opened = group.tables.map((t) => t.openedAt).filter((v): v is string => !!v).sort()[0] ?? null;
   const time = elapsed(opened);
   const guests = group.tables.reduce((sum, t) => sum + (t.guests ?? 0), 0);
+  // ocupada: mostra a etapa da cozinha no lugar de "Ocupada"; prato pronto ganha plaquinha própria em cima
+  const kitchen = groupKitchen(group);
+  const ready = kitchen.PRONTO;
+  const stage = table.status === "OCCUPIED" && !ready ? tableKitchenStage(kitchen) : null;
+  const edge = hovered || selected;
+  // o contorno entra por fora do React (useLayoutEffect do drei): pede um quadro novo, senão só aparece no próximo movimento
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { invalidate(); }, [edge, selected, invalidate]);
+  // etiqueta COMPACTA (ícone + número + tempo) para o salão cheio não virar uma parede de texto; completa ao passar o mouse ou selecionar
+  const expanded = hovered || selected;
+  const edgeColor = selected ? outline : MATERIALS.warmLight; // passar o mouse: contorno de luz quente (mesma paleta da maquete)
   return (
     <group position={[table.layout.posX, 0, table.layout.posZ]} rotation={[0, deg(table.layout.rotation), 0]}>
       <group position={[offsetX, 0, 0]}>
-        <group onPointerDown={(e) => onPick(e, table.id)}>
+        <group
+          onPointerDown={(e) => onPick(e, table.id)}
+          onPointerOver={(e) => { e.stopPropagation(); onHover(table.id); }}
+          onPointerOut={() => onHover(null)}
+        >
           <mesh geometry={geo.cloth} castShadow receiveShadow>
             <meshPhysicalMaterial color={cloth} roughness={0.85} sheen={1} sheenRoughness={0.6} sheenColor={cloth} side={DoubleSide} />
+            <Edge show={edge} selected={selected} color={edgeColor} />
           </mesh>
           <mesh geometry={geo.wood} castShadow receiveShadow>
             <meshStandardMaterial color={MATERIALS.wood} roughness={0.55} />
+            <Edge show={edge} selected={selected} color={edgeColor} />
           </mesh>
           <mesh geometry={geo.cushion} castShadow>
             <meshPhysicalMaterial color={cushion} roughness={0.9} sheen={0.6} sheenColor={cushion} />
+            <Edge show={edge} selected={selected} color={edgeColor} />
           </mesh>
           <mesh geometry={geo.ceramic} castShadow receiveShadow>
             <meshPhysicalMaterial color={MATERIALS.ceramic} roughness={0.25} clearcoat={0.6} />
@@ -161,12 +217,20 @@ const TableObject = memo(function TableObject({ group, selected, editing, glow, 
         <Html position={[0, 1.6, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
           <div className="salao-tagstack">
             {reserved && !editing ? <ReservedSign /> : null}
-            <div className={`salao-tag${selected ? " salao-tag--selected" : ""}`} data-status={table.status}>
-              <span className="salao-tag__dot" />
+            {ready && !editing ? <ReadySign count={ready} expanded={expanded} /> : null}
+            <div
+              className={`salao-tag${selected ? " salao-tag--selected" : ""}${hovered ? " salao-tag--hover" : ""}`}
+              data-status={table.status}
+            >
+              {stage ? <KitchenIcon stage={stage} className="salao-tag__icon" /> : <StatusIcon status={table.status} className="salao-tag__icon" />}
               <strong>{group.label}</strong>
               {/* reservada: a plaquinha já diz "Reservada"; a etiqueta mostra de quem e a hora */}
-              {!editing && reserved && booking ? <span>{timeOf(booking.startsAt)} · {booking.customerName} · {booking.partySize}p</span> : null}
-              {!editing && table.status !== "FREE" && table.status !== "INACTIVE" && !(reserved && booking) ? <span>{TABLE_STATUS_LABEL[table.status]}{guests ? ` · ${guests}p` : ""}{time ? ` · ${time}` : ""}</span> : null}
+              {!editing && reserved && booking ? <span>{timeOf(booking.startsAt)}{expanded ? ` · ${booking.customerName} · ${booking.partySize}p` : ""}</span> : null}
+              {!editing && table.status !== "FREE" && table.status !== "INACTIVE" && !(reserved && booking) ? (
+                expanded
+                  ? <span>{stage ? TABLE_KITCHEN_LABEL[stage] : TABLE_STATUS_LABEL[table.status]}{guests ? ` · ${guests}p` : ""}{time ? ` · ${time}` : ""}</span>
+                  : time ? <span className="salao-tag__soft">{time}</span> : null
+              ) : null}
               {!editing && joined && (table.status === "FREE" || table.status === "INACTIVE") ? <span>{group.seats} lugares</span> : null}
             </div>
           </div>
@@ -265,9 +329,15 @@ function Wall({ width, depth }: { width: number; depth: number }) {
   );
 }
 
-const ElementObject = memo(function ElementObject({ el, index, selected, editing, onPick }: { el: FloorElement; index: number; selected: boolean; editing: boolean; onPick: (e: ThreeEvent<PointerEvent>, index: number) => void }) {
+const ElementObject = memo(function ElementObject({ el, index, selected, editing, onPick, onHover }: { el: FloorElement; index: number; selected: boolean; editing: boolean; onPick: (e: ThreeEvent<PointerEvent>, index: number) => void; onHover: (id: string | null) => void }) {
   return (
-    <group position={[el.posX, 0, el.posZ]} rotation={[0, deg(el.rotation), 0]} onPointerDown={editing ? (e) => onPick(e, index) : undefined}>
+    <group
+      position={[el.posX, 0, el.posZ]}
+      rotation={[0, deg(el.rotation), 0]}
+      onPointerDown={editing ? (e) => onPick(e, index) : undefined}
+      onPointerOver={editing ? (e) => { e.stopPropagation(); onHover(`el:${index}`); } : undefined}
+      onPointerOut={editing ? () => onHover(null) : undefined}
+    >
       {el.kind === "PLANT" ? <Plant size={el.width} />
         : el.kind === "COUNTER" ? <Counter width={el.width} depth={el.depth} />
         : el.kind === "DOOR" ? <Door width={el.width} depth={el.depth} />
@@ -332,15 +402,20 @@ function bounds(tables: SalaoTable[], elements: FloorElement[]) {
 
 export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement, roomShape = "RECT" }: Props) {
   const [drag, setDrag] = useState<{ kind: "table"; id: string } | { kind: "element"; index: number } | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const onHover = useCallback((id: string | null) => setHovered(id), []);
+  const camera = useRef<CameraApi>(null);
   // enquadramento calculado UMA vez por carga (mexer numa mesa não pula a câmera)
   const frame = useMemo(() => bounds(tables, elements), [tables.length, elements.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => roomPlan(frame.room, roomShape), [frame.room, roomShape]);
   const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches;
+  const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const floorSize = frame.size * 1.6;
   const glow = useMemo(() => softDiscTexture(), []);
   useEffect(() => () => glow.dispose(), [glow]);
   // diorama: fundo escuro e névoa da mesma cor (o chão de fora some); a borda da laje acende na cor da marca
   const accent = useMemo(() => themeColor("--color-primary", MATERIALS.brass), []);
+  const outline = accent; // contorno da mesa selecionada: cor da marca
 
   // no modo edição cada mesa aparece sozinha (para arrastar); fora dele, as juntas viram uma mesa comprida
   const groups = useMemo(
@@ -349,27 +424,48 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
   );
   const selectedId = selection?.kind === "table" ? selection.id : null;
 
-  const pickTable = (e: ThreeEvent<PointerEvent>, id: string) => {
-    e.stopPropagation();
-    onSelect({ kind: "table", id });
-    if (editing) setDrag({ kind: "table", id });
+  // tocou numa mesa (fora da edição): a câmera desliza até ela. Só quando a SELEÇÃO muda (recarga de dados não mexe na câmera).
+  useEffect(() => {
+    if (!selectedId || editing) return;
+    const t = tables.find((x) => x.id === selectedId);
+    if (t) camera.current?.focus(t.layout.posX, t.layout.posZ);
+  }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A câmera começa a deslizar até a mesa no pointerdown; no "click" (pointerup) o raio pode já não acertar a mesa e o R3F
+  // chamaria onPointerMissed (desselecionaria na hora). Um "clique no vazio" logo depois de tocar num objeto é ignorado.
+  const lastPick = useRef(0);
+  const missed = () => {
+    if (performance.now() - lastPick.current < 700) return;
+    onSelect(null);
   };
-  const pickElement = (e: ThreeEvent<PointerEvent>, index: number) => {
+  // funções ESTÁVEIS (o memo de cada mesa compara a referência): passar o mouse numa mesa não redesenha as outras
+  const latest = useRef({ onSelect, editing });
+  latest.current = { onSelect, editing };
+  const pickTable = useCallback((e: ThreeEvent<PointerEvent>, id: string) => {
     e.stopPropagation();
-    onSelect({ kind: "element", index });
+    lastPick.current = performance.now();
+    latest.current.onSelect({ kind: "table", id });
+    if (latest.current.editing) setDrag({ kind: "table", id });
+  }, []);
+  const pickElement = useCallback((e: ThreeEvent<PointerEvent>, index: number) => {
+    e.stopPropagation();
+    lastPick.current = performance.now();
+    latest.current.onSelect({ kind: "element", index });
     setDrag({ kind: "element", index });
-  };
+  }, []);
 
   // a sombra do sol cobre o salão inteiro (paredes incluídas), centrada nele
   const half = Math.max(plan.box.x1 - plan.box.x0, plan.box.z1 - plan.box.z0) * 0.85 + Math.abs(frame.cx) + Math.abs(frame.cz); // o alvo da luz fica na origem
+  const cursor = drag ? "grabbing" : hovered ? (editing ? "grab" : "pointer") : undefined;
   return (
+    <div className="salao-view" data-cursor={cursor}>
     <Canvas
       className="salao-canvas"
       frameloop="demand"
       shadows={mobile ? false : "soft"}
       dpr={mobile ? [1, 1.5] : [1, 2]}
-      camera={{ position: [frame.cx + frame.size * 0.35, frame.size * 0.6, frame.cz + frame.size * 0.75], fov: 45, near: 0.1, far: 500 }}
-      onPointerMissed={() => onSelect(null)}
+      camera={{ position: [frame.cx + frame.size * 0.7, frame.size * 0.7, frame.cz + frame.size * 0.7], fov: 35, near: 0.1, far: 500 }}
+      onPointerMissed={missed}
     >
       <color attach="background" args={[MATERIALS.void]} />
       <fog attach="fog" args={[MATERIALS.void, frame.size * 1.6, frame.size * 3.4]} />
@@ -395,15 +491,7 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
         <Lightformer intensity={0.6} position={[-5, 2, -3]} rotation-y={Math.PI / 4} scale={[6, 2, 1]} color={MATERIALS.flower} />
         <Lightformer intensity={0.5} position={[5, 2, 3]} rotation-y={-Math.PI / 4} scale={[6, 2, 1]} />
       </Environment>
-      <OrbitControls
-        makeDefault
-        enabled={!drag}
-        target={[frame.cx, 0, frame.cz]}
-        maxPolarAngle={Math.PI / 2.25}
-        minDistance={3}
-        maxDistance={frame.size * 3}
-        enableDamping={false}
-      />
+      <CameraRig ref={camera} box={plan.box} enabled={!drag} reducedMotion={reducedMotion} />
       <DragFollower
         active={!!drag}
         onMove={(x, z) => {
@@ -419,11 +507,50 @@ export default function SalaoCanvas({ tables, elements, selection, editing, onSe
       {/* grade só para organizar o salão (ajuda a alinhar ao arrastar) */}
       {editing ? <gridHelper args={[Math.round(floorSize), Math.round(floorSize), MATERIALS.floorGap, MATERIALS.floorGap]} position={[frame.cx, 0.006, frame.cz]} /> : null}
       {elements.map((el, i) => (
-        <ElementObject key={el.id ?? `new-${i}`} el={el} index={i} editing={editing} selected={selection?.kind === "element" && selection.index === i} onPick={pickElement} />
+        <ElementObject key={el.id ?? `new-${i}`} el={el} index={i} editing={editing} selected={selection?.kind === "element" && selection.index === i} onPick={pickElement} onHover={onHover} />
       ))}
       {groups.map((g) => (
-        <TableObject key={g.leader.id} group={g} editing={editing} glow={glow} selected={!!selectedId && g.tables.some((t) => t.id === selectedId)} onPick={pickTable} />
+        <TableObject
+          key={g.leader.id}
+          group={g}
+          editing={editing}
+          glow={glow}
+          outline={outline}
+          selected={!!selectedId && g.tables.some((t) => t.id === selectedId)}
+          hovered={hovered === g.leader.id}
+          onPick={pickTable}
+          onHover={onHover}
+        />
       ))}
+      <People groups={groups} elements={elements} plan={plan} visible={!editing} reducedMotion={reducedMotion} />
     </Canvas>
+    <CameraBar camera={camera} />
+    </div>
+  );
+}
+
+const svg = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true, width: 18, height: 18 };
+
+/** Botões de câmera no canto da cena (também funcionam sem mouse: teclado e leitor de tela). */
+function CameraBar({ camera }: { camera: RefObject<CameraApi> }) {
+  return (
+    <div className="salao-camera" role="toolbar" aria-label="Câmera do salão">
+      <Button variant="quiet" aria-label="Girar para a esquerda" title="Girar para a esquerda" onClick={() => camera.current?.rotate(-45)}>
+        <svg {...svg}><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+      </Button>
+      <Button variant="quiet" aria-label="Visão geral do salão" title="Visão geral do salão" onClick={() => camera.current?.overview()}>
+        <svg {...svg}><path d="m12 2 9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5" /></svg>
+      </Button>
+      <Button variant="quiet" aria-label="Girar para a direita" title="Girar para a direita" onClick={() => camera.current?.rotate(45)}>
+        <svg {...svg}><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" /></svg>
+      </Button>
+      <span className="salao-camera__sep" aria-hidden="true" />
+      <Button variant="quiet" aria-label="Aproximar" title="Aproximar" onClick={() => camera.current?.zoom(1.35)}>
+        <svg {...svg}><path d="M12 5v14M5 12h14" /></svg>
+      </Button>
+      <Button variant="quiet" aria-label="Afastar" title="Afastar" onClick={() => camera.current?.zoom(1 / 1.35)}>
+        <svg {...svg}><path d="M5 12h14" /></svg>
+      </Button>
+    </div>
   );
 }
