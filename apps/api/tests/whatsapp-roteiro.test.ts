@@ -3,11 +3,15 @@
 // enviada fica gravada como se tivesse chegado no celular do cliente. Nada sai para a internet.
 // Cada passo confere QUEM recebeu e O QUE recebeu, na ordem. Com WA_REPORT=<arquivo.md> o roteiro também grava um
 // relatório legível de todas as mensagens (útil para revisar os textos com o time).
+import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
-import { makeApp, registerStore, resetDb } from "./helpers";
+import { connectPixAccount, makeApp, registerStore, resetDb } from "./helpers";
+import { paymentExpireJob } from "../src/jobs/paymentExpire";
+import { InMemoryObjectStorage, setObjectStorage } from "../src/lib/objectStorage";
+import { FakePixGateway } from "../src/modules/storePayments/gateway";
 import { __waitOutboxForTests, processOutbox } from "../src/modules/whatsapp/outbox";
 
 const LOJA_NUM = "5521977776666"; // número de WhatsApp da loja
@@ -133,6 +137,8 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
     process.env.WEB_ORIGIN = "https://app.vitryfood.com.br";
     process.env.EVOLUTION_QR_RETRY_MS = "0";
     process.env.PRIVACY_HASH_SALT = "sal-local-0123456789";
+    FakePixGateway.reset(); // Mercado Pago falso (o código já usa este gateway quando não há credencial real)
+    setObjectStorage(new InMemoryObjectStorage()); // comprovante do Pix pela chave
     app = makeApp();
     await app.ready();
   });
@@ -142,6 +148,8 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
     await __waitOutboxForTests();
     await app?.close();
     await new Promise((resolve) => fake?.server.close(() => resolve(null)));
+    setObjectStorage(undefined);
+    FakePixGateway.reset();
     for (const key of ENV_KEYS) {
       if (savedEnv[key] === undefined) delete process.env[key];
       else process.env[key] = savedEnv[key];
@@ -228,6 +236,31 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
     check(res.statusCode === 200, `transição para ${to} devolveu HTTP ${res.statusCode}: ${res.body.slice(0, 160)}`);
     return `Painel: pedido → ${to} (HTTP ${res.statusCode})`;
   };
+  /** Aviso do Mercado Pago para a API, assinado como o de verdade (MP_WEBHOOK_SECRET da suíte). */
+  const pixWebhook = (providerPaymentId: string) => {
+    const ts = String(Date.now());
+    const requestId = `req-${Math.random().toString(36).slice(2)}`;
+    const v1 = createHmac("sha256", process.env.MP_WEBHOOK_SECRET ?? "")
+      .update(`id:${providerPaymentId.toLowerCase()};request-id:${requestId};ts:${ts};`)
+      .digest("hex");
+    return app.inject({ method: "POST", url: "/api/payments/webhook", headers: { "x-signature": `ts=${ts},v1=${v1}`, "x-request-id": requestId }, payload: { type: "payment", data: { id: providerPaymentId } } });
+  };
+  const paymentOf = (orderId: string) => prisma.payment.findFirstOrThrow({ where: { orderId } });
+  const orderRow = (orderId: string) => prisma.order.findUniqueOrThrow({ where: { id: orderId }, include: { payment: true } });
+  const PROOF_BOUNDARY = "----comprovante";
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
+  const sendProof = (orderId: string, token: string) =>
+    app.inject({
+      method: "POST",
+      url: `/stores/${slug}/orders/${orderId}/payment-proof`,
+      headers: { "x-order-token": token, "content-type": `multipart/form-data; boundary=${PROOF_BOUNDARY}` },
+      payload: Buffer.concat([
+        Buffer.from(`--${PROOF_BOUNDARY}\r\nContent-Disposition: form-data; name="file"; filename="comprovante.png"\r\nContent-Type: image/png\r\n\r\n`),
+        PNG,
+        Buffer.from(`\r\n--${PROOF_BOUNDARY}--\r\n`),
+      ]),
+    });
+  const quietLog = { info: () => {}, warn: () => {}, error: () => {} };
   const queueRow = (orderId: string) => prisma.whatsAppOutbox.findFirst({ where: { orderId }, orderBy: { createdAt: "desc" } });
 
   it("cada passo entrega exatamente as mensagens esperadas", async () => {
@@ -448,7 +481,96 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       return `Pedido ${o.code} criado. Fila: ${row?.status}: "${row?.lastError}".`;
     }, []);
 
-    log("## 10. Modo teste desligado e desconexão");
+    log("## 10. Pedidos com Pix");
+    log("");
+    log("### Pix pela chave da loja (o cliente manda o comprovante)");
+    log("");
+    await step("Dono cadastra a chave Pix da loja (sem Mercado Pago)", async () => {
+      const r = await send("POST", "/api/store/profile", { pix: { type: "PHONE", key: "(21) 97777-6666", receiverName: "Pizzaria Teste", city: "Rio de Janeiro" } });
+      check(r.statusCode === 200, `chave Pix salva (HTTP ${r.statusCode})`);
+      return `HTTP ${r.statusCode}.`;
+    }, []);
+    let keyOrder = { id: "", code: "", token: "" };
+    await step("Maria pede pagando com Pix pela chave e ainda não mandou o comprovante", async () => {
+      keyOrder = await order({ type: "BALCAO", customerName: "Maria Souza", customerPhone: "21988887777", paymentMethod: "PIX" });
+      const o = await orderRow(keyOrder.id);
+      check(o.awaitingPayment && o.paymentProofRequired, "pedido espera o comprovante");
+      return `Pedido ${keyOrder.code} criado, aguardando o comprovante (a loja ainda não vê o pedido: nada de "recebemos").`;
+    }, []);
+    await step("Maria envia o comprovante pelo link do pedido", async () => {
+      const r = await sendProof(keyOrder.id, keyOrder.token);
+      check(r.statusCode === 201, `comprovante aceito (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      return `Comprovante: HTTP ${r.statusCode}. O pedido vai para a loja.`;
+    }, [[MARIA, /^Olá, Maria! Recebemos seu pedido #0009/]]);
+    await step('Loja confere o dinheiro no banco e marca "Pix recebido"', async () => {
+      const r = await send("POST", `/api/orders/${keyOrder.id}/pix-received`);
+      check(r.statusCode === 200, `Pix recebido (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      return `HTTP ${r.statusCode}.`;
+    }, []);
+    await step("Loja aceita o pedido", () => move(keyOrder.id, "CONFIRMADO"), [[MARIA, "Seu pedido #0009 foi confirmado"]]);
+    await step("João pede com Pix pela chave, nunca manda o comprovante e a loja cancela", async () => {
+      const o = await order({ type: "BALCAO", customerName: "João Pedro", customerPhone: "21955554444", paymentMethod: "PIX" });
+      const r = await send("POST", `/api/orders/${o.id}/cancel`, { reason: { code: "ITEM_EM_FALTA" } });
+      check(r.statusCode === 200, `cancelamento (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      return `Pedido ${o.code}: cancelado pela loja, HTTP ${r.statusCode} (o pedido nunca chegou a ser anunciado ao cliente).`;
+    }, []);
+
+    log("### Pix automático (Mercado Pago)");
+    log("");
+    await step("Dono conecta a conta do Mercado Pago (a cobrança automática passa a valer no lugar da chave)", async () => {
+      await connectPixAccount(storeId);
+      const menu = JSON.parse((await app.inject({ method: "GET", url: `/stores/${slug}/menu` })).body).store.payment;
+      check(menu.pixAvailable === true && menu.pixMode === "GATEWAY", `cardápio oferece o Pix automático (${JSON.stringify(menu)})`);
+      return `Cardápio: ${JSON.stringify(menu)}.`;
+    }, []);
+    let mpOrder = { id: "", code: "", token: "" };
+    await step("João pede com Pix automático (QR Code na tela) e ainda não pagou", async () => {
+      mpOrder = await order({ type: "BALCAO", customerName: "João Pedro", customerPhone: "21955554444", paymentMethod: "PIX" });
+      const o = await orderRow(mpOrder.id);
+      check(o.awaitingPayment && o.payment?.status === "PENDENTE", "cobrança aberta esperando o pagamento");
+      return `Pedido ${mpOrder.code} criado, cobrança ${o.payment?.status}.`;
+    }, []);
+    await step("João paga e o Mercado Pago avisa a API (webhook)", async () => {
+      const { providerPaymentId } = await paymentOf(mpOrder.id);
+      FakePixGateway.approve(providerPaymentId!);
+      const r = await pixWebhook(providerPaymentId!);
+      check(r.statusCode < 300, `webhook aceito (HTTP ${r.statusCode})`);
+      return `Webhook HTTP ${r.statusCode}; pagamento ${(await paymentOf(mpOrder.id)).status}.`;
+    }, [[JOAO, /^Olá, João! Recebemos seu pedido #0011/]]);
+    await step("O Mercado Pago repete o mesmo aviso (reentrega)", async () => {
+      const r = await pixWebhook((await paymentOf(mpOrder.id)).providerPaymentId!);
+      return `Webhook HTTP ${r.statusCode}.`;
+    }, []);
+    await step("Loja aceita o pedido", () => move(mpOrder.id, "CONFIRMADO"), [[JOAO, "Seu pedido #0011 foi confirmado"]]);
+    await step("Loja cancela o pedido JÁ PAGO (item em falta): o aviso fala do estorno", async () => {
+      const r = await send("POST", `/api/orders/${mpOrder.id}/cancel`, { reason: { code: "ITEM_EM_FALTA" } });
+      check(r.statusCode === 200, `cancelamento (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      return `HTTP ${r.statusCode}; pagamento ${(await paymentOf(mpOrder.id)).status}.`;
+    }, [[JOAO, "Seu pedido #0011 foi cancelado.\nMotivo: Item indisponível no momento. O valor de R$ 90,00 foi estornado. O prazo para aparecer depende do seu banco."]]);
+    let expired = { id: "", code: "", token: "" };
+    await step("Maria pede com Pix automático, não paga, e depois de 30 min o sistema cancela", async () => {
+      expired = await order({ type: "BALCAO", customerName: "Maria Souza", customerPhone: "21988887777", paymentMethod: "PIX" });
+      await paymentExpireJob.runOnce({ now: new Date(Date.now() + 31 * 60_000), db: prisma, log: quietLog, limit: 100 });
+      const o = await orderRow(expired.id);
+      check(o.status === "CANCELADO", `pedido vencido cancelado (veio ${o.status})`);
+      return `Pedido ${expired.code}: ${o.status}, cobrança ${o.payment?.status}.`;
+    }, []);
+    await step("Maria paga DEPOIS do pedido já cancelado: estorno automático e aviso do estorno (sem \"recebemos\")", async () => {
+      const { providerPaymentId } = await paymentOf(expired.id);
+      FakePixGateway.approve(providerPaymentId!);
+      const r = await pixWebhook(providerPaymentId!);
+      const o = await orderRow(expired.id);
+      check(o.status === "CANCELADO", "o pedido continua cancelado");
+      return `Webhook HTTP ${r.statusCode}; pedido ${o.status}; pagamento ${o.payment?.status}.`;
+    }, [[MARIA, "Seu pedido #0012 foi cancelado.\nMotivo: O pagamento chegou depois do cancelamento do pedido. O valor de R$ 90,00 foi estornado. O prazo para aparecer depende do seu banco."]]);
+    await step("João pede com Pix automático e desiste antes de pagar (cancela pelo link)", async () => {
+      const o = await order({ type: "BALCAO", customerName: "João Pedro", customerPhone: "21955554444", paymentMethod: "PIX" });
+      const r = await app.inject({ method: "POST", url: `/stores/${slug}/orders/${o.id}/cancel`, headers: { "x-order-token": o.token }, payload: {} });
+      check(r.statusCode === 200, `cancelamento pelo cliente (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
+      return `Pedido ${o.code}: cancelado pelo cliente, HTTP ${r.statusCode}.`;
+    }, []);
+
+    log("## 11. Modo teste desligado e desconexão");
     log("");
     await step("Dono desliga o modo teste e o contato de fora escreve", async () => {
       const r = await send("PUT", "/api/store/whatsapp/bot/test-mode", { enabled: false, numbers: [] });

@@ -58,7 +58,6 @@ describe("catraca de fonte única (nenhuma cópia nova)", () => {
   catraca("texto de 'Muitas tentativas' escrito à mão", /["'`]Muitas tentativas/g, {
     "apps/api/src/lib/slidingLimit.ts": 1,
     "apps/api/src/modules/privacy/privacy.module.ts": 2,
-    "apps/web/features/auth/hooks/useLogin.ts": 1,
     "apps/web/shared/auth/passwordPolicy.ts": 1
   });
 });
