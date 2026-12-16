@@ -30,14 +30,12 @@ function sourceFiles(): string[] {
 }
 const rel = (path: string) => relative(ROOT, path).replace(/\\/g, "/");
 const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-// "Corrigido em #292 e #290." / "(#291)" é número de PR no texto (ex.: features/fluxos/achados.ts), não cor.
-const withoutPrRefs = (text: string) => text.replace(/(?:\b(?:em|e) |\()#\d+\b/g, "");
 const files = sourceFiles().map((path) => ({ path: rel(path), text: readFileSync(path, "utf8") }));
 
 describe("D8 — cores pelo token", () => {
   it("nenhum arquivo passa do teto de #hex (só paletas têm hex)", () => {
     const over = files
-      .map(({ path, text }) => ({ path, count: (withoutPrRefs(withoutComments(text)).match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).length }))
+      .map(({ path, text }) => ({ path, count: (withoutComments(text).match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).length }))
       .filter(({ path, count }) => count > (HEX_CEILING[path] ?? 0))
       .map(({ path, count }) => `${path}: ${count} (teto ${HEX_CEILING[path] ?? 0})`);
     expect(over).toEqual([]);
