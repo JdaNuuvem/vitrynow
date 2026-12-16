@@ -557,7 +557,7 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(days).toBeLessThanOrEqual(60.01);
   });
 
-  it("A22: mensalidade ESTORNADA devolve o período que comprou (uma vez); contestação não mexe no período", async () => {
+  it("A22: mensalidade ESTORNADA ou CONTESTADA devolve o período que comprou (uma vez cada)", async () => {
     const ctx = await setup("BASICO");
     const a = await subscriptionCheckout(ctx);
     const b = await subscriptionCheckout(ctx);
@@ -577,9 +577,12 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(await prisma.auditLog.count({ where: { storeId: ctx.storeId, action: "subscription.period_reverted" } })).toBe(1);
 
     pay(b, "charged_back");
-    await webhook(b.providerPaymentId);
+    await Promise.all([webhook(b.providerPaymentId), webhook(b.providerPaymentId)]);
     expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: b.sp.id } })).status).toBe("CONTESTADO");
-    expect(Math.abs((await end()) - afterRefund)).toBeLessThan(0.01);
+    const afterChargeback = await end();
+    expect(afterChargeback).toBeGreaterThan(-0.5);
+    expect(afterChargeback).toBeLessThanOrEqual(0.01);
+    expect(await prisma.auditLog.count({ where: { storeId: ctx.storeId, action: "subscription.period_reverted" } })).toBe(2);
   });
 
   it("assinatura: valor/referência divergentes não ativam; 'refunded' depois de aprovado não regride o estado", async () => {

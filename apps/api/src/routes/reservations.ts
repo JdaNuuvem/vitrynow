@@ -1,13 +1,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { canChangeReservationStatus, createReservationSchema, errorMessages, reservationsQuerySchema, updateReservationSchema } from "@meucardapio/shared-types";
+import { canChangeReservationStatus, createReservationSchema, errorMessages, reservationHoldWindow, reservationsQuerySchema, updateReservationSchema } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { requireFeature } from "../lib/subscription";
 import { publishToStore } from "../realtime/hub";
 import { CodedError, useDomainErrors } from "../shared/errors";
 
 // SALÃO 3D (opcional): reservas de mesa. Só no painel (equipe), dentro do recurso `floor_3d`.
-// A mesa aparece como "Reservada" no mapa perto do horário (regra em tableStatusOf, shared-types). "Chegou" (SEATED) põe as pessoas na mesa.
+// A mesa aparece como "Reservada" no mapa de 30 min antes do horário até o gerente marcar Chegou/Não veio/Cancelada
+// (regra em reservationHoldsTable, shared-types). "Chegou" (SEATED) põe as pessoas na mesa.
 const view = (r: { id: string; tableId: string | null; customerName: string; customerPhone: string | null; partySize: number; startsAt: Date; durationMin: number; status: string; notes: string | null; table?: { label: string } | null }) => ({
   id: r.id,
   tableId: r.tableId,
@@ -46,7 +47,8 @@ const reservationRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/reservations", panel, async (request, reply) => {
     const parsed = reservationsQuerySchema.safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({ error: "Período inválido.", code: "VALIDATION_ERROR" });
-    const from = parsed.data.from ? new Date(parsed.data.from) : new Date(Date.now() - 6 * 3600_000);
+    // padrão: desde o limite de atraso da reserva que ainda prende mesa (toda mesa "Reservada" do salão aparece aqui)
+    const from = parsed.data.from ? new Date(parsed.data.from) : reservationHoldWindow().from;
     const to = parsed.data.to ? new Date(parsed.data.to) : new Date(from.getTime() + 7 * 24 * 3600_000);
     const rows = await prisma.reservation.findMany({
       where: { storeId: request.user.storeId, startsAt: { gte: from, lte: to } },

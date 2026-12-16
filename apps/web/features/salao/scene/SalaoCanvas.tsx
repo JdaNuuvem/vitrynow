@@ -6,7 +6,8 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { DoubleSide, Plane, Raycaster, Vector2, Vector3, type Mesh, type Texture } from "three";
 import { FLOOR_LIMIT_METERS, TABLE_STATUS_LABEL, type RoomShape } from "@meucardapio/shared-types";
 import type { FloorElement, SalaoTable, Selection } from "../types";
-import { groupTables, type TableGroup } from "../groups";
+import { groupTables, heldReservation, type TableGroup } from "../groups";
+import { timeOf } from "../SalaoExtras";
 import { joinedFootprint, joinedTableGeometries, plantGeometries, tableGeometries, tableSize } from "./geometry";
 import { MATERIALS, statusColor, themeColor } from "./palette";
 import { softDiscTexture } from "./textures";
@@ -18,6 +19,7 @@ import { roomPlan } from "./roomPlan";
 //    algo muda).
 //  - TableObject: uma mesa com toalha, cadeiras e a mesa posta (geometry.ts funde as peças por material e reaproveita
 //    entre mesas iguais) + brilho/anel de status + etiqueta. Memo por mesa: mudar o status de uma mesa re-renderiza só ela.
+//    Mesa RESERVADA: toalha e almofadas cinza + plaquinha "Reservada" em cima, até o gerente marcar Chegou/Não veio.
 //    Mesas JUNTAS (fora do modo edição) viram UMA mesa comprida no lugar da principal, com uma toalha e a etiqueta "01 + 02".
 //  - ElementObject: parede, balcão, planta ou porta.
 //  - Room (Room.tsx): o ambiente em volta (laje, piso, paredes "casa de bonecas", janelas, quadros, luzes, plantas).
@@ -72,6 +74,17 @@ const StatusGlow = ({ color, pulse, selected, radius, stretch = 1, glow }: { col
   );
 };
 
+/** Plaquinha "Reservada" (ícone de agenda + texto do status, fonte única) flutuando em cima da mesa reservada. */
+const ReservedSign = () => (
+  <div className="salao-reserved">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M8 3v4M16 3v4M3 10h18M9 15.5l2 2 4-4" />
+    </svg>
+    {TABLE_STATUS_LABEL.RESERVED}
+  </div>
+);
+
 type TableObjectProps = { group: TableGroup; selected: boolean; editing: boolean; glow: Texture; onPick: (e: ThreeEvent<PointerEvent>, id: string) => void };
 
 /** Mesma mesa (ou mesmas mesas do grupo, pela referência que o useSalao preserva): não redesenha. */
@@ -95,6 +108,11 @@ const TableObject = memo(function TableObject({ group, selected, editing, glow, 
   const offsetX = foot ? -sizes[0].w / 2 + foot.length / 2 : 0;
   const color = statusColor(table.status);
   const alert = table.status === "ASK_BILL" || table.status === "CALL_WAITER";
+  // reservada: a mesa fica cinza e ganha a plaquinha em cima (some quando o gerente marca Chegou ou Não veio)
+  const reserved = table.status === "RESERVED";
+  const booking = reserved ? heldReservation(group) : null;
+  const cloth = reserved ? MATERIALS.reserved : MATERIALS.cloth;
+  const cushion = reserved ? MATERIALS.reserved : MATERIALS.cushion;
   const radius = (joined ? d : Math.max(w, d)) / 2 + 0.75;
   const stretch = joined ? (w / 2 + 0.75) / radius : 1;
   const opened = group.tables.map((t) => t.openedAt).filter((v): v is string => !!v).sort()[0] ?? null;
@@ -105,13 +123,13 @@ const TableObject = memo(function TableObject({ group, selected, editing, glow, 
       <group position={[offsetX, 0, 0]}>
         <group onPointerDown={(e) => onPick(e, table.id)}>
           <mesh geometry={geo.cloth} castShadow receiveShadow>
-            <meshPhysicalMaterial color={MATERIALS.cloth} roughness={0.85} sheen={1} sheenRoughness={0.6} sheenColor={MATERIALS.cloth} side={DoubleSide} />
+            <meshPhysicalMaterial color={cloth} roughness={0.85} sheen={1} sheenRoughness={0.6} sheenColor={cloth} side={DoubleSide} />
           </mesh>
           <mesh geometry={geo.wood} castShadow receiveShadow>
             <meshStandardMaterial color={MATERIALS.wood} roughness={0.55} />
           </mesh>
           <mesh geometry={geo.cushion} castShadow>
-            <meshPhysicalMaterial color={MATERIALS.cushion} roughness={0.9} sheen={0.6} sheenColor={MATERIALS.cushion} />
+            <meshPhysicalMaterial color={cushion} roughness={0.9} sheen={0.6} sheenColor={cushion} />
           </mesh>
           <mesh geometry={geo.ceramic} castShadow receiveShadow>
             <meshPhysicalMaterial color={MATERIALS.ceramic} roughness={0.25} clearcoat={0.6} />
@@ -141,11 +159,16 @@ const TableObject = memo(function TableObject({ group, selected, editing, glow, 
         </group>
         <StatusGlow color={color} pulse={alert} selected={selected} radius={radius} stretch={stretch} glow={glow} />
         <Html position={[0, 1.6, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-          <div className={`salao-tag${selected ? " salao-tag--selected" : ""}`} data-status={table.status}>
-            <span className="salao-tag__dot" />
-            <strong>{group.label}</strong>
-            {!editing && table.status !== "FREE" && table.status !== "INACTIVE" ? <span>{TABLE_STATUS_LABEL[table.status]}{guests ? ` · ${guests}p` : ""}{time ? ` · ${time}` : ""}</span> : null}
-            {!editing && joined && (table.status === "FREE" || table.status === "INACTIVE") ? <span>{group.seats} lugares</span> : null}
+          <div className="salao-tagstack">
+            {reserved && !editing ? <ReservedSign /> : null}
+            <div className={`salao-tag${selected ? " salao-tag--selected" : ""}`} data-status={table.status}>
+              <span className="salao-tag__dot" />
+              <strong>{group.label}</strong>
+              {/* reservada: a plaquinha já diz "Reservada"; a etiqueta mostra de quem e a hora */}
+              {!editing && reserved && booking ? <span>{timeOf(booking.startsAt)} · {booking.customerName} · {booking.partySize}p</span> : null}
+              {!editing && table.status !== "FREE" && table.status !== "INACTIVE" && !(reserved && booking) ? <span>{TABLE_STATUS_LABEL[table.status]}{guests ? ` · ${guests}p` : ""}{time ? ` · ${time}` : ""}</span> : null}
+              {!editing && joined && (table.status === "FREE" || table.status === "INACTIVE") ? <span>{group.seats} lugares</span> : null}
+            </div>
           </div>
         </Html>
       </group>

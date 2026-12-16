@@ -90,9 +90,13 @@ export function joinedSeats(seats: readonly number[]): number {
 }
 
 // ---------- Opcionais do salão ----------
-// Reserva "logo": de 30 min antes até 15 min depois do horário (a mesa aparece como Reservada no mapa).
+// Reserva PRENDE a mesa (status "Reservada" no salão): decisão do dono, quem libera é o gerente do salão.
+// A reserva "Reservada" (BOOKED) com mesa prende a mesa a partir de 30 min antes do horário e NÃO expira sozinha: fica até
+// alguém marcar "Chegou" (a mesa segue o fluxo normal, ocupada), "Não veio" ou "Cancelada" (a mesa volta a livre).
+// Trava de segurança: reserva esquecida para de prender 6 h depois do horário (some do salão, mas continua na gaveta de
+// reservas, que lista a partir das mesmas 6 h atrás, para o gerente acertar a situação).
 export const RESERVATION_SOON_BEFORE_MIN = 30;
-export const RESERVATION_SOON_AFTER_MIN = 15;
+export const RESERVATION_HOLD_MAX_LATE_MIN = 6 * 60;
 export const RESERVATION_STATUSES = ["BOOKED", "SEATED", "CANCELED", "NO_SHOW"] as const;
 export const RESERVATION_STATUS_LABEL: Record<(typeof RESERVATION_STATUSES)[number], string> = { BOOKED: "Reservada", SEATED: "Chegou", CANCELED: "Cancelada", NO_SHOW: "Não veio" };
 type ReservationStatusValue = (typeof RESERVATION_STATUSES)[number];
@@ -105,6 +109,20 @@ export const RESERVATION_TRANSITIONS: Record<ReservationStatusValue, readonly Re
   NO_SHOW: ["BOOKED", "SEATED"],
 };
 export const canChangeReservationStatus = (from: ReservationStatusValue, to: ReservationStatusValue): boolean => from === to || RESERVATION_TRANSITIONS[from].includes(to);
+
+const toMs = (v: Date | string | number) => (typeof v === "number" ? v : new Date(v).getTime());
+/** Janela de horários (startsAt) de reserva que pode prender uma mesa AGORA: do limite de atraso até 30 min à frente. */
+export function reservationHoldWindow(now: Date | number = Date.now()): { from: Date; to: Date } {
+  const n = toMs(now);
+  return { from: new Date(n - RESERVATION_HOLD_MAX_LATE_MIN * 60_000), to: new Date(n + RESERVATION_SOON_BEFORE_MIN * 60_000) };
+}
+/** A reserva prende a mesa agora? (BOOKED, com mesa, dentro da janela). Fonte única: a API usa para o status da mesa. */
+export function reservationHoldsTable(r: { status: string; tableId: string | null; startsAt: Date | string }, now: Date | number = Date.now()): boolean {
+  if (r.status !== "BOOKED" || !r.tableId) return false;
+  const { from, to } = reservationHoldWindow(now);
+  const at = toMs(r.startsAt);
+  return at >= from.getTime() && at <= to.getTime();
+}
 
 const isoInstant = z.string().max(40).refine((v) => !Number.isNaN(new Date(v).getTime()), "data inválida");
 
