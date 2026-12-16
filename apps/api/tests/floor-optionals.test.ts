@@ -136,4 +136,34 @@ describe("salão 3D — opcionais", () => {
     const other = await loja();
     expect((await app.inject({ method: "PATCH", url: `/api/reservations/${id}`, headers: { cookie: other.owner }, payload: { status: "CANCELED" } })).statusCode).toBe(404);
   });
+
+  it("reserva atrasada continua Reservada até o gerente marcar: Não veio libera; engano volta; Cancelar libera; esquecida há mais de 6 h não prende", async () => {
+    const l = await loja();
+    const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const create = (startsAt: string) =>
+      app.inject({ method: "POST", url: "/api/reservations", headers: { cookie: l.staff }, payload: { tableId: l.table.id, customerName: "Duda", partySize: 2, startsAt, durationMin: 60 } });
+    const patch = (rid: string, status: string) => app.inject({ method: "PATCH", url: `/api/reservations/${rid}`, headers: { cookie: l.staff }, payload: { status } });
+
+    // esquecida há 7 h: passou da trava de segurança, não prende a mesa e sai da lista padrão da gaveta (últimas 6 h)
+    const stale = await create(ago(7 * 60));
+    expect(stale.statusCode).toBe(201);
+    expect(await row(l)).toMatchObject({ status: "FREE", nextReservation: null });
+
+    // 2 h de atraso: antes sumia 15 min depois do horário; agora fica Reservada até alguém marcar
+    const late = json(await create(ago(120))).reservation.id as string;
+    expect(await row(l)).toMatchObject({ status: "RESERVED", nextReservation: { id: late, customerName: "Duda", holdsTable: true } });
+    const drawer = json(await app.inject({ method: "GET", url: "/api/reservations", headers: { cookie: l.staff } }));
+    expect(drawer.reservations.map((r: { id: string }) => r.id)).toEqual([late]); // a gaveta mostra a que prende a mesa
+
+    expect((await patch(late, "NO_SHOW")).statusCode).toBe(200);
+    expect(await row(l)).toMatchObject({ status: "FREE", nextReservation: null, guests: null });
+    expect((await patch(late, "BOOKED")).statusCode).toBe(200); // engano: volta a prender
+    expect(await row(l)).toMatchObject({ status: "RESERVED" });
+    expect((await patch(late, "CANCELED")).statusCode).toBe(200);
+    expect(await row(l)).toMatchObject({ status: "FREE" });
+
+    // próxima reserva longe: aparece no painel, mas não prende a mesa
+    await create(new Date(Date.now() + 3 * 3600_000).toISOString());
+    expect(await row(l)).toMatchObject({ status: "FREE", nextReservation: { holdsTable: false } });
+  });
 });

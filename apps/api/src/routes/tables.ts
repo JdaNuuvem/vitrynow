@@ -5,7 +5,7 @@ import { quoteOrder } from "../lib/quoteOrder";
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
-import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, floorLayoutSchema, RESERVATION_SOON_AFTER_MIN, RESERVATION_SOON_BEFORE_MIN, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX } from "@meucardapio/shared-types";
+import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, floorLayoutSchema, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX } from "@meucardapio/shared-types";
 import { getRequestEntitlements, requireFeature } from "../lib/subscription";
 import { logAudit } from "../lib/audit";
 import { buildMenuView } from "../lib/menuView";
@@ -117,12 +117,13 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, status: "PENDENTE" }, _count: { _all: true }, _min: { createdAt: true } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, paidAt: null, awaitingPayment: false, status: { in: [...SALE_STATUSES] } }, _count: { _all: true }, _sum: { totalCents: true }, _min: { createdAt: true } }),
     ]);
-    // próxima reserva de cada mesa (de 15 min atrás até as próximas 24 h)
+    // próxima reserva de cada mesa: a mais antiga ainda "Reservada" que pode prender a mesa (regra em shared-types:
+    // reservationHoldsTable, sem expirar até o gerente marcar Chegou/Não veio) ou a próxima das 24 h seguintes
     const now = Date.now();
     const upcoming = await prisma.reservation.findMany({
-      where: { storeId, status: "BOOKED", tableId: { not: null }, startsAt: { gte: new Date(now - RESERVATION_SOON_AFTER_MIN * 60_000), lte: new Date(now + 24 * 3600_000) } },
+      where: { storeId, status: "BOOKED", tableId: { not: null }, startsAt: { gte: reservationHoldWindow(now).from, lte: new Date(now + 24 * 3600_000) } },
       orderBy: { startsAt: "asc" },
-      select: { id: true, tableId: true, customerName: true, partySize: true, startsAt: true },
+      select: { id: true, tableId: true, customerName: true, partySize: true, startsAt: true, status: true },
     });
     const nextBy = new Map<string, (typeof upcoming)[number]>();
     for (const r of upcoming) if (r.tableId && !nextBy.has(r.tableId)) nextBy.set(r.tableId, r);
@@ -142,7 +143,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       g.accountOrders += accountBy.get(t.id)?.count ?? 0;
       g.callWaiterAt ??= t.callWaiterAt;
       g.askBillAt ??= t.askBillAt;
-      g.reservedSoon ||= !!next && next.startsAt.getTime() - now <= RESERVATION_SOON_BEFORE_MIN * 60_000;
+      g.reservedSoon ||= !!next && reservationHoldsTable(next, now);
       g.guests += t.guests ?? 0;
       groupInput.set(leaderOf(t), g);
     }
@@ -155,11 +156,11 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         const accountOrders = acc?.count ?? 0;
         // SALÃO 3D: status calculado AQUI (fonte única, shared-types) e "aberta desde" = 1º pedido da conta
         const next = nextBy.get(t.id);
-        const reservedSoon = !!next && next.startsAt.getTime() - now <= RESERVATION_SOON_BEFORE_MIN * 60_000;
+        const reservedSoon = !!next && reservationHoldsTable(next, now);
         const alone = tableStatusOf({ active: t.active, pendingOrders, accountOrders, callWaiterAt: t.callWaiterAt, askBillAt: t.askBillAt, reservedSoon, guests: t.guests });
         const group = groupInput.get(leaderOf(t))!;
         const status = t.active ? tableStatusOf(group) : alone;
-        return { ...tableView(t, store.slug), pendingOrders, accountOrders, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString() } : null };
+        return { ...tableView(t, store.slug), pendingOrders, accountOrders, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString(), holdsTable: reservedSoon } : null };
       }),
     };
   });

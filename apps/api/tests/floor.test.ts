@@ -1,7 +1,7 @@
 // SALÃO 3D: planta (posição/formato/lugares/setor das mesas + elementos do salão), status calculado na API e avisos do QR guardados.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
-import { tableStatusOf } from "@meucardapio/shared-types";
+import { RESERVATION_HOLD_MAX_LATE_MIN, RESERVATION_SOON_BEFORE_MIN, reservationHoldsTable, tableStatusOf } from "@meucardapio/shared-types";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
@@ -14,6 +14,22 @@ describe("salão 3D — regra pura do status", () => {
     expect(tableStatusOf({ ...base, accountOrders: 2, callWaiterAt: new Date() })).toBe("CALL_WAITER");
     expect(tableStatusOf({ ...base, callWaiterAt: new Date(), askBillAt: new Date() })).toBe("ASK_BILL");
     expect(tableStatusOf({ ...base, active: false, askBillAt: new Date() })).toBe("INACTIVE");
+  });
+
+  it("reserva prende a mesa de 30 min antes do horário e NÃO expira sozinha (só a trava de 6 h); só BOOKED com mesa", () => {
+    const now = Date.parse("2026-12-16T22:00:00.000Z");
+    const at = (min: number) => new Date(now + min * 60_000);
+    const booked = (min: number) => ({ status: "BOOKED", tableId: "t1", startsAt: at(min) });
+    expect(reservationHoldsTable(booked(RESERVATION_SOON_BEFORE_MIN + 1), now)).toBe(false); // ainda longe
+    expect(reservationHoldsTable(booked(RESERVATION_SOON_BEFORE_MIN), now)).toBe(true); // 30 min antes
+    expect(reservationHoldsTable(booked(0), now)).toBe(true);
+    expect(reservationHoldsTable(booked(-16), now)).toBe(true); // antes sumia 15 min depois; agora fica
+    expect(reservationHoldsTable(booked(-3 * 60), now)).toBe(true); // 3 h de atraso: o gerente ainda não marcou
+    expect(reservationHoldsTable(booked(-RESERVATION_HOLD_MAX_LATE_MIN), now)).toBe(true);
+    expect(reservationHoldsTable(booked(-RESERVATION_HOLD_MAX_LATE_MIN - 1), now)).toBe(false); // esquecida: trava de segurança
+    for (const status of ["SEATED", "NO_SHOW", "CANCELED"]) expect(reservationHoldsTable({ ...booked(0), status }, now)).toBe(false);
+    expect(reservationHoldsTable({ ...booked(0), tableId: null }, now)).toBe(false); // sem mesa não prende nenhuma
+    expect(reservationHoldsTable({ ...booked(0), startsAt: at(0).toISOString() }, now)).toBe(true); // aceita ISO
   });
 });
 
