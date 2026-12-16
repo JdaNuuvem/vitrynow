@@ -238,14 +238,17 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
 
     log("## 1. Loja e conexão");
     log("");
-    await step('Dono cria a loja "Pizzaria Teste" (Premium) e cadastra o WhatsApp da loja', async () => {
+    await step('Dono cria a loja "Pizzaria Teste" (Premium), cadastra o WhatsApp da loja e abre o caixa', async () => {
       const r = await registerStore(app, { storeName: "Pizzaria Teste", slug, pix: false });
       cookie = r.cookie!;
       storeId = (JSON.parse(r.response.body) as { store: { id: string } }).store.id;
       await prisma.store.update({ where: { id: storeId }, data: { whatsapp: LOJA_NUM } });
       const cat = JSON.parse((await send("POST", "/api/catalog/categories", { name: "Pizzas" })).body).category.id as string;
       productId = JSON.parse((await send("POST", "/api/catalog/products", { categoryId: cat, name: "Pizza Calabresa", priceCents: 4500 })).body).product.id as string;
-      return `Loja criada (HTTP ${r.response.statusCode}); produto "Pizza Calabresa" R$ 45,00.`;
+      // Pedido em dinheiro só conclui com o caixa aberto (CASH_REQUIRED): o dia começa com o caixa aberto.
+      const cash = await send("POST", "/api/cashier/open", { openingBalanceCents: 0 });
+      check(cash.statusCode === 201, `caixa aberto (HTTP ${cash.statusCode})`);
+      return `Loja criada (HTTP ${r.response.statusCode}); produto "Pizza Calabresa" R$ 45,00; caixa aberto.`;
     }, []);
 
     await step("Dono abre Minha loja → Robô de WhatsApp (estado inicial)", async () => {
@@ -309,7 +312,7 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       await send("PUT", "/api/store/whatsapp/bot/test-mode", { enabled: true, numbers: ["21988887777", "21955554444"] });
       await prisma.store.update({ where: { id: storeId }, data: { closedUntil: new Date(Date.now() + 20 * 60 * 60_000) } });
       return `Webhook HTTP ${(await webhook(JOAO)).statusCode}.`;
-    }, [[JOAO, "No momento estamos fechados"]]);
+    }, [[JOAO, /^Olá! No momento estamos fechados\. Abrimos (hoje|amanhã) às \d{2}:\d{2}\.\n/]]);
     await prisma.store.update({ where: { id: storeId }, data: { closedUntil: null } });
 
     log("## 4. Pedido de ENTREGA, do começo ao fim");

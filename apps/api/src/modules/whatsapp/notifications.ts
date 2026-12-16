@@ -5,7 +5,7 @@ import { orderTrackingUrl } from "../../lib/orderLink";
 import { getSubscriptionView, hasFeature } from "../../lib/subscription";
 import { storeMenuUrl } from "../../lib/storeMenuUrl";
 import { isDoNotContact } from "../privacy/doNotContact";
-import { computeStoreStatus, parseStoredSchedule } from "../storeHours/storeHours.domain";
+import { computeStoreStatus, parseStoredSchedule, reopeningText } from "../storeHours/storeHours.domain";
 import { evolutionConfig, whatsappNumber } from "./evolution";
 import { enqueueWhatsApp, isRobotEcho } from "./outbox";
 import { renderForStore } from "./whatsappSettings";
@@ -162,7 +162,7 @@ export async function handleCustomerMessage(storeId: string, to: string, now: Da
     const text = await renderForStore(db, storeId, open ? "GREETING" : "ABSENCE", {
       loja: store.name,
       link_cardapio: storeMenuUrl({ slug: store.slug }),
-      quando_abre: open ? "" : status.message.trim().replace(/\.?$/, "."),
+      quando_abre: open ? "" : reopeningText(status, now, store.timezone),
     });
     if (!text) return false;
     return enqueueWhatsApp(db, { storeId, to, kind: "WELCOME", dedupeKey: `welcome:${storeId}:${to}:${now.getTime()}`, text });

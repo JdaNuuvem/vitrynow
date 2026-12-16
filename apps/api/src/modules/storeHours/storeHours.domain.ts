@@ -325,6 +325,24 @@ function computeBaseStatus(input: StatusInput): StoreStatus {
   return { status: "FECHADO", reason: "OUTSIDE_HOURS", nextOpenAt: next.start.toISOString(), closesAt: null, message: opensMessage(next.start, now, timezone) };
 }
 
+/**
+ * Só o "quando volta", para quem já disse que a loja está fechada (a Ausência do robô de WhatsApp: "No momento estamos
+ * fechados. {quando_abre}"). A `message` do status é a frase inteira da vitrine ("Fechado hoje. Abrimos…", "Fechado") e
+ * repetiria o fechado. Vazio quando a loja está aberta, desligada ou sem abertura prevista.
+ */
+export function reopeningText(status: StoreStatus, now: Date, timeZone: string): string {
+  switch (status.reason) {
+    case "CLOSED_TODAY":
+    case "OUTSIDE_HOURS":
+      return status.nextOpenAt ? `${opensMessage(new Date(status.nextOpenAt), now, timeZone)}.` : "";
+    case "PAUSED":
+    case "BUSY":
+      return status.message.trim().replace(/\.?$/, ".");
+    default:
+      return "";
+  }
+}
+
 /** "Fechar por hoje": até a próxima abertura da grade; sem grade, até a meia-noite local. */
 export function closeTodayUntil(schedule: Schedule | null, timeZone: string, now: Date): Date {
   if (schedule) {

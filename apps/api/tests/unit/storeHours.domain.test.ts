@@ -6,6 +6,7 @@ import {
   localToUtc,
   parseStoredSchedule,
   pruneExceptions,
+  reopeningText,
   validateSchedule,
   type Interval,
   type Schedule,
@@ -235,5 +236,31 @@ describe("CA-B5-10 · validação", () => {
       "Exceção 2026-12-25: data repetida.",
       'Exceção 2026-12-31: informe os horários especiais ou marque "fechado o dia todo".',
     ]);
+  });
+});
+
+describe("reopeningText · só o \"quando volta\" (Ausência do robô: \"No momento estamos fechados. {quando_abre}\")", () => {
+  const s = schedule(everyDay([{ start: "18:00", end: "23:00" }]));
+  const now = "2026-11-16T18:00:00Z"; // segunda 15:00
+  const text = (overrides: Partial<StatusInput> & { schedule: Schedule | null }) => reopeningText(status(overrides, now), at(now), SP);
+
+  it("fechado por hoje não repete o \"Fechado hoje.\" da vitrine", () => {
+    const closedUntil = closeTodayUntil(s, SP, at(now));
+    expect(status({ schedule: s, closedUntil }, now).message).toBe("Fechado hoje. Abrimos hoje às 18:00");
+    expect(text({ schedule: s, closedUntil })).toBe("Abrimos hoje às 18:00.");
+  });
+
+  it("fora do horário: a próxima abertura; sem abertura na grade, nada (em vez de \"Fechado\")", () => {
+    expect(text({ schedule: s })).toBe("Abrimos hoje às 18:00.");
+    const empty = schedule(Array.from({ length: 7 }, () => []));
+    expect(status({ schedule: empty }, now).message).toBe("Fechado");
+    expect(text({ schedule: empty })).toBe("");
+  });
+
+  it("desligada e aberta: nada; pausa e muitos pedidos: quando volta", () => {
+    expect(text({ schedule: s, acceptingOrders: false })).toBe("");
+    expect(text({ schedule: null })).toBe("");
+    expect(text({ schedule: s, pausedUntil: at("2026-11-16T18:30:00Z") })).toBe("Voltamos em 30 min.");
+    expect(text({ schedule: null, busyUntil: at("2026-11-16T18:40:00Z") })).toBe("Estamos com muitos pedidos agora. Voltamos a receber às 15:40.");
   });
 });
