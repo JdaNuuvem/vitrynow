@@ -32,6 +32,15 @@
 }
 .salao-camera .ds-button { min-width: 36px; min-height: 36px; padding: 0; border-radius: 999px; justify-content: center; }
 .salao-camera__sep { width: 1px; height: 20px; margin-inline: 4px; background: var(--line); }
+/* organizar salão: aviso no piso do que está sendo arrastado (juntar / sem espaço) */
+.salao-ghost {
+  white-space: nowrap; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; user-select: none;
+  background: var(--surface); color: var(--ink); box-shadow: var(--shadow-float); border: 2px solid var(--danger);
+}
+.salao-ghost[data-state="join"] { border-color: var(--color-primary); }
+/* atalhos de teclado: só onde há teclado/mouse */
+.salao__hint { flex-basis: 100%; }
+@media (hover: none) { .salao__hint { display: none; } }
 /* indicadores sobre a cena (dados reais): canto de cima; o painel da mesa abre por cima; sem espaço, a linha rola de lado */
 .salao-hud {
   position: absolute; inset-block-start: var(--ds-space-3); inset-inline-start: var(--ds-space-3); z-index: var(--z-nav);

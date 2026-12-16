@@ -2,8 +2,8 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_KITCHEN_LABEL, TABLE_PAID_AWAITING_LABEL, TABLE_STATUS_LABEL, TABLE_STATUSES, TABLE_UNDELIVERED_STATUSES, type TableKitchenStage, type TableStatus } from "@meucardapio/shared-types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FLOOR_MAX_ELEMENTS, joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_KITCHEN_LABEL, TABLE_PAID_AWAITING_LABEL, TABLE_STATUS_LABEL, TABLE_STATUSES, TABLE_UNDELIVERED_STATUSES, type TableKitchenStage, type TableStatus } from "@meucardapio/shared-types";
 import { statusLabel } from "@/core/domain/orderLabels";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
@@ -13,6 +13,10 @@ import { formatCents } from "@/shared/format/money";
 import { STATUS_TOKEN_VAR } from "./scene/palette";
 import type { FloorElement, FloorElementKind, SalaoTable, Selection, TableAccount, TableShape } from "./types";
 import { resolveDrop } from "./dropTable";
+import { collision, elementKey, elementRect, freeSpot, pieces, tableBlocker, tableKey, tableRect, type Piece } from "./construcao/collision";
+import { applyLayouts, emptyHistory, record, redo, snapshotOf, undo, type History } from "./construcao/history";
+import { buildCommand, SHORTCUTS_HINT, typingTarget, type BuildCommand } from "./construcao/shortcuts";
+import type { CameraApi } from "./scene/CameraRig";
 import { SalaoHud } from "./SalaoHud";
 import { clearAlert, joinTables, loadAccount, saveFloor, separateTables, useSalao } from "./useSalao";
 import { groupOf, groupTables, heldReservation, joinCandidates, type TableGroup } from "./groups";
@@ -37,6 +41,8 @@ function OrderStage({ status }: { status: string }) {
 }
 const SHAPE_LABEL: Record<TableShape, string> = { SQUARE: "Quadrada", ROUND: "Redonda", RECT: "Retangular" };
 const ELEMENT_LABEL: Record<FloorElementKind, string> = { WALL: "Parede", COUNTER: "Balcão", PLANT: "Planta", DOOR: "Porta" };
+/** "em cima da parede", "do balcão"... (mensagem de quando algo é afastado ao soltar) */
+const ON_TOP: Record<FloorElementKind, string> = { WALL: "da parede", COUNTER: "do balcão", PLANT: "da planta", DOOR: "da porta" };
 const NEW_ELEMENT: Record<FloorElementKind, Omit<FloorElement, "posX" | "posZ">> = {
   WALL: { kind: "WALL", width: 4, depth: 0.15, rotation: 0 },
   COUNTER: { kind: "COUNTER", width: 3, depth: 0.8, rotation: 0 },
@@ -58,6 +64,10 @@ export function SalaoPage() {
   const [editing, setEditing] = useState(false);
   useEffect(() => setHoldLayout(editing), [editing, setHoldLayout]);
   const [dirty, setDirty] = useState(false);
+  // ORGANIZAR SALÃO (modo construção): desfazer/refazer, atalhos de teclado e colisão (pasta construcao/)
+  const history = useRef<History>(emptyHistory());
+  const [, setHistoryVersion] = useState(0);
+  const camera = useRef<CameraApi>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [area, setArea] = useState<string>("");
@@ -95,16 +105,155 @@ export function SalaoPage() {
     setDirty(true);
   }
 
+  // ---------- modo construção: histórico ----------
+  const snapshot = () => snapshotOf(tables ?? [], elements, roomShape);
+  /** Guarda a planta de ANTES de uma mudança (mesma `key` logo em seguida = um passo só). */
+  function checkpoint(key: string) {
+    history.current = record(history.current, snapshot(), key, Date.now());
+    setHistoryVersion((v) => v + 1);
+  }
+  function resetHistory() {
+    history.current = emptyHistory();
+    setHistoryVersion((v) => v + 1);
+  }
+  function restore(step: "undo" | "redo") {
+    const result = (step === "undo" ? undo : redo)(history.current, snapshot());
+    if (!result) return;
+    history.current = result.history;
+    setHistoryVersion((v) => v + 1);
+    setTables((all) => applyLayouts(all ?? [], result.snapshot));
+    setElements(result.snapshot.elements);
+    setRoomShape(result.snapshot.roomShape);
+    // a mesa continua selecionada (dá para seguir girando/movendo); elemento que deixou de existir solta a seleção
+    setSelection((s) => (s?.kind === "element" && s.index >= result.snapshot.elements.length ? null : s));
+    setDirty(true);
+  }
+
+  // ---------- modo construção: colisão (só com o que está na tela: o setor escolhido) ----------
+  const placed = (list: FloorElement[] = elements) => pieces(visibleTables, list.filter((e) => !area || !e.area || e.area === area));
+  const visibleKey = (real: number) => elementKey(visibleElements.findIndex(({ i }) => i === real));
+  const onTop = (hit: Piece) => (hit.kind === "TABLE" ? `da mesa ${visibleTables.find((t) => tableKey(t.id) === hit.key)?.label ?? ""}`.trim() : ON_TOP[hit.kind]);
+
+  /** Elemento solto em cima de outra coisa vai para o lugar livre mais perto. */
+  function settleElement(real: number, list: FloorElement[] = elements) {
+    const e = list[real];
+    if (!e) return;
+    const all = placed(list);
+    const key = visibleKey(real);
+    const hit = collision(e.kind, elementRect(e), all, key);
+    if (!hit) return;
+    const spot = freeSpot(e.kind, elementRect(e), all, key);
+    if (!spot) return setMessage(`Em cima ${onTop(hit)} não dá e não há lugar livre perto: arraste para outro lugar.`);
+    updateElement(real, { posX: spot.x, posZ: spot.z });
+    setMessage(`Em cima ${onTop(hit)} não dá: foi para o lugar livre mais perto.`);
+  }
+
+  /** Mesa numa posição: não pode ficar em cima de parede, balcão, planta ou porta (mesa com mesa: juntar/afastar). */
+  function tableSpot(id: string, posX: number, posZ: number) {
+    const me = visibleTables.find((t) => t.id === id);
+    if (!me) return { posX, posZ, hit: null as Piece | null };
+    const moved = { ...me, layout: { ...me.layout, posX, posZ } };
+    const all = pieces(visibleTables.map((t) => (t.id === id ? moved : t)), visibleElements.map(({ e }) => e));
+    const hit = tableBlocker(visibleTables, visibleElements.map(({ e }) => e), id, { posX, posZ });
+    if (!hit) return { posX, posZ, hit };
+    const spot = freeSpot("TABLE", tableRect(moved), all, tableKey(id));
+    return spot ? { posX: spot.x, posZ: spot.z, hit } : { posX, posZ, hit };
+  }
+
+  // ---------- modo construção: comandos (teclado e botões) ----------
+  function runCommand(cmd: BuildCommand) {
+    if (cmd.kind === "undo" || cmd.kind === "redo") return restore(cmd.kind);
+    if (cmd.kind === "deselect") return setSelection(null);
+    if (!selection) return;
+    if (selection.kind === "table") {
+      const t = tables?.find((x) => x.id === selection.id);
+      if (!t) return;
+      if (cmd.kind === "remove" || cmd.kind === "duplicate") return setMessage("Mesas são criadas e removidas na tela Mesas.");
+      if (cmd.kind === "rotate") {
+        checkpoint(`rotate:${t.id}`);
+        return updateTable(t.id, { rotation: rotate(t.layout.rotation, cmd.degrees) });
+      }
+      // setas: anda no grid; não entra em cima de outra coisa nem de outra mesa
+      const posX = Math.round((t.layout.posX + cmd.dx) * 100) / 100;
+      const posZ = Math.round((t.layout.posZ + cmd.dz) * 100) / 100;
+      const bump = tableBlocker(visibleTables, visibleElements.map(({ e }) => e), t.id, { posX, posZ });
+      if (bump) return setMessage(`A mesa não passa: ficaria perto demais ${onTop(bump)}.`);
+      checkpoint(`nudge:${t.id}`);
+      return updateTable(t.id, { posX, posZ });
+    }
+    const real = selection.index;
+    const e = elements[real];
+    if (!e) return;
+    if (cmd.kind === "remove") {
+      checkpoint(`remove:${Date.now()}`);
+      setElements((all) => all.filter((_, i) => i !== real));
+      setSelection(null);
+      return setDirty(true);
+    }
+    if (cmd.kind === "duplicate") return duplicateElement(real);
+    if (cmd.kind === "rotate") {
+      checkpoint(`rotate:e${real}`);
+      const next = elements.map((x, i) => (i === real ? { ...x, rotation: rotate(x.rotation, cmd.degrees) } : x));
+      setElements(next);
+      setDirty(true);
+      return settleElement(real, next);
+    }
+    const next = { ...e, posX: Math.round((e.posX + cmd.dx) * 100) / 100, posZ: Math.round((e.posZ + cmd.dz) * 100) / 100 };
+    const list = elements.map((x, i) => (i === real ? next : x));
+    const bump = collision(e.kind, elementRect(next), placed(list), visibleKey(real));
+    if (bump) return setMessage(`Não passa: ficaria em cima ${onTop(bump)}.`);
+    checkpoint(`nudge:e${real}`);
+    updateElement(real, { posX: next.posX, posZ: next.posZ });
+  }
+
+  function duplicateElement(real: number) {
+    const e = elements[real];
+    if (!e) return;
+    if (elements.length >= FLOOR_MAX_ELEMENTS) return setMessage(`O salão tem no máximo ${FLOOR_MAX_ELEMENTS} elementos.`);
+    const copy: FloorElement = { ...e, id: undefined, posX: e.posX + 0.5, posZ: e.posZ + 0.5 };
+    const all = placed([...elements, copy]);
+    const spot = freeSpot(copy.kind, elementRect(copy), all, elementKey(all.length - visibleTables.length - 1));
+    if (spot) Object.assign(copy, { posX: spot.x, posZ: spot.z });
+    checkpoint(`duplicate:${Date.now()}`);
+    setElements((list) => [...list, copy]);
+    setSelection({ kind: "element", index: elements.length });
+    setDirty(true);
+  }
+
+  // atalhos de teclado do modo organizar (a função mais nova fica no ref: o ouvinte é registrado uma vez por entrada no modo)
+  const commandRef = useRef({ run: runCommand, selected: !!selection });
+  commandRef.current = { run: runCommand, selected: !!selection };
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (ev: KeyboardEvent) => {
+      // diálogo modal aberto por cima (adicionar pedido, menu do celular): o atalho é dele
+      if (ev.defaultPrevented || typingTarget(ev.target) || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const cmd = buildCommand(ev, camera.current?.azimuth() ?? Math.PI / 4);
+      // sem nada selecionado, setas e Delete continuam rolando a página/apagando como sempre
+      if (!cmd || (!commandRef.current.selected && cmd.kind !== "undo" && cmd.kind !== "redo")) return;
+      ev.preventDefault();
+      commandRef.current.run(cmd);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editing]);
+
   /** Mesa solta perto de outra: gruda do lado e junta (na hora, sem esperar o Salvar); se não pode juntar, é afastada. */
   async function dropTable(id: string) {
     if (!tables) return;
     const drop = resolveDrop(tables, id);
-    if (drop.kind === "none") return;
-    updateTable(id, { posX: drop.posX, posZ: drop.posZ });
-    if (drop.kind === "push") {
-      if (drop.reason) setMessage(drop.reason);
+    if (drop.kind !== "join") {
+      // sem juntar: a posição final também não pode ficar em cima de parede, balcão, planta ou porta
+      const me = tables.find((t) => t.id === id);
+      if (!me) return;
+      const want = drop.kind === "push" ? { posX: drop.posX, posZ: drop.posZ } : { posX: me.layout.posX, posZ: me.layout.posZ };
+      const spot = tableSpot(id, want.posX, want.posZ);
+      if (spot.posX !== me.layout.posX || spot.posZ !== me.layout.posZ) updateTable(id, { posX: spot.posX, posZ: spot.posZ });
+      if (spot.hit) setMessage(spot.hit.kind === "TABLE" ? `Perto demais ${onTop(spot.hit)}: a mesa foi para o lugar livre mais perto.` : `Em cima ${onTop(spot.hit)} não dá: a mesa foi para o lugar livre mais perto.`);
+      else if (drop.kind === "push" && drop.reason) setMessage(drop.reason);
       return;
     }
+    updateTable(id, { posX: drop.posX, posZ: drop.posZ });
     const result = await joinTables(drop.leaderId, [id]);
     if (!result.ok) {
       setMessage(result.error);
@@ -114,6 +263,7 @@ export function SalaoPage() {
     const members = new Set(result.data.group.tableIds);
     setTables((all) => (all ?? []).map((t) => (members.has(t.id) && t.id !== result.data.group.leaderId ? { ...t, joinedToId: result.data.group.leaderId } : t)));
     setMessage(`Mesas juntadas: ${result.data.group.label}.`);
+    resetHistory(); // juntar é feito na hora no servidor: o desfazer recomeça daqui (separar é no painel da mesa)
   }
 
   async function save() {
@@ -124,12 +274,14 @@ export function SalaoPage() {
     if (!result.ok) return setMessage(result.error);
     setDirty(false);
     setEditing(false);
+    resetHistory();
     setHoldLayout(false); // já: a recarga abaixo precisa trazer as posições salvas
     setMessage("Salão salvo.");
     await Promise.all([reloadTables(), reloadFloor()]);
   }
   async function cancelEdit() {
     setEditing(false);
+    resetHistory();
     setHoldLayout(false); // já: a recarga abaixo desfaz as posições não salvas
     setDirty(false);
     setSelection(null);
@@ -164,11 +316,13 @@ export function SalaoPage() {
           owner ? (
             editing ? (
               <div className="salao__toolbar">
+                <Button variant="quiet" aria-keyshortcuts="Control+Z" title="Desfazer (Ctrl+Z)" disabled={!history.current.past.length} onClick={() => restore("undo")}>Desfazer</Button>
+                <Button variant="quiet" aria-keyshortcuts="Control+Shift+Z" title="Refazer (Ctrl+Shift+Z)" disabled={!history.current.future.length} onClick={() => restore("redo")}>Refazer</Button>
                 <Button onClick={() => void cancelEdit()} disabled={saving}>Cancelar</Button>
                 <Button variant="primary" busy={saving} disabled={!dirty} onClick={() => void save()}>Salvar salão</Button>
               </div>
             ) : (
-              <div className="salao__toolbar">{reservationsButton}<Button onClick={() => { setEditing(true); setMessage(null); }}>Organizar salão</Button></div>
+              <div className="salao__toolbar">{reservationsButton}<Button onClick={() => { setEditing(true); resetHistory(); setMessage(null); }}>Organizar salão</Button></div>
             )
           ) : (
             reservationsButton
@@ -180,7 +334,7 @@ export function SalaoPage() {
       {error ? <StateMessage tone="danger" title="Não foi possível carregar o salão">{error}</StateMessage> : null}
       {message ? <StateMessage tone="success" title={message} /> : null}
       {/* Aviso ao garçom: prato pronto na cozinha, com bipe e "Entregue na mesa" (some quando não há prato pronto). */}
-      {!editing ? <ServeAlert /> : null}
+      <ServeAlert />
 
       <div className="salao__summary" aria-label="Resumo do salão">
         {(["FREE", "OCCUPIED", "RESERVED", "WAITING", "CALL_WAITER", "ASK_BILL"] as TableStatus[]).map((s) => (
@@ -205,7 +359,7 @@ export function SalaoPage() {
         <div className="salao__editbar" role="radiogroup" aria-label="Formato do salão">
           <span className="salao__muted">Formato do salão:</span>
           {ROOM_SHAPES.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={roomShape === s} className="salao__shape" onClick={() => { setRoomShape(s); setDirty(true); }}>
+            <button key={s} type="button" role="radio" aria-checked={roomShape === s} className="salao__shape" onClick={() => { checkpoint("shape"); setRoomShape(s); setDirty(true); }}>
               <span className={`salao__shape-icon salao__shape-icon--${s.toLowerCase()}`} aria-hidden="true" />
               {ROOM_SHAPE_LABEL[s]}
             </button>
@@ -221,13 +375,18 @@ export function SalaoPage() {
               // nasce numa área livre: atrás da última fileira de mesas (o dono arrasta para o lugar)
               const zs = (tables ?? []).map((t) => t.layout.posZ);
               const xs = (tables ?? []).map((t) => t.layout.posX);
-              const spot = { posX: xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, posZ: (zs.length ? Math.max(...zs) : 0) + 2.5 + elements.length * 0.5 };
-              setElements((all) => [...all, { ...NEW_ELEMENT[k], ...spot, area: area || null }]);
+              const want = { ...NEW_ELEMENT[k], posX: xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0, posZ: (zs.length ? Math.max(...zs) : 0) + 2.5, area: area || null };
+              if (elements.length >= FLOOR_MAX_ELEMENTS) return setMessage(`O salão tem no máximo ${FLOOR_MAX_ELEMENTS} elementos.`);
+              const free = freeSpot(want.kind, elementRect(want), placed(), "novo");
+              const spot = free ? { posX: free.x, posZ: free.z } : { posX: want.posX, posZ: want.posZ + elements.length * 0.5 };
+              checkpoint(`add:${Date.now()}`);
+              setElements((all) => [...all, { ...want, ...spot }]);
               setSelection({ kind: "element", index: elements.length });
               setDirty(true);
             }}>{ELEMENT_LABEL[k]}</Button>
           ))}
           <Link className="ds-button ds-button--secondary" href="/dashboard/mesas">Criar ou remover mesas</Link>
+          <span className="salao__muted salao__hint">{SHORTCUTS_HINT}</span>
         </div>
       ) : null}
 
@@ -246,17 +405,23 @@ export function SalaoPage() {
             onSelect={(s) => { if (s) setShowReservations(false); setSelection(s?.kind === "element" ? { kind: "element", index: visibleElements[s.index]?.i ?? -1 } : s); }}
             onMoveTable={(id, posX, posZ) => updateTable(id, { posX, posZ })}
             onDropTable={(id) => void dropTable(id)}
+            onDragStart={() => checkpoint(`drag:${Date.now()}`)}
+            onDropElement={(index) => {
+              const real = visibleElements[index]?.i;
+              if (real !== undefined) settleElement(real);
+            }}
+            cameraRef={camera}
             onMoveElement={(index, posX, posZ) => {
               const real = visibleElements[index]?.i;
               if (real !== undefined) updateElement(real, { posX, posZ });
             }}
           />
         )}
-        {tables && tables.length > 0 && !editing ? <SalaoHud tables={visibleTables} /> : null}
+        {tables && tables.length > 0 ? <SalaoHud tables={visibleTables} /> : null}
 
         {selectedTable ? (
           editing ? (
-            <TableEditor table={selectedTable} onChange={(patch) => updateTable(selectedTable.id, patch)} onClose={() => setSelection(null)} />
+            <TableEditor table={selectedTable} onChange={(patch) => { checkpoint(`table:${selectedTable.id}:${Object.keys(patch).join()}`); updateTable(selectedTable.id, patch); }} onClose={() => setSelection(null)} />
           ) : (
             selectedGroup ? (
               <TablePanel group={selectedGroup} candidates={joinCandidates(groups, selectedGroup)} owner={owner} me={me} team={team} onClose={() => setSelection(null)} onChanged={() => void reloadTables()} />
@@ -267,12 +432,14 @@ export function SalaoPage() {
         {selectedElement && editing && selection?.kind === "element" ? (
           <ElementEditor
             element={selectedElement}
-            onChange={(patch) => updateElement(selection.index, patch)}
-            onRemove={() => {
-              setElements((all) => all.filter((_, i) => i !== selection.index));
-              setSelection(null);
-              setDirty(true);
+            onChange={(patch) => {
+              checkpoint(`element:${selection.index}:${Object.keys(patch).join()}`);
+              updateElement(selection.index, patch);
+              // girou ou cresceu em cima de outra coisa: sai para o lugar livre mais perto
+              if (patch.rotation !== undefined) settleElement(selection.index, elements.map((x, i) => (i === selection.index ? { ...x, ...patch } : x)));
             }}
+            onDuplicate={() => duplicateElement(selection.index)}
+            onRemove={() => runCommand({ kind: "remove" })}
             onClose={() => setSelection(null)}
           />
         ) : null}
@@ -539,7 +706,7 @@ function TableEditor({ table, onChange, onClose }: { table: SalaoTable; onChange
   );
 }
 
-function ElementEditor({ element, onChange, onRemove, onClose }: { element: FloorElement; onChange: (patch: Partial<FloorElement>) => void; onRemove: () => void; onClose: () => void }) {
+function ElementEditor({ element, onChange, onDuplicate, onRemove, onClose }: { element: FloorElement; onChange: (patch: Partial<FloorElement>) => void; onDuplicate: () => void; onRemove: () => void; onClose: () => void }) {
   const size = (v: string) => Math.min(100, Math.max(0.1, Number(v.replace(",", ".")) || 0.1));
   return (
     <aside className="salao-panel" aria-label={ELEMENT_LABEL[element.kind]}>
@@ -561,7 +728,10 @@ function ElementEditor({ element, onChange, onRemove, onClose }: { element: Floo
           <Button onClick={() => onChange({ rotation: rotate(element.rotation, -90) })}>↺ 90°</Button>
           <Button onClick={() => onChange({ rotation: rotate(element.rotation, 45) })}>↻ 45°</Button>
         </div>
-        <Button variant="danger" onClick={onRemove}>Remover</Button>
+        <div className="salao-panel__row">
+          <Button aria-keyshortcuts="Control+D" title="Duplicar (Ctrl+D)" onClick={onDuplicate}>Duplicar</Button>
+          <Button variant="danger" aria-keyshortcuts="Delete" title="Remover (Delete)" onClick={onRemove}>Remover</Button>
+        </div>
       </div>
     </aside>
   );
