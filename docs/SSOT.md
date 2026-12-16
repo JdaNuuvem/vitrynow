@@ -33,6 +33,7 @@ Exceção permitida e nomeada: o web pode **simular** um cálculo só para PRÉV
 | **Cupom** | `Coupon` | schema do cupom | servidor valida e aplica | campo de cupom | OK (regras só no servidor); mínimo do pedido no web é só exibição |
 | **Tema da loja** | `Store.primaryColor` (hex) | hex no schema | `publicDto` | `lojaThemeStyle` | OK p/ a loja; **109 hex fora dos tokens (relato Tesla): D8** |
 | **Telefone, id/código do pedido** | `phoneSchema`; `order-code.ts` | shared-types | DTO | máscara/formatação | **formato repetido no web (relato Tesla): D9** |
+| **iFood ligado/desligado** | `IFOOD_ENABLED` em `packages/shared-types/src/constants.ts` (hoje `false`, decisão do dono 16/12/2026) | — | API: `ifoodConfig`, `registeredJobs`, `orderFlow`; web: `panelNavigation`, `ContaPage`, rota `/dashboard/conta/ifood` | menu/Minha loja/Saúde só com a chave ligada | OK: uma constante; não criar outra chave (env ou flag do web) |
 | **Eventos em tempo real** | `WS_AUDIENCE` (shared-types) | `wsServerMessageSchema` | hub por audiência | painel/impressora | **EXEMPLO CERTO** |
 | **Contrato do tíquete** | `printableOrderSchema` + `TICKET_SCHEMA_VERSION` | zod | `GET /api/device/orders/:id/printable` | print-client (C#) | **C# reimplementa o contrato: D10** |
 | **Código de erro** | `code` estável (ex.: `ITEM_PRICE_CHANGED`) | — | `{ error, code, details }` | tratador de erro do web | texto sem catálogo único: D6 |
