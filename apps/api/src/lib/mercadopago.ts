@@ -9,6 +9,11 @@ import { MercadoPagoConfig, Payment as MpPayment, PaymentRefund } from "mercadop
 // usam ESTE número (nunca um valor solto). Pagamento aprovado depois do prazo continua valendo (o dinheiro entrou).
 export const PIX_EXPIRATION_MINUTES = 30;
 
+/** A2: prazo do Pix pela CHAVE da loja (sem cobrança no provedor): o mesmo PIX_EXPIRATION_MINUTES, contado da criação do pedido. */
+export function proofPixExpiresAt(orderCreatedAt: Date): Date {
+  return new Date(orderCreatedAt.getTime() + PIX_EXPIRATION_MINUTES * 60_000);
+}
+
 /** Menor entre o prazo pedido e o que o provedor devolveu; `null` só se nenhum dos dois existe (a tela não inventa hora). */
 export function effectiveExpiry(requested: Date, fromProvider: Date | null): Date {
   return fromProvider && !Number.isNaN(fromProvider.getTime()) && fromProvider < requested ? fromProvider : requested;
@@ -21,7 +26,21 @@ export type PixChargeInput = {
   payerEmail: string;
   // Repetir a chamada com a mesma chave não cria segunda cobrança (queda entre o aceite e a gravação).
   idempotencyKey?: string;
+  /** A3: endereço do NOSSO webhook para esta cobrança (`?store=` = dica da loja). Ausente ⇒ `paymentNotificationUrl()` sem loja. */
+  notificationUrl?: string;
 };
+
+/**
+ * A3: `notification_url` enviada ao Mercado Pago em cada cobrança. A loja vai como DICA (`?store=`, o webhook só a usa para escolher o token
+ * da consulta; a autorização continua sendo a assinatura). Sem PUBLIC_API_URL https (dev/teste) ⇒ `undefined` (o MP recusa http e localhost).
+ */
+export function paymentNotificationUrl(storeId?: string, base: string | undefined = process.env.PUBLIC_API_URL): string | undefined {
+  const origin = (base ?? "").trim().replace(/\/+$/, "");
+  if (!/^https:\/\/[^/]+/.test(origin)) return undefined;
+  const url = new URL(`${origin}/api/payments/webhook`);
+  if (storeId) url.searchParams.set("store", storeId);
+  return url.toString();
+}
 
 export type PixCharge = {
   providerPaymentId: string;
@@ -79,6 +98,7 @@ export function mercadoPagoGateway(accessToken: string): PixGateway {
     async createPixPayment(input) {
       const payment = new MpPayment(client());
       const requested = new Date(Date.now() + PIX_EXPIRATION_MINUTES * 60_000);
+      const notificationUrl = input.notificationUrl ?? paymentNotificationUrl();
       const result = await payment.create({
         body: {
           transaction_amount: input.amountCents / 100,
@@ -88,6 +108,7 @@ export function mercadoPagoGateway(accessToken: string): PixGateway {
           external_reference: input.orderId,
           // NÃO VERIFICADO no sandbox (CL-13): formato e aceitação de date_of_expiration; o prazo efetivo abaixo vale de qualquer jeito.
           date_of_expiration: requested.toISOString(),
+          ...(notificationUrl ? { notification_url: notificationUrl } : {}),
         },
         ...(input.idempotencyKey ? { requestOptions: { idempotencyKey: input.idempotencyKey } } : {}),
       });

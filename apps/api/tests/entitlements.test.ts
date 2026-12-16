@@ -128,14 +128,16 @@ describe("recursos e limites do plano", () => {
     expect(planFeatures(null)).toEqual([]);
   });
 
-  it("planLimits: número, null (sem limite), ausente/inválido ⇒ padrão do BASICO", () => {
+  it("planLimits: número, null (sem limite), ausente/inválido ⇒ reserva 'sem limite' (A21, igual aos planos à venda)", () => {
+    const unlimited = { maxUsers: null, maxPrinters: null };
     expect(planLimits({ features: [], limits: { maxUsers: 3, maxPrinters: 2 } })).toEqual({ maxUsers: 3, maxPrinters: 2 });
-    expect(planLimits({ features: [], limits: { maxUsers: null, maxPrinters: null } })).toEqual({ maxUsers: null, maxPrinters: null });
-    expect(planLimits({ features: [], limits: {} })).toEqual({ maxUsers: 1, maxPrinters: 1 });
-    expect(planLimits({ features: [], limits: { maxUsers: -1, maxPrinters: "muitas" } })).toEqual({ maxUsers: 1, maxPrinters: 1 });
-    expect(planLimits({ features: [], limits: [1, 2] })).toEqual({ maxUsers: 1, maxPrinters: 1 });
-    expect(planLimits({ features: [] })).toEqual({ maxUsers: 1, maxPrinters: 1 });
-    expect(planLimits(null)).toEqual({ maxUsers: 1, maxPrinters: 1 });
+    expect(planLimits({ features: [], limits: { maxUsers: 1, maxPrinters: 1 } })).toEqual({ maxUsers: 1, maxPrinters: 1 }); // limite gravado vale
+    expect(planLimits({ features: [], limits: { maxUsers: null, maxPrinters: null } })).toEqual(unlimited);
+    expect(planLimits({ features: [], limits: {} })).toEqual(unlimited);
+    expect(planLimits({ features: [], limits: { maxUsers: -1, maxPrinters: "muitas" } })).toEqual(unlimited);
+    expect(planLimits({ features: [], limits: [1, 2] })).toEqual(unlimited);
+    expect(planLimits({ features: [] })).toEqual(unlimited);
+    expect(planLimits(null)).toEqual(unlimited);
   });
 });
 

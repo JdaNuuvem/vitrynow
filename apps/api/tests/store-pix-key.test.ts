@@ -5,6 +5,8 @@ import { prisma } from "@meucardapio/db";
 import { crc16 } from "@meucardapio/shared-types";
 import { FakePixGateway } from "../src/modules/storePayments/gateway";
 import { InMemoryObjectStorage, setObjectStorage } from "../src/lib/objectStorage";
+import { paymentExpireJob } from "../src/jobs/paymentExpire";
+import { PIX_EXPIRATION_MINUTES } from "../src/lib/mercadopago";
 import { connectPixAccount, makeApp, registerStore, resetDb } from "./helpers";
 
 const json = (r: { body: string }) => JSON.parse(r.body);
@@ -111,6 +113,32 @@ describe("Pix pela chave da loja", () => {
     const order = await prisma.order.findUniqueOrThrow({ where: { id: json(res).orderId }, include: { payment: true } });
     expect(order.awaitingPayment).toBe(true);
     expect(order.payment).not.toBeNull();
+  });
+
+  it("A2: sem comprovante o pedido aparece em 'Pix aguardando' e expira pelo MESMO prazo (cancelado pelo sistema); com comprovante não expira", async () => {
+    const l = await loja();
+    const res = json(await pedidoPix(l));
+    const orderId = res.orderId as string;
+    const created = (await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).createdAt;
+    expect(Date.parse(res.payment.expiresAt)).toBe(created.getTime() + PIX_EXPIRATION_MINUTES * 60_000);
+    const enviado = await pedidoComComprovante(l);
+
+    const lista = json(await app.inject({ method: "GET", url: "/api/orders/awaiting-payment", headers: { cookie: l.cookie } }));
+    expect(lista.orders.map((o: { id: string }) => o.id)).toEqual([orderId]);
+    expect(lista.orders[0].expiresAt).toBe(res.payment.expiresAt);
+
+    const silent = { info() {}, warn() {}, error() {} };
+    const run = (min: number) => paymentExpireJob.runOnce({ now: new Date(created.getTime() + min * 60_000), db: prisma, log: silent, limit: 100 });
+    expect((await run(PIX_EXPIRATION_MINUTES - 1)).processed).toBe(0);
+    expect((await run(PIX_EXPIRATION_MINUTES + 1)).processed).toBe(1);
+    const cancelado = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+    expect(cancelado.status).toBe("CANCELADO");
+    expect(await prisma.orderStatusHistory.findFirst({ where: { orderId, kind: "CANCEL" } })).toMatchObject({ reasonCode: "PAGAMENTO_NAO_APROVADO", source: "SYSTEM" });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: enviado } })).status).toBe("PENDENTE");
+    expect((await run(PIX_EXPIRATION_MINUTES + 2)).processed).toBe(0); // idempotente
+    expect(json(await app.inject({ method: "GET", url: "/api/orders/awaiting-payment", headers: { cookie: l.cookie } })).count).toBe(0);
+    // comprovante depois de expirado: recusado com a mensagem de pedido cancelado
+    expect((await enviarComprovante(l, orderId, res.token, PNG)).statusCode).toBe(409);
   });
 
   it("a equipe confirma o Pix recebido: grava a hora uma vez só; outro pedido ou outra loja não", async () => {

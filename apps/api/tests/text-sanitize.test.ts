@@ -107,14 +107,14 @@ describe("texto livre nas rotas", () => {
     expect(json(big).code).toBe("NOTE_TOO_LONG"); // contrato da API-70 mantido
   });
 
-  it("corpo 400 que não é de texto longo não ganha o código (ex.: tipo errado, campo obrigatório vazio)", async () => {
+  it("corpo 400 que não é de texto longo não ganha TEXT_TOO_LONG (ex.: tipo errado, campo obrigatório vazio): fica o genérico VALIDATION_ERROR (A28)", async () => {
     const { slug, productId } = await setup("tx-d", "TD1");
     const wrongType = await order(slug, productId, { notes: 42 });
     expect(wrongType.statusCode).toBe(400);
-    expect(json(wrongType).code).toBeUndefined();
+    expect(json(wrongType).code).toBe("VALIDATION_ERROR");
     const empty = await order(slug, productId, { customerName: "\u0007  " });
     expect(empty.statusCode).toBe(400);
-    expect(json(empty).code).toBeUndefined();
+    expect(json(empty).code).toBe("VALIDATION_ERROR");
   });
 
   it("renderizador (D4-6): dado ANTIGO com controle no banco sai limpo no tíquete", async () => {
