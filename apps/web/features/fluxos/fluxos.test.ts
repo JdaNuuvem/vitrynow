@@ -48,7 +48,7 @@ describe("fluxos da auditoria", () => {
     expect(nivelDaCaixa("note")).toBe("note");
     expect(nivelDaCaixa("ok", ["A2", "A24"])).toBe("ok"); // alta corrigido + baixa mantido
     expect(nivelDaCaixa("note", ["A13"])).toBe("note"); // corrigido
-    expect(nivelDaCaixa("ok", ["A22"])).toBe("warn"); // média em parte
+    expect(nivelDaCaixa("ok", ["A29"])).toBe("warn"); // média adiado
     expect(nivelDaCaixa("ok", ["A18"])).toBe("warn"); // baixa proposta
     expect(nivelDaCaixa("ok", ["A32"])).toBe("warn"); // baixa adiado
     expect(nivelDaCaixa("note", ["A3", "A1"])).toBe("fail"); // alta em parte vence o corrigido
