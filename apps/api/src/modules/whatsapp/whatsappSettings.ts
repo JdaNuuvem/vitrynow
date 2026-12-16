@@ -1,4 +1,5 @@
 import type { PrismaClient, WhatsAppTemplateKind } from "@meucardapio/db";
+import { orderTrackingBaseUrl } from "../../lib/orderLink";
 import { storeMenuUrl } from "../../lib/storeMenuUrl";
 import { prismaAuditLogger } from "../../shared/audit";
 import {
@@ -44,7 +45,7 @@ function sampleValues(store: { name: string; slug: string }): TemplateValues {
     loja: store.name,
     pedido: "#0042",
     link_cardapio: menu,
-    link_pedido: `${menu}/pedido/…`,
+    link_pedido: `${orderTrackingBaseUrl(store.slug)}/…`,
     motivo: "Item indisponível no momento.",
     quando_abre: "Abre hoje às 18:00.",
   };

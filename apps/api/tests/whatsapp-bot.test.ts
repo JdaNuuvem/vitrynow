@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { makeApp, registerStore, resetDb } from "./helpers";
-import { canceledMessage, orderStatusMessage, welcomeMessage, type NotificationContext } from "../src/modules/whatsapp/whatsappMessages";
+import { renderTemplate, TEMPLATES, templateProblem } from "../src/modules/whatsapp/whatsappTemplates";
 import { storeMenuUrl } from "../src/lib/storeMenuUrl";
 import { evolutionConfig, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "../src/modules/whatsapp/evolution";
 import type { BotStatus } from "../src/modules/whatsapp/bot";
@@ -26,46 +26,22 @@ function clearEvolutionEnv() {
   for (const key of EVOLUTION_VARS) delete process.env[key];
 }
 
-const ctx: NotificationContext = {
-  storeName: "Burgueria do Zé",
-  orderCode: "0007",
-  customerName: "João da Silva",
-  dishes: [{ productName: "X-Burger", quantity: 2 }, { productName: "Milk-shake", quantity: 1 }, { productName: "X-Burger", quantity: 1 }],
-};
-
-describe("mensagens (funções puras)", () => {
-  it("boas-vindas aponta o cardápio da loja, sem texto livre", () => {
-    const text = welcomeMessage("Burgueria do Zé", "http://localhost:3000/loja/burgeria");
-    expect(text).toContain("Burgueria do Zé");
-    expect(text).toBe("Olá! Aqui é da Burgueria do Zé.\n\nEste é o nosso cardápio online:\nhttp://localhost:3000/loja/burgeria\n\nÉ só escolher o que você quer e fazer o pedido por lá.");
-  });
-
-  it("aceite prepara entrega e conclusão usam nome (só a 1ª palavra), código e loja", () => {
-    expect(orderStatusMessage("CONFIRMADO", ctx)).toBe(
-      "Olá, João! Seu pedido 0007 foi aceito pela Burgueria do Zé. Assim que começar o preparo, avisamos você por aqui.",
+describe("modelos de mensagem (funções puras)", () => {
+  it("as variáveis viram os dados do pedido", () => {
+    expect(renderTemplate(TEMPLATES.RECEIVED.defaultText, { nome: "João", pedido: "#0007", link_pedido: "https://app.exemplo/loja/burgeria/pedido/p1#k" })).toBe(
+      "Olá, João! Recebemos seu pedido #0007 📝\n\nAvisamos por aqui assim que a loja confirmar.\n\nAcompanhe: https://app.exemplo/loja/burgeria/pedido/p1#k",
     );
-    expect(orderStatusMessage("EM_PREPARO", ctx)).toBe("Olá, João! O preparo do seu pedido 0007 começou na Burgueria do Zé.");
-    expect(orderStatusMessage("SAIU_PARA_ENTREGA", { ...ctx, delivererName: "Carlos Eduardo" })).toBe("Olá, João! Seu pedido 0007 saiu para entrega com Carlos. Até já!");
-    expect(orderStatusMessage("SAIU_PARA_ENTREGA", { ...ctx, delivererName: null })).toBe("Olá, João! Seu pedido 0007 saiu para entrega. Até já!");
   });
 
-  it("concluído lista os pratos sem repetir linha e pede a avaliação", () => {
-    expect(orderStatusMessage("CONCLUIDO", ctx)).toBe(
-      "Olá, João! Seu pedido 0007. Você pediu: 2x X-Burger, Milk-shake, X-Burger. Como foi sua experiência? Sua avaliação ajuda a Burgueria do Zé a melhorar.",
-    );
-    const long = { ...ctx, dishes: [...ctx.dishes, ...Array.from({ length: 20 }, (_, i) => ({ productName: `Prato ${i}`, quantity: 1 }))], customerName: null };
-    expect(orderStatusMessage("CONCLUIDO", long)).toContain("e mais itens");
-    expect(orderStatusMessage("CONCLUIDO", { ...ctx, dishes: [] })).toBe("Olá, João! Seu pedido 0007. Como foi sua experiência? Sua avaliação ajuda a Burgueria do Zé a melhorar.");
+  it("sem link a linha \"Acompanhe:\" sai inteira; sem nome, \"Olá, {nome}!\" vira \"Olá!\"", () => {
+    expect(renderTemplate(TEMPLATES.RECEIVED.defaultText, { pedido: "#0007" })).toBe("Olá! Recebemos seu pedido #0007 📝\n\nAvisamos por aqui assim que a loja confirmar.");
   });
 
-  it("recebido avisa que a loja ainda vai aceitar; pronto só para retirada no balcão; cancelado tem função própria", () => {
-    expect(orderStatusMessage("PENDENTE", ctx)).toContain("Recebemos seu pedido");
-    expect(orderStatusMessage("PRONTO", { ...ctx, orderType: "BALCAO" })).toContain("está pronto para retirada");
-    expect(orderStatusMessage("PRONTO", { ...ctx, orderType: "DELIVERY" })).toBeNull(); // entrega recebe "saiu para entrega"
-    expect(orderStatusMessage("PRONTO", { ...ctx, orderType: "MESA" })).toBeNull(); // na mesa o garçom leva
-    expect(orderStatusMessage("CANCELADO", ctx)).toBeNull();
-    expect(canceledMessage(ctx, "Item indisponível no momento.", null)).toMatch(/foi cancelado\. Item indisponível no momento\.$/);
-    expect(canceledMessage(ctx, "Item indisponível no momento.", "O valor foi estornado")).toMatch(/Item indisponível no momento\. O valor foi estornado\.$/);
+  it("variável que não existe fica como está e a validação recusa com a lista do que vale", () => {
+    expect(renderTemplate("Pedido {numero}", { pedido: "#0007" })).toBe("Pedido {numero}");
+    expect(templateProblem("CONFIRMED", "Pedido {numero}")).toBe("A variável {numero} não existe nesta mensagem. Use: {nome}, {loja}, {pedido}, {link_pedido}, {link_cardapio}.");
+    expect(templateProblem("CONFIRMED", "   ")).toBe("Escreva a mensagem ou use Restaurar padrão.");
+    expect(templateProblem("CONFIRMED", "Oba, {nome}! Pedido {pedido} aceito.")).toBeNull();
   });
 });
 
@@ -359,6 +335,18 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     const sent = JSON.parse(String(init?.body)) as { number: string; text: string };
     expect(sent.number).toBe("5521988887777");
     expect(sent.text).toBe("Olá! Este é um teste do robô de WhatsApp da Burgueria do Zé. Se você recebeu esta mensagem, o robô está funcionando.");
+    await app.close();
+    await resetDb();
+  });
+
+  it("o eco do \"Enviar teste\" não conta como a equipe: o dono testa e a saudação ainda sai para aquele número", async () => {
+    const { app, cookie, storeId } = await proStoreWithWhatsapp();
+    const response = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/test", headers: { cookie }, payload: { to: "5521988887777" } });
+    expect(response.statusCode).toBe(200);
+    // a Evolution (fetch stubado) devolveu key.id "msg-ok": é o id que o eco do teste traz
+    expect(await handleStoreMessage(storeId, "5521988887777", "msg-ok")).toBe(false);
+    expect(await handleCustomerMessage(storeId, "5521988887777")).toBe(true);
+    await __waitOutboxForTests();
     await app.close();
     await resetDb();
   });
@@ -670,6 +658,21 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(await handleStoreMessage(storeId, "5521988887777", "HUMANO-1", t0)).toBe(true);
     expect(await handleCustomerMessage(storeId, "5521988887777", new Date(t0.getTime() + 30 * 60_000))).toBe(false);
     expect(await handleCustomerMessage(storeId, "5521988887777", new Date(t0.getTime() + 3 * 60 * 60_000))).toBe(true);
+    await app.close();
+    await resetDb();
+  });
+
+  it("equipe responde logo depois de um aviso do robô: conta como equipe (o id decide, não o relógio)", async () => {
+    const { app, storeId } = await proStoreWithWhatsapp();
+    const t0 = new Date();
+    const thirtySecondsAgo = new Date(t0.getTime() - 30_000);
+    await prisma.whatsAppOutbox.create({ data: { storeId, to: "5521988887777", kind: "ORDER_STATUS", dedupeKey: "y", text: "t", status: "SENT", sentAt: thirtySecondsAgo, providerMessageId: "ROBO-2" } });
+    expect(await handleStoreMessage(storeId, "5521988887777", "ROBO-2", t0)).toBe(false); // o eco do aviso
+    expect(await handleStoreMessage(storeId, "5521988887777", "HUMANO-2", t0)).toBe(true); // a equipe, 30 s depois
+    // Sem id para comparar (o eco veio sem id, ou a Evolution não devolveu o do envio): vale a janela de 2 min.
+    expect(await handleStoreMessage(storeId, "5521988887777", null, t0)).toBe(false);
+    await prisma.whatsAppOutbox.create({ data: { storeId, to: "5521977776666", kind: "ORDER_STATUS", dedupeKey: "z", text: "t", status: "SENT", sentAt: thirtySecondsAgo, providerMessageId: null } });
+    expect(await handleStoreMessage(storeId, "5521977776666", "QUALQUER-ID", t0)).toBe(false);
     await app.close();
     await resetDb();
   });
