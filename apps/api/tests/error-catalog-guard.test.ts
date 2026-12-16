@@ -28,7 +28,7 @@ const NOT_AN_ERROR_CODE = new Set(
     "modules/orders/orders.create.ts|code", "modules/orders/orders.history.ts|o.code", "modules/orders/orders.history.ts|digits",
     "modules/orders/orders.service.ts|o.code", "modules/orders/orders.view.ts|order.code", "modules/payments/payments.module.ts|o.code",
     "modules/privacy/privacy.service.ts|m.code", "routes/manualOrders.ts|order.code", "routes/manualOrders.ts|existing.code",
-    "routes/storefront.ts|order.code", "routes/storefront.ts|existing.code", "routes/tables.ts|order.code", // existing = pedido devolvido na repetição (S-05)
+    "routes/storefront.ts|order.code", "routes/storefront.ts|existing.code", "routes/tables.ts|order.code", "routes/tables.ts|existing.code", // existing = pedido devolvido na repetição (S-05)
     "lib/deliveries.ts|o.code", "lib/deliveries.ts|order.code", "modules/orders/orders.service.ts|assigned.code", "routes/deliveries.ts|r.code", "routes/deliveries.ts|order.code", // número do pedido nas entregas
     "modules/storePayments/oauth.ts|code", "modules/storePayments/storePayments.routes.ts|code", "modules/storePayments/storePayments.service.ts|input.code",
     "lib/partnerReferral.ts|code", "routes/platformPartners.ts|code", "routes/platformPartners.ts|chosen", "routes/platformPartners.ts|p.code",

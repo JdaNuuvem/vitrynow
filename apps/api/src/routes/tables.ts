@@ -12,6 +12,7 @@ import { buildMenuView } from "../lib/menuView";
 import { clientKey } from "../lib/clientKey";
 import { ORDER_TX_OPTIONS } from "../lib/order-code";
 import { newOrderToken } from "../lib/orderToken";
+import { idempotencyKeyOf, orderBodyHash, tableOrderTokens } from "../lib/orderIdempotency";
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { SALE_STATUSES } from "../lib/saleLines";
 import { limited, tooMany } from "../lib/slidingLimit";
@@ -49,6 +50,32 @@ async function resolveTable(slug: string, qrToken: string) {
   const table = await prisma.table.findUnique({ where: { qrToken }, include: { store: true } });
   if (!table || !table.active || table.store.slug !== slug) return null;
   return { table, store: table.store };
+}
+
+type TableReplay = { status: number; body: Record<string, unknown> };
+const tableBodyHash = (tableId: string, body: unknown) => orderBodyHash("table-order-body-v1", { tableId, body });
+
+// A6: repetição do MESMO pedido da mesa (a resposta se perdeu e o celular reenviou com a mesma Idempotency-Key). Devolve o pedido já gravado,
+// com os mesmos tokens; nunca cria outro. `null` = a chave ainda não foi usada nesta loja.
+async function replayTableOrder(storeId: string, tableId: string, key: string, rawBody: unknown): Promise<TableReplay | null> {
+  const existing = await prisma.order.findUnique({
+    where: { storeId_manualKey: { storeId, manualKey: key } },
+    select: { id: true, code: true, status: true, source: true, tableId: true, manualBodyHash: true, deviceTokenHash: true },
+  });
+  if (!existing) return null;
+  const parsed = createTableOrderSchema.safeParse(rawBody);
+  if (existing.source !== "QR_MESA" || existing.tableId !== tableId || !parsed.success || existing.manualBodyHash !== tableBodyHash(tableId, parsed.data)) {
+    return { status: 409, body: { error: "Este pedido já foi enviado. Atualize a página para fazer um novo.", code: "IDEMPOTENCY_KEY_REUSED" } };
+  }
+  const tokens = tableOrderTokens(storeId, key);
+  return {
+    status: 200,
+    body: {
+      orderId: existing.id, code: existing.code, status: existing.status, token: tokens.order.token,
+      ...(existing.deviceTokenHash === tokens.device.hash ? { deviceToken: tokens.device.token } : {}),
+      replay: true,
+    },
+  };
 }
 
 function deviceTokenOf(request: FastifyRequest): string | null {
@@ -229,13 +256,14 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const group = await tableGroupOf(prisma, storeId, id);
     if (!group) return notFound(reply);
     const table = { id: group.leaderId, label: groupLabel(group.labels) };
-    const [orders, pendingOrders] = await Promise.all([
+    const [orders, pendingList] = await Promise.all([
       prisma.order.findMany({
         where: accountWhere(storeId, group.ids),
         orderBy: { createdAt: "asc" },
         select: { id: true, code: true, status: true, totalCents: true, createdAt: true, customerName: true, items: { select: { productName: true, quantity: true, unitPriceCents: true, additionals: { select: { name: true, priceCents: true } } } } },
       }),
-      prisma.order.count({ where: { storeId, tableId: { in: group.ids }, receiptId: null, status: "PENDENTE" } }),
+      // A10: os pendentes vêm listados (id) para o garçom aceitar/recusar daqui (POST /api/orders/:id/transition e /cancel já valem para MESAS).
+      prisma.order.findMany({ where: { storeId, tableId: { in: group.ids }, receiptId: null, status: "PENDENTE" }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, createdAt: true, customerName: true, totalCents: true } }),
     ]);
     const tables = group.ids.map((tableId, i) => ({ id: tableId, label: group.labels[i] }));
     // C9: a linha vem com o TOTAL (unitário + adicionais legados, × quantidade; RN-B8-03) e os nomes dos adicionais: as linhas somam a conta.
@@ -247,7 +275,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         lineTotalCents: (item.unitPriceCents + additionals.reduce((sum, additional) => sum + additional.priceCents, 0)) * item.quantity,
       })),
     }));
-    return { table, tables, orders: withLines, pendingOrders, totalCents: orders.reduce((sum, o) => sum + o.totalCents, 0) };
+    return { table, tables, orders: withLines, pendingOrders: pendingList.length, pendingOrderList: pendingList, totalCents: orders.reduce((sum, o) => sum + o.totalCents, 0) };
   });
 
   // RECEBER A MESA (API-24/42/43; RN-MB-03/04/05, ADR-0012): soma a conta no SERVIDOR e grava UM Receipt, marcando os pedidos.
@@ -506,6 +534,13 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const found = await resolveTable(slug, qrToken);
     if (!found) return notFound(reply);
     const { table, store } = found;
+    // A6: chave de repetição OPCIONAL (cabeçalho Idempotency-Key, mesmo formato da vitrine). Sem chave, o comportamento é o de antes.
+    const idempotencyKey = idempotencyKeyOf(request.headers);
+    if (idempotencyKey === null) return reply.code(400).send({ error: "Idempotency-Key inválida.", code: "IDEMPOTENCY_KEY_INVALID" });
+    if (idempotencyKey) {
+      const replayed = await replayTableOrder(store.id, table.id, idempotencyKey, request.body);
+      if (replayed) return reply.code(replayed.status).send(replayed.body);
+    }
     // D2-2: limite duplo — rígido por (mesa, IP), generoso por mesa (não derruba a mesa inteira por um abusador).
     if (limited(`qr-order:${table.id}:${clientKey(clientIpOf(request))}`, 6) || limited(`qr-order-table:${table.id}`, 12)) return tooMany(reply);
 
@@ -543,30 +578,42 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
 
     // Token do aparelho: reaproveita o enviado; senão emite um novo (devolvido UMA vez). Só o hash vai ao banco.
     const sent = deviceTokenOf(request);
-    const device = sent ? { token: sent, hash: hashToken(sent), issued: false } : { ...newDeviceToken(), issued: true };
-    const orderToken = newOrderToken();
+    const derived = idempotencyKey ? tableOrderTokens(store.id, idempotencyKey) : null;
+    const device = sent ? { token: sent, hash: hashToken(sent), issued: false } : { ...(derived?.device ?? newDeviceToken()), issued: true };
+    const orderToken = derived?.order ?? newOrderToken();
     const direct = !store.qrOrdersNeedApproval; // sem aceite: entra CONFIRMADO e vai à cozinha
 
-    const order = await orderService.create({
-      origin: "TABLE",
-      storeId: store.id,
-      items: itemsData,
-      release: true, // decisão do Claudio (18/11): imprime AO CHEGAR, com ou sem aceite; o aceite só muda o estado
-      fields: () => ({
-        tableId: table.id,
-        deviceTokenHash: device.hash,
-        type: "MESA",
-        status: direct ? "CONFIRMADO" : "PENDENTE",
-        customerName: input.customerName?.normalize("NFC"),
-        notes: input.notes,
-        subtotalCents,
-        totalCents: quotedTotalCents, // sem desconto, taxa nem forma de pagamento: o recebimento é na mesa (API-24)
-        paymentMethod: null,
-        awaitingPayment: false,
-        publicTokenHash: orderToken.hash,
-        statusHistory: { create: { status: direct ? "CONFIRMADO" : "PENDENTE" } },
-      }),
-    });
+    let order: Awaited<ReturnType<typeof orderService.create>>;
+    try {
+      order = await orderService.create({
+        origin: "TABLE",
+        storeId: store.id,
+        items: itemsData,
+        release: true, // decisão do Claudio (18/11): imprime AO CHEGAR, com ou sem aceite; o aceite só muda o estado
+        fields: () => ({
+          tableId: table.id,
+          deviceTokenHash: device.hash,
+          type: "MESA",
+          status: direct ? "CONFIRMADO" : "PENDENTE",
+          customerName: input.customerName?.normalize("NFC"),
+          notes: input.notes,
+          subtotalCents,
+          totalCents: quotedTotalCents, // sem desconto, taxa nem forma de pagamento: o recebimento é na mesa (API-24)
+          paymentMethod: null,
+          awaitingPayment: false,
+          publicTokenHash: orderToken.hash,
+          ...(idempotencyKey ? { manualKey: idempotencyKey, manualBodyHash: tableBodyHash(table.id, input) } : {}),
+          statusHistory: { create: { status: direct ? "CONFIRMADO" : "PENDENTE" } },
+        }),
+      });
+    } catch (error) {
+      // Duas tentativas com a mesma chave ao mesmo tempo: a segunda perde no índice único e recebe o pedido da primeira.
+      if (idempotencyKey && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const replayed = await replayTableOrder(store.id, table.id, idempotencyKey, request.body);
+        if (replayed) return reply.code(replayed.status).send(replayed.body);
+      }
+      throw error;
+    }
     // Rajada (RN-MB-08): muitos PENDENTE na mesma mesa => alerta no painel.
     if (!direct) {
       const pending = await prisma.order.count({ where: { storeId: store.id, tableId: table.id, status: "PENDENTE" } });

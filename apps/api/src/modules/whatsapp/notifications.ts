@@ -75,6 +75,7 @@ export async function notifyOrderStatus(input: { storeId: string; orderId: strin
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
     if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    if (order.source === "IFOOD") return; // A5: quem avisa o cliente do iFood é o próprio iFood (e o telefone é mascarado por lá)
     const kind = templateForStatus(input.status, order.type);
     if (!kind) return;
     const to = whatsappNumber(order.customerPhone);
@@ -105,6 +106,7 @@ export async function notifyOrderCanceled(input: { storeId: string; orderId: str
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
     if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    if (order.source === "IFOOD") return; // A5: quem avisa o cliente do iFood é o próprio iFood (e o telefone é mascarado por lá)
     if (order.awaitingPayment) return; // PIX nunca pago: o pedido não chegou a ser anunciado (a tela da loja já mostra a expiração)
     const to = whatsappNumber(order.customerPhone);
     if (!to) return;

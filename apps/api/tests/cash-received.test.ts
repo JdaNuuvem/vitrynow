@@ -72,13 +72,16 @@ describe("API-21 — dinheiro recebido no caixa", () => {
     const fechou = await fechar(l, 14000);
     expect(fechou.statusCode, fechou.body).toBe(200);
     expect(json(fechou).session.expectedClosingCents).toBe(14000);
-    await avancar(l, depois, ["CONCLUIDO"]); // recebida DEPOIS do fechamento
+    // A13: sem caixa aberto a conclusão em dinheiro é recusada (o dinheiro nunca fica fora de um caixa)
+    const semCaixa = await app.inject({ method: "POST", url: `/api/orders/${depois}/transition`, headers: { cookie: l.owner }, payload: { to: "CONCLUIDO" } });
+    expect(json(semCaixa).code).toBe("CASH_REQUIRED");
     const sid = json(fechou).session.id as string;
     const resumo = json(await app.inject({ method: "GET", url: `/api/cashier/sessions/${sid}/summary`, headers: { cookie: l.owner } }));
     expect(resumo.summary.expectedCents).toBe(14000); // o caixa fechado não muda
-    // dinheiro recebido ENTRE dois caixas não pertence a nenhum deles (o novo só conta o que entra dentro dele)
+    // com o caixa novo aberto, a conclusão entra NELE
     expect((await abrir(l, 0)).statusCode).toBe(201);
-    expect((await atual(l)).expectedBalanceCents).toBe(0); // nada recebido DENTRO deste novo turno
+    await avancar(l, depois, ["CONCLUIDO"]);
+    expect((await atual(l)).expectedBalanceCents).toBe(4000);
   });
 
   it("total ZERO (cupom 100%) concluído em dinheiro não vira dinheiro recebido", async () => {
