@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { canChangeReservationStatus, createReservationSchema, reservationsQuerySchema, updateReservationSchema } from "@meucardapio/shared-types";
+import { canChangeReservationStatus, createReservationSchema, errorMessages, reservationsQuerySchema, updateReservationSchema } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { requireFeature } from "../lib/subscription";
 import { publishToStore } from "../realtime/hub";
@@ -85,7 +85,7 @@ const reservationRoutes: FastifyPluginAsync = async (app) => {
     const current = await prisma.reservation.findFirst({ where: { id, storeId } });
     if (!current) throw new CodedError(404, "RESERVATION_NOT_FOUND", "Reserva não encontrada.");
     if (input.status && !canChangeReservationStatus(current.status, input.status)) {
-      throw new CodedError(409, "RESERVATION_INVALID_TRANSITION", "Esta reserva não pode mudar para essa situação.");
+      throw new CodedError(409, "RESERVATION_INVALID_TRANSITION", errorMessages.RESERVATION_INVALID_TRANSITION.message);
     }
     const tableId = input.tableId !== undefined ? input.tableId : current.tableId;
     const startsAt = input.startsAt ? new Date(input.startsAt) : current.startsAt;
