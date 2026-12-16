@@ -2,6 +2,8 @@ import type { prisma as prismaClient } from "@meucardapio/db";
 import { orderStatusSchema } from "@meucardapio/shared-types";
 import type { JobStats } from "../../jobs/types";
 import { connectionStats } from "../../realtime/hub";
+import { emailConfigured } from "../emailConfig";
+import { mfaEnforced } from "../mfa";
 import { MAX_REFUND_AUTO_ATTEMPTS } from "../refundPolicy";
 import { ORDER_FLOW_EDGES, ORDER_FLOW_STAGES, type FlowBusinessKey, type FlowEdgeDef, type FlowNodeDef } from "./orderFlow";
 import { processHealth, type ProcessHealth } from "./serverHealth";
@@ -232,7 +234,7 @@ export async function buildPlatformHealth(input: HealthInputs): Promise<Platform
     return { id: stage.id, title: stage.title, level: worst(nodes.map((n) => n.level)), nodes };
   });
 
-  const alerts = buildAlerts({ metrics, business, database, process: processInfo, jobs, jobsEnabled: input.jobs.enabled, production: input.production, stages });
+  const alerts = buildAlerts({ metrics, business, database, process: processInfo, jobs, jobsEnabled: input.jobs.enabled, production: input.production, stages, mfa: { enforced: mfaEnforced(), emailConfigured: emailConfigured() } });
   const overall = worst([
     ...alerts.map((a) => (a.level === "info" ? "ok" : a.level) as HealthLevel),
     database.ok ? "ok" : "fail",
@@ -264,6 +266,8 @@ type AlertInput = {
   jobsEnabled: boolean;
   production: boolean;
   stages: PlatformHealth["flow"]["stages"];
+  /** A7: confirmação por código ligada? Omitido = não avalia (testes antigos). */
+  mfa?: { enforced: boolean; emailConfigured: boolean };
 };
 
 const LOG_HINT = "Copie o código do evento e procure nos logs da API: docker compose logs api | grep <código>.";
@@ -332,6 +336,15 @@ export function buildAlerts(input: AlertInput): HealthAlert[] {
   const unregistered = input.stages.flatMap((s) => s.nodes.flatMap((n) => n.routes.filter((r) => !r.registered).map((r) => r.route)));
   if (unregistered.length) {
     alerts.push({ id: "flow-drift", level: "warn", title: "Mapa do pedido cita rota inexistente", detail: unregistered.join("; "), action: "Atualize apps/api/src/lib/health/orderFlow.ts." });
+  }
+  if (input.mfa && !input.mfa.enforced) {
+    alerts.push({
+      id: "mfa-off",
+      level: "warn",
+      title: input.mfa.emailConfigured ? "Confirmação por código desligada (MFA_ENFORCED=false)" : "Confirmação por código desligada: e-mail não configurado",
+      detail: "Estorno, troca de senha, remoção de usuário, cancelamento da assinatura e conexão de pagamento passam sem o código por e-mail.",
+      action: input.mfa.emailConfigured ? "Remova MFA_ENFORCED=false do .env da API e reinicie." : "Configure RESEND_API_KEY (e EMAIL_FROM) no .env da API e reinicie: a confirmação liga sozinha.",
+    });
   }
   const order: Record<HealthAlert["level"], number> = { fail: 0, warn: 1, info: 2 };
   return alerts.sort((a, b) => order[a.level] - order[b.level]);

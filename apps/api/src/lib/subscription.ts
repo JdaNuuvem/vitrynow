@@ -22,8 +22,17 @@ export const TRIAL_PLAN_CODE = "BASICO";
 
 export type SubscriptionState = "trial" | "active" | "canceled" | "past_due" | "expired";
 
+/**
+ * A20: MOTIVO da situação do plano, para a faixa do painel não chamar assinatura paga vencida de "teste grátis terminou".
+ *  - trial: teste correndo · trial_expired: teste acabou sem pagamento · active: pago e em dia
+ *  - canceled_until: cancelou, mas o período pago ainda corre (vale até `currentPeriodEnd`) · paid_expired: período pago acabou (ativa ou cancelada)
+ * Consulta x suspensão por falta de pagamento: `phase` (READ_ONLY x SUSPENDED). Suspensão pela PLATAFORMA: `platformSuspended` (GET /api/store/subscription).
+ */
+export type SubscriptionReason = "trial" | "trial_expired" | "active" | "canceled_until" | "paid_expired";
+
 export type SubscriptionView = {
   state: SubscriptionState;
+  reason: SubscriptionReason;
   planCode: string | null;
   planName: string | null;
   features: Feature[];
@@ -80,19 +89,20 @@ export function resolveSubscription(
 
   if (subscription.status === "TRIAL") {
     return subscription.trialEndsAt > now
-      ? { ...base, state: "trial", daysLeft: daysUntil(subscription.trialEndsAt, now) }
-      : { ...base, state: "expired", daysLeft: 0 };
+      ? { ...base, state: "trial", reason: "trial", daysLeft: daysUntil(subscription.trialEndsAt, now) }
+      : { ...base, state: "expired", reason: "trial_expired", daysLeft: 0 };
   }
 
   if (subscription.status === "ACTIVE") {
     return periodRunning
-      ? { ...base, state: "active", daysLeft: daysUntil(periodEnd, now) }
-      : { ...base, state: "past_due", daysLeft: 0 };
+      ? { ...base, state: "active", reason: "active", daysLeft: daysUntil(periodEnd, now) }
+      : { ...base, state: "past_due", reason: "paid_expired", daysLeft: 0 };
   }
 
   return periodRunning
-    ? { ...base, state: "canceled", daysLeft: daysUntil(periodEnd, now) }
-    : { ...base, state: "expired", daysLeft: 0 };
+    ? { ...base, state: "canceled", reason: "canceled_until", daysLeft: daysUntil(periodEnd, now) }
+    // Cancelada sem período pago correndo: se nunca pagou (currentPeriodEnd nulo) o que acabou foi o teste.
+    : { ...base, state: "expired", reason: periodEnd === null ? "trial_expired" : "paid_expired", daysLeft: 0 };
 }
 
 // Estado que o banner do painel entende: durante o teste avisa; em dia, some.

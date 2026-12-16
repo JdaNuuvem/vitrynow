@@ -14,6 +14,20 @@
 
 ---
 
+## Achados de auditoria A7, A20, A23, A33, A34 e A1: lado API pronto, PROPOSTAS para o web (15/12/2026)
+
+1. **Auditoria (A23): rótulos novos. APLICADO neste PR em `core/domain/auditLabels.ts` (só rótulos, sem tela).** A API passou a gravar 6 ações; proposta para `AUDIT_ACTION_LABELS` (`core/domain/auditLabels.ts`):
+   - `"store.register": "criou a loja (cadastro)"`
+   - `"auth.login": "entrou no painel"`
+   - `"auth.logout": "saiu do painel"`
+   - `"auth.logout_all": "saiu de todos os aparelhos"`
+   - `"user.invite": "convidou alguém para a equipe"`
+   - `"user.password_changed": "trocou a senha"`
+2. **Faixa do plano (A20).** `GET /api/store/subscription` → `subscription` ganhou `reason` (`trial` | `trial_expired` | `active` | `canceled_until` | `paid_expired`) e `platformSuspended` (boolean). Proposta: "Seu teste grátis terminou" só com `reason === "trial_expired"`; `paid_expired` → "Sua assinatura venceu"; `canceled_until` → aviso "Assinatura cancelada: vale até `currentPeriodEnd`"; consulta x suspensão pelo `phase` (`READ_ONLY` x `SUSPENDED`); `platformSuspended` → faixa própria "Loja suspensa pela plataforma, fale com o suporte" (não é falta de pagamento). `state` continua igual (compatível).
+3. **Código por e-mail que não saiu (A34).** `POST /api/mfa/challenge`, `/api/platform/auth/login`, `/api/platform/mfa/challenge` e `/api/partner/auth/login` agora respondem **503 `EMAIL_NOT_SENT`** (já no catálogo) quando o e-mail não saiu, em vez de 201/202. Proposta: mostrar o texto do catálogo e não abrir a caixa de "digite o código".
+4. **Confirmação por código (A7).** Com o e-mail configurado (RESEND_API_KEY) a confirmação liga sozinha: estorno, troca de senha, remover usuário, cancelar assinatura e conectar pagamento passam a responder 403 `MFA_REQUIRED` sem o cabeçalho `x-mfa-challenge`. O web já trata `MFA_REQUIRED`? Conferir antes de ligar o e-mail em produção. Saúde da plataforma: alerta novo `mfa-off` (aparece na lista de alertas, sem mudança de tela).
+5. **Loja suspensa (A33).** Com a loja suspensa pela plataforma, a API agora aceita: pagar o plano (`/api/store/subscription/checkout`), trocar a senha (com `/api/mfa/*`) e "sair de todos os aparelhos". Proposta: deixar esses 3 botões ativos na faixa de suspensão.
+6. **Domínio próprio (A1).** A API aceita no CORS o domínio próprio VERIFICADO (e `<slug>.PLATFORM_SUBDOMAIN_BASE`) nas rotas públicas `/stores/:slug/...` da MESMA loja. **Falta no web:** traduzir o host do domínio próprio para o slug (middleware/proxy do Next: host → `/<slug>`), e o Caddy/infra servir o domínio. Sem isso o cardápio pelo domínio próprio ainda não abre.
 ## Achados da auditoria (A8–A28): correções de COMPORTAMENTO no web (15/12/2026, autorizado pelo dono) — sem mudar o visual
 
 Regra: só lógica, mensagens, regras e permissões; mesmas cores, componentes e CSS. Lista oficial em `features/fluxos/achados.ts`.

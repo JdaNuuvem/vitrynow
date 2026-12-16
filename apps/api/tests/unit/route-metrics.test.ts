@@ -157,6 +157,13 @@ describe("alertas", () => {
     expect(alerts[2].detail).toContain("Ramen (2)");
   });
 
+  it("A7: confirmação por código desligada vira atenção, com o motivo (e-mail não configurado x MFA_ENFORCED=false)", () => {
+    expect(buildAlerts({ ...base, mfa: { enforced: true, emailConfigured: true } })).toEqual([]);
+    const noEmail = buildAlerts({ ...base, mfa: { enforced: false, emailConfigured: false } });
+    expect(noEmail).toEqual([expect.objectContaining({ id: "mfa-off", level: "warn", title: "Confirmação por código desligada: e-mail não configurado" })]);
+    expect(buildAlerts({ ...base, mfa: { enforced: false, emailConfigured: true } })[0].title).toContain("MFA_ENFORCED=false");
+  });
+
   it("5xx: atenção com pouca amostra, falha acima de 5%", () => {
     const m = new RouteMetrics(T0);
     for (let i = 0; i < THRESHOLDS.minCountForRate; i++) m.record({ method: "POST", route: "/stores/:slug/orders", status: i < 2 ? 500 : 201, ms: 10, at: T0 });

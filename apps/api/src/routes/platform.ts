@@ -109,7 +109,8 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
 
     // Senha certa NÃO abre sessão: só gera o desafio. O cookie só nasce em /auth/verify.
     const { challenge, code } = await createChallenge(admin.id, "platform_login");
-    await sendMfaCodeEmail({ to: admin.email, code, purposeLabel: PURPOSE_LABEL.platform_login });
+    // A34: e-mail que não saiu vira erro, não "código enviado".
+    if ((await sendMfaCodeEmail({ to: admin.email, code, purposeLabel: PURPOSE_LABEL.platform_login })) === false) return reply.code(503).send({ error: "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.", code: "EMAIL_NOT_SENT" });
     return reply.code(202).send({ challengeId: challenge.id, maskedEmail: maskEmail(admin.email) });
   });
 
@@ -210,7 +211,8 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const admin = request.platformAdmin!;
     const { challenge, code } = await createChallenge(admin.id, parsed.data.purpose);
-    await sendMfaCodeEmail({ to: admin.email, code, purposeLabel: PURPOSE_LABEL[parsed.data.purpose] });
+    // A34: e-mail que não saiu vira erro, não "código enviado".
+    if ((await sendMfaCodeEmail({ to: admin.email, code, purposeLabel: PURPOSE_LABEL[parsed.data.purpose] })) === false) return reply.code(503).send({ error: "Não conseguimos enviar o e-mail agora. Tente de novo em instantes.", code: "EMAIL_NOT_SENT" });
     return reply.code(201).send({ challengeId: challenge.id, maskedEmail: maskEmail(admin.email) });
   });
 

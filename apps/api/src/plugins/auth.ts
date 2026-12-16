@@ -11,6 +11,16 @@ import { securityEvent } from "../lib/securityEvents";
 
 // O token carrega só identidade e versão (ADR-0008); `storeId`/`role` vêm SEMPRE do banco,
 // reescritos em request.user por requirePanelAuth.
+
+// A33: escritas liberadas para loja suspensa pela plataforma (o resto do painel fica só leitura).
+export const SUSPENDED_STORE_ALLOWED_WRITES: ReadonlySet<string> = new Set([
+  "/api/store/subscription/checkout",
+  "/auth/change-password",
+  "/auth/logout-all",
+  "/api/mfa/challenge",
+  "/api/mfa/verify",
+]);
+
 export interface PanelJwtPayload {
   sub: string; // userId
   tv: number; // User.tokenVersion no momento da emissão
@@ -106,7 +116,8 @@ const authPlugin: FastifyPluginAsync = async (app) => {
     if (user.tokenVersion !== payload.tv) return deny("SESSION_REVOKED");
 
     // API-25: loja suspensa pela plataforma fica SOMENTE LEITURA no painel (o dono ainda entra e vê). Escrita: 403 STORE_SUSPENDED.
-    if (user.store.platformSuspendedAt && method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    // A33: a suspensão não pode impedir a saída dela nem a segurança da conta: pagar o plano, trocar a senha (com o código) e sair de todas as sessões.
+    if (user.store.platformSuspendedAt && method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && !SUSPENDED_STORE_ALLOWED_WRITES.has(request.routeOptions?.url ?? "")) {
       return reply.code(403).send({ error: "A loja está suspensa pela plataforma. Fale com o suporte.", code: "STORE_SUSPENDED" });
     }
 
