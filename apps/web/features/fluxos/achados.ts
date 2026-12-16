@@ -21,7 +21,7 @@ export const GRAVIDADE_LABEL: Record<Gravidade, string> = { alta: "Alta", media:
 export const VERIFICACAO_LABEL: Record<Achado["verificacao"], string> = { conferido: "Conferido no código", leitura: "A confirmar" };
 
 export const ACHADOS: readonly Achado[] = [
-  { id: "A1", situacao: "parcial", resolucao: "API aceita pedido vindo do domínio próprio verificado (PR 291). Falta o painel saber de qual loja é o domínio e a infra servir o domínio.", gravidade: "alta", verificacao: "leitura", titulo: "Domínio próprio da loja não fecha pedido",
+  { id: "A1", situacao: "parcial", resolucao: "API aceita pedido vindo do domínio próprio verificado (PR 291); o Caddy serve o domínio com certificado sob demanda e o web abre o cardápio da loja na raiz (PR 305). Falta conferir num domínio real e a tela de domínios mostrar o alvo do CNAME (proposta ao sócio).", gravidade: "alta", verificacao: "leitura", titulo: "Domínio próprio da loja não fecha pedido",
     efeito: "O web não traduz domínio → loja e a API só aceita a origem do app (CORS). Pelo código, o cardápio abre mas pedido, bairros e status falham.",
     onde: "apps/api/src/lib/storeMenuUrl.ts; apps/api/src/lib/securityConfig.ts:124" },
   { id: "A2", situacao: "corrigido", resolucao: "Corrigido em PR 292.", gravidade: "alta", verificacao: "conferido", titulo: "Pix pela chave sem comprovante nunca expira",

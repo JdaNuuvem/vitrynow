@@ -27,6 +27,11 @@ describe("CSP do web (NG-07)", () => {
     expect(directive(csp, "connect-src")).toBe("connect-src 'self' blob: https://pedidos.exemplo.com.br wss://pedidos.exemplo.com.br");
   });
 
+  it("media-src: o site e a origem do app/API (A1: no domínio próprio os vídeos vêm de <app>/media) — e mais nada", () => {
+    expect(directive(csp, "media-src")).toBe("media-src 'self' https://pedidos.exemplo.com.br");
+    expect(directive(buildCsp({ apiUrl: "não é url" }), "media-src")).toBe("media-src 'self'");
+  });
+
   it("imagens: https livre (URL do lojista), data: do QR do PIX; nada de http puro", () => {
     const img = directive(csp, "img-src");
     expect(img).toContain("data:");

@@ -40,7 +40,9 @@ export function buildCsp({ apiUrl, dev = false, turnstile = false, httpsOnly = !
     "img-src": ["'self'", "data:", "blob:", "https:"],
     "font-src": ["'self'", "data:"],
     "connect-src": dev ? [...connect, "ws://localhost:*", "http://localhost:*"] : connect,
-    "media-src": ["'self'"],
+    // A1: no domínio PRÓPRIO da loja os vídeos (Reels) continuam vindo de <app>/media, que não é 'self' lá: a origem da API
+    // (a mesma do app em produção) entra aqui. No site da plataforma nada muda (já era 'self').
+    "media-src": ["'self'", api].filter(Boolean),
     ...(turnstile ? { "frame-src": [TURNSTILE_ORIGIN] } : {}),
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

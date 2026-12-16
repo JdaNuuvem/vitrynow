@@ -180,6 +180,8 @@ services:
       # O servidor standalone do Next escuta no endereço de HOSTNAME, que o Docker preenche com o id do container: com mais
       # de uma rede (o Coolify liga a dele) ele escutava num IP só, o healthcheck (127.0.0.1) falhava e o Caddy podia cair
       # na rede errada. 0.0.0.0 = todas as interfaces, como no Dockerfile oficial do Next. A porta continua só no `expose`.
+      # A1 (domínio próprio): o middleware reescreve a raiz do domínio para o cardápio; com 127.0.0.1/localhost aqui o Next
+      # trataria essa reescrita como proxy externo e o cardápio não abriria (guarda em apps/web/core/routing/customDomain.test.ts).
       HOSTNAME: 0.0.0.0
       # Chamadas servidor-a-servidor do cardápio (SSR/ISR) vão direto à API pela rede interna: sem isto o padrão do código é
       # http://localhost:3001, que dentro deste container NÃO é a API (o cardápio cairia no plano B do navegador sem avisar).

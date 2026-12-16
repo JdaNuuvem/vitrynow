@@ -220,6 +220,8 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /api/whatsapp/webhook": "exempt",
   // Ask de on-demand TLS do Caddy (fase 2): emissão de certificado é da infraestrutura, não da assinatura da loja.
   "GET /api/internal/tls-ask": "exempt",
+  // A1: o web traduz o domínio próprio VERIFICADO para a loja (só rede interna + segredo de serviço); infraestrutura, não assinatura.
+  "GET /api/internal/store-host": "exempt",
   "POST /auth/verify-email": "exempt", // API-26: confirma o e-mail pelo link (publico, token no corpo)
   "POST /stores/:slug/orders": "public-order",
   "GET /stores/:slug/menu": "public-menu",
