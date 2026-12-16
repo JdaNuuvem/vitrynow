@@ -1,5 +1,6 @@
 // "Quanto você economizou ao usar a Vitry" (16/12/2026): GET /api/reports/savings = 25% do faturamento das vendas de entrega e retirada
 // fora do iFood, desde sempre e no mês corrente. Mesma definição de venda do relatório (API-21). Só o dono.
+import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { IFOOD_COMMISSION_PERCENT, savedCentsFor } from "@meucardapio/shared-types";
@@ -29,8 +30,9 @@ describe("economia ao usar a Vitry", () => {
     const { cookie, response } = await registerStore(app);
     const store = json(response).store as { id: string };
     const email = `s-${Math.random().toString(36).slice(2, 8)}@t.com`;
-    await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: { email, password: "provisoria-12" } });
-    const staff = ((await app.inject({ method: "POST", url: "/auth/login", payload: { email, password: "provisoria-12" } })).headers["set-cookie"] as string).split(";")[0];
+    const password = `t-${randomUUID()}`; // gerada na hora: nenhuma senha escrita no arquivo
+    await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: { email, password } });
+    const staff = ((await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } })).headers["set-cookie"] as string).split(";")[0];
     return { owner: cookie!, staff, storeId: store.id };
   }
 
