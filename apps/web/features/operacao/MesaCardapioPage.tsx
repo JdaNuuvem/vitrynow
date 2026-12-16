@@ -28,6 +28,7 @@ import { trackReelEvent } from "@/features/loja/reels/reelMetrics";
 import { useReels } from "@/features/loja/reels/useReels";
 import { tableDisplayName } from "@/features/loja/publicPaths";
 import { formatCents } from "@/shared/format/money";
+import { isValidBrPhone, maskPhoneInput, PHONE_INPUT_PROPS } from "@/shared/format/phone";
 import { Icon } from "@/shared/icons/Icon";
 import { operationRequest } from "./storeOperations";
 import "@/features/loja/loja.css";
@@ -98,6 +99,7 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   const [detail, setDetail] = useState<Product | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [orderName, setOrderName] = useState("");
+  const [orderPhone, setOrderPhone] = useState(""); // opcional: só para promoções e cupons da loja
   const [orderNotes, setOrderNotes] = useState("");
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<"cart" | "review" | "history" | null>(null);
@@ -216,6 +218,7 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   async function sendOrder() {
     if (!cart.cart.length || !accepting || pending.current || hasUnavailable || belowMinimum || needsOrderCheck) return;
     if (isDeviceOffline()) { setError(OFFLINE_SEND_MESSAGE); return; } // P14: sem rede o envio falharia de certeza
+    if (orderPhone.trim() && !isValidBrPhone(orderPhone)) { setError("Confira o telefone com DDD ou deixe o campo em branco."); return; }
     pending.current = true;
     setBusy(true);
     setError("");
@@ -224,6 +227,7 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
     rememberDevice(sentDevice);
     const body = {
       customerName: orderName.trim() || undefined,
+      customerPhone: orderPhone.trim() || undefined,
       notes: orderNotes.trim() || undefined,
       items: quoteCart(cart.cart, products),
     };
@@ -388,6 +392,10 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
               <form className="mesa-cardapio__form" onSubmit={(event) => { event.preventDefault(); void sendOrder(); }}>
                 <div className="mesa-cardapio__review-table"><Icon name="orders" size={22} /><strong>{tableName}</strong></div>
                 <label className="loja__label">Seu nome (opcional)<input className="loja__field" maxLength={60} value={orderName} onChange={(event) => setOrderName(event.target.value)} /></label>
+                <label className="loja__label">Seu telefone (opcional)
+                  <input className="loja__field" {...PHONE_INPUT_PROPS} autoComplete="tel" value={orderPhone} onChange={(event) => setOrderPhone(maskPhoneInput(event.target.value))} />
+                  <span className="loja__hint">Para receber promoções e cupons da loja. Deixe em branco se não quiser.</span>
+                </label>
                 <label className="loja__label">Observação do pedido (opcional)<textarea className="loja__field" maxLength={500} rows={2} value={orderNotes} onChange={(event) => setOrderNotes(event.target.value)} /></label>
                 <p>O pagamento é feito com a equipe.</p>
                 {menu.qr.needsApproval && <p>Após o envio, aguarde a confirmação da equipe.</p>}

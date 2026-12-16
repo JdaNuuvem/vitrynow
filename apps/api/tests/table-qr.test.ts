@@ -1,6 +1,7 @@
 // API-22 — mesa e QR (ADR-0002 nível 1; RN-MB-01/06/09/12; CA-MB-06/07/10/14): cadastro, pedido pelo QR, "Minha mesa" só do aparelho, 404 único, isolamento.
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
+import { buildPrintableOrder } from "../src/lib/printable";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
@@ -121,6 +122,22 @@ describe("API-22 — mesa e QR", () => {
     const r2 = await pedir(l, t, {}, { "x-device-token": body.deviceToken });
     expect(r2.statusCode).toBe(201);
     expect(json(r2).deviceToken).toBeUndefined();
+  });
+
+  it("telefone OPCIONAL para promoções (16/12/2026): com telefone grava o número e a data do consentimento, sem ir ao papel da cozinha; sem telefone nada muda; inválido => 400", async () => {
+    const l = await loja();
+    const t = await mesa(l);
+    const com = await pedir(l, t, { customerName: "Ana", customerPhone: "(11) 98765-4321" });
+    expect(com.statusCode, com.body).toBe(201);
+    const o = await prisma.order.findUniqueOrThrow({ where: { id: json(com).orderId } });
+    expect(o.customerPhone).toBe("(11) 98765-4321");
+    expect(o.promoOptInAt).toBeInstanceOf(Date);
+    expect((await buildPrintableOrder(o.id))?.customerPhone).toBeNull(); // só para promoções: a cozinha não precisa
+    const sem = await pedir(l, t, { customerName: "Bia" });
+    const s2 = await prisma.order.findUniqueOrThrow({ where: { id: json(sem).orderId } });
+    expect([s2.customerPhone, s2.promoOptInAt]).toEqual([null, null]);
+    const ruim = await pedir(l, t, { customerPhone: "123" });
+    expect([ruim.statusCode, json(ruim).code]).toEqual([400, "VALIDATION_ERROR"]);
   });
 
   it("preço vem do banco: produto de outra loja => 400; produto pausado => ITEM_UNAVAILABLE; nada gravado", async () => {

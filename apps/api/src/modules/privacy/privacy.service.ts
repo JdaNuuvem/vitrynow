@@ -116,7 +116,7 @@ export class PrivacyService {
       // RN-PV-06: o opt-out não se perde ao anonimizar: guarda só o HASH do telefone (por loja) para nunca contatar de novo. Mesma transação.
       const doNotContact = await addDoNotContact(tx as unknown as Db, actor.storeId, withData.map((m) => m.phoneDigits), "ANONYMIZED");
       // SQL direto de propósito: anonimizar não é atividade do pedido e não pode mexer em `updatedAt`.
-      await tx.$executeRaw`UPDATE "Order" SET "customerName" = NULL, "customerPhone" = NULL, "address" = NULL, "notes" = NULL, "internalNote" = NULL, "anonymizedAt" = ${utc(this.now())} WHERE "storeId" = ${actor.storeId} AND "id" IN (${Prisma.join(ids)})`;
+      await tx.$executeRaw`UPDATE "Order" SET "customerName" = NULL, "customerPhone" = NULL, "promoOptInAt" = NULL, "address" = NULL, "notes" = NULL, "internalNote" = NULL, "anonymizedAt" = ${utc(this.now())} WHERE "storeId" = ${actor.storeId} AND "id" IN (${Prisma.join(ids)})`;
       await tx.orderItem.updateMany({ where: { orderId: { in: ids } }, data: { notes: null } });
       // Robô de WhatsApp: a fila e a conversa guardam o número; saem junto (o opt-out acima impede novas mensagens).
       const robotPhones = [...new Set(withData.map((m) => m.phoneDigits).flatMap((d) => (d.startsWith("55") ? [d] : [d, "55" + d])))];
