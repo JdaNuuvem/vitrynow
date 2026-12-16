@@ -33,8 +33,19 @@ type OrderFacts = {
   status: OrderStatus;
   type: OrderType;
   awaitingPayment: boolean;
-  payment?: { status: PaymentStatus } | null;
+  payment?: { status: PaymentStatus; refundAbandonedAt?: Date | null } | null;
+  receiptId?: string | null; // mesa já recebida (API-24): não se cancela
 };
+
+// Fatos que dependem do banco (calculados pelo serviço): o dinheiro do pedido entrou num caixa JÁ FECHADO (API-59)?
+export type CancelContext = { closedCash?: boolean };
+
+// A11: motivo de bloqueio do cancelamento que vem ANTES do papel (mesa recebida; caixa fechado para funcionário).
+function cancelBlockedBy(order: OrderFacts, role: Role, ctx: CancelContext): BlockedReason | null {
+  if (order.receiptId) return "ORDER_ALREADY_RECEIVED";
+  if (ctx.closedCash && role !== panelRoleSchema.enum.OWNER) return "CASH_CLOSED_OWNER_ONLY";
+  return null;
+}
 
 // Próximo passo "para frente" (uma única aresta por estado/tipo).
 export function nextAdvance(order: Pick<OrderFacts, "status" | "type">): AdvanceTarget | null {
@@ -63,6 +74,11 @@ export function isAdvanceAllowed(order: OrderFacts, to: OrderStatus): boolean {
 // Dinheiro online já recebido (ou com estorno em curso): cancelar exige a saga de estorno.
 export function holdsMoney(payment?: { status: PaymentStatus } | null): boolean {
   return payment?.status === "APROVADO" || payment?.status === "ESTORNO_PENDENTE";
+}
+
+// A12: estorno EM CURSO = ESTORNO_PENDENTE e não encerrado pelo dono (API-61, `refundAbandonedAt`).
+export function isRefundInProgress(payment?: { status: PaymentStatus; refundAbandonedAt?: Date | null } | null): boolean {
+  return payment?.status === "ESTORNO_PENDENTE" && !payment.refundAbandonedAt;
 }
 
 export type Actor = PanelRole | "CUSTOMER" | "SYSTEM";
@@ -118,8 +134,8 @@ function cancelLabel(order: Pick<OrderFacts, "status" | "payment">): string {
 export const BLOCK_REASONS = [
   "REFUND_PENDING",
   "AWAITING_PAYMENT",
-  "ORDER_ALREADY_RECEIVED", // mesa já recebida (ADR-0012 I8) — entra com a API-22/27
-  "CASH_CLOSED_OWNER_ONLY", // caixa fechado — entra com a API-59
+  "ORDER_ALREADY_RECEIVED", // mesa já recebida (ADR-0012 I8)
+  "CASH_CLOSED_OWNER_ONLY", // caixa fechado, só para STAFF (API-59)
   "REFUND_REQUIRES_OWNER",
   "CANCEL_AFTER_PREP_OWNER_ONLY",
   "UNDO_WINDOW_EXPIRED",
@@ -130,15 +146,15 @@ export type BlockedTransition = { to: OrderStatus; kind: "ADVANCE" | "CANCEL" | 
 
 const IN_PREPARATION: readonly OrderStatus[] = ["EM_PREPARO", "PRONTO", "SAIU_PARA_ENTREGA"];
 
-export function allowedTransitions(order: OrderFacts, role: Role): AllowedTransition[] {
+export function allowedTransitions(order: OrderFacts, role: Role, ctx: CancelContext = {}): AllowedTransition[] {
   const list: AllowedTransition[] = [];
-  const refundPending = order.payment?.status === "ESTORNO_PENDENTE";
+  const refundPending = isRefundInProgress(order.payment);
   const next = nextAdvance(order);
   if (next && !refundPending && isAdvanceAllowed(order, next)) {
     list.push({ to: next, label: advanceLabel(order, next as AdvanceTarget), kind: "ADVANCE", primary: true });
   }
   // Com estorno em curso só existe "Tentar estorno" (rota própria): não cancela de novo.
-  if (!refundPending && canCancel(order, role)) {
+  if (!refundPending && !cancelBlockedBy(order, role, ctx) && canCancel(order, role)) {
     const refund = holdsMoney(order.payment);
     list.push({
       to: "CANCELADO",
@@ -150,10 +166,10 @@ export function allowedTransitions(order: OrderFacts, role: Role): AllowedTransi
   return list;
 }
 
-export function blockedTransitions(order: OrderFacts, role: Role): BlockedTransition[] {
+export function blockedTransitions(order: OrderFacts, role: Role, ctx: CancelContext = {}): BlockedTransition[] {
   if (FINAL_STATUSES.includes(order.status)) return [];
   const blocked: BlockedTransition[] = [];
-  const refundPending = order.payment?.status === "ESTORNO_PENDENTE";
+  const refundPending = isRefundInProgress(order.payment);
   const next = nextAdvance(order);
 
   if (next) {
@@ -163,6 +179,8 @@ export function blockedTransitions(order: OrderFacts, role: Role): BlockedTransi
 
   if (refundPending) {
     blocked.push({ to: "CANCELADO", kind: "CANCEL", reason: "REFUND_PENDING" });
+  } else if (cancelBlockedBy(order, role, ctx)) {
+    blocked.push({ to: "CANCELADO", kind: "CANCEL", reason: cancelBlockedBy(order, role, ctx)! });
   } else if (!canCancel(order, role)) {
     // Só STAFF chega aqui (OWNER cancela qualquer pedido ativo). Mais específico primeiro.
     const reason: BlockedReason = holdsMoney(order.payment)
