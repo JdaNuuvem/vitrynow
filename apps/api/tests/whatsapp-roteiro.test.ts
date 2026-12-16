@@ -555,14 +555,14 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       check(o.status === "CANCELADO", `pedido vencido cancelado (veio ${o.status})`);
       return `Pedido ${expired.code}: ${o.status}, cobrança ${o.payment?.status}.`;
     }, []);
-    await step("Maria paga DEPOIS do pedido já cancelado: estorno automático, sem \"recebemos\"", async () => {
+    await step("Maria paga DEPOIS do pedido já cancelado: estorno automático e aviso do estorno (sem \"recebemos\")", async () => {
       const { providerPaymentId } = await paymentOf(expired.id);
       FakePixGateway.approve(providerPaymentId!);
       const r = await pixWebhook(providerPaymentId!);
       const o = await orderRow(expired.id);
       check(o.status === "CANCELADO", "o pedido continua cancelado");
       return `Webhook HTTP ${r.statusCode}; pedido ${o.status}; pagamento ${o.payment?.status}.`;
-    }, []);
+    }, [[MARIA, "Seu pedido #0012 foi cancelado.\nMotivo: O pagamento chegou depois do cancelamento do pedido. O valor de R$ 90,00 foi estornado. O prazo para aparecer depende do seu banco."]]);
     await step("João pede com Pix automático e desiste antes de pagar (cancela pelo link)", async () => {
       const o = await order({ type: "BALCAO", customerName: "João Pedro", customerPhone: "21955554444", paymentMethod: "PIX" });
       const r = await app.inject({ method: "POST", url: `/stores/${slug}/orders/${o.id}/cancel`, headers: { "x-order-token": o.token }, payload: {} });
