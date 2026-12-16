@@ -78,7 +78,8 @@ const printJobRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(201).send({ job: await printJobService.createTest(actorOf(request)) });
   });
 
-  // N6: "Imprimir agora" num trabalho que passou da janela de 12 h. OWNER e STAFF; limite por USUÁRIO; STAFF segue a regra de contato da 2ª via.
+  // N6: "Imprimir agora" num trabalho que passou da janela de 12 h (STALE); P13: "Imprimir de novo" num que falhou (FAILED).
+  // OWNER e STAFF; limite por USUÁRIO; STAFF segue a regra de contato da 2ª via.
   app.post("/api/print-jobs/:id/print-now", panel, async (request, reply) => {
     if (limited(`printnow:${request.user.userId}`, 30)) return tooMany(reply);
     const { id } = request.params as { id: string };
@@ -86,6 +87,9 @@ const printJobRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.get("/api/print-jobs/summary", panel, async (request) => printJobService.summary(request.user.storeId));
+
+  // P13: a cozinha recebeu o papel? Faixa e marca "não impresso" das telas de operação (Pedidos, Modo cozinha). Só leitura.
+  app.get("/api/print-jobs/health", panel, async (request) => printJobService.health(request.user.storeId));
 
   app.get("/api/print-jobs", panel, async (request) => {
     const query = request.query as { orderId?: string; limit?: string };

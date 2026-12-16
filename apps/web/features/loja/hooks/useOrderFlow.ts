@@ -5,8 +5,9 @@ import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { STORE_CLOSED_MESSAGE, toPlaceOrderInput, type CheckoutForm, type OrderSummary } from "../checkoutForm";
 import { interpretPaymentStatus } from "../paymentStatus";
 import { clearResume, readResume, saveResume } from "../pixResume";
-import { attemptFor, keepsAttempt, type OrderAttempt } from "../orderAttempt";
+import { beginAttempt, settleAttempt, type OrderAttempt } from "../orderAttempt";
 import type { PlacedOrder } from "./useOrderHistory";
+import { isDeviceOffline, OFFLINE_SEND_MESSAGE } from "@/shared/net/deviceOnline";
 
 export type PlacedOrderState = {
   orderId: string;
@@ -54,7 +55,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
   const [errorDetails, setErrorDetails] = useState<unknown>(null);
   const [placed, setPlaced] = useState<PlacedOrderState | null>(null);
   const sending = useRef(false);
-  // S-05/C2: tentativa em aberto (sem resposta definitiva): reenviar o mesmo pedido reusa a chave.
+  // S-05/C2: tentativa em aberto (sem resposta definitiva): reenviar o mesmo pedido reusa a chave. P3: também guardada na aba, sobrevive a recarregar.
   const attemptRef = useRef<OrderAttempt | null>(null);
   // NG-16: o token fica SÓ em memória, num ref: não entra no estado que a tela recebe, não vai à URL, ao localStorage
   // (o histórico guarda só código e total) nem a log. Some ao recarregar a página.
@@ -198,6 +199,11 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
       setErrorCode(null);
       return false;
     }
+    if (isDeviceOffline()) { // P14: sem rede o envio falharia de certeza
+      setError(OFFLINE_SEND_MESSAGE);
+      setErrorCode(null);
+      return false;
+    }
     sending.current = true;
     setSubmitting(true);
     setError(null);
@@ -205,7 +211,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     setErrorDetails(null);
     let result;
     const input = toPlaceOrderInput(form, cart);
-    const attempt = attemptFor(attemptRef.current, JSON.stringify(input));
+    const attempt = beginAttempt({ slug }, attemptRef.current, JSON.stringify(input));
     attemptRef.current = attempt;
     try {
       result = await storefront.placeOrder(slug, input, { ...(captchaToken ? { captchaToken } : {}), idempotencyKey: attempt.key });
@@ -216,7 +222,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
       sending.current = false;
       setSubmitting(false);
     }
-    if (!keepsAttempt(result)) attemptRef.current = null;
+    if (!settleAttempt({ slug }, attempt, result)) attemptRef.current = null;
     if (!result.ok) {
       setError(result.code === "STORE_CLOSED" ? `${STORE_CLOSED_MESSAGE}.` : result.error);
       setErrorCode(result.code ?? null);

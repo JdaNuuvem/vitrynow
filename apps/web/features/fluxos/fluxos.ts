@@ -35,6 +35,139 @@ function comNiveis(fluxo: Fluxo): Fluxo {
 
 const S = STATUS_LABELS;
 
+// Roteiro de operação contado pelo dono (15/12/2026): o cliente na mesa até a cozinha. Cada caixa é um passo do roteiro;
+// a cor diz se o sistema JÁ FAZ isso hoje. Nada foi construído a partir daqui: o que falta é proposta.
+const operacaoSalao: Fluxo = {
+  id: "operacao-salao",
+  label: "Restaurante: mesa até a cozinha",
+  titulo: "Como o restaurante vai funcionar (roteiro do dono)",
+  resumo: "O seu roteiro, passo a passo: NFC na mesa, links da mesa, cardápio ou Reels da mesa, nome, Salão 3D no tablet do balcão, aceite ou garçom, tela de Pedidos e impressora. A cor de cada caixa diz se isso já existe no sistema hoje.",
+  legenda: { ok: "já existe e funciona assim", warn: "existe em parte (veja o detalhe)", fail: "ainda não existe", note: "fica fora do sistema" },
+  model: {
+    nodes: [
+      { id: "nfc", col: 0, row: 1, title: "NFC na mesa", subtitle: "etiqueta com um link gravado", metric: "Fora do sistema", level: "note", icon: "mesa" },
+      { id: "links", col: 1, row: 1, title: "Links da mesa", subtitle: "pedido, vídeos, reserva, redes", metric: "Já existe", level: "ok", icon: "share" },
+      { id: "google", col: 1, row: 0, title: "Avaliação no Google", subtitle: "feita fora da plataforma", metric: "Fora do sistema", level: "note", icon: "heart" },
+      { id: "reserva", col: 1, row: 2, title: "Reserva de mesa", subtitle: "cliente pede, balcão confirma", metric: "Já existe", level: "ok", icon: "clock" },
+      { id: "cardapio", col: 2, row: 1, title: "Cardápio da mesa", subtitle: "já sabe o número da mesa", metric: "Já existe", level: "ok", icon: "products" },
+      { id: "reels", col: 2, row: 0, title: "Cardápio Reels", subtitle: "vídeo em tela cheia, na mesa", metric: "Já existe", level: "ok", icon: "play" },
+      { id: "nome", col: 3, row: 1, title: "Nome do cliente", subtitle: "pedido no fim do carrinho", metric: "Em parte", level: "warn", icon: "team" },
+      { id: "chamar", col: 3, row: 2, title: "Chamar garçom", subtitle: "e pedir a conta, pela mesa", metric: "Já existe", level: "ok", icon: "bell" },
+      { id: "salao", col: 4, row: 1, title: "Tablet do balcão", subtitle: "Salão 3D: mesas ao vivo", metric: "Já existe", level: "ok", icon: "grid" },
+      { id: "aceite", col: 5, row: 1, title: "Balcão aceita", subtitle: "ou o pedido entra já aceito", metric: "Em parte", level: "warn", icon: "check" },
+      { id: "garcom", col: 5, row: 2, title: "Garçom no Salão 3D", subtitle: "escolhe garçom, lança itens", metric: "Já existe", level: "ok", icon: "edit" },
+      { id: "tela", col: 6, row: 0, title: "Tela de Pedidos", subtitle: "modo cozinha: letra grande e som", metric: "Já existe", level: "ok", icon: "monitor" },
+      { id: "impressora", col: 6, row: 1, title: "Impressora", subtitle: "tíquete da cozinha na hora", metric: "Já existe", level: "ok", icon: "printer" },
+    ],
+    edges: [
+      { from: "nfc", to: "links", kind: "main" },
+      { from: "links", to: "google", kind: "alt" },
+      { from: "links", to: "reserva", kind: "alt" },
+      { from: "links", to: "cardapio", kind: "main" },
+      { from: "links", to: "reels", kind: "alt" },
+      { from: "reels", to: "nome", kind: "alt" },
+      { from: "cardapio", to: "nome", kind: "main" },
+      { from: "cardapio", to: "chamar", kind: "alt" },
+      { from: "nome", to: "salao", kind: "main", label: "enviar" },
+      { from: "chamar", to: "salao", kind: "alt" },
+      { from: "salao", to: "aceite", kind: "main" },
+      { from: "salao", to: "garcom", kind: "alt", label: "garçom" },
+      { from: "aceite", to: "tela", kind: "main" },
+      { from: "aceite", to: "impressora", kind: "main" },
+      { from: "garcom", to: "impressora", kind: "main" },
+    ],
+  },
+  detalhes: {
+    nfc: { texto: "A etiqueta NFC só guarda um endereço. Em Mesas, cada mesa tem o botão \"Copiar link do NFC\": grave esse link na etiqueta DAQUELA mesa. Ele abre os links da mesa (/loja/<loja>/m/<código>/links). O QR impresso continua abrindo o cardápio da mesa direto.", onde: "apps/web/features/operacao/MesasPage.tsx; apps/web/app/loja/[slug]/m/[token]/links/page.tsx" },
+    links: { texto: "Os links da mesa mostram o nome da mesa e, no topo, os botões da casa: \"Fazer pedido\" (cardápio da mesa), \"Ver pratos em vídeo\" (Reels da mesa, quando há vídeo publicado) e \"Reservar mesa\" (quando o restaurante liga a reserva pelo link); depois WhatsApp, Instagram, Facebook, TikTok e site. Os botões da casa levam o código da mesa: o pedido sai para a mesa certa. A página de links geral da loja (/loja/<loja>/links) também ganhou o \"Reservar mesa\".", onde: "apps/web/features/loja/links/LinktreeView.tsx; apps/web/app/loja/[slug]/links/page.tsx" },
+    google: { texto: "Decisão do dono: a avaliação no Google é feita fora da plataforma (o cliente usa o link do Google direto).", onde: "apps/web/app/loja/[slug]/links/page.tsx" },
+    reserva: { texto: "O cliente pede a reserva pelo botão \"Reservar mesa\" (nome, telefone, pessoas, dia e hora no fuso do restaurante) e acompanha a resposta na mesma página. O pedido chega no Salão 3D > Reservas como \"Aguardando confirmação\" (o botão Reservas mostra quantos); a equipe confirma escolhendo a mesa, ou recusa. Só o dono liga ou desliga a reserva pelo link, na mesma gaveta. Proteções: horário entre 30 min e 60 dias, até 20 pessoas, limite por origem e no máximo 30 pedidos aguardando por loja.", onde: "apps/web/features/loja/reserva/ReservaForm.tsx; apps/api/src/routes/reservations.ts; apps/web/features/salao/SalaoExtras.tsx" },
+    cardapio: { texto: "O cardápio da mesa identifica o número da mesa, mostra categorias e envia o pedido como pedido de mesa, com \"Meus pedidos\", \"Chamar atendente\" e \"Pedir a conta\". Vindo pelos links da mesa, o cliente continua na mesa certa.", onde: "apps/web/features/operacao/MesaCardapioPage.tsx; apps/api/src/routes/tables.ts" },
+    reels: { texto: "O cardápio Reels (vídeo em tela cheia, deslizando como no Instagram) continua no cardápio da loja e agora abre também no cardápio da mesa (botão \"Ver em vídeo\" ou pelos links da mesa). Lá ele mostra a mesa no topo, e o que entra no carrinho sai como pedido DESTA mesa. Métricas: cada vídeo conta visualizações, quem assistiu até o fim e os toques em pedir, separando o que veio da mesa; o dono vê os números dos últimos 30 dias na página Reels.", onde: "apps/web/features/loja/reels/ReelsMenu.tsx; apps/web/features/loja/reels/reelMetrics.ts; apps/web/features/reels/ReelsPage.tsx" },
+    nome: { texto: "O cardápio da mesa já pede \"Seu nome (opcional)\" na revisão do pedido, e o nome aparece no Salão 3D junto do pedido. Em parte porque é opcional e é pedido no fim, não ao abrir o cardápio.", onde: "apps/web/features/operacao/MesaCardapioPage.tsx:346; apps/web/features/salao/SalaoPage.tsx:346" },
+    chamar: { texto: "\"Chamar atendente\" e \"Pedir a conta\" já existem no cardápio da mesa e fazem a mesa piscar no Salão 3D.", onde: "apps/web/features/operacao/MesaCardapioPage.tsx:297; apps/api/src/routes/tables.ts" },
+    salao: { texto: "O Salão 3D mostra as mesas ao vivo com status (livre, ocupada, aguardando aceite, chamou garçom, pediu a conta), os pedidos de cada mesa com hora e nome do cliente, pessoas, garçom e reservas. Funciona no tablet (é o painel no navegador).", onde: "apps/web/features/salao/SalaoPage.tsx" },
+    aceite: { texto: "Duas opções que já existem: (1) a loja liga \"pedido da mesa precisa de aceite\" e o pedido chega pendente; (2) desliga, e o pedido entra já aceito e vai direto para a cozinha. Em parte porque, na opção 1, o aceite NÃO é feito dentro do Salão 3D: o Salão mostra o botão \"Aceitar pedidos\", que leva para a tela Pedidos.", onde: "apps/web/features/salao/SalaoPage.tsx:365; apps/web/features/operacao/MesasPage.tsx:266" },
+    garcom: { texto: "No Salão 3D, no painel da mesa, o balcão escolhe o garçom responsável e lança os itens na conta da mesa. Esse pedido já nasce aceito e o tíquete sai na hora.", onde: "apps/web/features/salao/SalaoExtras.tsx:43,119; apps/api/src/routes/manualOrders.ts" },
+    tela: { texto: "Decisão do dono: a tela da cozinha é a tela de Pedidos. Dentro dela há o \"Modo cozinha\": só os pedidos aceitos e em preparo, em cartões grandes com mesa, itens, opções e observações, um botão grande para \"Iniciar preparo\" e \"Pronto\", aviso sonoro quando chega pedido novo, tela cheia e tela sempre acesa. O aceite continua no quadro de Pedidos; a cozinha só vê quantos novos estão esperando.", onde: "apps/web/features/pedidos/cozinha/CozinhaPage.tsx; apps/api/src/modules/orders/orders.service.ts" },
+    impressora: { texto: "Pedido aceito (ou lançado pelo garçom) vira tíquete de cozinha na mesma hora; o programa da impressora busca e imprime.", onde: "apps/api/src/modules/printJobs/printJobs.queue.ts; apps/print-client" },
+  },
+};
+
+// O caminho inteiro de um pedido de mesa (pedido do dono, 15/12/2026): do cliente chegando até o prato entregue e a mesa livre.
+// Desenhado em "S": a linha de cima vai da chegada à cozinha; a de baixo volta do prato pronto até a mesa livre.
+const restauranteCompleto: Fluxo = {
+  id: "restaurante-completo",
+  label: "Restaurante: da chegada à entrega",
+  titulo: "Do cliente chegando até o prato na mesa (e a conta)",
+  resumo: "O caminho completo de um pedido de mesa: chegada, links da mesa, cardápio ou Reels, pedido, aceite, Modo cozinha, Pronto, aviso ao garçom, entrega na mesa, conta e mesa livre. A linha de cima vai até a cozinha; a de baixo volta até a mesa. Clique numa caixa para ver a tela e onde ela mora no código.",
+  legenda: { ok: "já existe e funciona assim", warn: "existe em parte (veja o detalhe)", fail: "ainda não existe", note: "fica fora do sistema" },
+  model: {
+    nodes: [
+      { id: "chegada", col: 0, row: 0, title: "Cliente chega", subtitle: "senta e encosta o celular no NFC", metric: "Fora do sistema", level: "note", icon: "mesa" },
+      { id: "reserva", col: 0, row: 1, title: "Reserva (opcional)", subtitle: "pediu pelo link, balcão confirmou", metric: "Cliente", level: "ok", icon: "clock" },
+      { id: "links", col: 1, row: 0, title: "Links da mesa", subtitle: "Fazer pedido · vídeos · reserva", metric: "Cliente", level: "ok", icon: "share" },
+      { id: "cardapio", col: 2, row: 0, title: "Cardápio da mesa", subtitle: "já sabe o número da mesa", metric: "Cliente", level: "ok", icon: "products" },
+      { id: "reels", col: 2, row: 1, title: "Reels da mesa", subtitle: "vídeo em tela cheia, com a mesa", metric: "Cliente", level: "ok", icon: "play" },
+      { id: "enviar", col: 3, row: 0, title: "Pedido enviado", subtitle: "nome, mesa, preço do servidor", metric: "Cliente", level: "warn", icon: "orders" },
+      { id: "lanca", col: 3, row: 1, title: "Garçom lança", subtitle: "itens na conta, pelo Salão 3D", metric: "Garçom", level: "ok", icon: "edit" },
+      { id: "aceite", col: 4, row: 0, title: `${S.PENDENTE} → ${S.CONFIRMADO}`, subtitle: "balcão aceita em Pedidos", metric: "Balcão", level: "warn", icon: "check" },
+      { id: "direto", col: 4, row: 1, title: "Entra já aceito", subtitle: "loja sem aceite de pedido da mesa", metric: "Configuração", level: "ok", icon: "settings" },
+      { id: "cozinha", col: 5, row: 0, title: "Modo cozinha", subtitle: "A preparar · bipe de pedido novo", metric: "Cozinha", level: "ok", icon: "monitor" },
+      { id: "impressora", col: 5, row: 1, title: "Tíquete da cozinha", subtitle: "sai na impressora na hora", metric: "Programa", level: "ok", icon: "printer" },
+      { id: "preparo", col: 6, row: 0, title: S.EM_PREPARO, subtitle: "Iniciar preparo → Pronto", metric: "Cozinha", level: "ok", icon: "clock" },
+      { id: "aviso", col: 6, row: 2, title: "Aviso ao garçom", subtitle: "Modo garçom no celular + faixa no Salão e em Mesas", metric: "Garçom", level: "ok", icon: "bell" },
+      { id: "entrega", col: 5, row: 2, title: "Entregue na mesa", subtitle: `pedido vira ${S.CONCLUIDO}`, metric: "Garçom", level: "ok", icon: "check" },
+      { id: "chamar", col: 5, row: 3, title: "Chamar atendente", subtitle: "durante a refeição, pela mesa", metric: "Cliente", level: "ok", icon: "bell" },
+      { id: "conta", col: 4, row: 2, title: "Pedir a conta", subtitle: "Salão avisa · Fechar conta", metric: "Cliente e balcão", level: "ok", icon: "wallet" },
+      { id: "receber", col: 3, row: 2, title: "Receber a mesa", subtitle: "pagamento registrado em Mesas", metric: "Balcão", level: "ok", icon: "payments" },
+      { id: "livre", col: 2, row: 2, title: "Mesa livre", subtitle: "avisos zerados, mesas separadas", metric: "Sistema", level: "ok", icon: "mesa" },
+    ],
+    edges: [
+      { from: "reserva", to: "chegada", kind: "alt" },
+      { from: "chegada", to: "links", kind: "main", label: "NFC ou QR" },
+      { from: "links", to: "cardapio", kind: "main" },
+      { from: "links", to: "reels", kind: "alt" },
+      { from: "reels", to: "enviar", kind: "alt" },
+      { from: "cardapio", to: "enviar", kind: "main" },
+      { from: "enviar", to: "aceite", kind: "main" },
+      { from: "enviar", to: "direto", kind: "alt" },
+      { from: "aceite", to: "cozinha", kind: "main" },
+      { from: "direto", to: "cozinha", kind: "alt" },
+      { from: "lanca", to: "direto", kind: "alt" },
+      { from: "cozinha", to: "impressora", kind: "main" },
+      { from: "cozinha", to: "preparo", kind: "main" },
+      { from: "preparo", to: "aviso", kind: "main", label: S.PRONTO },
+      { from: "aviso", to: "entrega", kind: "main" },
+      { from: "entrega", to: "chamar", kind: "alt" },
+      { from: "entrega", to: "conta", kind: "main" },
+      { from: "chamar", to: "conta", kind: "alt" },
+      { from: "conta", to: "receber", kind: "main" },
+      { from: "receber", to: "livre", kind: "main" },
+    ],
+  },
+  detalhes: {
+    chegada: { texto: "O cliente senta e encosta o celular na etiqueta NFC da mesa (ou lê o QR impresso). A etiqueta só guarda o link da mesa, copiado em Mesas › \"Copiar link do NFC\".", onde: "apps/web/features/operacao/MesasPage.tsx" },
+    reserva: { texto: "Quem reservou pediu pelo link \"Reservar mesa\" e o balcão confirmou em Salão › Reservas, escolhendo a mesa. Na chegada, o caminho é o mesmo de quem não reservou.", onde: "apps/web/features/loja/reserva/ReservaForm.tsx; apps/web/features/salao/SalaoExtras.tsx" },
+    links: { texto: "Página da mesa com o nome dela: \"Fazer pedido\", \"Ver pratos em vídeo\" (com vídeo publicado), \"Reservar mesa\" (com reserva ligada) e as redes da loja. Tudo leva o código da mesa.", onde: "apps/web/features/loja/links/LinktreeView.tsx; apps/web/app/loja/[slug]/m/[token]/links/page.tsx" },
+    cardapio: { texto: "O cardápio da mesa já sabe o número da mesa: o cliente monta o carrinho e envia. Também tem \"Meus pedidos\", \"Chamar atendente\" e \"Pedir a conta\".", onde: "apps/web/features/operacao/MesaCardapioPage.tsx" },
+    reels: { texto: "Os pratos em vídeo, em tela cheia, com o selo da mesa no topo. O que entra no carrinho sai como pedido desta mesa; as visualizações contam nas métricas da página Reels.", onde: "apps/web/features/loja/reels/ReelsMenu.tsx; apps/web/features/loja/reels/reelMetrics.ts" },
+    enviar: { texto: "O pedido nasce como pedido de mesa (origem QR da mesa) e o preço é o do banco, nunca o do celular. Em parte: o nome do cliente é opcional e só é pedido no fim do carrinho.", onde: "apps/api/src/routes/tables.ts; apps/web/features/operacao/MesaCardapioPage.tsx" },
+    lanca: { texto: "O garçom também pode lançar itens na conta da mesa pelo Salão 3D (painel da mesa). Esse pedido já nasce aceito e vai direto para a cozinha.", onde: "apps/web/features/salao/SalaoExtras.tsx; apps/api/src/routes/manualOrders.ts" },
+    aceite: { texto: "Se a loja exige aceite do pedido da mesa, ele chega em Pedidos › Novos e o balcão toca \"Aceitar\". Em parte: o Salão 3D mostra o botão \"Aceitar pedidos\", mas o aceite é feito na tela Pedidos.", onde: "apps/web/features/pedidos/PedidosPage.tsx; apps/web/features/salao/SalaoPage.tsx" },
+    direto: { texto: "Com \"pedido da mesa precisa de aceite\" desligado (em Mesas), o pedido entra já aceito e vai direto para a cozinha.", onde: "apps/web/features/operacao/MesasPage.tsx" },
+    cozinha: { texto: "O Modo cozinha (Pedidos › Modo cozinha) mostra o pedido em \"A preparar\": cartão grande com mesa, itens, opções e observações, e um bipe quando chega pedido novo. Tem tela cheia e fica sempre acesa.", onde: "apps/web/features/pedidos/cozinha/CozinhaPage.tsx; apps/api/src/modules/orders/orders.service.ts" },
+    impressora: { texto: "Ao ser aceito (ou lançado pelo garçom), o pedido vira tíquete de cozinha; o programa da impressora busca e imprime.", onde: "apps/api/src/modules/printJobs/printJobs.queue.ts" },
+    preparo: { texto: "A cozinha toca \"Iniciar preparo\" (o pedido passa para Em preparo) e, ao terminar, \"Pronto\". O passo e quem pode dar vêm do servidor, a mesma regra do quadro de Pedidos.", onde: "apps/web/features/pedidos/cozinha/CozinhaPage.tsx; apps/api/src/lib/orderStateMachine.ts" },
+    aviso: { texto: "Quando a cozinha toca \"Pronto\" num pedido de mesa, o garçom é avisado de dois jeitos. No celular, o \"Modo garçom\" (Mesas > Modo garçom) apita, vibra, fica sempre aceso e, se ele saiu da tela, mostra uma notificação do navegador. No Salão 3D e em Mesas aparece a faixa \"Prato pronto para servir\". Os dois mostram a mesa, os itens e há quanto tempo está pronto; as mesas do próprio garçom vêm primeiro, marcadas \"Sua mesa\". Com o navegador fechado não há aviso (seria preciso push de verdade).", onde: "apps/web/features/operacao/garcom/GarcomPage.tsx; apps/web/features/operacao/servir/ServeAlert.tsx; apps/api/src/modules/orders/orders.service.ts" },
+    entrega: { texto: "O garçom leva o prato e toca \"Entregue na mesa\" no Modo garçom ou na faixa: o pedido fica Concluído e sai do aviso. Se outro garçom já entregou, a tela avisa e se atualiza.", onde: "apps/web/features/operacao/servir/ServeAlert.tsx; apps/api/src/lib/orderStateMachine.ts" },
+    chamar: { texto: "Durante a refeição, \"Chamar atendente\" e \"Pedir a conta\" fazem a mesa avisar no Salão 3D (\"Chamou o garçom há N min\") e no Modo garçom do celular, com bipe e vibração; o garçom vai e toca \"Atendido\".", onde: "apps/web/features/operacao/MesaCardapioPage.tsx; apps/web/features/salao/SalaoPage.tsx; apps/web/features/operacao/garcom/GarcomPage.tsx" },
+    conta: { texto: "\"Pedir a conta\" faz a mesa avisar no Salão 3D. No painel da mesa, \"Fechar conta\" leva para Mesas, já com a mesa aberta.", onde: "apps/web/features/operacao/MesaCardapioPage.tsx; apps/web/features/salao/SalaoPage.tsx" },
+    receber: { texto: "Em Mesas, o balcão recebe a conta da mesa (ou das mesas juntas): uma ou mais formas de pagamento, troco no dinheiro, taxa de serviço quando a loja cobra e desconto (a equipe tem limite).", onde: "apps/web/features/operacao/MesasPage.tsx; apps/api/src/routes/tables.ts" },
+    livre: { texto: "Recebida a mesa, os avisos (garçom e conta) e o número de pessoas zeram, mesas juntas se separam e a mesa volta a Livre no Salão 3D.", onde: "apps/api/src/routes/tables.ts" },
+  },
+};
+
 const mapa: Fluxo = {
   id: "mapa",
   label: "Mapa do sistema",
@@ -514,5 +647,4 @@ const integracoes: Fluxo = {
   },
 };
 
-// "Operação do salão" e "Restaurante completo" entram quando o trabalho do salão (garçom, cozinha, reserva) chegar ao main.
-export const FLUXOS: readonly Fluxo[] = [mapa, pedidoCliente, cicloPedido, pagamento, impressao, caixa, mesa, acesso, assinatura, plataforma, integracoes].map(comNiveis);
+export const FLUXOS: readonly Fluxo[] = [operacaoSalao, restauranteCompleto, mapa, pedidoCliente, cicloPedido, pagamento, impressao, caixa, mesa, acesso, assinatura, plataforma, integracoes].map(comNiveis);

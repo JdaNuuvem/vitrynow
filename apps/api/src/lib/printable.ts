@@ -1,4 +1,4 @@
-import { printableOrderSchema, sanitizeText, TICKET_SCHEMA_VERSION, type PrintableOrder, type TicketPaymentStatus } from "@meucardapio/shared-types";
+import { printableOrderSchema, sanitizeText, TICKET_SCHEMA_VERSION, type PrintableOrder, type TicketAlteration, type TicketPaymentStatus } from "@meucardapio/shared-types";
 import type { PaymentStatus } from "@meucardapio/db";
 import { prisma } from "@meucardapio/db";
 
@@ -60,7 +60,24 @@ export type PrintableOptions = {
   printedAtOriginal?: Date | null;
   cancelNotice?: boolean;
   customerReceipt?: boolean; // comprovante NÃO fiscal do cliente: mesmos dados do tíquete; o cliente desenha o layout de recibo
+  alteration?: TicketAlteration; // P6: tíquete de ALTERAÇÃO (o que saiu e o que entrou depois de a cozinha receber o pedido)
 };
+
+// P6: resumo da alteração para o print-client ANTIGO, que não conhece o bloco `alteration` e imprime só o `notes` ("OBS: …").
+// P9: troca de mesa = "MESA ALTERADA — DE: Mesa 01 — PARA: Mesa 05" (sem itens).
+export function alterationSummary(alteration: TicketAlteration, tableTo?: string | null): string {
+  const list = (lines: TicketAlteration["removed"]) => lines.map((l) => `${l.quantity}x ${l.productName}`).join(", ");
+  if (alteration.tableFrom !== undefined) {
+    return ["MESA ALTERADA", `DE: ${tableLabelOf(alteration.tableFrom)}`, tableTo ? `PARA: ${tableLabelOf(tableTo)}` : null].filter(Boolean).join(" — ");
+  }
+  // P10: "REFAZER — MOTIVO: O cliente devolveu — 1x Pizza" (sem cobrar de novo).
+  if (alteration.remake !== undefined) return ["REFAZER", `MOTIVO: ${alteration.remake}`, list(alteration.added)].filter(Boolean).join(" — ");
+  return [
+    "ALTERAÇÃO",
+    alteration.removed.length ? `SAIU: ${list(alteration.removed)}` : null,
+    alteration.added.length ? `ENTROU: ${list(alteration.added)}` : null,
+  ].filter(Boolean).join(" — ");
+}
 
 // Monta o tíquete pronto para impressão a partir do pedido — equivalente ao textSaleNew do original,
 // mas como JSON estruturado (o print-client renderiza, não o servidor em HTML).
@@ -68,7 +85,8 @@ export type PrintableOptions = {
 export async function buildPrintableOrder(orderId: string, options: PrintableOptions = {}): Promise<PrintableOrder | null> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    include: { store: true, payment: true, coupon: true, table: { select: { label: true } }, items: { include: { additionals: true, options: { orderBy: { id: "asc" } } } } },
+    // Só os itens ATIVOS: o item cancelado (P6) sai do papel; o tíquete de alteração diz o que saiu.
+    include: { store: true, payment: true, coupon: true, table: { select: { label: true } }, items: { where: { canceledAt: null }, include: { additionals: true, options: { orderBy: { id: "asc" } } } } },
   });
   if (!order) return null;
 
@@ -112,7 +130,19 @@ export async function buildPrintableOrder(orderId: string, options: PrintableOpt
     customerPhone: order.customerPhone,
     // Endereço só quando o tipo pede (retirada/mesa não levam endereço — D4-2, mínimo necessário).
     address: order.type === "DELIVERY" ? clean(order.address, true) : null,
-    notes: clean(order.notes, true),
+    // Alteração (P6): o `notes` leva o resumo (cliente antigo) e a observação original vai em `alteration.orderNotes` (cliente novo).
+    notes: options.alteration ? clean([alterationSummary(options.alteration, order.table?.label), order.notes ? `OBS: ${order.notes}` : null].filter(Boolean).join(" · "), true) : clean(order.notes, true),
+    ...(options.alteration
+      ? {
+          alteration: {
+            removed: options.alteration.removed.map((l) => ({ quantity: l.quantity, productName: clean(l.productName) ?? "" })),
+            added: options.alteration.added.map((l) => ({ quantity: l.quantity, productName: clean(l.productName) ?? "" })),
+            ...(options.alteration.tableFrom !== undefined ? { tableFrom: tableLabelOf(clean(options.alteration.tableFrom) ?? "") } : {}),
+            ...(options.alteration.remake !== undefined ? { remake: clean(options.alteration.remake) ?? "" } : {}),
+            orderNotes: clean(order.notes, true),
+          },
+        }
+      : {}),
     subtotalCents: order.subtotalCents,
     discountCents: order.discountCents,
     couponCode: order.coupon?.code ?? null,

@@ -3,7 +3,8 @@ export type CashMovementType = "SUPRIMENTO" | "SANGRIA";
 
 export type CashMovement = {
   id: string;
-  type: CashMovementType;
+  // DEVOLUCAO só o sistema cria (cancelamento de pedido pago em dinheiro; P16 e caixa já fechado): aparece na lista, nunca no formulário.
+  type: CashMovementType | "DEVOLUCAO";
   amountCents: number;
   notes: string | null;
   reason?: string | null;

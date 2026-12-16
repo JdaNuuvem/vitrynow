@@ -1,3 +1,4 @@
+import type { DiscountReason } from "@/core/domain/manualOrder";
 import type { PaymentMethod } from "@/core/domain/storefront";
 
 // Fechamento da mesa (POST /api/tables/:id/receive). Mesma conta do SERVIDOR, centavo a centavo:
@@ -16,14 +17,24 @@ export function parseMoney(raw: string): number | null {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
+export const DISCOUNT_REASON_MISSING = "Escolha o motivo do desconto.";
+
+/** P15: aviso de pratos que ainda não chegaram à mesa (receber continua liberado). */
+export function undeliveredText(count: number): string {
+  const what = count === 1 ? "1 pedido desta mesa ainda não foi entregue" : `${count} pedidos desta mesa ainda não foram entregues`;
+  return `${what}. Dá para receber agora: a mesa fica como “Paga, aguardando pratos” até a entrega.`;
+}
+
 export function closeTotals(subtotalCents: number, serviceFeePercent: number, includeFee: boolean, discountCents: number) {
   const serviceFeeCents = includeFee ? Math.round((subtotalCents * serviceFeePercent) / 100) : 0;
   return { serviceFeeCents, totalCents: subtotalCents + serviceFeeCents - discountCents };
 }
 
+// `discountReason` (P2 da auditoria de exceções): obrigatório quando há desconto; lista fechada, sem texto livre.
+type ReceiveExtras = { includeServiceFee?: boolean; discountCents?: number; discountReason?: DiscountReason; expectedTotalCents: number };
 export type ReceiveBody =
-  | { paymentMethod: PaymentMethod; changeForCents?: number; includeServiceFee?: boolean; discountCents?: number; expectedTotalCents: number }
-  | { payments: { method: PaymentMethod; amountCents: number; changeForCents?: number }[]; includeServiceFee?: boolean; discountCents?: number; expectedTotalCents: number };
+  | ({ paymentMethod: PaymentMethod; changeForCents?: number } & ReceiveExtras)
+  | ({ payments: { method: PaymentMethod; amountCents: number; changeForCents?: number }[] } & ReceiveExtras);
 
 /**
  * Monta o corpo do recebimento ou devolve a mensagem do que está errado (sem chamar a API).
@@ -34,13 +45,15 @@ export function buildReceiveBody(input: {
   serviceFeePercent: number;
   includeFee: boolean;
   discount: string;
+  discountReason?: DiscountReason | null;
   parts: PaymentPart[];
 }): { ok: true; body: ReceiveBody; totalCents: number } | { ok: false; error: string } {
   const discountCents = parseMoney(input.discount);
   if (discountCents === null) return { ok: false, error: "Desconto inválido." };
   const { totalCents } = closeTotals(input.subtotalCents, input.serviceFeePercent, input.includeFee, discountCents);
   if (totalCents <= 0) return { ok: false, error: "O desconto não pode zerar a conta." };
-  const extras = { ...(input.includeFee ? { includeServiceFee: true } : {}), ...(discountCents > 0 ? { discountCents } : {}), expectedTotalCents: input.subtotalCents };
+  if (discountCents > 0 && !input.discountReason) return { ok: false, error: DISCOUNT_REASON_MISSING };
+  const extras = { ...(input.includeFee ? { includeServiceFee: true } : {}), ...(discountCents > 0 ? { discountCents, discountReason: input.discountReason! } : {}), expectedTotalCents: input.subtotalCents };
 
   const parsed = [];
   for (const part of input.parts) {

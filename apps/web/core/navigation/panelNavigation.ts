@@ -32,6 +32,7 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   { id: "agendados", area: "PEDIDOS", group: "Pedidos", label: "Pedidos agendados", tooltip: "Consultar pedidos agendados", href: "/dashboard/pedidos/agendados", icon: "clock", keywords: ["agenda", "horário", "programados"] },
   { id: "historico", area: "PEDIDOS", group: "Pedidos", label: "Histórico", tooltip: "Consultar o histórico de pedidos", href: "/dashboard/pedidos/historico", icon: "clock", keywords: ["pedido", "vendas", "anteriores"] },
   { id: "pix", area: "PEDIDOS", group: "Pedidos", label: "Pix pendentes", tooltip: "Conferir pagamentos Pix pendentes", href: "/dashboard/pedidos/pix", icon: "payments", keywords: ["pagamentos", "cobrança", "verificar", "confirmação"] },
+  { id: "cozinha", area: "PEDIDOS", group: "Pedidos", label: "Modo cozinha", tooltip: "Tela da cozinha: pedidos aceitos e em preparo, em letra grande", href: "/dashboard/pedidos/cozinha", icon: "monitor", keywords: ["cozinha", "preparo", "tela", "kds", "chapa"] },
   { id: "impressoras", group: "Pedidos", ownerOnly: true, label: "Impressoras", tooltip: "Impressoras", href: "/dashboard/impressoras", icon: "printer", keywords: ["impressão", "chave", "térmica", "tíquete"] },
   { id: "fila", area: "PEDIDOS", group: "Pedidos", label: "Fila de impressão", tooltip: "Consultar tíquetes na fila de impressão", href: "/dashboard/impressoras/fila", icon: "printer", keywords: ["impressora", "tíquete", "cozinha", "reimprimir"] },
   // Cardápio
@@ -46,6 +47,7 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   // Mesas
   { id: "mesas", area: "MESAS", group: "Mesas", label: "Mesas e QR", tooltip: "Gerenciar mesas e códigos QR", href: "/dashboard/mesas", icon: "mesa", keywords: ["salão", "qr code", "atendimento à mesa"] },
   { id: "salao", area: "MESAS", group: "Mesas", label: "Salão 3D", tooltip: "Mapa 3D das mesas com status em tempo real", href: "/dashboard/salao", icon: "mesa", keywords: ["mapa", "mesas", "3d", "planta", "garçom", "conta"] },
+  { id: "garcom", area: "MESAS", group: "Mesas", label: "Modo garçom", tooltip: "Tela do garçom no celular: pratos prontos e mesas chamando", href: "/dashboard/mesas/garcom", icon: "bell", keywords: ["garçom", "prato pronto", "chamado", "celular", "servir"] },
   // Dinheiro
   { id: "caixa", area: "CAIXA", group: "Dinheiro", label: "Caixa", tooltip: "Controle de caixa", href: "/dashboard/caixa", icon: "wallet", keywords: ["abrir caixa", "fechar caixa", "sangria", "suprimento"] },
   { id: "relatorios", area: "RELATORIOS", group: "Dinheiro", label: "Relatórios", tooltip: "Relatórios", href: "/dashboard/relatorios", icon: "reports", keywords: ["vendas", "faturamento", "ticket médio", "mais vendidos"] },

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { statusLabel, TYPE_LABELS } from "@/core/domain/orderLabels";
-import { detailItemTotal, type OrderDetail } from "@/core/domain/orderDetail";
+import type { OrderDetail } from "@/core/domain/orderDetail";
 import { isIfoodOrder, type Deliverer, type IfoodOrderData, type Order } from "@/core/domain/orders";
 import { formatCents } from "@/shared/format/money";
 import { CANCEL_REASONS } from "../cancelReasons";
@@ -10,7 +10,9 @@ import type { CardAction } from "../orderActions";
 import { ageText, orderAgeMinutes } from "../orderAge";
 import { OrderActions } from "../components/OrderActions";
 import { paymentBadges } from "../components/OrderCard";
-import { actorText, canContact, mapsHref, paymentView, telHref, valueRows, whatsappHref } from "./detailFormat";
+import { OrderItemsSection } from "./OrderItemsSection";
+import type { CancelItemTarget } from "../orderItemEdit";
+import { actorText, canContact, mapsHref, paidReturnText, paymentView, telHref, valueRows, whatsappHref } from "./detailFormat";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
 import { formatInStoreTimezone } from "@/shared/format/storeTime";
 
@@ -23,6 +25,10 @@ export type DetailHandlers = {
   onUndo: (order: Order) => void;
   onRetryRefund: (order: Order) => void;
   onAssignDeliverer: (order: Order, delivererId: string) => void;
+  // P7: pedir o cancelamento (quem não pode cancelar).
+  onRequestCancel?: (order: Order) => void;
+  // P6: cancelar um item do pedido.
+  onCancelItem?: (target: CancelItemTarget) => void;
 };
 
 type Props = {
@@ -176,28 +182,7 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
         </section>
       )}
 
-      <section aria-labelledby="det-itens">
-        <h3 id="det-itens">Itens</h3>
-        <ul className="pedido-detalhe__items">
-          {order.items.map((item) => (
-            <li key={item.id}>
-              <span>
-                {item.quantity}× {item.productName}
-              </span>
-              <span>{formatCents(detailItemTotal(item))}</span>
-              {Boolean(item.options?.length || item.additionals?.length) && (
-                <span className="pedido-detalhe__item-note">
-                  {[
-                    ...(item.options ?? []).map((option) => `${option.groupName}: ${option.quantity > 1 ? `${option.quantity}× ` : ""}${option.name}`),
-                    ...(item.additionals ?? []).map((entry) => entry.name),
-                  ].join(" · ")}
-                </span>
-              )}
-              {item.notes && <span className="pedido-detalhe__item-note">Obs.: {item.notes}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <OrderItemsSection order={order} timeOf={timeOf} reasonLabel={reasonLabel} onCancelItem={handlers.onCancelItem} />
 
       <section aria-labelledby="det-valores">
         <h3 id="det-valores">Valores</h3>
@@ -267,6 +252,8 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
             </p>
           )}
           {order.cancel.customerMessage && <p>O cliente viu: “{order.cancel.customerMessage}”</p>}
+          {/* P16: pedido pago à mão — a devolução lançada no caixa, ou o lembrete de devolver pela maquininha, Pix ou vale. */}
+          {order.cancel.paidReturn && <p>{paidReturnText(order.cancel.paidReturn)}</p>}
         </section>
       )}
 
@@ -279,6 +266,7 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
           onOpenCancel={handlers.onOpenCancel}
           onUndo={handlers.onUndo}
           onRetryRefund={handlers.onRetryRefund}
+          onRequestCancel={handlers.onRequestCancel}
         />
       </div>
     </div>

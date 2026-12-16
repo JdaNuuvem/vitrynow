@@ -19,6 +19,7 @@ const BY_CODE: Record<string, OrderError> = {
   REFUND_PENDING: { message: "O estorno deste pedido está em andamento.", reload: true },
   NOT_REFUND_PENDING: { message: "Este pedido não tem estorno pendente. A tela foi atualizada.", reload: true },
   UNDO_WINDOW_EXPIRED: { message: "O prazo para voltar este pedido acabou. Só o dono pode voltar agora.", reload: true },
+  DELIVERY_UNDO_EXPIRED: { message: "O prazo para desfazer a entrega (15 min) acabou.", reload: true },
   NOTHING_TO_UNDO: { message: "Não há o que desfazer neste pedido.", reload: true },
   FORBIDDEN_ROLE: { message: "Seu perfil não permite esta ação.", reload: false },
   REASON_REQUIRED: { message: "Escolha um motivo para continuar.", reload: false },

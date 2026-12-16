@@ -82,6 +82,7 @@ export type StoreInfo = {
   scheduling?: boolean;
   menuLayout?: "CLASSIC" | "REELS"; // modelo do cardápio escolhido pelo dono
   hasReels?: boolean; // REELS: a loja tem vídeo publicado (a vitrine só busca a lista quando true)
+  reservations?: boolean; // SALÃO 3D: o cliente pode pedir reserva pelo link (botão "Reservar mesa")
   timezone?: string;
 };
 

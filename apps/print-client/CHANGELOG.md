@@ -3,6 +3,12 @@
 A versão do app vem de `Properties\AssemblyInfo.cs` (fonte única); `build.ps1` falha se `installer.iss` anunciar outra.
 O hash do EXE de cada release sai em `tools\build-installer.ps1` e entra no manifesto de atualização (`tools\sign-update.ps1`).
 
+## Próxima versão (ainda sem release)
+- Tíquete de ALTERAÇÃO do pedido (schema 5): item cancelado ou acrescentado depois que a cozinha recebeu o pedido sai com "SAIU (NÃO PREPARAR)", "ENTROU" e o pedido como ficou.
+- Tíquete MESA ALTERADA (schema 6): o pedido mudou de mesa com o prato ainda na cozinha; sai "SAIU DA MESA 01", "AGORA: MESA 05" e o pedido, para o prato não ir para a mesa antiga.
+- Tíquete REFAZER (schema 6): prato de mesa que faltou, foi para a mesa errada ou voltou; sai "REFAZER", o motivo, só os pratos a refazer e o pedido completo para conferir (sem cobrar de novo).
+- Versões anteriores imprimem o resumo delas no OBS do tíquete.
+
 ## 1.1.0 (12/12/2026)
 - Duplo clique no ícone da bandeja abre a janela (também o clique no balão de aviso); o item do menu virou "Abrir".
 - Abrir o atalho com o app já aberto traz a janela da cópia que está rodando, em vez de só avisar "já está aberto".

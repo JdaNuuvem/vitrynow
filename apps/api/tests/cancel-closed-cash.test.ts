@@ -117,12 +117,17 @@ describe("API-59 — cancelar pedido de caixa fechado", () => {
     expect(await prisma.orderStatusHistory.count({ where: { orderId: id, kind: "CANCEL" } })).toBe(1);
   });
 
-  it("pedido do turno ATUAL (dinheiro recebido no caixa aberto): cancela normal, sem DEVOLUCAO e sem confirmação", async () => {
+  it("pedido do turno ATUAL (dinheiro recebido no caixa aberto): cancela sem confirmação; a devolução fica registrada no caixa aberto (P16)", async () => {
     const c = await loja();
     const id = await pedido(c, 0.5);
     const r = await cancelar(c.owner, id);
     expect(r.statusCode, r.body).toBe(200);
-    expect(await devolucoes(c.store.id)).toHaveLength(0);
+    const d = await devolucoes(c.store.id);
+    expect(d).toHaveLength(1);
+    expect(d[0]!.cashSessionId).toBe(c.atual!.id);
+    // entrou e saiu no mesmo caixa: o esperado não muda (antes o pedido sumia do esperado sem rastro)
+    const cur = json(await app.inject({ method: "GET", url: "/api/cashier/current", headers: { cookie: c.owner } }));
+    expect(cur.summary.expectedCents).toBe(0);
   });
 
   it("pedido sem dinheiro recebido (paidAt nulo): cancela normal", async () => {
@@ -140,5 +145,26 @@ describe("API-59 — cancelar pedido de caixa fechado", () => {
     expect((await cancelar(b.owner, idA, { acknowledgeClosedCash: true })).statusCode).toBe(404);
     expect((await prisma.order.findUniqueOrThrow({ where: { id: idA } })).status).toBe("CONFIRMADO");
     expect(await devolucoes(b.store.id)).toHaveLength(0);
+  });
+
+  // P5 (auditoria de exceções): o botão não pode aparecer liberado e falhar no clique.
+  it("o painel já mostra o Cancelar bloqueado para o funcionário e liberado para o dono (no quadro e no pedido)", async () => {
+    const c = await loja();
+    const id = await pedido(c);
+    const staff = await staffCookie(c.owner);
+    const doQuadro = async (cookie: string) => (json(await app.inject({ method: "GET", url: "/api/orders", headers: { cookie } })).orders as { id: string }[]).find((o) => o.id === id) as Record<string, unknown>;
+    const doPedido = async (cookie: string) => json(await app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { cookie } })).order as Record<string, unknown>;
+    for (const visto of [await doQuadro(staff), await doPedido(staff)]) {
+      expect((visto.allowedTransitions as { kind: string }[]).some((t) => t.kind === "CANCEL")).toBe(false);
+      expect(visto.blocked).toContainEqual({ to: "CANCELADO", kind: "CANCEL", reason: "CASH_CLOSED_OWNER_ONLY" });
+    }
+    for (const visto of [await doQuadro(c.owner), await doPedido(c.owner)]) {
+      expect((visto.allowedTransitions as { kind: string }[]).some((t) => t.kind === "CANCEL")).toBe(true);
+      expect((visto.blocked as { reason: string }[]).some((b) => b.reason === "CASH_CLOSED_OWNER_ONLY")).toBe(false);
+    }
+    // Pedido do turno atual continua com o Cancelar liberado para o funcionário.
+    const atual = await pedido(c, 0.5);
+    const visto = json(await app.inject({ method: "GET", url: `/api/orders/${atual}`, headers: { cookie: staff } })).order;
+    expect((visto.allowedTransitions as { kind: string }[]).some((t) => t.kind === "CANCEL")).toBe(true);
   });
 });

@@ -14,6 +14,8 @@ import { lineCents, type DraftLine } from "./manualOrder";
 function ProductTile({ product, onClick }: { product: Product; onClick: () => void }) {
   const image = useBrokenImage(product.imageUrl);
   const soldOut = product.soldOut && (!product.soldOutUntil || Date.parse(product.soldOutUntil) > Date.now());
+  // P12 (D4): esgotado pelo estoque (insumo zerado). Deixa escolher: o envio pede "Lançar mesmo assim".
+  const noStock = product.stockOut?.ingredients;
   return <button type="button" className="manual-tile" onClick={onClick} disabled={product.unavailableByOptions}>
     <span className="manual-tile__photo" aria-hidden="true">
       {product.imageUrl && !image.failed
@@ -21,7 +23,7 @@ function ProductTile({ product, onClick }: { product: Product; onClick: () => vo
         : <Icon name="products" size={32} />}
     </span>
     <span className="manual-tile__body">
-      <strong>{product.name}</strong>{product.unavailableByOptions ? <small>Opções obrigatórias indisponíveis</small> : soldOut && <small>Esgotado no cardápio</small>}
+      <strong>{product.name}</strong>{product.unavailableByOptions ? <small>Opções obrigatórias indisponíveis</small> : soldOut ? <small>Esgotado no cardápio</small> : noStock && <small>Sem estoque: {noStock.join(", ")}</small>}
       <span>{startingPrice(product)} <b aria-hidden="true">+</b></span>
     </span>
   </button>;

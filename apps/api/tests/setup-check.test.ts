@@ -116,6 +116,23 @@ describe("por que não aparece? (setup-check)", () => {
     expect(countOf(await check(cookie), "PRODUCTS_FREE")).toBe(1);
   });
 
+  it("D3: loja nova na fila SEM impressora não é avisada; impressora cadastrada que nunca conectou é; ao conectar, some", async () => {
+    const { cookie, storeId } = await setup("chk-fila");
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: storeId } })).printMode).toBe("QUEUE");
+    expect(ids(await check(cookie))).not.toContain("PRINT_QUEUE_NO_PRINTER");
+    const t = await prisma.deviceToken.create({ data: { storeId, tokenHash: "chk-fila-hash", tokenPreview: "abcd" } });
+    expect(ids(await check(cookie))).toContain("PRINT_QUEUE_NO_PRINTER");
+    await prisma.deviceToken.update({ where: { id: t.id }, data: { lastSeenAt: new Date() } });
+    expect(ids(await check(cookie))).not.toContain("PRINT_QUEUE_NO_PRINTER");
+    // chave revogada não conta como impressora cadastrada
+    await prisma.deviceToken.update({ where: { id: t.id }, data: { lastSeenAt: null, revokedAt: new Date() } });
+    expect(ids(await check(cookie))).not.toContain("PRINT_QUEUE_NO_PRINTER");
+    // no modo antigo (LEGACY) nunca avisa
+    await prisma.deviceToken.update({ where: { id: t.id }, data: { revokedAt: null } });
+    await prisma.store.update({ where: { id: storeId }, data: { printMode: "LEGACY" } });
+    expect(ids(await check(cookie))).not.toContain("PRINT_QUEUE_NO_PRINTER");
+  });
+
   it("estoque negativo é avisado", async () => {
     const { cookie, storeId } = await setup("chk-negativo");
     await prisma.ingredient.create({ data: { storeId, name: "Pão", unit: "UN", stockQty: -3 } });

@@ -18,11 +18,12 @@ export type CashOrderInput = {
   paymentMethod: OrderPaymentMethod | null;
   createdAt: Date;
   paidAt: Date | null; // quando o dinheiro foi RECEBIDO (RN-CX-01); o caixa só conta dinheiro daqui
+  cashRefundMovementId?: string | null; // P16: cancelado com a devolução lançada (DEVOLUCAO): o recebido continua contando
   awaitingPayment: boolean;
 };
 
 // API-24: recebimento de mesa (a venda da mesa É o recebimento; os pedidos de mesa não contam sozinhos, RN-MB-04).
-export type CashReceiptInput = { id: string; receivedAt: Date; totalCents: number; serviceFeeCents: number; payments: { method: OrderPaymentMethod; amountCents: number; changeForCents?: number | null }[] };
+export type CashReceiptInput = { id: string; receivedAt: Date; totalCents: number; serviceFeeCents: number; payments: { method: OrderPaymentMethod; amountCents: number; changeForCents?: number | null }[]; reversedAt?: Date | null };
 
 export type PaymentBucket = OrderPaymentMethod | "NAO_IDENTIFICADO" | "SEM_COBRANCA";
 
@@ -52,8 +53,8 @@ const emptyBucket = () => ({ count: 0, revenueCents: 0 });
 // `saleLines.summarizeFinancials`, a mesma definição que o relatório usa). Vendas canceladas não entram em nenhum total (só contadas à parte).
 export function computeCashSummary(session: CashSessionInput, orders: CashOrderInput[], now: Date = new Date(), receipts: CashReceiptInput[] = [], timeZone: string = DEFAULT_STORE_TIMEZONE): CashSummary {
   const financials = summarizeFinancials({
-    orders: orders.map((o) => ({ id: "", type: o.type, status: o.status, awaitingPayment: o.awaitingPayment, subtotalCents: o.totalCents, discountCents: 0, deliveryFeeCents: o.deliveryFeeCents, tipCents: o.tipCents, totalCents: o.totalCents, paymentMethod: o.paymentMethod, createdAt: o.createdAt, paidAt: o.paidAt, receiptId: null })),
-    receipts: receipts.map((r) => ({ id: r.id, receivedAt: r.receivedAt, totalCents: r.totalCents, serviceFeeCents: r.serviceFeeCents, orderIds: [], payments: r.payments.map((p) => ({ id: "", method: p.method, amountCents: p.amountCents, changeForCents: p.changeForCents ?? undefined })) })),
+    orders: orders.map((o) => ({ id: "", type: o.type, status: o.status, awaitingPayment: o.awaitingPayment, subtotalCents: o.totalCents, discountCents: 0, deliveryFeeCents: o.deliveryFeeCents, tipCents: o.tipCents, totalCents: o.totalCents, paymentMethod: o.paymentMethod, createdAt: o.createdAt, paidAt: o.paidAt, receiptId: null, cashRefunded: !!o.cashRefundMovementId })),
+    receipts: receipts.map((r) => ({ id: r.id, receivedAt: r.receivedAt, totalCents: r.totalCents, serviceFeeCents: r.serviceFeeCents, orderIds: [], payments: r.payments.map((p) => ({ id: "", method: p.method, amountCents: p.amountCents, changeForCents: p.changeForCents ?? undefined })), reversed: !!r.reversedAt })),
     movements: session.movements.map((m) => ({ ...m, createdAt: m.createdAt ?? session.openedAt })),
     cashSession: { openedAt: session.openedAt, closedAt: session.closedAt, openingBalanceCents: session.openingBalanceCents },
     range: { from: session.openedAt, to: session.closedAt ?? now },
@@ -94,7 +95,8 @@ export function computeCashSummary(session: CashSessionInput, orders: CashOrderI
   }
 
   for (const r of receipts) {
-    if (r.receivedAt.getTime() < session.openedAt.getTime() || r.receivedAt.getTime() > windowEnd) continue;
+    // P8: recebimento estornado não é venda (o dinheiro dele continua no "recebido" e sai pela DEVOLUCAO).
+    if (r.receivedAt.getTime() < session.openedAt.getTime() || r.receivedAt.getTime() > windowEnd || r.reversedAt) continue;
     sales.count += 1;
     sales.revenueCents += r.totalCents;
     byType.MESA.count += 1;

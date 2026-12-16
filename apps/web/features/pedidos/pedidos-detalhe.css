@@ -259,6 +259,39 @@
   font-size: 13px;
 }
 
+/* P6 (auditoria de exceções): item cancelado fica riscado e apagado (fora do total); a linha de status explica. */
+.pedido-detalhe__items li.is-canceled > span:first-child,
+.pedido-detalhe__items li.is-canceled > span:nth-child(2) {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.pedido-detalhe .pedido-detalhe__item-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.pedido-detalhe .pedido-detalhe__item-cancel {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pedido-detalhe .pedido-detalhe__add-item {
+  margin-top: 8px;
+  text-decoration: none;
+}
+
 .pedido-detalhe .pedido-detalhe__values {
   display: flex;
   flex-direction: column;
@@ -333,6 +366,14 @@
 
 /* Ações extras do detalhe: reimprimir, observação interna, encerrar estorno travado */
 .pedido-extra { display: grid; gap: 16px; padding: 16px 20px 20px; border-top: 1px solid var(--line); }
+/* P1 (auditoria de exceções): histórico do pedido no fim do detalhe. Mesma seção e mesmo título das outras; desfazer e cancelar
+   ganham só uma marca na borda (o texto já diz o que foi). */
+.pedido-timeline { display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.pedido-timeline li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding-inline-start: 10px; border-inline-start: 2px solid var(--line); }
+.pedido-timeline li[data-tone="undo"] { border-inline-start-color: var(--warn-line); }
+.pedido-timeline li[data-tone="cancel"] { border-inline-start-color: var(--danger); }
+.pedido-timeline__at { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.pedido-timeline__reason { display: block; color: var(--ink-soft); }
 /* Impressão: os dois botões lado a lado, com a mesma largura; a mensagem de retorno fica embaixo do botão tocado. */
 .pedido-extra__prints { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; align-items: start; }
 .pedido-extra__prints .pedido-extra__row { display: grid; gap: 6px; }

@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **379 códigos: 268 aprovados, 64 com o texto da API (decidido), 47 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **411 códigos: 268 aprovados, 67 com o texto da API (decidido), 76 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -13,6 +13,8 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
 | `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
 | `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
+| `RESERVATIONS_OFFLINE` | loja | Este restaurante não recebe pedidos de reserva pelo link. Fale com ele pelo telefone ou WhatsApp. | |
+| `RESERVATION_REQUESTS_FULL` | loja | O restaurante já tem muitos pedidos de reserva aguardando resposta. Tente mais tarde ou fale com ele pelo telefone. | |
 | `IFOOD_UNAVAILABLE` | painel | A integração com o iFood ainda não está disponível. | |
 | `IFOOD_MERCHANT_IN_USE` | painel | Esta loja do iFood já está ligada a outra loja da Vitry. | |
 | `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
@@ -28,6 +30,33 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `TWO_FACTOR_OFF` | painel | A verificação em duas etapas não está ligada. | |
 | `CANCELADO_NO_IFOOD` | painel | O pedido foi cancelado no iFood. | |
 | `ORDER_IN_PROGRESS` | loja | Seu pedido ainda está sendo registrado. Aguarde alguns segundos. | |
+| `UNDO_REASON_REQUIRED` | painel | Escolha o motivo para desfazer. | |
+| `CANCEL_REQUEST_EXISTS` | painel | Já pediram o cancelamento deste pedido. Aguarde a decisão do dono ou do gerente. | |
+| `CANCEL_REQUEST_NOT_NEEDED` | painel | Você pode cancelar este pedido direto, sem pedir. | |
+| `CANCEL_REQUEST_NOT_ALLOWED` | painel | Este pedido não aceita pedido de cancelamento. | |
+| `CANCEL_REQUEST_NOT_FOUND` | painel | Não há pedido de cancelamento em aberto neste pedido. | |
+| `CANCEL_REQUEST_REJECT_REASON_REQUIRED` | painel | Escreva o motivo da recusa. | |
+| `ITEM_EDIT_CLOSED` | painel | Os itens não mudam mais: o pedido já saiu ou foi encerrado. | |
+| `ITEM_EDIT_IFOOD` | painel | Pedido do iFood: os itens mudam pelo iFood. | |
+| `ITEM_EDIT_COUPON` | painel | Pedido com cupom não muda de itens. Cancele e lance de novo. | |
+| `ITEM_EDIT_PAID` | painel | Pedido com pagamento não muda de itens: o valor pago não bateria. Cancele e lance de novo. | |
+| `ITEM_EDIT_RECEIVED` | painel | A conta da mesa já foi recebida: os itens não mudam mais. | |
+| `ITEM_CANCEL_FORBIDDEN` | painel | Só o dono ou o gerente cancela item depois que o preparo começou. | |
+| `ITEM_NOT_FOUND` | painel | Item não encontrado neste pedido. | |
+| `ITEM_ALREADY_CANCELED` | painel | Este item já foi cancelado. | |
+| `ITEM_LAST_ACTIVE` | painel | É o único item do pedido: cancele o pedido inteiro. | |
+| `RECEIPT_NOT_FOUND` | painel | Recebimento não encontrado. | |
+| `RECEIPT_ALREADY_REVERSED` | painel | Este recebimento já foi estornado. | |
+| `RECEIPT_REVERSE_TEXT_REQUIRED` | painel | Escreva o motivo do estorno. | |
+| `TABLE_MOVE_NOT_TABLE` | painel | Só pedido de mesa muda de mesa. | |
+| `TABLE_MOVE_CLOSED` | painel | Pedido recebido, pago ou cancelado não muda de mesa. | |
+| `TABLE_MOVE_SAME` | painel | O pedido já está nesta mesa. | |
+| `TABLE_MOVE_INACTIVE` | painel | A mesa escolhida está desativada. | |
+| `TABLE_MOVE_TEXT_REQUIRED` | painel | Escreva o motivo da troca de mesa. | |
+| `DELIVERY_UNDO_EXPIRED` | painel | O prazo para desfazer a entrega (15 min) acabou. | |
+| `REMAKE_FORBIDDEN` | painel | Só o dono ou o gerente manda refazer. | |
+| `REMAKE_INVALID` | painel | Só prato pronto ou entregue, de mesa ainda não recebida, volta para refazer. | |
+| `REMAKE_TEXT_REQUIRED` | painel | Escreva o motivo de refazer. | |
 | `PLAN_NOT_AVAILABLE` | painel | Este plano não está disponível. | |
 | `PAID_AT_INVALID` | painel | A data do pagamento não pode ser no futuro nem de mais de um ano atrás. | |
 | `NO_PAID_PERIOD` | painel | Só dá para trocar o plano com um período pago em curso. Para quem está em teste ou vencido, registre um pagamento já com o plano desejado. | |
@@ -68,6 +97,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `SCHEDULE_TOO_SOON` | loja | Escolha um horário com mais antecedência. |
 | `INGREDIENT_LIMIT_REACHED` | painel | A loja atingiu o máximo de insumos. |
 | `LOSS_UNDO_FORBIDDEN` | painel | A equipe só desfaz a própria perda, até 30 minutos depois. Peça ao dono. |
+| `RESERVATION_TIME_INVALID` | loja | Escolha um horário a partir de 30 minutos daqui e em até 60 dias. |
 | `CASH_COUNTED_REQUIRED` | painel | Informe o valor contado no caixa. |
 | `CASH_REQUIRED` | painel | Abra o caixa para continuar. |
 | `COUPON_CODE_INVALID` | painel | Código de cupom inválido. |
@@ -127,6 +157,8 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `SCHEDULE_INVALID` | painel | Horário inválido. |
 | `STORAGE_UNAVAILABLE` | painel | Não foi possível guardar a imagem agora. Tente de novo. |
 | `TOO_MANY_OPTIONS` | painel | O grupo passou do limite de opções. |
+| `ORDER_ITEMS_LIMIT` | painel | O pedido chegou ao máximo de itens. |
+| `ITEM_SOLD_OUT` | painel | Produto esgotado. Confira com a cozinha antes de lançar. |
 | `WEBHOOK_TOKEN_INVALID` | painel | Token do webhook inválido. |
 
 ## Aprovados (o web mostra este texto no lugar do da API, quando o catálogo estiver ligado)
@@ -181,7 +213,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `TABLE_PAYS_AT_CLOSE` | painel | O pedido da mesa é pago no fechamento da mesa. |
 | `USER_NOT_FOUND` | painel | Esta pessoa não está mais na equipe. Atualize a página. |
 | `RESERVATION_OVERLAP` | painel | Esta mesa já tem reserva nesse horário. |
-| `RESERVATION_NOT_FOUND` | painel | Reserva não encontrada. |
+| `RESERVATION_NOT_FOUND` | painel, loja | Reserva não encontrada. |
 | `RESERVATION_INVALID_TRANSITION` | painel | Esta reserva já foi marcada e não pode mudar para essa situação. Atualize a lista para ver como ela está agora. |
 | `DISH3D_UNAVAILABLE` | painel | O prato 3D ainda não está disponível. |
 | `DISH3D_PHOTOS_COUNT` | painel | Envie de 1 a 4 fotos do prato. |

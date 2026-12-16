@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { storeMenuPath, type ReelView } from "@meucardapio/shared-types";
+import { storeMenuPath, type ReelStatsView, type ReelView } from "@meucardapio/shared-types";
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { useStore, useStoreActions, useStoreCatalog } from "@/features/shell/StoreProvider";
@@ -32,6 +32,15 @@ const STATUS: Record<ReelView["status"], { tone: "neutral" | "success" | "warnin
 
 type Row = { id: string; name: string; category: string; priceCents: number; imageUrl: string | null; reel: ReelView | null };
 
+// MÉTRICAS dos últimos 30 dias (fuso da loja): começou a tocar, assistiu até o fim, tocou em pedir; "na mesa" = cardápio da mesa.
+const STATS_DAYS = 30;
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`;
+function statsLine(stat: ReelStatsView | undefined): string {
+  if (!stat || stat.views + stat.adds === 0) return `Sem visualizações nos últimos ${STATS_DAYS} dias`;
+  const table = stat.tableViews || stat.tableAdds ? ` · na mesa: ${plural(stat.tableViews, "visualização", "visualizações")}, ${plural(stat.tableAdds, "pedido", "pedidos")}` : "";
+  return `${STATS_DAYS} dias: ${plural(stat.views, "visualização", "visualizações")} · ${stat.completions.toLocaleString("pt-BR")} até o fim · ${plural(stat.adds, "toque em pedir", "toques em pedir")}${table}`;
+}
+
 export function ReelsPage() {
   const router = useRouter();
   const role = useCurrentRole();
@@ -41,6 +50,7 @@ export function ReelsPage() {
   const { refreshCatalog } = useStoreActions();
   const reducedMotion = useReducedMotion();
   const [reels, setReels] = useState<ReelView[] | null>(null);
+  const [stats, setStats] = useState<Map<string, ReelStatsView>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [locked, setLocked] = useState<string | null>(null);
@@ -66,6 +76,9 @@ export function ReelsPage() {
     setReadError(null);
     setLocked(null);
     setReels(r.data.reels);
+    // métricas são extras: se falharem, a lista continua (sem a linha de números)
+    const s = await http.get<{ stats: ReelStatsView[] }>(`/api/reels/stats?days=${STATS_DAYS}`);
+    if (s.ok && Array.isArray(s.data?.stats) && request === lastRead.current) setStats(new Map(s.data.stats.map((stat) => [stat.reelId, stat])));
   }, [router]);
 
   useEffect(() => {
@@ -191,6 +204,7 @@ export function ReelsPage() {
                     <strong>{row.name}</strong>
                     <span className="reels-panel__muted">{row.category} · {formatCents(row.priceCents)}</span>
                     {row.reel?.status === "FAILED" && row.reel.errorMessage ? <span className="reels-panel__error">{row.reel.errorMessage}</span> : null}
+                    {row.reel?.status === "PUBLISHED" || (row.reel && stats.has(row.reel.id)) ? <span className="reels-panel__muted">{statsLine(stats.get(row.reel.id))}</span> : null}
                   </div>
                   {st ? <StatusBadge tone={st.tone}>{st.label}</StatusBadge> : <StatusBadge>Sem vídeo</StatusBadge>}
                   <div className="reels-panel__actions">

@@ -8,6 +8,7 @@ import { scrollBehavior } from "@/lib/motion";
 import { startingPrice } from "../productOptions";
 import { ReelArtwork, ReelMedia } from "./ReelMedia";
 import { ReelRating, ReelSocialActions } from "./ReelEngagement";
+import type { ReelEventHandler } from "./reelMetrics";
 import type { PublicReel } from "./useReels";
 import "./reels.css";
 
@@ -36,9 +37,11 @@ export function ReelsStrip({ reels, onOpen }: { reels: PublicReel[]; onOpen: (in
 type ViewerProps = {
   reels: (PublicReel & { fromPriceCents?: number | null })[]; startIndex: number; closed: boolean; storeSlug: string;
   onClose: () => void; onOrder: (productId: string) => void;
+  /** MÉTRICAS do vídeo: começou, assistiu até o fim, pediu. */
+  onReelEvent?: ReelEventHandler;
 };
 
-export function ReelsViewer({ reels, startIndex, closed, storeSlug, onClose, onOrder }: ViewerProps) {
+export function ReelsViewer({ reels, startIndex, closed, storeSlug, onClose, onOrder, onReelEvent }: ViewerProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const social = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLButtonElement>(null);
@@ -101,7 +104,9 @@ export function ReelsViewer({ reels, startIndex, closed, storeSlug, onClose, onO
             {reels.map((reel, i) => (
               <div key={reel.id} className="reels-viewer__page" aria-hidden={i !== active}>
                 <ReelMedia reel={reel} imageUrl={reel.product.imageUrl} active={i === active} near={Math.abs(active - i) <= 1}
-                  fallback={<Icon name="products" size={54} />} muted={muted} onToggleSound={() => setMuted((value) => !value)} onProgress={updateProgress} />
+                  fallback={<Icon name="products" size={54} />} muted={muted} onToggleSound={() => setMuted((value) => !value)} onProgress={updateProgress}
+                  onStarted={onReelEvent ? () => onReelEvent(reel.id, "view") : undefined}
+                  onWatched={onReelEvent ? () => onReelEvent(reel.id, "complete") : undefined} />
               </div>
             ))}
           </div>
@@ -120,7 +125,7 @@ export function ReelsViewer({ reels, startIndex, closed, storeSlug, onClose, onO
               </div>
             </div>
             <div className="reels-viewer__actions">
-              <button type="button" className="reels-viewer__order" onClick={() => onOrder(product.id)} disabled={product.soldOut || closed}>
+              <button type="button" className="reels-viewer__order" onClick={() => { onReelEvent?.(current.id, "add"); onOrder(product.id); }} disabled={product.soldOut || closed}>
                 {product.soldOut ? "Esgotado" : closed ? "Loja fechada" : "Pedir"}
               </button>
               {reels.length > 1 && <>

@@ -378,7 +378,8 @@
   background: var(--surface-soft);
   font-weight: 600;
 }
-.cancel-dialog textarea {
+.cancel-dialog textarea,
+.cancel-dialog select {
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--line);
@@ -527,6 +528,28 @@
 .pedidos-card__ifood-timer.is-urgent {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+/* P7: pedido de cancelamento em aberto (o cartão avisa; a decisão fica no detalhe). Mesmo desenho da faixa do iFood. */
+.pedidos-card__cancel-request {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* P12 (D4): produto esgotado num pedido ainda não aceito. Mesmo desenho da faixa de cancelamento pedido, no tom de atenção. */
+.pedidos-card__sold-out {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Selo: o cliente enviou o comprovante do Pix pela chave fixa */

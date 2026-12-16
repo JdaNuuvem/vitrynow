@@ -1,0 +1,42 @@
+/* Aviso ao garçom ("Prato pronto"): mesmo formato do aviso de mesa do Salão (salao-panel__alert), no tom de "pronto" (ok).
+   Só tokens do design system. */
+.servir {
+  display: grid;
+  gap: 8px;
+  margin-block: 0 12px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--surface));
+  border-radius: var(--ds-radius-md);
+  background: var(--ok-bg);
+  color: var(--ink);
+}
+.servir__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ok); }
+.servir__head strong { font: 650 1rem/1.3 var(--ds-font-display); }
+.servir__sound { margin-inline-start: auto; }
+.servir__notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--danger); font-weight: 600; }
+.servir__notice button { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.servir__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.servir__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-sm);
+  background: var(--surface);
+}
+.servir__item[data-mine] { border-inline-start: 4px solid var(--ok); }
+.servir__info { display: grid; gap: 2px; min-width: 0; }
+.servir__info p { margin: 0; }
+.servir__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.servir__title strong { font: 700 1.0625rem/1.3 var(--ds-font-display); }
+.servir__code { color: var(--ink-soft); font-weight: 650; }
+.servir__age { color: var(--ok); font-size: .875rem; font-weight: 650; }
+.servir__who { color: var(--ink-soft); font-size: .875rem; }
+.servir__items { font-size: .9375rem; overflow-wrap: anywhere; }
+
+@media (max-width: 480px) {
+  .servir__item .ds-button { width: 100%; }
+}

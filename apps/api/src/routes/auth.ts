@@ -77,6 +77,9 @@ const authRoutes: FastifyPluginAsync = async (app) => {
           slug,
           code,
           ...(partnerId ? { partnerId, partnerLinkedAt: new Date(), partnerSource: "SIGNUP" } : {}),
+          // D3 (decisão do dono, 15/12/2026): loja nova já nasce na fila de impressão. Sem pedido antigo não há o que reconciliar, e a
+          // impressora que chegar depois só pega o que tem menos de 12 h (o resto vira Parado). Lojas antigas trocam pela tela Impressoras.
+          printMode: "QUEUE",
           users: { create: { email, passwordHash, role: panelRoleSchema.enum.OWNER } },
           subscription: { create: { trialEndsAt: newTrialEndsAt() } },
         },

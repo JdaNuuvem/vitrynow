@@ -46,6 +46,9 @@
 }
 .mesa-cardapio__content .loja__section { scroll-margin-top: 16px; }
 .mesa-cardapio__main .loja__cart-bar { bottom: calc(14px + env(safe-area-inset-bottom)); }
+/* Reels na mesa: sem a barra de abas da loja, o vídeo vai até o pé da tela (ou até o carrinho). */
+.mesa-cardapio__main > .reels-menu { bottom: env(safe-area-inset-bottom); }
+.mesa-cardapio__main:has(> .loja__cart-bar) > .reels-menu { bottom: calc(84px + env(safe-area-inset-bottom)); }
 .mesa-cardapio__message { max-width: 36rem; margin: auto; padding: clamp(24px, 5vw, 56px) var(--loja-gutter); }
 .mesa-cardapio__message > h1 { margin: 0 0 12px; font-family: var(--loja-title); font-size: clamp(1.4rem, 4vw, 2.1rem); font-weight: 750; }
 .mesa-cardapio__message > p { margin-bottom: 12px; color: var(--loja-ink-3); }

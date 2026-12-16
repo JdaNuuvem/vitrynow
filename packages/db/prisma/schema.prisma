@@ -117,6 +117,7 @@ enum HistoryKind {
   UNDO
   CANCEL
   SYSTEM
+  REMAKE // P10: o pedido voltou para a cozinha REFAZER pratos (faltou, mesa errada, devolvido); `detail` diz quais
 }
 
 enum OrderPaymentMethod {
@@ -239,6 +240,8 @@ model Store {
   // Taxa de serviço sugerida no fechamento da mesa (0 a 30 %; 0 = a loja não cobra). Opcional em cada recebimento. Todos os planos.
   serviceFeePercent    Int     @default(10)
   menuLayout           MenuLayout @default(CLASSIC) // modelo do cardápio público: lista clássica ou feed estilo Reels
+  // SALÃO 3D: o cliente pode PEDIR reserva pelo link da loja (a equipe confirma). Desligado por padrão.
+  reservationsOnline   Boolean @default(false)
   lossAlertPercent     Int     @default(5) // ESTOQUE: alerta de perda alta no Lucro (perdas acima deste % do faturamento)
   ingredients          Ingredient[]
   stockMovements       StockMovement[]
@@ -300,6 +303,7 @@ model FloorElement {
 }
 
 enum ReservationStatus {
+  REQUESTED // pedida pelo cliente no link da loja; aguarda a equipe confirmar (vira BOOKED) ou recusar (CANCELED)
   BOOKED   // reservada
   SEATED   // cliente chegou e sentou
   CANCELED
@@ -320,7 +324,9 @@ model Reservation {
   durationMin     Int               @default(90)
   status          ReservationStatus @default(BOOKED)
   notes           String?
-  createdByUserId String
+  createdByUserId String? // null = pedida pelo cliente no link público da loja
+  // Pedido de reserva do cliente: só o hash do código que ele guarda para acompanhar (nunca o código em claro).
+  publicTokenHash String?           @unique
   createdAt       DateTime          @default(now())
 
   @@index([storeId, startsAt])
@@ -645,6 +651,8 @@ model Order {
   statusHistory    OrderStatusHistory[]
   payment          Payment?
   printJobs        PrintJob[]
+  cancelRequests   OrderCancelRequest[]
+  tableMoves       OrderTableMove[]
 
   @@unique([storeId, code])
   @@unique([storeId, manualKey])
@@ -696,6 +704,16 @@ model OrderItem {
   weightGrams    Int?
   pricePerKgCents Int?
   cogsCents       Int? // ESTOQUE: custo da linha (ficha técnica × custo médio) gravado na baixa; base da margem real por prato
+  // P6 (fase 2 da auditoria de exceções, D6): item cancelado depois do pedido feito. A linha FICA (detalhe riscado, linha do tempo,
+  // tíquete de alteração) e sai do total, da conta da mesa, dos relatórios e da cozinha. `stockWasted` = já tinha sido feito (desperdício).
+  canceledAt       DateTime?
+  canceledById     String?
+  cancelReasonCode String?
+  cancelReasonText String?
+  stockWasted      Boolean   @default(false)
+  // P6: item ACRESCENTADO depois do pedido feito (null = veio no pedido).
+  addedAt          DateTime?
+  addedById        String?
 
   additionals  OrderItemAdditional[]
   options      OrderItemOption[]
@@ -880,6 +898,9 @@ model Ingredient {
   minStockQty        Int? // abaixo disto, alerta de estoque baixo
   unitCostMillicents Int       @default(0) // custo médio ponderado por unidade base, em milésimos de centavo
   active             Boolean   @default(true)
+  // P12 (D4): a loja acompanha este saldo (já teve compra ou contagem). Só insumo controlado com saldo <= 0 esgota os produtos da
+  // ficha (lib/stockOut.ts); o cadastrado só para o custo nunca esgota nada.
+  stockControlled    Boolean   @default(false)
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -958,6 +979,57 @@ model MenuRevalidation {
   @@index([nextAttemptAt])
 }
 
+// P7 da auditoria de exceções (fase 2): quem não pode cancelar o pedido PEDE o cancelamento. A cozinha responde se já preparou e o
+// dono ou o gerente (decisão D1 do dono) decide: aprovar = cancelar pelo fluxo normal (o pedido fica APPROVED na mesma transação);
+// recusar exige motivo. Nada é apagado. Um só pedido PENDING por pedido (índice parcial na migração). CLOSED = o pedido terminou ou foi
+// cancelado por outro caminho (cliente, sistema) antes de alguém decidir.
+enum CancelRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+model OrderCancelRequest {
+  id                  String              @id @default(cuid())
+  storeId             String
+  orderId             String
+  order               Order               @relation(fields: [orderId, storeId], references: [id, storeId], onDelete: Cascade)
+  status              CancelRequestStatus @default(PENDING)
+  requestedById       String
+  reasonCode          String
+  reasonText          String? // só no motivo OUTRO; nunca vai para a auditoria (ADR-0014)
+  kitchenAnswer       String? // "PREPARADO" | "NAO_COMECEI"
+  kitchenAnsweredById String?
+  kitchenAnsweredAt   DateTime?
+  decidedById         String?
+  decidedAt           DateTime?
+  decisionText        String? // motivo da recusa
+  createdAt           DateTime            @default(now())
+
+  @@index([storeId, status])
+  @@index([orderId])
+}
+
+// P9 (auditoria de exceções): o pedido mudou de mesa. Os rótulos ficam copiados (a mesa pode ser renomeada ou apagada depois).
+// O texto livre só no motivo OUTRO; a auditoria leva só o código (ADR-0014).
+model OrderTableMove {
+  id          String   @id @default(cuid())
+  storeId     String
+  orderId     String
+  order       Order    @relation(fields: [orderId, storeId], references: [id, storeId], onDelete: Cascade)
+  fromTableId String?
+  toTableId   String
+  fromLabel   String
+  toLabel     String
+  userId      String?
+  reasonCode  String
+  reasonText  String?
+  createdAt   DateTime @default(now())
+
+  @@index([orderId])
+}
+
 model OrderStatusHistory {
   id        String      @id @default(cuid())
   orderId   String
@@ -971,6 +1043,7 @@ model OrderStatusHistory {
   reasonCode      String?
   reasonText      String?
   customerMessage String?
+  detail          String? // P10: na linha REMAKE, os pratos a refazer ("1× Pizza, 2× Coca")
   seq             Int           @default(autoincrement()) // ordem total das mudanças (createdAt pode empatar no mesmo ms)
 
   @@index([orderId, seq])
@@ -1445,6 +1518,7 @@ model PrintJob {
   lastError        String? // texto do cliente, NÃO confiável: sanitizado e nunca mostrado/interpolado
   reprintNumber    Int? // contador da 2ª via (ORDER_REPRINT)
   requestedByUserId String? // quem pediu a reimpressão/teste (auditoria, D4-5)
+  alteration       Json? // P6: tíquete de ALTERAÇÃO (ORDER_REPRINT): { removed, added } com quantidade e nome; null = 2ª via comum
   dedupeKey        String?        @unique // "orderId:ORDER_KITCHEN" / "orderId:ORDER_CANCEL_NOTICE": 1 job por (pedido, tipo)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -1541,6 +1615,15 @@ model Receipt {
   receivedAt      DateTime    @default(now())
   receivedByUserId String
   cashSessionId   String?
+  // P8 (auditoria de exceções): estorno do recebimento (só o dono, com o código de segurança e motivo). Nunca apagado: os pedidos
+  // voltam para a conta aberta (`reversedOrderIds` guarda quais eram), o dinheiro sai do caixa aberto (`reversalCashMovementId`)
+  // e o recebimento deixa de contar como venda. `reversalReasonText` só no motivo OUTRO.
+  reversedAt             DateTime?
+  reversedByUserId       String?
+  reversalReason         String?
+  reversalReasonText     String?
+  reversalCashMovementId String?   @unique
+  reversedOrderIds       String[]  @default([])
   orders          Order[]
   payments        ReceiptPayment[]
 
@@ -1813,6 +1896,7 @@ model Reel {
   updatedAt     DateTime     @updatedAt
   jobs          MediaJob[]
   reports       ReelReport[]
+  stats         ReelStat[]
 
   @@unique([id, storeId])
   @@index([storeId, status])
@@ -1838,6 +1922,22 @@ model MediaJob {
   @@index([status, availableAt])
   @@index([storeId, status])
   @@index([reelId])
+}
+
+// REELS: métricas do vídeo por dia e origem (MENU = cardápio da loja, TABLE = cardápio da mesa). Só contadores,
+// nenhum dado de quem assistiu. `views` = começou a tocar; `completions` = assistiu até o fim; `adds` = pôs o prato no carrinho.
+model ReelStat {
+  reelId      String
+  storeId     String
+  reel        Reel     @relation(fields: [reelId, storeId], references: [id, storeId], onDelete: Cascade)
+  day         DateTime @db.Date
+  source      String // MENU | TABLE
+  views       Int      @default(0)
+  completions Int      @default(0)
+  adds        Int      @default(0)
+
+  @@id([reelId, day, source])
+  @@index([storeId, day])
 }
 
 model ReelReport {

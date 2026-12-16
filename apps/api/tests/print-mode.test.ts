@@ -36,6 +36,8 @@ describe("API-12b — modo de impressão e virada", () => {
   async function setup() {
     const { cookie, response } = await registerStore(app);
     const { id: storeId, slug } = json(response).store;
+    // Estes testes partem de uma loja no modo antigo (LEGACY); desde a D3 a loja nova nasce na fila (QUEUE).
+    await prisma.store.update({ where: { id: storeId }, data: { printMode: "LEGACY" } });
     const cat = json(await app.inject({ method: "POST", url: "/api/catalog/categories", headers: { cookie: cookie! }, payload: { name: "X" } })).category.id;
     const productId = json(
       await app.inject({ method: "POST", url: "/api/catalog/products", headers: { cookie: cookie! }, payload: { categoryId: cat, name: "P", priceCents: 1000 } }),
@@ -62,14 +64,37 @@ describe("API-12b — modo de impressão e virada", () => {
     return (login.headers["set-cookie"] as string).split(";")[0];
   };
 
-  it("o padrão é LEGACY; GET /api/device/config e GET /api/store/print-mode dizem o modo (e a conferência)", async () => {
-    const ctx = await setup();
+  it("D3: loja nova nasce na fila (QUEUE); GET /api/device/config e GET /api/store/print-mode dizem o modo (e a conferência)", async () => {
+    const nova = json((await registerStore(app)).response).store.id as string;
+    expect(await modeOf(nova)).toBe("QUEUE");
+    const ctx = await setup(); // loja antiga, no LEGACY
     expect(await modeOf(ctx.storeId)).toBe("LEGACY");
     const cfg = await app.inject({ method: "GET", url: "/api/device/config", headers: bearer(ctx.token) });
     expect([cfg.statusCode, json(cfg)]).toEqual([200, { mode: "LEGACY" }]);
     const panel = await app.inject({ method: "GET", url: "/api/store/print-mode", headers: { cookie: ctx.owner } });
     expect(json(panel)).toEqual({ mode: "LEGACY", customerReceipt: "OFF", conference: { pendingJobOfPrintedOrder: 0, printableOrderWithoutJob: 0, printedJobOfUnprintedOrder: 0 } });
     expect((await app.inject({ method: "GET", url: "/api/device/config" })).statusCode).toBe(401); // sem token
+  });
+
+  it("impressões antigas: a 1ª impressora no LEGACY e a virada para a fila NÃO despejam pedidos de fora da janela de 12 h", async () => {
+    const ctx = await setup();
+    const HOUR = 3_600_000;
+    const velho = await order(ctx);
+    const recente = await order(ctx);
+    const agendado = await order(ctx); // agendado criado há dias e solto agora (hora marcada daqui a 30 min)
+    await prisma.order.update({ where: { id: velho }, data: { createdAt: new Date(Date.now() - 13 * HOUR) } });
+    await prisma.order.update({ where: { id: agendado }, data: { createdAt: new Date(Date.now() - 72 * HOUR), scheduledFor: new Date(Date.now() + 30 * 60_000) } });
+    // LEGACY: a lista da impressora só traz o que ficou imprimível na janela
+    expect(json(await pending(ctx)).orders.map((o: { id: string }) => o.id).sort()).toEqual([recente, agendado].sort());
+    // Virada: pedido sem tíquete (anterior à fila) só ganha tíquete se estiver na janela; a conferência não acusa o antigo
+    await prisma.printJob.deleteMany({ where: { storeId: ctx.storeId } });
+    const res = await setMode(ctx, "QUEUE");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(json(res).reconciled.createdJobs).toBe(2);
+    expect(json(res).conference.printableOrderWithoutJob).toBe(0);
+    expect(await kitchenJobs(velho)).toHaveLength(0);
+    expect(await kitchenJobs(recente)).toHaveLength(1);
+    expect(await kitchenJobs(agendado)).toHaveLength(1);
   });
 
   it("só o OWNER altera o modo: STAFF ⇒ 403, sem sessão ⇒ 401, valor inválido ⇒ 400; nada muda", async () => {

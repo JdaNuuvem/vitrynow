@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma, StockMovementType } from "@meucardapio/db";
-import { ORDER_CANCELED_WASTE_REASON } from "@meucardapio/shared-types";
+import { ORDER_CANCELED_WASTE_REASON, ORDER_REMADE_WASTE_REASON } from "@meucardapio/shared-types";
+import { scheduleMenuRevalidation } from "./menuRevalidation";
+import { ingredientOut } from "./stockOut";
 
 // ESTOQUE E LUCRO — núcleo. Regras:
 // - Saldo e custo em UNIDADE BASE inteira (g, ml, un); custo em milésimos de centavo por unidade (R$ 40,00/kg = 4000).
@@ -70,10 +72,10 @@ type MovementInput = { storeId: string; ingredientId: string; type: StockMovemen
  * Entradas com custo próprio (compra, estorno) ponderam; saídas usam o custo médio atual. Devolve a movimentação.
  */
 export async function applyMovement(tx: Tx, input: MovementInput) {
-  const rows = await tx.$queryRaw<{ stockQty: number; unitCostMillicents: number; minStockQty: number | null }[]>`
-    SELECT "stockQty", "unitCostMillicents", "minStockQty" FROM "Ingredient" WHERE "id" = ${input.ingredientId} AND "storeId" = ${input.storeId} FOR UPDATE`;
+  const rows = await tx.$queryRaw<{ stockQty: number; unitCostMillicents: number; minStockQty: number | null; active: boolean; stockControlled: boolean }[]>`
+    SELECT "stockQty", "unitCostMillicents", "minStockQty", "active", "stockControlled" FROM "Ingredient" WHERE "id" = ${input.ingredientId} AND "storeId" = ${input.storeId} FOR UPDATE`;
   if (rows.length === 0) throw new Error("insumo não encontrado nesta loja");
-  const { stockQty, unitCostMillicents: avg, minStockQty } = rows[0];
+  const { stockQty, unitCostMillicents: avg, minStockQty, active, stockControlled } = rows[0];
   const after = stockQty + input.quantity;
   // Alerta só no CRUZAMENTO (uma vez por descida): ficou negativo agora, ou passou do mínimo para baixo agora.
   const alert: StockAlert | null =
@@ -86,7 +88,16 @@ export async function applyMovement(tx: Tx, input: MovementInput) {
   const unitCost = removal ? input.removeCostMillicents! : inflow && input.unitCostMillicents !== undefined ? input.unitCostMillicents : avg;
   const newCost = removal ? removeFromAverage(stockQty, avg, input.quantity, unitCost)
     : inflow && input.unitCostMillicents !== undefined ? weightedAverage(stockQty, avg, input.quantity, unitCost) : avg;
-  await tx.ingredient.update({ where: { id: input.ingredientId }, data: { stockQty: after, unitCostMillicents: newCost } });
+  // P12 (D4): compra ou contagem = a loja acompanha este saldo (passa a esgotar produto ao zerar).
+  const controls = input.type === "PURCHASE" || input.type === "ADJUSTMENT";
+  await tx.ingredient.update({ where: { id: input.ingredientId }, data: { stockQty: after, unitCostMillicents: newCost, ...(controls && !stockControlled ? { stockControlled: true } : {}) } });
+  // Cruzou o zero (esgotou ou voltou) num insumo de ficha: a vitrine refaz o cardápio. A linha da revalidação entra NESTA transação,
+  // então só vale se a movimentação for gravada.
+  const wasOut = ingredientOut({ active, stockControlled, stockQty });
+  const isOut = ingredientOut({ active, stockControlled: stockControlled || controls, stockQty: after });
+  if (wasOut !== isOut && (await tx.recipeItem.count({ where: { ingredientId: input.ingredientId, storeId: input.storeId } })) > 0) {
+    await scheduleMenuRevalidation(input.storeId, tx);
+  }
   const movement = await tx.stockMovement.create({
     data: {
       storeId: input.storeId,
@@ -121,13 +132,12 @@ async function loadRecipes(tx: Tx, storeId: string, productIds: string[], option
   return { product: group(products, "productId"), option: group(options, "optionId") };
 }
 
-/** Baixa da venda (dentro da transação que aceitou o pedido). Idempotente: só a primeira chamada por aceite tem efeito. Devolve o CMV. */
-export async function deductStockForOrder(tx: Tx, order: { id: string; storeId: string }, now: Date): Promise<{ cogsCents: number; alerts: StockAlert[] } | null> {
-  const claimed = await tx.order.updateMany({ where: { id: order.id, storeId: order.storeId, stockDeductedAt: null }, data: { stockDeductedAt: now } });
-  if (claimed.count !== 1) return null;
+// Baixa dos itens ATIVOS do pedido que casam com `where` (todos no aceite; só os acrescentados depois, na P6). Grava o custo de cada
+// linha (margem por prato) e as saídas SALE. Devolve o CMV desta baixa e os alertas de estoque.
+async function deductLines(tx: Tx, order: { id: string; storeId: string }, where: Prisma.OrderItemWhereInput, now: Date): Promise<{ cogs: number; alerts: StockAlert[] }> {
   const alerts: StockAlert[] = [];
   const items = (
-    await tx.orderItem.findMany({ where: { orderId: order.id }, select: { id: true, productId: true, quantity: true, weightGrams: true, options: { select: { optionId: true, quantity: true } }, additionals: { select: { additionalId: true } } } })
+    await tx.orderItem.findMany({ where: { ...where, orderId: order.id, canceledAt: null }, select: { id: true, productId: true, quantity: true, weightGrams: true, options: { select: { optionId: true, quantity: true } }, additionals: { select: { additionalId: true } } } })
   ).map((i) => ({
     ...i,
     // Adicional LEGADO = opção-espelho com o mesmo id (quantidade 1 por unidade do item)
@@ -156,8 +166,90 @@ export async function deductStockForOrder(tx: Tx, order: { id: string; storeId: 
     cogs += -movement.costCents;
     if (movement.alert) alerts.push(movement.alert);
   }
+  return { cogs, alerts };
+}
+
+/** Baixa da venda (dentro da transação que aceitou o pedido). Idempotente: só a primeira chamada por aceite tem efeito. Devolve o CMV. */
+export async function deductStockForOrder(tx: Tx, order: { id: string; storeId: string }, now: Date): Promise<{ cogsCents: number; alerts: StockAlert[] } | null> {
+  const claimed = await tx.order.updateMany({ where: { id: order.id, storeId: order.storeId, stockDeductedAt: null }, data: { stockDeductedAt: now } });
+  if (claimed.count !== 1) return null;
+  const { cogs, alerts } = await deductLines(tx, order, {}, now);
   await tx.order.update({ where: { id: order.id }, data: { cogsCents: cogs } });
   return { cogsCents: cogs, alerts };
+}
+
+/**
+ * P6 (auditoria de exceções): baixa de itens ACRESCENTADOS a um pedido que já deu baixa (o aceite não baixa de novo). Quem chama
+ * já travou o pedido e conferiu `stockDeductedAt`. O CMV do pedido soma o desta baixa.
+ */
+export async function deductStockForItems(tx: Tx, order: { id: string; storeId: string }, itemIds: string[], now: Date): Promise<{ cogsCents: number; alerts: StockAlert[] }> {
+  if (itemIds.length === 0) return { cogsCents: 0, alerts: [] };
+  const { cogs, alerts } = await deductLines(tx, order, { id: { in: itemIds } }, now);
+  await tx.order.update({ where: { id: order.id }, data: { cogsCents: { increment: cogs } } });
+  return { cogsCents: cogs, alerts };
+}
+
+/**
+ * P10 (auditoria de exceções): pratos REFEITOS (voltaram ou foram para a mesa errada) que se perderam. A venda continua a mesma (o
+ * cliente não paga de novo); o que se gasta para refazer sai como DESPERDÍCIO (motivo PEDIDO_REFEITO), pela ficha de hoje, só dos itens
+ * refeitos. Quem chama já travou o pedido e conferiu `stockDeductedAt` (pedido que não deu baixa não tem o que perder).
+ */
+export async function wasteStockForRemake(tx: Tx, order: { id: string; storeId: string }, itemIds: string[], now: Date, userId: string | null): Promise<void> {
+  if (itemIds.length === 0) return;
+  const items = (
+    await tx.orderItem.findMany({ where: { id: { in: itemIds }, orderId: order.id, canceledAt: null }, select: { id: true, productId: true, quantity: true, weightGrams: true, options: { select: { optionId: true, quantity: true } }, additionals: { select: { additionalId: true } } } })
+  ).map((i) => ({ ...i, options: [...i.options, ...i.additionals.map((a) => ({ optionId: a.additionalId, quantity: 1 }))] }));
+  const recipes = await loadRecipes(
+    tx,
+    order.storeId,
+    [...new Set(items.map((i) => i.productId).filter((id): id is string => !!id))],
+    [...new Set(items.flatMap((i) => i.options.map((o) => o.optionId)).filter((id): id is string => !!id))],
+  );
+  const usage = consumptionOf(items, recipes);
+  for (const ingredientId of [...usage.keys()].sort()) {
+    await applyMovement(tx, { storeId: order.storeId, ingredientId, type: "WASTE", quantity: -usage.get(ingredientId)!, reason: ORDER_REMADE_WASTE_REASON, orderId: order.id, userId, now });
+  }
+}
+
+/**
+ * P6 (auditoria de exceções, D6): estorno da baixa de UM item cancelado (o pedido segue). O consumo é o do item pela ficha de hoje,
+ * LIMITADO ao que o pedido ainda tem baixado de cada insumo (nunca devolve mais do que saiu), ao custo líquido da baixa do pedido.
+ * `asWaste` (o item já tinha sido feito): a venda é estornada e o insumo sai de novo como DESPERDÍCIO (motivo PEDIDO_CANCELADO).
+ * Quem chama já travou o pedido e conferiu `stockDeductedAt`. O CMV do pedido perde o custo da linha.
+ */
+export async function reverseStockForItem(tx: Tx, order: { id: string; storeId: string }, itemId: string, now: Date, asWaste?: { userId: string | null }): Promise<void> {
+  const item = await tx.orderItem.findFirst({
+    where: { id: itemId, orderId: order.id },
+    select: { productId: true, quantity: true, weightGrams: true, cogsCents: true, options: { select: { optionId: true, quantity: true } }, additionals: { select: { additionalId: true } } },
+  });
+  if (!item) return;
+  const line: ConsumptionLine = { ...item, options: [...item.options, ...item.additionals.map((a) => ({ optionId: a.additionalId, quantity: 1 }))] };
+  const recipes = await loadRecipes(
+    tx,
+    order.storeId,
+    item.productId ? [item.productId] : [],
+    [...new Set(line.options.map((o) => o.optionId).filter((id): id is string => !!id))],
+  );
+  const usage = consumptionOf([line], recipes);
+  if (usage.size > 0) {
+    const net = await tx.stockMovement.groupBy({
+      by: ["ingredientId"],
+      where: { orderId: order.id, storeId: order.storeId, type: { in: ["SALE", "SALE_REVERSAL"] }, ingredientId: { in: [...usage.keys()] } },
+      _sum: { quantity: true, costCents: true },
+    });
+    for (const row of net.sort((a, b) => a.ingredientId.localeCompare(b.ingredientId))) {
+      const deducted = -(row._sum.quantity ?? 0);
+      const qty = Math.min(usage.get(row.ingredientId) ?? 0, deducted);
+      if (qty <= 0) continue;
+      const unitCost = Math.max(0, Math.round((-(row._sum.costCents ?? 0) * MILLI) / deducted));
+      await applyMovement(tx, { storeId: order.storeId, ingredientId: row.ingredientId, type: "SALE_REVERSAL", quantity: qty, unitCostMillicents: unitCost, orderId: order.id, now });
+      if (asWaste) {
+        await applyMovement(tx, { storeId: order.storeId, ingredientId: row.ingredientId, type: "WASTE", quantity: -qty, reason: ORDER_CANCELED_WASTE_REASON, orderId: order.id, userId: asWaste.userId, now });
+      }
+    }
+  }
+  await tx.orderItem.update({ where: { id: itemId }, data: { cogsCents: null } });
+  if (item.cogsCents) await tx.order.update({ where: { id: order.id }, data: { cogsCents: { decrement: item.cogsCents } } });
 }
 
 /**
@@ -170,7 +262,8 @@ export async function reverseStockForOrder(tx: Tx, order: { id: string; storeId:
   const released = await tx.order.updateMany({ where: { id: order.id, storeId: order.storeId, stockDeductedAt: { not: null } }, data: { stockDeductedAt: null, stockReversedAt: now, cogsCents: null } });
   if (released.count !== 1) return;
   await tx.orderItem.updateMany({ where: { orderId: order.id }, data: { cogsCents: null } });
-  const net = await tx.stockMovement.groupBy({ by: ["ingredientId"], where: { orderId: order.id, storeId: order.storeId }, _sum: { quantity: true, costCents: true } });
+  // Só a VENDA e os estornos dela: o desperdício de um item cancelado (P6) já saiu de vez e não volta com o pedido.
+  const net = await tx.stockMovement.groupBy({ by: ["ingredientId"], where: { orderId: order.id, storeId: order.storeId, type: { in: ["SALE", "SALE_REVERSAL"] } }, _sum: { quantity: true, costCents: true } });
   for (const row of net.sort((a, b) => a.ingredientId.localeCompare(b.ingredientId))) {
     const qty = -(row._sum.quantity ?? 0);
     if (qty <= 0) continue;

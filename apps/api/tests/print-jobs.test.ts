@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { orderStore, productStore } from "./helpers";
-import { printableOrderSchema } from "@meucardapio/shared-types";
+import { printableOrderSchema, TICKET_SCHEMA_VERSION } from "@meucardapio/shared-types";
 import { BACKOFF_SECONDS, FAILURE_CODES, backoffSeconds, normalizeFailureCode, sanitizeDeviceText } from "../src/lib/printJobs";
 import { subscribe } from "../src/realtime/hub";
 import { activateSubscription } from "../src/lib/subscription";
@@ -143,7 +143,7 @@ describe("API-12 — PrintJob", () => {
     expect(job).toMatchObject({ kind: "ORDER_KITCHEN", attempt: 1 });
     expect(Number.isInteger(job.leaseSeconds) && job.leaseSeconds >= 1 && job.leaseSeconds <= 120).toBe(true);
     expect(printableOrderSchema.safeParse(job.ticket).success).toBe(true);
-    expect(job.ticket).toMatchObject({ orderId: id, ticketSchemaVersion: 4, paymentStatus: "A_COBRAR", cancelNotice: false, reprintCount: 0 });
+    expect(job.ticket).toMatchObject({ orderId: id, ticketSchemaVersion: TICKET_SCHEMA_VERSION, paymentStatus: "A_COBRAR", cancelNotice: false, reprintCount: 0 });
     const row = (await jobsOf(id))[0];
     expect(row).toMatchObject({ status: "CLAIMED", attempts: 1 });
     expect(row.leaseUntil!.getTime()).toBeGreaterThan(Date.now() - 2000); // lease pelo relógio do banco

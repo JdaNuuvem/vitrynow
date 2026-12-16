@@ -333,7 +333,7 @@ describe("HistoricoPage: concluir e cancelar a partir do histórico", () => {
     board.undoOffer = { orderId: "42", text: "Pedido #0042 · Concluído" };
     render(<HistoricoPage />);
     await userEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
-    expect(boardFns.undo).toHaveBeenCalledWith("42");
+    expect(boardFns.undo).toHaveBeenCalledWith("42", { code: "TOQUE_ERRADO" });
     await waitFor(() => expect(listFns.refresh).toHaveBeenCalled());
   });
 });

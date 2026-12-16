@@ -1,9 +1,9 @@
 import { createHmac } from "node:crypto";
-import { prisma } from "@meucardapio/db";
+import { prisma, type OrderSource } from "@meucardapio/db";
 import { getJwtSecret } from "./securityConfig";
 import { hashToken } from "./tokenHash";
 
-// Idempotência da criação de pedido (RN-B2-10 no painel; S-05/C2 na vitrine). Fonte ÚNICA do formato da chave e da impressão digital do corpo.
+// Idempotência da criação de pedido (RN-B2-10 no painel; S-05/C2 na vitrine; P3 no QR da mesa). Fonte ÚNICA do formato da chave e da impressão digital do corpo.
 // A chave identifica UMA tentativa de pedido (uma abertura do formulário / um "Finalizar"): mesma chave + mesmo corpo = o MESMO pedido de volta;
 // mesma chave + corpo diferente = 409. Guardada em `Order.manualKey` (único por loja) e a impressão em `Order.manualBodyHash` (zerada pelo tech.cleanup).
 
@@ -25,34 +25,37 @@ const derivedKey = (purpose: string) => createHmac("sha256", getJwtSecret()).upd
 
 // HMAC com chave derivada do segredo do servidor (LGPD, Nightingale): o corpo tem nome, telefone e endereço do cliente; um SHA-256 puro de telefone se
 // reverte por força bruta com o banco na mão. Com o segredo, o valor gravado não é reversível e não liga o pedido a um telefone conhecido.
-// `purpose` separa os domínios (painel x vitrine): a mesma entrada nunca dá a mesma impressão em dois lugares.
+// `purpose` separa os domínios (painel x vitrine x mesa): a mesma entrada nunca dá a mesma impressão em dois lugares.
 export function orderBodyHash(purpose: "manual-order-body-v1" | "storefront-order-body-v1" | "table-order-body-v1", body: unknown): string {
   return createHmac("sha256", derivedKey(purpose)).update(canonical(body)).digest("hex");
 }
 
-/** Vitrine: a requisição é a REPETIÇÃO de um pedido que já existe nesta loja (mesma chave)? O portão de horário deixa passar: não é pedido novo. */
-export async function isStorefrontReplay(storeId: string, headers: Record<string, unknown>): Promise<boolean> {
+/** Vitrine e QR da mesa: a requisição é a REPETIÇÃO de um pedido que já existe nesta loja (mesma chave, mesma origem)? O portão de horário deixa passar: não é pedido novo. */
+export async function isPublicOrderReplay(storeId: string, source: OrderSource, headers: Record<string, unknown>): Promise<boolean> {
   const key = idempotencyKeyOf(headers);
   if (!key) return false;
-  return (await prisma.order.count({ where: { storeId, manualKey: key, source: "CLIENTE" } })) > 0;
+  return (await prisma.order.count({ where: { storeId, manualKey: key, source } })) > 0;
 }
+
+// Token derivado do segredo + loja + chave (a chave é única por loja): a repetição recalcula o mesmo valor, nada fica guardado em claro.
+const derivedToken = (prefix: "mco_" | "mcd_", purpose: string, storeId: string, key: string) => {
+  const token = prefix + createHmac("sha256", derivedKey(purpose)).update(`${storeId}:${key}`).digest("base64url");
+  return { token, hash: hashToken(token) };
+};
 
 /**
  * Vitrine: o token de acompanhamento (NG-16) de um pedido criado COM chave é derivado do segredo + loja + chave, para que a repetição (a resposta se
  * perdeu na rede e o cliente reenviou) devolva o MESMO token sem guardá-lo em claro. Só quem tem a chave E o mesmo corpo recebe o token de volta.
  */
 export function storefrontOrderToken(storeId: string, key: string): { token: string; hash: string } {
-  const token = "mco_" + createHmac("sha256", derivedKey("storefront-order-token-v1")).update(`${storeId}:${key}`).digest("base64url");
-  return { token, hash: hashToken(token) };
+  return derivedToken("mco_", "storefront-order-token-v1", storeId, key);
 }
 
 /**
- * Mesa (QR, A6): mesma ideia da vitrine. O token do pedido E o token do aparelho (quando o aparelho ainda não tinha um) são derivados do
- * segredo + loja + chave: a repetição devolve os MESMOS tokens sem guardá-los em claro.
+ * QR da mesa (P3): o mesmo, para o token do pedido e para o token do APARELHO quando é o servidor que o emite (cliente sem `x-device-token`).
+ * A repetição devolve os mesmos dois: sem o do aparelho, o cliente cuja resposta se perdeu não veria o pedido em "Minha mesa".
+ * 32 bytes em base64url = 43 caracteres: o token do aparelho fica no formato que a rota aceita de volta.
  */
-export function tableOrderTokens(storeId: string, key: string): { order: { token: string; hash: string }; device: { token: string; hash: string } } {
-  const derive = (purpose: string) => createHmac("sha256", derivedKey(purpose)).update(`${storeId}:${key}`).digest("base64url");
-  const order = "mco_" + derive("table-order-token-v1");
-  const device = "mcd_" + derive("table-device-token-v1");
-  return { order: { token: order, hash: hashToken(order) }, device: { token: device, hash: hashToken(device) } };
+export function tableOrderTokens(storeId: string, key: string) {
+  return { order: derivedToken("mco_", "table-order-token-v1", storeId, key), device: derivedToken("mcd_", "table-device-token-v1", storeId, key) };
 }

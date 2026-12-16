@@ -1,5 +1,5 @@
-import type { Order, OrderItem, OrderItemAdditional, OrderItemOption, Payment, Deliverer } from "@meucardapio/db";
-import { panelRoleSchema, type PanelRole } from "@meucardapio/shared-types";
+import type { Order, OrderItem, OrderItemAdditional, OrderItemOption, Payment, Deliverer, OrderCancelRequest } from "@meucardapio/db";
+import { CANCEL_REQUEST_KITCHEN_ANSWERS, panelRoleSchema, type CancelRequestKitchenAnswer, type OrderCancelRequestView, type PanelRole } from "@meucardapio/shared-types";
 import { MAX_REFUND_AUTO_ATTEMPTS } from "../../lib/refundPolicy";
 
 // Visão do pedido para o PAINEL (PRD-15, Nightingale API-54a). Regra geral: resposta de pedido SEMPRE por allowlist —
@@ -45,6 +45,20 @@ export type PanelOrderSource = Order & {
   payment: Payment | null;
 };
 
+// P7: pedido de cancelamento em aberto, por allowlist. `names` = nome de exibição por usuário (nunca o e-mail).
+export function toCancelRequestView(request: OrderCancelRequest, names: Map<string, string | null>): OrderCancelRequestView {
+  const answer = (CANCEL_REQUEST_KITCHEN_ANSWERS as readonly string[]).includes(request.kitchenAnswer ?? "") ? (request.kitchenAnswer as CancelRequestKitchenAnswer) : null;
+  return {
+    id: request.id,
+    at: request.createdAt.toISOString(),
+    by: names.get(request.requestedById) ?? null,
+    reasonCode: request.reasonCode,
+    reasonText: request.reasonText,
+    kitchenAnswer: answer,
+    kitchenAnsweredAt: answer && request.kitchenAnsweredAt ? request.kitchenAnsweredAt.toISOString() : null,
+  };
+}
+
 export type PanelOrderExtras = {
   /** Quando o pedido entrou no status atual (última linha do histórico; sem histórico, a criação). */
   statusChangedAt: Date;
@@ -52,9 +66,23 @@ export type PanelOrderExtras = {
   serverNow: Date;
   allowedTransitions: unknown;
   blocked: unknown;
+  /** Modo de impressão da LOJA: em LEGACY a impressora não avisa a cozinha de um cancelamento (faixa "Avise a cozinha"). */
+  printMode?: "LEGACY" | "QUEUE";
+  /** P12 (D4): itens do pedido PENDENTE cujo produto esgotou depois que ele chegou (o quadro avisa "Esgotado: ..."). */
+  soldOutItems?: string[];
   canUndo: boolean;
   undoUntil: string | null;
   cancel: unknown;
+  /** P7: pedido de cancelamento em aberto e o que ESTE usuário pode fazer com ele. */
+  cancelRequest: OrderCancelRequestView | null;
+  canRequestCancel: boolean;
+  canDecideCancelRequest: boolean;
+  /** P6: cancelar item / acrescentar itens (só no detalhe). `block` = código do catálogo de erros que explica o porquê. */
+  itemEdit?: { block: string | null; canCancel: boolean; canAdd: boolean };
+  /** P10: "Refazer" prato de mesa (só no detalhe; dono e gerente). */
+  canRemake?: boolean;
+  /** Nome de exibição por usuário (quem cancelou o item); nunca o e-mail. */
+  names?: Map<string, string | null>;
 };
 
 // `detail` = true devolve o contato conforme `access`; na lista (detail=false) o endereço NUNCA vai e o telefone vai
@@ -103,6 +131,7 @@ export function toPanelOrder(
     delivererId: order.delivererId,
     deliverer: order.deliverer ? { id: order.deliverer.id, name: order.deliverer.name } : null,
     printedAt: order.printedAt,
+    ...(extras.printMode ? { printMode: extras.printMode } : {}),
     createdAt: order.createdAt,
     statusChangedAt: extras.statusChangedAt,
     serverNow: extras.serverNow,
@@ -121,6 +150,17 @@ export function toPanelOrder(
         listPriceCents: item.listPriceCents,
         additionals: (item.additionals ?? []).map(({ name, priceCents }) => ({ name, priceCents })),
         options: (item.options ?? []).map(({ groupName, name, priceCents, quantity, priceMode }) => ({ groupName, name, priceCents, quantity, priceMode })),
+        // P6: item cancelado depois do pedido feito (o detalhe mostra riscado, fora do total) e item acrescentado depois.
+        canceled: item.canceledAt
+          ? {
+              at: item.canceledAt.toISOString(),
+              by: item.canceledById ? (extras.names?.get(item.canceledById) ?? null) : null,
+              reasonCode: item.cancelReasonCode,
+              reasonText: item.cancelReasonText,
+              stockWasted: item.stockWasted,
+            }
+          : null,
+        addedAt: item.addedAt ? item.addedAt.toISOString() : null,
       } : {}),
     })),
     // Pagamento: só o que a tela precisa. Nada de id do provedor, QR, chave de idempotência nem contexto de estorno.
@@ -137,8 +177,14 @@ export function toPanelOrder(
     },
     allowedTransitions: extras.allowedTransitions,
     blocked: extras.blocked,
+    soldOutItems: extras.soldOutItems ?? [],
     canUndo: extras.canUndo,
     undoUntil: extras.undoUntil,
     cancel: extras.cancel,
+    cancelRequest: extras.cancelRequest,
+    canRequestCancel: extras.canRequestCancel,
+    canDecideCancelRequest: extras.canDecideCancelRequest,
+    ...(opts.detail && extras.itemEdit ? { itemEdit: extras.itemEdit } : {}),
+    ...(opts.detail && extras.canRemake !== undefined ? { canRemake: extras.canRemake } : {}),
   };
 }

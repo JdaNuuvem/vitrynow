@@ -53,4 +53,23 @@ describe("fechar a conta da mesa", () => {
     expect(screen.queryByLabelText("Pelo que cada um comeu")).toBeNull();
     expect(screen.getAllByRole("radio")).toHaveLength(3);
   });
+  // P2 (auditoria de exceções): desconto pede o motivo (lista fechada do pedido manual).
+  it("desconto trava o botão até escolher o motivo; o motivo vai no corpo", () => {
+    const onReceive = setup();
+    fireEvent.change(screen.getByLabelText(/Desconto/), { target: { value: "5,00" } });
+    expect(screen.getByText("Obrigatório com desconto")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Receber R\$/ })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Motivo do desconto"), { target: { value: "CORTESIA" } });
+    receive();
+    expect(onReceive).toHaveBeenCalledWith({ paymentMethod: "DINHEIRO", includeServiceFee: true, discountCents: 500, discountReason: "CORTESIA", expectedTotalCents: 12870 });
+  });
+
+  // P15: receber com prato a caminho é permitido, mas a tela avisa.
+  it("pedidos ainda não entregues: aviso sem travar o recebimento", () => {
+    const onReceive = vi.fn();
+    render(<TableCloseForm account={{ ...account, undeliveredOrders: 1 }} feePercent={10} busy={false} onReceive={onReceive} />);
+    expect(screen.getByText("1 pedido desta mesa ainda não foi entregue. Dá para receber agora: a mesa fica como “Paga, aguardando pratos” até a entrega.")).toBeInTheDocument();
+    receive();
+    expect(onReceive).toHaveBeenCalledTimes(1);
+  });
 });

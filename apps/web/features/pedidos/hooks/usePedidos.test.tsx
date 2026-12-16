@@ -39,7 +39,7 @@ function setup(gateway: Record<string, unknown> = {}) {
     realtime: { subscribe: vi.fn().mockReturnValue(() => {}) },
   } as unknown as PanelServices;
   const wrapper = ({ children }: { children: ReactNode }) => <PanelServicesProvider services={services}>{children}</PanelServicesProvider>;
-  return { ...renderHook(() => usePedidos(), { wrapper }), orders };
+  return { ...renderHook(() => usePedidos(), { wrapper }), orders, realtime: services.realtime as unknown as { subscribe: ReturnType<typeof vi.fn> } };
 }
 
 beforeEach(() => {
@@ -172,8 +172,8 @@ describe("usePedidos: desfazer", () => {
       undo: vi.fn().mockResolvedValue(ok({ order: order() })),
     });
     await act(async () => result.current.transition(order(), action()));
-    await act(async () => result.current.undo("o1"));
-    expect(orders.undo).toHaveBeenCalledWith("o1");
+    await act(async () => result.current.undo("o1", { code: "OUTRO", text: "cliente pediu" }));
+    expect(orders.undo).toHaveBeenCalledWith("o1", { code: "OUTRO", text: "cliente pediu" });
     expect(result.current.undoOffer).toBeNull();
   });
 
@@ -252,5 +252,22 @@ describe("usePedidos: tentar o estorno de novo", () => {
     expect(first).toEqual({ kind: "refund-pending" });
     expect(second).toEqual({ kind: "done" });
     expect(runProtected).toHaveBeenCalledTimes(2);
+  });
+});
+
+// P5 (auditoria de exceções): o fechamento de caixa com diferença acima da tolerância chega ao dono enquanto ele olha o quadro.
+describe("usePedidos: aviso de diferença no caixa", () => {
+  it("o evento do caixa liga o aviso sem recarregar o quadro; fechar desliga", async () => {
+    const { result, orders, realtime } = setup();
+    await waitFor(() => expect(result.current.loadState).toBe("ready"));
+    expect(result.current.cashAlert).toBe(false);
+    const listener = realtime.subscribe.mock.calls[0][0] as (event: { type: string; sessionId?: string }) => void;
+    const loads = orders.list.mock.calls.length;
+    act(() => listener({ type: "cashier.difference_over_tolerance", sessionId: "s1" }));
+    expect(result.current.cashAlert).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 400)); // passa o tempo da recarga agrupada: nenhuma recarga
+    expect(orders.list.mock.calls.length).toBe(loads);
+    act(() => result.current.dismissCashAlert());
+    expect(result.current.cashAlert).toBe(false);
   });
 });

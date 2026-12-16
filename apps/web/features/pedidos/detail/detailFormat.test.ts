@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OrderDetail } from "@/core/domain/orderDetail";
-import { actorText, canContact, mapsHref, paymentView, telHref, valueRows, whatsappHref } from "./detailFormat";
+import { formatCents } from "@/shared/format/money";
+import { actorText, canContact, mapsHref, paidReturnText, paymentView, telHref, valueRows, whatsappHref } from "./detailFormat";
 
 type PayArgs = Parameters<typeof paymentView>[0];
 const pay = (over: Partial<PayArgs>): PayArgs => ({ paymentMethod: null, payment: null, totalCents: 9530, changeForCents: null, ...over });
@@ -99,5 +100,16 @@ describe("quem fez, sempre como papel (CA-DET-11)", () => {
     expect(actorText("CUSTOMER")).toBe("pelo cliente");
     expect(actorText("SYSTEM")).toBe("pelo sistema");
     expect(actorText("alguem@loja.com")).toBe("pelo sistema");
+  });
+});
+
+describe("P16: devolução do pedido pago e cancelado", () => {
+  const v = formatCents(4000);
+  it("lançada no caixa, dinheiro fora do caixa, Pix e cartão", () => {
+    expect(paidReturnText({ method: "DINHEIRO", amountCents: 4000, inCash: true })).toBe(`Devolução de ${v} em dinheiro registrada no caixa.`);
+    expect(paidReturnText({ method: "DINHEIRO", amountCents: 4000, inCash: false })).toBe(`Devolver ${v} em dinheiro ao cliente (o valor não estava no caixa aberto).`);
+    expect(paidReturnText({ method: "PIX", amountCents: 4000, inCash: false })).toBe(`Devolver ${v} ao cliente pelo Pix.`);
+    expect(paidReturnText({ method: "CREDITO", amountCents: 4000, inCash: false })).toBe(`Devolver ${v} ao cliente no cartão (crédito).`);
+    expect(paidReturnText({ method: "VR", amountCents: 4000, inCash: false })).toBe(`Devolver ${v} ao cliente no cartão (VR).`);
   });
 });

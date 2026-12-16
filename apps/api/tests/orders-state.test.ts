@@ -52,9 +52,10 @@ describe("API-02 — estados do pedido", { timeout: 60_000 }, () => {
 
   async function staffCookie(ctx: Ctx) {
     // Equipe é recurso do PRO (API-08): a loja de teste ativa o PRO antes de convidar.
+    // Função explícita: sem ela o convite vira GERENTE, que cancela em preparo (D1).
     const subscription = await prisma.subscription.findFirstOrThrow({ where: { storeId: ctx.storeId } });
     await activateSubscription({ subscriptionId: subscription.id, planCode: "PRO" });
-    const invited = await app.inject({ method: "POST", url: "/api/users", headers: { cookie: ctx.cookie }, payload: { email: `staff-${Date.now()}@t.com`, password: "provisoria1" } });
+    const invited = await app.inject({ method: "POST", url: "/api/users", headers: { cookie: ctx.cookie }, payload: { email: `staff-${Date.now()}@t.com`, password: "provisoria1", staffFunction: "GARCOM" } });
     expect(invited.statusCode).toBe(201);
     const email = json(invited).user.email as string;
     return (await login(app, email, "provisoria1")).cookie!;
@@ -569,7 +570,11 @@ describe("API-02 — estados do pedido", { timeout: 60_000 }, () => {
     const expired = await undo(staff, id);
     expect(expired.statusCode).toBe(409);
     expect(json(expired).code).toBe("UNDO_WINDOW_EXPIRED");
-    const owner = await undo(ctx.cookie, id);
+    // P2 (auditoria de exceções): passado o prazo, o dono ainda desfaz, mas com motivo.
+    const semMotivo = await undo(ctx.cookie, id);
+    expect(semMotivo.statusCode).toBe(400);
+    expect(json(semMotivo).code).toBe("UNDO_REASON_REQUIRED");
+    const owner = await app.inject({ method: "POST", url: `/api/orders/${id}/undo`, headers: { cookie: ctx.cookie }, payload: { reason: { code: "ANTES_DA_HORA" } } });
     expect(owner.statusCode).toBe(200);
     expect(json(owner).order.status).toBe("PENDENTE");
     const kinds = (await prisma.orderStatusHistory.findMany({ where: { orderId: id }, orderBy: { seq: "asc" } })).map((h) => h.kind);

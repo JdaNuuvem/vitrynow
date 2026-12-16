@@ -4,6 +4,7 @@ import type { AutoAssignResult, DeliveriesOverview, DelivererDetail, DelivererEv
 import type { OrderDetail } from "../domain/orderDetail";
 import type { ManualOrderInput, ManualOrderResult } from "../domain/manualOrder";
 import type { HistoryQuery, HistoryResponse } from "../domain/orderHistory";
+import type { CancelRequestKitchenAnswer } from "@meucardapio/shared-types";
 
 // Resposta de cancelar/estornar (contrato B3 §2.2): `refund` só vem quando havia dinheiro online.
 // "DONE" = estorno aceito e pedido cancelado; "PENDING" (HTTP 202) = estorno ainda não aceito, o pedido NÃO mudou.
@@ -12,6 +13,8 @@ export type CancelResult = { order: Order; refund?: "DONE" | "PENDING"; ifoodCan
 export type CancelBody = {
   reason: { code: string; text?: string; customerMessage?: string };
   acknowledgeClosedCash?: boolean;
+  // D6: pedido já preparado; os insumos não voltam ao estoque (desperdício).
+  stockWasted?: boolean;
 };
 
 // Resposta do kanban (GET /api/orders). Só `orders` é obrigatório: a API antiga não manda o resto. `openHidden` (API-70) é quantos
@@ -39,8 +42,16 @@ export interface OrdersGateway {
   // Rotas novas do contrato B3 (API-02). As legadas /status e /refund deixam de ser usadas pela tela.
   transition(orderId: string, to: OrderStatus): Promise<HttpResult<{ order: Order }>>;
   cancel(orderId: string, body: CancelBody, options?: RequestOptions): Promise<HttpResult<CancelResult>>;
-  undo(orderId: string): Promise<HttpResult<{ order: Order }>>;
+  // P2: `reason` = motivo do desfazer (obrigatório na API só depois do prazo de desfazer).
+  undo(orderId: string, reason?: { code: string; text?: string }): Promise<HttpResult<{ order: Order }>>;
   retryRefund(orderId: string, options?: RequestOptions): Promise<HttpResult<CancelResult>>;
+  // P7 (auditoria de exceções): quem não pode cancelar PEDE; a cozinha responde; o dono ou o gerente recusa (aprovar = `cancel`).
+  requestCancel(orderId: string, reason: { code: string; text?: string }): Promise<HttpResult<{ order: Order }>>;
+  answerCancelRequest(orderId: string, answer: CancelRequestKitchenAnswer): Promise<HttpResult<{ order: Order }>>;
+  rejectCancelRequest(orderId: string, text: string): Promise<HttpResult<{ order: Order }>>;
+  // P6 (auditoria de exceções, D6): cancelar UM item (motivo; `stockWasted` = já foi feito) e acrescentar itens (mesmos itens do pedido manual).
+  cancelItem(orderId: string, itemId: string, body: { reason: { code: string; text?: string }; stockWasted?: boolean }): Promise<HttpResult<{ order: Order }>>;
+  addItems(orderId: string, items: ManualOrderInput["items"], confirmSoldOut?: boolean): Promise<HttpResult<{ order: Order }>>;
   assignDeliverer(orderId: string, delivererId: string | null): Promise<HttpResult<unknown>>;
 }
 

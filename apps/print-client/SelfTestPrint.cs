@@ -224,6 +224,7 @@ namespace MeuCardapio.PrintClient
             Sanitize();
             Wrapping();
             Builder();
+            AlterationTicket();
             ContractV1();
             Limits();
             DateAndMoney();
@@ -311,6 +312,71 @@ namespace MeuCardapio.PrintClient
         }
 
         // ADR-0004 §6: aviso de cancelamento, 1a impressao na 2a via e cliente antigo/novo (campos desconhecidos).
+        // P6 (schema 5): item cancelado ou acrescentado depois que a cozinha ja recebeu o tiquete. O papel diz "ALTERACAO DO PEDIDO"
+        // (nunca "2a VIA"), lista o que saiu e o que entrou e depois o pedido como ficou; a OBS e a original (o `notes` traz o resumo
+        // para o cliente antigo). JSON real do servidor, com o resumo no notes.
+        static void AlterationTicket()
+        {
+            var json = "{\"orderId\":\"o\",\"code\":\"77\",\"type\":\"BALCAO\",\"storeName\":\"L\",\"totalCents\":2400,\"paymentMethod\":\"DINHEIRO\","
+                + "\"reprintCount\":1,\"ticketSchemaVersion\":5,\"notes\":\"ALTERAÇÃO — SAIU: 1x Pizza · ENTROU: 2x Coca · OBS: sem cebola\","
+                + "\"alteration\":{\"removed\":[{\"quantity\":1,\"productName\":\"Pizza\"}],\"added\":[{\"quantity\":2,\"productName\":\"Coca\"}],\"orderNotes\":\"sem cebola\",\"futuro\":1},"
+                + "\"items\":[{\"productName\":\"Coca\",\"quantity\":2,\"unitPriceCents\":600},{\"productName\":\"Pastel\",\"quantity\":1,\"unitPriceCents\":1200}]}";
+            var o = Newtonsoft.Json.JsonConvert.DeserializeObject<PrintableOrder>(json);
+            Check("alteracao: JSON v5 mapeia o bloco (saiu, entrou, obs original) e tolera campo novo dentro dele",
+                o.Alteration != null && o.Alteration.Removed.Count == 1 && o.Alteration.Removed[0].ProductName == "Pizza" && o.Alteration.Added[0].Quantity == 2 && o.Alteration.OrderNotes == "sem cebola");
+            var d = Build(o);
+            var t = d.Lines.Select(l => l.Text).ToList();
+            Check("alteracao: cabecalho 'ALTERAÇÃO DO PEDIDO' em destaque e SEM '2ª VIA' (mesmo com reprintCount)",
+                d.Lines.Any(l => l.Text == "ALTERAÇÃO DO PEDIDO" && l.Bold) && !t.Any(x => x.StartsWith("2ª VIA")));
+            int saiu = t.IndexOf("SAIU (NÃO PREPARAR):"), entrou = t.IndexOf("ENTROU:"), atual = t.IndexOf("PEDIDO COMO FICOU:");
+            Check("alteracao: SAIU, ENTROU e o pedido como ficou, nessa ordem, antes dos itens",
+                saiu > 0 && entrou > saiu && atual > entrou && t[saiu + 1] == "  - 1x Pizza" && t[entrou + 1] == "  + 2x Coca" && t.IndexOf("2x Coca") > atual);
+            Check("alteracao: a OBS e a original, nao o resumo do cliente antigo", t.Contains("OBS: sem cebola") && !t.Any(x => x.StartsWith("OBS: ALTERAÇÃO")));
+            Check("alteracao: valores do pedido como ficou (total novo e cobranca)", d.Lines.Any(l => l.Text == "TOTAL" && l.RightText == "R$ 24,00") && t.Contains("COBRAR R$ 24,00 EM DINHEIRO"));
+            var soAdd = Build(new PrintableOrder { Code = "8", StoreName = "L", Type = "BALCAO", TotalCents = 600, Alteration = new PrintableAlteration { Added = new List<PrintableAlterationLine> { new PrintableAlterationLine { Quantity = 1, ProductName = "Coca" } } },
+                Items = new List<PrintableOrderItem> { new PrintableOrderItem { ProductName = "Coca", Quantity = 1, UnitPriceCents = 600 } } });
+            Check("alteracao: so acrescimo nao imprime o titulo SAIU; bloco com listas nulas nao estoura",
+                !soAdd.Lines.Any(l => l.Text.StartsWith("SAIU")) && soAdd.Lines.Any(l => l.Text == "ENTROU:")
+                && Build(new PrintableOrder { Code = "9", StoreName = "L", Alteration = new PrintableAlteration { Removed = null, Added = null } }).Lines.Any(l => l.Text == "ALTERAÇÃO DO PEDIDO"));
+            var antigo = Build(new PrintableOrder { Code = "77", StoreName = "L", Type = "BALCAO", TotalCents = 2400, Notes = o.Notes, ReprintCount = 1, Items = o.Items });
+            Check("alteracao: cliente que ignora o bloco ainda mostra o resumo no OBS", antigo.Lines.Any(l => l.Text.StartsWith("OBS: ALTERAÇÃO — SAIU: 1x Pizza")));
+            var recibo = o; recibo.CustomerReceipt = true;
+            Check("alteracao: comprovante do cliente nunca vira tiquete de alteracao", !Build(recibo).Lines.Any(l => l.Text == "ALTERAÇÃO DO PEDIDO"));
+
+            // P9 (schema 6): o pedido mudou de mesa. JSON real do servidor: bloco sem itens + `tableFrom`; a mesa nova e o `tableLabel`.
+            var moveJson = "{\"orderId\":\"o\",\"code\":\"78\",\"type\":\"MESA\",\"tableLabel\":\"Mesa 05\",\"storeName\":\"L\",\"totalCents\":1200,\"ticketSchemaVersion\":6,"
+                + "\"notes\":\"MESA ALTERADA — DE: Mesa 01 — PARA: Mesa 05\",\"alteration\":{\"removed\":[],\"added\":[],\"tableFrom\":\"Mesa 01\",\"orderNotes\":null},"
+                + "\"items\":[{\"productName\":\"Pastel\",\"quantity\":1,\"unitPriceCents\":1200}]}";
+            var mv = Newtonsoft.Json.JsonConvert.DeserializeObject<PrintableOrder>(moveJson);
+            var mt = Build(mv).Lines.Select(l => l.Text).ToList();
+            Check("mesa alterada: JSON v6 mapeia tableFrom", mv.Alteration != null && mv.Alteration.TableFrom == "Mesa 01");
+            Check("mesa alterada: cabecalho 'MESA ALTERADA', de onde saiu e a mesa nova, sem 'ALTERAÇÃO DO PEDIDO' nem SAIU/ENTROU",
+                mt.Contains("MESA ALTERADA") && mt.Contains("SAIU DA MESA 01") && mt.Contains("AGORA: MESA 05") && !mt.Contains("ALTERAÇÃO DO PEDIDO")
+                && !mt.Any(x => x.StartsWith("SAIU (")) && !mt.Contains("ENTROU:"));
+            int aviso = mt.IndexOf("LEVAR PARA A MESA NOVA:");
+            Check("mesa alterada: o pedido vem depois do aviso", aviso > 0 && mt.IndexOf("1x Pastel") > aviso);
+            Check("mesa alterada: a OBS do cliente antigo nao sai no cliente novo", !mt.Any(x => x.StartsWith("OBS: MESA ALTERADA")));
+            var moveAntigo = Build(new PrintableOrder { Code = "78", StoreName = "L", Type = "MESA", TableLabel = "Mesa 05", TotalCents = 1200, Notes = mv.Notes, Items = mv.Items });
+            Check("mesa alterada: cliente que ignora o bloco mostra o resumo no OBS", moveAntigo.Lines.Any(l => l.Text.StartsWith("OBS: MESA ALTERADA — DE: Mesa 01")));
+
+            // P10 (schema 6): REFAZER prato. JSON real do servidor: os pratos a refazer em `added` + `remake` (o motivo).
+            var remakeJson = "{\"orderId\":\"o\",\"code\":\"79\",\"type\":\"MESA\",\"tableLabel\":\"Mesa 02\",\"storeName\":\"L\",\"totalCents\":2800,\"ticketSchemaVersion\":6,"
+                + "\"notes\":\"REFAZER — MOTIVO: O cliente devolveu — 2x Suco\",\"alteration\":{\"removed\":[],\"added\":[{\"quantity\":2,\"productName\":\"Suco\"}],\"remake\":\"O cliente devolveu\",\"orderNotes\":null},"
+                + "\"items\":[{\"productName\":\"Pastel\",\"quantity\":1,\"unitPriceCents\":1200},{\"productName\":\"Suco\",\"quantity\":2,\"unitPriceCents\":800}]}";
+            var rf = Newtonsoft.Json.JsonConvert.DeserializeObject<PrintableOrder>(remakeJson);
+            var rt = Build(rf).Lines.Select(l => l.Text).ToList();
+            Check("refazer: JSON v6 mapeia remake", rf.Alteration != null && rf.Alteration.Remake == "O cliente devolveu");
+            Check("refazer: cabecalho 'REFAZER' e o motivo, sem 'ALTERAÇÃO DO PEDIDO' nem SAIU/ENTROU",
+                rt.Contains("REFAZER") && rt.Contains("MOTIVO: O cliente devolveu") && !rt.Contains("ALTERAÇÃO DO PEDIDO") && !rt.Any(x => x.StartsWith("SAIU (")) && !rt.Contains("ENTROU:"));
+            int lista = rt.IndexOf("REFAZER:"), conferir = rt.IndexOf("PEDIDO COMPLETO (SÓ CONFERIR):");
+            Check("refazer: so os pratos a refazer na lista REFAZER, e o pedido completo depois, para conferir",
+                lista > 0 && rt.IndexOf("  2x Suco") > lista && conferir > rt.IndexOf("  2x Suco") && rt.FindIndex(x => x.Contains("Pastel")) > conferir);
+            Check("refazer: troca de mesa ganha da linha de refazer (nunca os dois cabecalhos)",
+                !Build(new PrintableOrder { Code = "9", StoreName = "L", Type = "MESA", TableLabel = "2", Alteration = new PrintableAlteration { TableFrom = "Mesa 01", Remake = "x" } }).Lines.Any(l => l.Text == "REFAZER"));
+            var remakeAntigo = Build(new PrintableOrder { Code = "79", StoreName = "L", Type = "MESA", TableLabel = "Mesa 02", TotalCents = 2800, Notes = rf.Notes, Items = rf.Items });
+            Check("refazer: cliente que ignora o bloco mostra o resumo no OBS", remakeAntigo.Lines.Any(l => l.Text.StartsWith("OBS: REFAZER — MOTIVO: O cliente devolveu")));
+        }
+
         static void ContractV1()
         {
             var cancel = Basic();

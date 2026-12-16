@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { NOW_UTC } from "../lib/sqlTime";
 import { prisma } from "@meucardapio/db";
 import { buildPrintableOrder } from "../lib/printable";
+import { printableRecentlyWhere } from "../lib/printJobs";
 import { Prisma } from "@meucardapio/db";
 import { loadPrintMode } from "../modules/printJobs/printMode.service";
 
@@ -20,7 +21,8 @@ const deviceRoutes: FastifyPluginAsync = async (app) => {
     const mode = await loadPrintMode(prisma, storeId);
     if (mode === "QUEUE") return { orders: [], mode };
     const orders = await prisma.order.findMany({
-      where: { storeId, printedAt: null, status: { not: "CANCELADO" }, awaitingPayment: false, held: false },
+      // Só o que ficou imprimível na janela de retomada: a 1ª impressora da loja não imprime o histórico inteiro.
+      where: { storeId, printedAt: null, status: { not: "CANCELADO" }, awaitingPayment: false, held: false, ...printableRecentlyWhere(new Date()) },
       orderBy: { createdAt: "asc" },
       select: { id: true, code: true },
     });

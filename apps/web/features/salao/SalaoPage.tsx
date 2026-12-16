@@ -3,9 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
+import { joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_LABEL, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
+import { ServeAlert } from "@/features/operacao/servir/ServeAlert";
+import { ConnectionNotice } from "@/features/pedidos/components/ConnectionNotice";
 import { formatCents } from "@/shared/format/money";
 import { STATUS_TOKEN_VAR } from "./scene/palette";
 import type { FloorElement, FloorElementKind, SalaoTable, Selection, TableAccount, TableShape } from "./types";
@@ -41,7 +43,7 @@ function since(iso: string | null) {
 
 export function SalaoPage() {
   const owner = useCurrentRole() === "OWNER";
-  const { tables, setTables, elements, setElements, roomShape, setRoomShape, error, locked, reloadTables, reloadFloor, setHoldLayout } = useSalao();
+  const { tables, setTables, elements, setElements, roomShape, setRoomShape, error, locked, reloadTables, reloadFloor, setHoldLayout, reservationRequests } = useSalao();
   const [selection, setSelection] = useState<Selection>(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => setHoldLayout(editing), [editing, setHoldLayout]);
@@ -135,6 +137,14 @@ export function SalaoPage() {
     );
   }
 
+  // Pedidos de reserva do cliente aguardando a equipe: o botão mostra quantos.
+  const reservationsButton = (
+    <Button onClick={() => { setSelection(null); setShowReservations(true); }}
+      aria-label={reservationRequests ? `Reservas, ${reservationRequests} ${reservationRequests === 1 ? "pedido aguardando" : "pedidos aguardando"} confirmação` : undefined}>
+      Reservas{reservationRequests ? <> <StatusBadge tone="warning">{reservationRequests}</StatusBadge></> : null}
+    </Button>
+  );
+
   return (
     <main className="salao">
       <PageHeading
@@ -148,16 +158,19 @@ export function SalaoPage() {
                 <Button variant="primary" busy={saving} disabled={!dirty} onClick={() => void save()}>Salvar salão</Button>
               </div>
             ) : (
-              <div className="salao__toolbar"><Button onClick={() => { setSelection(null); setShowReservations(true); }}>Reservas</Button><Button onClick={() => { setEditing(true); setMessage(null); }}>Organizar salão</Button></div>
+              <div className="salao__toolbar">{reservationsButton}<Button onClick={() => { setEditing(true); setMessage(null); }}>Organizar salão</Button></div>
             )
           ) : (
-            <Button onClick={() => { setSelection(null); setShowReservations(true); }}>Reservas</Button>
+            reservationsButton
           )
         }
       />
 
+      <ConnectionNotice />
       {error ? <StateMessage tone="danger" title="Não foi possível carregar o salão">{error}</StateMessage> : null}
       {message ? <StateMessage tone="success" title={message} /> : null}
+      {/* Aviso ao garçom: prato pronto na cozinha, com bipe e "Entregue na mesa" (some quando não há prato pronto). */}
+      {!editing ? <ServeAlert /> : null}
 
       <div className="salao__summary" aria-label="Resumo do salão">
         {(["FREE", "OCCUPIED", "RESERVED", "WAITING", "CALL_WAITER", "ASK_BILL"] as TableStatus[]).map((s) => (
@@ -239,7 +252,7 @@ export function SalaoPage() {
             ) : null
           )
         ) : null}
-        {showReservations && tables ? <ReservationsDrawer tables={tables} onClose={() => setShowReservations(false)} onChanged={() => void reloadTables()} /> : null}
+        {showReservations && tables ? <ReservationsDrawer tables={tables} owner={owner} requests={reservationRequests} onClose={() => setShowReservations(false)} onChanged={() => void reloadTables()} /> : null}
         {selectedElement && editing && selection?.kind === "element" ? (
           <ElementEditor
             element={selectedElement}
@@ -308,6 +321,8 @@ function TablePanel({ group, candidates, owner, me, team, onClose, onChanged }: 
         <div>
           <h2>{title}</h2>
           <StatusBadge tone={STATUS_TONE[table.status]}>{TABLE_STATUS_LABEL[table.status]}</StatusBadge>
+          {/* P15 (auditoria de exceções): mesa recebida com prato a caminho. Só o selo; o status e o 3D não mudam. */}
+          {table.paidAwaitingOrders ? <StatusBadge tone="warning">{TABLE_PAID_AWAITING_LABEL}</StatusBadge> : null}
           <p className="salao__muted">
             {[table.layout.area, joined ? "juntas" : SHAPE_LABEL[table.layout.shape], `${group.seats} lugares`, time ? `aberta há ${time}` : null].filter(Boolean).join(" · ")}
           </p>

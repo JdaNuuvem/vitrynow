@@ -41,7 +41,7 @@ export async function callWebRevalidate(slug: string, config: RevalidateConfig):
  * Pede a revalidação da vitrine da loja. Várias mudanças seguidas viram UMA linha pendente (por slug) e uma chamada.
  * Devolve `false` quando a revalidação está desligada ou a loja não existe.
  */
-export async function scheduleMenuRevalidation(storeId: string, db = prisma): Promise<boolean> {
+export async function scheduleMenuRevalidation(storeId: string, db: Pick<typeof prisma, "store" | "menuRevalidation"> = prisma): Promise<boolean> {
   if (!revalidateConfig()) return false;
   const store = await db.store.findUnique({ where: { id: storeId }, select: { slug: true } });
   if (!store) return false;

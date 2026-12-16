@@ -8,6 +8,7 @@ import { useStore } from "@/features/shell/StoreProvider";
 import { ProductOptionFields } from "@/features/loja/components/ProductOptionFields";
 import { choiceLabels, editableSelections, optionChoicesValid, startingPrice, unitPriceWithChoices } from "@/features/loja/productOptions";
 import { Button, StateMessage, StatusBadge } from "@/shared/design/components";
+import { Switch } from "@/shared/ui/Switch";
 import { formatCents } from "@/shared/format/money";
 import { operationRequest } from "@/features/operacao/storeOperations";
 import type { Reservation, SalaoTable, TeamMember } from "./types";
@@ -203,23 +204,43 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
   );
 }
 
-const STATUS_TONE = { BOOKED: "neutral", SEATED: "success", CANCELED: "neutral", NO_SHOW: "danger" } as const; // reservada = cinza, como a mesa no salão
+const STATUS_TONE = { REQUESTED: "info", BOOKED: "neutral", SEATED: "success", CANCELED: "neutral", NO_SHOW: "danger" } as const; // reservada = cinza, como a mesa no salão
 
-/** Gaveta de reservas: lista (próximos dias) + nova reserva + chegou / não veio / cancelar. */
-export function ReservationsDrawer({ tables, onClose, onChanged }: { tables: SalaoTable[]; onClose: () => void; onChanged: () => void }) {
+/** Gaveta de reservas: pedidos do cliente (confirmar com mesa / recusar) + lista (próximos dias) + nova reserva + chegou / não veio / cancelar. */
+export function ReservationsDrawer({ tables, owner, requests = 0, onClose, onChanged }: { tables: SalaoTable[]; owner?: boolean; requests?: number; onClose: () => void; onChanged: () => void }) {
   const [list, setList] = useState<Reservation[] | null>(null);
+  const [online, setOnline] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ tableId: "", customerName: "", customerPhone: "", partySize: "2", when: "", durationMin: "90", notes: "" });
   const [busy, setBusy] = useState(false);
+  const [tableFor, setTableFor] = useState<Record<string, string>>({});
 
   async function load() {
-    const r = await operationRequest<{ reservations: Reservation[] }>("/api/reservations");
-    if (r.ok) setList(r.data.reservations);
-    else setError(r.error);
+    const r = await operationRequest<{ reservations: Reservation[]; settings?: { online: boolean } }>("/api/reservations");
+    if (r.ok) {
+      setList(r.data.reservations);
+      setOnline(r.data.settings?.online ?? false);
+    } else setError(r.error);
   }
+  // recarrega quando chega pedido novo do cliente (o Salão conta os pedidos pelo tempo real)
   useEffect(() => {
     void load();
-  }, []);
+  }, [requests]);
+
+  async function toggleOnline(next: boolean) {
+    setError(null);
+    const r = await operationRequest<{ settings: { online: boolean } }>("/api/reservations/settings", "POST", { online: next });
+    if (!r.ok) return setError(r.error);
+    setOnline(r.data.settings.online);
+  }
+
+  async function confirmRequest(r: Reservation) {
+    const tableId = tableFor[r.id] ?? "";
+    const result = await operationRequest(`/api/reservations/${enc(r.id)}`, "PATCH", { status: "BOOKED", ...(tableId ? { tableId } : {}) });
+    if (!result.ok) return setError(result.error);
+    await load();
+    onChanged();
+  }
 
   async function create() {
     setBusy(true);
@@ -255,6 +276,13 @@ export function ReservationsDrawer({ tables, onClose, onChanged }: { tables: Sal
         <h2>Reservas</h2>
         <Button variant="quiet" onClick={onClose}>Fechar</Button>
       </header>
+      {online !== null && (
+        <div className="salao-res__online">
+          {owner ? <label><Switch label="Receber pedidos de reserva pelo link" checked={online} onChange={(next) => void toggleOnline(next)} /> Receber pedidos de reserva pelo link</label>
+            : <span>{online ? "A loja recebe pedidos de reserva pelo link." : "Pedidos de reserva pelo link: desligado."}</span>}
+          {online ? <span className="salao__muted">O cliente pede pelo botão &quot;Reservar mesa&quot; do seu linktree; a reserva só vale depois que alguém da equipe confirmar aqui.</span> : null}
+        </div>
+      )}
       <div className="salao-panel__form salao-res__form">
         <label>Cliente<input type="text" maxLength={80} value={form.customerName} onChange={(e) => setForm({ ...form, customerName: e.target.value })} /></label>
         <label>Telefone (opcional)<input type="tel" maxLength={20} value={form.customerPhone} onChange={(e) => setForm({ ...form, customerPhone: e.target.value })} /></label>
@@ -284,6 +312,17 @@ export function ReservationsDrawer({ tables, onClose, onChanged }: { tables: Sal
                 {r.notes ? <div className="salao__muted">{r.notes}</div> : null}
               </div>
               <StatusBadge tone={STATUS_TONE[r.status]}>{RESERVATION_STATUS_LABEL[r.status]}</StatusBadge>
+              {r.status === "REQUESTED" ? (
+                <div className="salao-panel__actions">
+                  {r.customerPhone ? <span className="salao__muted">Tel. {r.customerPhone}</span> : null}
+                  <select aria-label={`Mesa para ${r.customerName}`} value={tableFor[r.id] ?? ""} onChange={(e) => setTableFor({ ...tableFor, [r.id]: e.target.value })}>
+                    <option value="">Escolher na chegada</option>
+                    {tables.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>Mesa {t.label} ({t.layout.seats} lugares)</option>)}
+                  </select>
+                  <Button variant="primary" onClick={() => void confirmRequest(r)}>Confirmar</Button>
+                  <Button variant="quiet" onClick={() => void setStatus(r.id, "CANCELED")}>Recusar</Button>
+                </div>
+              ) : null}
               {r.status === "BOOKED" ? (
                 <div className="salao-panel__actions">
                   <Button onClick={() => void setStatus(r.id, "SEATED")}>Chegou</Button>

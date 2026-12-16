@@ -1,7 +1,9 @@
 import { panelRoleSchema } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { orderHistoryQuerySchema, orderInternalNoteSchema, orderStatusSchema, TEXT_TOO_LONG_PREFIX } from "@meucardapio/shared-types";
+import { addOrderItemsSchema, moveOrderTableSchema, orderHistoryQuerySchema, remakeOrderSchema, orderInternalNoteSchema, orderStatusSchema, TEXT_TOO_LONG_PREFIX } from "@meucardapio/shared-types";
+import { buildOrderLines } from "../../lib/orderItems";
+import { soldOutNow } from "../../lib/stockOut";
 import { prismaAuditLogger } from "../../shared/audit";
 import { CodedError, useDomainErrors } from "../../shared/errors";
 import { publishToStore } from "../../realtime/hub";
@@ -15,6 +17,8 @@ const actorOf = (request: FastifyRequest): PanelActor => ({
   storeId: request.user.storeId,
   userId: request.user.userId,
   role: request.user.role,
+  // D1 (decisão do dono): o gerente cancela em preparo e decide pedido de cancelamento. Só a função GERENTE explícita conta.
+  manager: request.user.role === panelRoleSchema.enum.STAFF && request.user.staffFunction === "GERENTE",
 });
 
 // MFA só quando o cancelamento/estorno movimenta dinheiro (OWNER, MFA_ENFORCED). Retorna false se já respondeu.
@@ -40,6 +44,13 @@ const orderRoutes: FastifyPluginAsync = async (app) => {
     const query = request.query as { cursor?: string; limit?: string };
     return orderService.list(actorOf(request), { cursor: query.cursor, limit: Number(query.limit) || undefined });
   });
+
+  // Modo cozinha: aceitos e em preparo, com itens completos e sem contato nem valores. Rota estática: vence `/api/orders/:id`.
+  app.get("/api/orders/kitchen", auth, async (request) => orderService.kitchen(actorOf(request)));
+  // Aviso ao garçom: pratos de mesa prontos e ainda não entregues. Rota estática: vence `/api/orders/:id`.
+  app.get("/api/orders/ready-to-serve", auth, async (request) => orderService.readyToServe(actorOf(request)));
+  // Modo garçom: pratos prontos + chamados das mesas (Chamar atendente, Pedir a conta). Rota estática: vence `/api/orders/:id`.
+  app.get("/api/orders/waiter", auth, async (request) => orderService.waiterBoard(actorOf(request)));
 
   // Histórico (RN-HP): busca única + filtros + período (máx. 90 dias) + cursor. Rota estática: vence `/api/orders/:id`.
   app.get("/api/orders/history", auth, async (request, reply) => {
@@ -93,6 +104,75 @@ const orderRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(result.refund === "PENDING" ? 202 : 200).send(result.refund === "NONE" ? { order: result.order } : result);
   });
 
+  // P7 (fase 2 da auditoria de exceções): pedido de cancelamento. Pedir: quem não pode cancelar agora. Responder: a cozinha.
+  // Recusar: o dono ou o gerente. Aprovar = POST /api/orders/:id/cancel (o pedido de cancelamento fica APROVADO junto).
+  app.post("/api/orders/:id/cancel-request", auth, async (request) => {
+    const { id } = request.params as { id: string };
+    return { order: await orderService.requestCancel(actorOf(request), id, (request.body as { reason?: CancelReason } | null | undefined)?.reason) };
+  });
+  app.post("/api/orders/:id/cancel-request/kitchen", auth, async (request) => {
+    const { id } = request.params as { id: string };
+    return { order: await orderService.answerCancelRequest(actorOf(request), id, (request.body as { answer?: unknown } | null | undefined)?.answer) };
+  });
+  app.post("/api/orders/:id/cancel-request/reject", auth, async (request) => {
+    const { id } = request.params as { id: string };
+    return { order: await orderService.rejectCancelRequest(actorOf(request), id, (request.body as { text?: unknown } | null | undefined)?.text) };
+  });
+
+  // P6 (fase 2 da auditoria de exceções, D6): cancelar UM item (motivo; `stockWasted` = já foi feito) e acrescentar itens a pedido já feito.
+  // Regras em orders.items.ts; o preço do acréscimo sai da mesma porta do pedido manual (buildOrderLines).
+  app.post("/api/orders/:id/items/:itemId/cancel", auth, async (request) => {
+    const { id, itemId } = request.params as { id: string; itemId: string };
+    return { order: await orderService.cancelItem(actorOf(request), id, itemId, request.body as { reason?: CancelReason; stockWasted?: unknown } | null | undefined) };
+  });
+  app.post("/api/orders/:id/items", auth, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = addOrderItemsSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    const items = parsed.data.items;
+    // Produtos SÓ desta loja e ATIVOS (CA-B2-10, RN-B2-02), como no pedido manual.
+    const products = await prisma.product.findMany({ where: { storeId: request.user.storeId, id: { in: items.map((i) => i.productId) } }, include: { additionals: true } });
+    if (products.length !== new Set(items.map((i) => i.productId)).size) {
+      return reply.code(400).send({ error: "Um ou mais produtos não estão mais no cardápio. Atualize a página.", code: "PRODUCT_NOT_FOUND" });
+    }
+    const unavailable = products.filter((p) => !p.active);
+    if (unavailable.length > 0) {
+      return reply.code(400).send({
+        error: `Item indisponível no momento: ${unavailable.map((p) => p.name).join(", ")}.`,
+        code: "ITEM_UNAVAILABLE",
+        details: { items: unavailable.map((p) => ({ id: p.id, name: p.name })) },
+      });
+    }
+    // P12 (D4): produto esgotado (manual ou pelo estoque) só entra com a confirmação do funcionário; a tela mostra o aviso.
+    const soldOut = await soldOutNow(prisma, request.user.storeId, products, new Date());
+    if (soldOut.length > 0 && !parsed.data.confirmSoldOut) {
+      return reply.code(409).send({
+        error: `Esgotado: ${soldOut.map((p) => p.name).join(", ")}. Confira com a cozinha antes de lançar.`,
+        code: "ITEM_SOLD_OUT",
+        details: { items: soldOut.map((p) => ({ id: p.id, name: p.name })) },
+      });
+    }
+    const built = await buildOrderLines(request.user.storeId, products, items);
+    if (!built.ok) return reply.code(built.status).send(built.body);
+    return { order: await orderService.addItems(actorOf(request), id, built.lines, soldOut.map((p) => p.id)) };
+  });
+
+  // P9 (fase 2 da auditoria de exceções): mudar o pedido de mesa, com motivo. Regras em orders.tableMove.ts; quem pode, em staffAreas (Mesas).
+  app.post("/api/orders/:id/move-table", auth, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = moveOrderTableSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Escolha a mesa e o motivo.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    return orderService.moveTable(actorOf(request), id, parsed.data);
+  });
+
+  // P10 (fase 2 da auditoria de exceções): refazer prato de mesa (faltou, mesa errada, devolvido) sem cobrar de novo. Regras em orders.remake.ts.
+  app.post("/api/orders/:id/remake", auth, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const parsed = remakeOrderSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Escolha os pratos e o motivo.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    return orderService.remake(actorOf(request), id, { ...parsed.data, stockWasted: parsed.data.stockWasted === true });
+  });
+
   app.post("/api/orders/:id/refund/retry", auth, async (request, reply) => {
     const { id } = request.params as { id: string };
     if (request.user.role !== panelRoleSchema.enum.OWNER) return reply.code(403).send({ error: "Só o dono da loja pode fazer isso.", code: "FORBIDDEN_ROLE" });
@@ -139,7 +219,8 @@ const orderRoutes: FastifyPluginAsync = async (app) => {
 
   app.post("/api/orders/:id/undo", auth, async (request) => {
     const { id } = request.params as { id: string };
-    return { order: await orderService.undo(actorOf(request), id) };
+    // P2: `reason` opcional dentro do prazo de desfazer; obrigatório depois dele (o serviço confere).
+    return { order: await orderService.undo(actorOf(request), id, (request.body as { reason?: unknown } | null | undefined)?.reason) };
   });
 
   // ───────────── Legado (deprecated até WEB-05): mesmo serviço, resposta antiga { ok: true } ─────────────

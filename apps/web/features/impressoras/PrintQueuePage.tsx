@@ -54,7 +54,7 @@ export function PrintQueuePage() {
   }
   const visibleJobs = jobs?.filter((job) => !filter || job.status === filter);
   return <main className="impressoras">
-    <PageHeading title="Fila de impressão" description="Acompanhe os tíquetes recentes e retome os que ficaram parados."
+    <PageHeading title="Fila de impressão" description="Acompanhe os tíquetes recentes e retome os que ficaram parados ou falharam."
       actions={<>
         <Button disabled={busy || loading} onClick={() => void load()}>Atualizar</Button>
         {owner && <Button variant="primary" icon="printer" disabled={busy || loading} onClick={() => void enqueue()}>Imprimir teste</Button>}
@@ -85,6 +85,7 @@ export function PrintQueuePage() {
           </div>
           <StatusBadge tone={statusTone[job.status]}>{status[job.status] ?? job.status}</StatusBadge>
           {job.status === "STALE" && <Button disabled={busy || loading} onClick={() => void enqueue(job.id)}>Imprimir agora</Button>}
+          {job.status === "FAILED" && <Button disabled={busy || loading} onClick={() => void enqueue(job.id)}>Imprimir de novo</Button>}
         </li>)}
       </ul>
     </Panel>}

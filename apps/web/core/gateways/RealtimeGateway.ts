@@ -12,8 +12,16 @@ export type RealtimeEvent = {
   count?: number;
 };
 
+/** `true` = ligado ao servidor; `false` = aparelho sem internet ou o tempo real caiu e ainda não voltou. */
+export type ConnectionListener = (online: boolean) => void;
+
 export interface RealtimeGateway {
   subscribe(onEvent: (event?: RealtimeEvent) => void): Unsubscribe;
+  /**
+   * P14 (auditoria de exceções): avisa na hora quem ouve e depois a cada mudança. É opcional porque os gateways falsos dos
+   * testes não precisam ter; sem ele, a tela usa só o `navigator.onLine`. Não abre conexão: segue as que o `subscribe` abriu.
+   */
+  watchConnection?(onChange: ConnectionListener): Unsubscribe;
 }
 
 /**

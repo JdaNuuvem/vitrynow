@@ -6,6 +6,7 @@ export type OrderType = "MESA" | "DELIVERY" | "BALCAO";
 export { ORDER_STATUSES, FINAL_ORDER_STATUSES } from "@meucardapio/shared-types/constants";
 export type { OrderStatus } from "@meucardapio/shared-types/constants";
 import type { OrderStatus } from "@meucardapio/shared-types/constants";
+import type { OrderCancelRequestView } from "@meucardapio/shared-types";
 
 export type OrderItem = { id: string; quantity: number; productName: string };
 
@@ -35,6 +36,7 @@ export type BlockedReasonCode =
   | "REFUND_REQUIRES_OWNER"
   | "CANCEL_AFTER_PREP_OWNER_ONLY"
   | "UNDO_WINDOW_EXPIRED"
+  | "DELIVERY_UNDO_EXPIRED" // P10: passou a janela de desfazer "Entregue na mesa"
   | "FORBIDDEN_ROLE";
 
 export type BlockedTransition = { to: OrderStatus; reason: BlockedReasonCode };
@@ -69,6 +71,13 @@ export type Order = {
   blocked?: BlockedTransition[];
   // Desfazer: o dono (OWNER) não tem prazo (`undoUntil` null e `canUndo` true); a equipe tem 2 min.
   canUndo?: boolean;
+  // P7 (auditoria de exceções): pedido de cancelamento EM ABERTO (quem pediu, motivo, resposta da cozinha) e o que este usuário
+  // pode fazer com ele. A API antiga não manda: sem os campos, nada aparece.
+  cancelRequest?: OrderCancelRequestView | null;
+  canRequestCancel?: boolean;
+  canDecideCancelRequest?: boolean;
+  // P12 (auditoria de exceções, D4): pedido ainda não aceito com produto que esgotou (manual ou pelo estoque). A API antiga não manda.
+  soldOutItems?: string[];
   undoUntil?: string | null;
   createdAt?: string;
   // Quando o pedido entrou no estado atual (ISO). A API de hoje NÃO manda este campo: sem ele a tela só

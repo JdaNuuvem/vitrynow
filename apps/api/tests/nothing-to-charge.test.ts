@@ -34,7 +34,8 @@ describe("API-66 — nothingToCharge no tíquete", () => {
   async function setup() {
     const { cookie, response } = await registerStore(app);
     const { id: storeId, slug } = json(response).store;
-    await prisma.store.update({ where: { id: storeId }, data: { deliveryFeeCents: 600 } });
+    // O tíquete é lido pela rota do modo antigo (LEGACY); desde a D3 a loja nova nasce na fila (QUEUE).
+    await prisma.store.update({ where: { id: storeId }, data: { deliveryFeeCents: 600, printMode: "LEGACY" } });
     const cat = json(await app.inject({ method: "POST", url: "/api/catalog/categories", headers: { cookie: cookie! }, payload: { name: "X" } })).category.id;
     const productId = json(await app.inject({ method: "POST", url: "/api/catalog/products", headers: { cookie: cookie! }, payload: { categoryId: cat, name: "P", priceCents: 4000 } })).product.id as string;
     const token = json(await app.inject({ method: "POST", url: "/api/device-tokens", headers: { cookie: cookie! }, payload: { label: "PC" } })).token.token as string;
@@ -60,7 +61,7 @@ describe("API-66 — nothingToCharge no tíquete", () => {
     await coupon(ctx, { code: "TUDO", discountType: "PERCENT", discountValue: 100, maxUses: 5 });
     const t = await ticketOf(ctx, await order(ctx, { couponCode: "TUDO", paymentMethod: "PIX" }));
     expect(t).toMatchObject({ ticketSchemaVersion: TICKET_SCHEMA_VERSION, totalCents: 0, subtotalCents: 4000, discountCents: 4000, paymentMethod: null, nothingToCharge: true });
-    expect(TICKET_SCHEMA_VERSION).toBe(4);
+    expect(TICKET_SCHEMA_VERSION).toBe(6);
     expect(vi.mocked(mp.createPixPayment)).not.toHaveBeenCalled();
   });
 

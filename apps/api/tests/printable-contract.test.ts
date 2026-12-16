@@ -61,6 +61,8 @@ describe("API-14 — payload do tíquete", () => {
   async function setup() {
     const { cookie, response } = await registerStore(app);
     const { id: storeId, slug } = json(response).store;
+    // Estes testes partem de uma loja no modo antigo (LEGACY); desde a D3 a loja nova nasce na fila (QUEUE).
+    await prisma.store.update({ where: { id: storeId }, data: { printMode: "LEGACY" } });
     const cat = json(await app.inject({ method: "POST", url: "/api/catalog/categories", headers: { cookie: cookie! }, payload: { name: "X" } })).category.id;
     const mk = async (name: string, priceCents: number) =>
       json(await app.inject({ method: "POST", url: "/api/catalog/products", headers: { cookie: cookie!, }, payload: { categoryId: cat, name, priceCents, additionals: [{ name: "Bacon", priceCents: 300 }] } })).product as { id: string; additionals: { id: string }[] };

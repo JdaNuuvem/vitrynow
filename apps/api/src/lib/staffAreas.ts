@@ -83,17 +83,28 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   "POST /api/coupons/:id": C,
   "POST /api/coupons/:id/delete": C,
   "GET /api/reels": C,
+  "GET /api/reels/stats": C, // métricas dos vídeos (visualizações, assistidos até o fim, adicionados)
   "GET /api/reels/:id": C,
   "POST /api/reels": C,
   "POST /api/media/images": C,
   // Pedidos.
   "GET /api/orders": PM,
   "GET /api/orders/:id": PM,
+  "GET /api/orders/kitchen": PM, // modo cozinha: quem prepara (inclusive o garçom que ajuda na cozinha)
+  "GET /api/orders/ready-to-serve": PM, // aviso ao garçom: prato pronto para levar à mesa
+  "GET /api/orders/waiter": M, // Modo garçom: pratos prontos + chamados das mesas ("Atendido" já é da área Mesas)
   "POST /api/orders": PM, // pedido no painel; o garçom lança na mesa por aqui
   "POST /api/orders/:id/transition": PM,
   "POST /api/orders/:id/status": PM,
   "POST /api/orders/:id/cancel": PM,
   "POST /api/orders/:id/undo": PM,
+  "POST /api/orders/:id/cancel-request": PM, // P7: as mesmas áreas de quem cancela (o garçom pede pela mesa, a cozinha pelos Pedidos)
+  "POST /api/orders/:id/cancel-request/kitchen": PM,
+  "POST /api/orders/:id/cancel-request/reject": PM, // o serviço exige dono ou gerente
+  "POST /api/orders/:id/items/:itemId/cancel": PM, // P6: cancelar item (o serviço aplica a mesma regra de quem cancela o pedido)
+  "POST /api/orders/:id/items": PM,
+  "POST /api/orders/:id/move-table": M,
+  "POST /api/orders/:id/remake": PM, // P10: refazer prato de mesa (o serviço só deixa o dono e o gerente) // P9: mudar o pedido de mesa (quem trabalha nas mesas; a cozinha não) // P6: acrescentar itens (o garçom acrescenta na mesa, o balcão nos Pedidos)
   "POST /api/orders/:id/reprint": PM,
   "POST /api/orders/:id/internal-note": PM,
   "POST /api/orders/:id/customer-receipt": PM,
@@ -112,6 +123,7 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   "POST /api/orders/:id/delivery-issue/resolve": PE,
   "GET /api/print-jobs": P,
   "GET /api/print-jobs/summary": P,
+  "GET /api/print-jobs/health": PM, // P13: faixa "não impresso" de Pedidos e do Modo cozinha (este também abre para MESAS)
   "POST /api/print-jobs/:id/print-now": P,
   "PUT /api/store/print-mode": P,
   // Abrir/fechar/pausar a loja durante o movimento.
@@ -127,6 +139,7 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   "POST /api/tables/:id/guests": M,
   "POST /api/tables/:id/join": M,
   "POST /api/tables/:id/receive": ["MESAS", "CAIXA"],
+  "POST /api/receipts/:id/reverse": ["MESAS", "CAIXA"], // P8: só o dono (requireOwner); a área fica igual à do receber
   "POST /api/tables/:id/separate": M,
   "POST /api/tables/:id/waiter": M,
   "GET /api/reservations": M,

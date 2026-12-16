@@ -9,9 +9,14 @@ import { Button, PageHeading, StateMessage } from "@/shared/design/components";
 import { Icon } from "@/shared/icons/Icon";
 import type { CardAction } from "./orderActions";
 import { CancelOrderDialog } from "./components/CancelOrderDialog";
+import { CancelRequestDialog } from "./components/CancelRequestDialog";
 import { OrderCard } from "./components/OrderCard";
 import { HISTORY_OPEN_HREF, HISTORY_HREF, hiddenOpenParts } from "./hiddenOpen";
 import { UndoToast } from "./components/UndoToast";
+import { UndoReasonDialog } from "./components/UndoReasonDialog";
+import { ConnectionNotice } from "./components/ConnectionNotice";
+import { PrintHealthBanner } from "@/features/impressoras/PrintHealthBanner";
+import { usePrintHealth } from "@/features/impressoras/hooks/usePrintHealth";
 import Link from "next/link";
 import { OrderDetailPanel } from "./detail/OrderDetailPanel";
 import { detailRefreshKey } from "./detail/detailRefreshKey";
@@ -29,7 +34,8 @@ type CancelTarget = { order: Order; action: CardAction } | null;
 const RETRY_REFUND_ACTION: CardAction = { to: "CANCELADO", label: "Tentar estorno", kind: "CANCEL", primary: false, requiresReason: false, refund: true, disabledReason: null };
 
 export function PedidosPage() {
-  const p = usePedidos();
+  const printHealth = usePrintHealth();
+  const p = usePedidos({ onEvent: printHealth.onRealtime });
   const nowMs = useNow();
   const role = useCurrentRole();
   const router = useRouter();
@@ -41,6 +47,11 @@ export function PedidosPage() {
   const lastOpened = useRef<string | null>(null);
   const groups = groupOrders(p.orders);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget>(null);
+  const [undoTarget, setUndoTarget] = useState<Order | null>(null);
+  // P7: pedido para o qual a folha de PEDIR o cancelamento está aberta.
+  const [requestTarget, setRequestTarget] = useState<Order | null>(null);
+  // P7: pedidos de cancelamento esperando a decisão DESTE usuário (dono ou gerente). O servidor diz quem decide.
+  const awaitingDecision = p.orders.filter((order) => order.cancelRequest && order.canDecideCancelRequest);
   // No celular o quadro usa abas por estado (spec 02 §3).
   const [tab, setTab] = useState<string>(KANBAN_LANES[0].id);
   const lanes = KANBAN_LANES.map((lane) => ({ lane, orders: laneOrders(groups, lane) }));
@@ -89,9 +100,10 @@ export function PedidosPage() {
       onOpen={(target) => openDetail(target.id)}
       onAdvance={p.transition}
       onOpenCancel={(target, action) => setCancelTarget({ order: target, action })}
-      onUndo={(target) => p.undo(target.id)}
+      onUndo={setUndoTarget}
       onRetryRefund={(target) => setCancelTarget({ order: target, action: RETRY_REFUND_ACTION })}
       onAssignDeliverer={p.assignDeliverer}
+      onRequestCancel={setRequestTarget}
     />
   );
 
@@ -103,6 +115,7 @@ export function PedidosPage() {
           <Link className="ds-button ds-button--secondary" href={HISTORY_HREF}>Histórico</Link>
           <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/pix">Pix pendentes</Link>
           <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/agendados">Agendados</Link>
+          <Link className="ds-button ds-button--secondary" href="/dashboard/pedidos/cozinha">Modo cozinha</Link>
         </nav>
         <Link href="/dashboard/pedidos/novo" className="ds-button ds-button--primary"><Icon name="plus" size={17} />Novo pedido</Link>
       </>} />
@@ -115,6 +128,29 @@ export function PedidosPage() {
             <Icon name="close" size={18} />
           </button>
         </div>
+      )}
+
+      <ConnectionNotice />
+      <PrintHealthBanner health={printHealth.health} owner={role === "OWNER"} />
+
+      {/* P5 (auditoria de exceções): caixa fechado com diferença acima da tolerância. Só o dono recebe o evento. */}
+      {p.cashAlert && (
+        <StateMessage tone="warning" title="Um caixa foi fechado com diferença acima da tolerância."
+          action={<>
+            <Link className="ds-button ds-button--secondary" href="/dashboard/caixa">Ver o caixa</Link>
+            <Button onClick={p.dismissCashAlert}>Fechar</Button>
+          </>}>
+          Confira a contagem e o motivo informado no fechamento.
+        </StateMessage>
+      )}
+
+      {/* P7 (auditoria de exceções): a equipe pediu o cancelamento; só quem decide vê a faixa. "Ver" abre o primeiro pedido. */}
+      {awaitingDecision.length > 0 && (
+        <StateMessage tone="warning"
+          title={awaitingDecision.length === 1 ? "1 pedido de cancelamento esperando sua decisão." : `${awaitingDecision.length} pedidos de cancelamento esperando sua decisão.`}
+          action={<Button onClick={() => openDetail(awaitingDecision[0].id)}>Ver</Button>}>
+          Abra o pedido para cancelar ou recusar com o motivo.
+        </StateMessage>
       )}
 
       {/* 1ª carga: nem abas nem colunas, para "carregando" nunca parecer "nenhum pedido". */}
@@ -204,7 +240,13 @@ export function PedidosPage() {
       </>
       )}
 
-      {p.undoOffer && <UndoToast text={p.undoOffer.text} onUndo={() => p.undo(p.undoOffer!.orderId)} onDismiss={p.dismissUndo} />}
+      {p.undoOffer && <UndoToast text={p.undoOffer.text} onUndo={() => p.undo(p.undoOffer!.orderId, { code: "TOQUE_ERRADO" })} onDismiss={p.dismissUndo} />}
+      {/* P2 (auditoria de exceções): desfazer pelo cartão ou pelo detalhe pede o motivo. */}
+      {undoTarget && <UndoReasonDialog order={undoTarget} onConfirm={(reason) => p.undo(undoTarget.id, reason)} onClose={() => setUndoTarget(null)} />}
+
+      {requestTarget && (
+        <CancelRequestDialog order={requestTarget} onConfirm={(draft) => p.requestCancel(requestTarget, draft)} onClose={() => setRequestTarget(null)} />
+      )}
 
       {cancelTarget && current && (
         <CancelOrderDialog
@@ -230,9 +272,10 @@ export function PedidosPage() {
           onClose={closeDetail}
           onAdvance={p.transition}
           onOpenCancel={(target, action) => setCancelTarget({ order: target, action })}
-          onUndo={(target) => p.undo(target.id)}
+          onUndo={setUndoTarget}
           onRetryRefund={(target) => setCancelTarget({ order: target, action: RETRY_REFUND_ACTION })}
           onAssignDeliverer={p.assignDeliverer}
+          onRequestCancel={setRequestTarget}
         />
       )}
     </main>

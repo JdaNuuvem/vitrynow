@@ -5,6 +5,7 @@ import type { Deliverer, Order, OrderStatus, ScheduledOrder } from "../../domain
 import type { HistoryQuery, HistoryResponse } from "../../domain/orderHistory";
 import type { OrderDetail } from "../../domain/orderDetail";
 import type { ManualOrderInput, ManualOrderResult } from "../../domain/manualOrder";
+import type { CancelRequestKitchenAnswer } from "@meucardapio/shared-types";
 
 export class HttpOrdersGateway implements OrdersGateway {
   constructor(private readonly http: HttpClient) {}
@@ -50,12 +51,32 @@ export class HttpOrdersGateway implements OrdersGateway {
     return this.http.post<CancelResult>(`/api/orders/${encodeURIComponent(orderId)}/cancel`, body, options);
   }
 
-  undo(orderId: string) {
-    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/undo`);
+  undo(orderId: string, reason?: { code: string; text?: string }) {
+    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/undo`, reason ? { reason } : undefined);
   }
 
   retryRefund(orderId: string, options?: RequestOptions) {
     return this.http.post<CancelResult>(`/api/orders/${encodeURIComponent(orderId)}/refund/retry`, undefined, options);
+  }
+
+  requestCancel(orderId: string, reason: { code: string; text?: string }) {
+    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/cancel-request`, { reason });
+  }
+
+  answerCancelRequest(orderId: string, answer: CancelRequestKitchenAnswer) {
+    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/cancel-request/kitchen`, { answer });
+  }
+
+  rejectCancelRequest(orderId: string, text: string) {
+    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/cancel-request/reject`, { text });
+  }
+
+  cancelItem(orderId: string, itemId: string, body: { reason: { code: string; text?: string }; stockWasted?: boolean }) {
+    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/cancel`, body);
+  }
+
+  addItems(orderId: string, items: ManualOrderInput["items"], confirmSoldOut?: boolean) {
+    return this.http.post<{ order: Order }>(`/api/orders/${encodeURIComponent(orderId)}/items`, { items, ...(confirmSoldOut ? { confirmSoldOut: true } : {}) });
   }
 
   assignDeliverer(orderId: string, delivererId: string | null) {

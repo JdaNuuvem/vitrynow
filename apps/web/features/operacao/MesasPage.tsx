@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { TABLE_STATUS_LABEL, type TableStatus } from "@meucardapio/shared-types";
+import { TABLE_PAID_AWAITING_LABEL, TABLE_STATUS_LABEL, type TableStatus } from "@meucardapio/shared-types";
 import { statusLabel } from "@/core/domain/orderLabels";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { isResync } from "@/core/gateways/RealtimeGateway";
@@ -10,18 +10,21 @@ import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { formatCents } from "@/shared/format/money";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { PageHeading } from "@/shared/design/components";
+import { ServeAlert } from "./servir/ServeAlert";
 import { Icon } from "@/shared/icons/Icon";
 import { STATUS_TOKEN_VAR } from "@/features/salao/scene/palette";
 import { operationRequest } from "./storeOperations";
 import type { ReceiveBody } from "./tableClose";
 import { TableCloseForm, type CloseAccount } from "./TableCloseForm";
+import { RecentReceipts } from "./RecentReceipts";
+import { MoveOrderDialog } from "./MoveOrderDialog";
 import { TableQr } from "./TableQr";
 import { acceptTableOrder, canAcceptFromTable } from "./tableAccept";
 import "./operacao.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 
-type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; openedAt?: string | null; joinedToId?: string | null; pendingOrders: number; accountOrders: number; accountCents: number };
+type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; openedAt?: string | null; joinedToId?: string | null; pendingOrders: number; accountOrders: number; paidAwaitingOrders?: number; accountCents: number };
 type Settings = { qrOrderingEnabled: boolean; qrOrdersNeedApproval: boolean; serviceFeePercent?: number };
 type Confirmation = { kind: "approval" } | { kind: "rotate"; table: Table };
 type Tables = { tables: Table[]; settings: Settings };
@@ -49,7 +52,8 @@ function statusOf(table: Table): TableStatus {
 
 function TableState({ table }: { table: Table }) {
   const status = statusOf(table);
-  return <span className="mesas__state"><i aria-hidden="true" style={{ backgroundColor: `var(${STATUS_TOKEN_VAR[status]})` }} />{TABLE_STATUS_LABEL[status]}</span>;
+  // P15 (auditoria de exceções): mesa recebida com prato a caminho ganha o aviso ao lado do status (o status não muda).
+  return <span className="mesas__state"><i aria-hidden="true" style={{ backgroundColor: `var(${STATUS_TOKEN_VAR[status]})` }} />{TABLE_STATUS_LABEL[status]}{table.paidAwaitingOrders ? ` · ${TABLE_PAID_AWAITING_LABEL}` : ""}</span>;
 }
 
 export function MesasPage() {
@@ -74,6 +78,7 @@ export function MesasPage() {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
   const [request, setRequest] = useState<{ tableId: string; text: string } | null>(null);
+  const [moving, setMoving] = useState<{ id: string; code: string; tableId?: string } | null>(null); // P9: mudar o pedido de mesa
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const listRequest = useRef(0);
@@ -254,6 +259,7 @@ export function MesasPage() {
     </div>
     <SetupHints screen="mesas" />
     <HowTo id="mesas" />
+    <ServeAlert />
     {error && <p className="operacao__message" role="alert">{error}</p>}
     {notice && <p className="operacao__message" role="status">{notice}</p>}
     {request && <div className="operacao__message operacao__row operacao__row--spread" role="status">
@@ -361,8 +367,18 @@ export function MesasPage() {
                 {order.items?.length ? <ul className="mesas-pedidos__itens">
                   {order.items.map((item, i) => <li key={i}><span>{item.quantity}× {item.productName}{item.additionals?.length ? ` (+ ${item.additionals.join(", ")})` : ""}</span><span>{formatCents(item.lineTotalCents ?? item.unitPriceCents * item.quantity)}</span></li>)}
                 </ul> : null}
+                {/* P9: lançado na mesa errada ou o cliente mudou de lugar. */}
+                <div className="operacao__row">
+                  <button className="ds-button ds-button--quiet" type="button" disabled={busy} onClick={() => setMoving({ id: order.id, code: order.code, tableId: order.tableId })}>Mudar de mesa</button>
+                </div>
               </li>)}
             </ul> : <p className="operacao__muted">Nenhum pedido em aberto.</p>}
+            {/* P8: estornar um recebimento reabre a conta (só o dono, com motivo e código de segurança). */}
+            <RecentReceipts receipts={account.recentReceipts ?? []} owner={owner} busy={busy} onReversed={message => {
+              setCloseNotice(message);
+              setReceipts(n => n + 1);
+              void Promise.all([reload(), loadAccount()]);
+            }} />
           </> : !accountError && <p role="status">Carregando conta…</p>}
           <details className="mesas__tools" key={selected.id}>
             <summary>{owner ? "QR e ajustes da mesa" : "QR e cardápio da mesa"} <Icon name="chevronDown" size={16} /></summary>
@@ -370,6 +386,8 @@ export function MesasPage() {
               <div className="operacao__row">
                 {selected.active && <button className="ds-button" type="button" onClick={() => setPrintedQr({ label: selected.label, href: new URL(selected.qrPath, window.location.origin).href })}>Ver código QR</button>}
                 <button className="ds-button" type="button" onClick={() => copyLink(selected.qrPath)}>Copiar link</button>
+                {/* NFC da mesa: abre o linktree da mesa (pedido, vídeos, reserva e redes), e o pedido já sai para esta mesa. */}
+                <button className="ds-button" type="button" title="Grave este link na etiqueta NFC da mesa" onClick={() => copyLink(`${selected.qrPath}/links`)}>Copiar link do NFC</button>
                 {selected.active && <Link className="ds-button" href={selected.qrPath} target="_blank" rel="noreferrer">Abrir cardápio</Link>}
               </div>
               {owner && <>
@@ -397,6 +415,15 @@ export function MesasPage() {
       </div>
     </>}
     {printedQr && <TableQr {...printedQr} onClose={() => setPrintedQr(null)} />}
+    {moving && <MoveOrderDialog order={moving}
+      tables={tables.filter(t => t.active && t.id !== (moving.tableId ?? tableId)).map(t => ({ id: t.id, label: t.label }))}
+      onClose={() => setMoving(null)}
+      onMoved={message => {
+        setMoving(null);
+        setCloseNotice(message);
+        setReceipts(n => n + 1);
+        void Promise.all([reload(), loadAccount()]);
+      }} />}
     <ConfirmDialog open={confirmation !== null} busy={busy} error={confirmationError}
       title={confirmation?.kind === "approval" ? "Desativar o aceite da equipe?" : "Gerar um novo código QR?"}
       message={confirmation?.kind === "approval" ? "Pedidos feitos pelo QR seguirão direto para a cozinha." : "O código QR e o link anteriores deixarão de abrir o cardápio da mesa."}

@@ -2,22 +2,30 @@ import { Prisma, type prisma as prismaClient, type PrintJob, type PrintKind, typ
 import type { PanelRole } from "@meucardapio/shared-types";
 import { NOW_UTC } from "../../lib/sqlTime";
 import type { PrintableOrder, WsServerMessage } from "@meucardapio/shared-types";
+import { ticketAlterationSchema } from "@meucardapio/shared-types";
 import { CodedError } from "../../shared/errors";
 import type { AuditLogger } from "../../shared/audit";
 import { authorizeContactView } from "../orders/contactAccess";
 import { loadPrintMode } from "./printMode.service";
 import { lockPrintMode } from "./printJobs.queue";
 import { buildPrintableOrder, buildTestTicket } from "../../lib/printable";
+import { FINAL_STATUSES } from "../../lib/orderStateMachine";
+import { QUEUE_WATCH_MINUTES } from "../../jobs/queueWatch";
+import { ONLINE_AFTER_MINUTES } from "../deviceTokens/deviceTokens.service";
 import {
   BACKOFF_SECONDS,
   DEFAULT_MAX_ATTEMPTS,
   FAILURE_MESSAGES,
   MAX_REPRINTS_PER_ORDER,
+  PRINT_HEALTH_HOURS,
+  PRINT_HEALTH_MAX_ORDERS,
   leaseSeconds,
   staleWindowSeconds,
   normalizeFailureCode,
+  printHealthStatus,
   sanitizeDeviceText,
   type FailureCode,
+  type PrintHealthStatus,
 } from "../../lib/printJobs";
 
 type Db = typeof prismaClient;
@@ -31,7 +39,19 @@ const err = (status: number, code: string, message: string) => new CodedError(st
 export type ClaimedJob = { id: string; kind: PrintKind; attempt: number; leaseSeconds: number; ticket: PrintableOrder };
 export type AckInput = { status: "PRINTED" | "FAILED"; code?: unknown; error?: unknown };
 
-type ClaimRow = { id: string; kind: PrintKind; orderId: string | null; attempts: number; reprintNumber: number | null; remaining: number };
+type ClaimRow = { id: string; kind: PrintKind; orderId: string | null; attempts: number; reprintNumber: number | null; alteration: unknown; remaining: number };
+
+// P13: resposta de GET /api/print-jobs/health. Pequena e sem dado pessoal (só contagens e ids de pedido).
+export type PrintHealth = {
+  mode: PrintMode;
+  printers: number;
+  printersOnline: number;
+  failed: number;
+  stale: number;
+  waiting: number;
+  problemOrderIds: string[];
+  status: PrintHealthStatus;
+};
 
 // Fila de impressão (ADR-0004). O servidor decide, o cliente obedece: claim com lease, ack idempotente pelo dono,
 // recuo por falha (availableAt). Toda mudança de estado é um UPDATE condicional (storeId sempre no WHERE: o cuid não
@@ -84,7 +104,7 @@ export class PrintJobService {
 
         // 1) Mesmo dono, lease ainda válida (resposta perdida, cliente reiniciou): devolve o MESMO job, sem gastar tentativa.
         const again = await tx.$queryRaw<ClaimRow[]>`
-          SELECT "id", "kind", "orderId", "attempts", "reprintNumber",
+          SELECT "id", "kind", "orderId", "attempts", "reprintNumber", "alteration",
                  GREATEST(1, CEIL(EXTRACT(EPOCH FROM ("leaseUntil" - ${NOW})))::int) AS "remaining"
             FROM "PrintJob"
            WHERE "storeId" = ${storeId} AND "status" = 'CLAIMED' AND "claimedByTokenId" = ${tokenId} AND "leaseUntil" > ${NOW}
@@ -125,7 +145,7 @@ export class PrintJobService {
                     ORDER BY "createdAt" ASC, "id" ASC
                     FOR UPDATE SKIP LOCKED LIMIT 1)
              AND "storeId" = ${storeId}
-          RETURNING "id", "kind", "orderId", "attempts", "reprintNumber", ${lease}::int AS "remaining"`;
+          RETURNING "id", "kind", "orderId", "attempts", "reprintNumber", "alteration", ${lease}::int AS "remaining"`;
         return { row: (claimed[0] ?? null) as ClaimRow | null, remaining: lease, dead: dead.map((d) => ({ id: d.id, code: d.lastErrorCode })), mode: modeNow, staled };
       },
       { maxWait: 10_000, timeout: 20_000 },
@@ -151,6 +171,13 @@ export class PrintJobService {
     }
     if (row.kind === "ORDER_CUSTOMER_RECEIPT") {
       const ticket = await buildPrintableOrder(row.orderId, { customerReceipt: true });
+      if (!ticket) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
+      return { ...base, ticket };
+    }
+    // P6: tíquete de ALTERAÇÃO (item cancelado ou acrescentado depois de impresso). Não é "2ª via": sem número, com o que saiu e entrou.
+    const alteration = row.kind === "ORDER_REPRINT" && row.alteration ? ticketAlterationSchema.safeParse(row.alteration) : null;
+    if (alteration?.success) {
+      const ticket = await buildPrintableOrder(row.orderId, { alteration: alteration.data });
       if (!ticket) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
       return { ...base, ticket };
     }
@@ -271,7 +298,8 @@ export class PrintJobService {
         if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
         if (order.status === "CANCELADO") throw err(409, "ORDER_CANCELED", "Pedido cancelado: não há o que reimprimir.");
         if (order.awaitingPayment) throw err(409, "ORDER_AWAITING_PAYMENT", "Pedido aguardando pagamento: ainda não foi para a cozinha.");
-        const count = await tx.printJob.count({ where: { storeId: actor.storeId, orderId, kind: "ORDER_REPRINT" } });
+        // P6: o tíquete de alteração também é ORDER_REPRINT, mas não conta como 2ª via (nem no número, nem no limite).
+        const count = await tx.printJob.count({ where: { storeId: actor.storeId, orderId, kind: "ORDER_REPRINT", alteration: { equals: Prisma.DbNull } } });
         if (count >= MAX_REPRINTS_PER_ORDER) throw err(409, "REPRINT_LIMIT", "Limite de reimpressões deste pedido atingido.");
         return tx.printJob.create({
           data: { storeId: actor.storeId, orderId, kind: "ORDER_REPRINT", reprintNumber: count + 1, maxAttempts: DEFAULT_MAX_ATTEMPTS, requestedByUserId: actor.userId },
@@ -329,7 +357,8 @@ export class PrintJobService {
     return this.view(created);
   }
 
-  // N6 "Imprimir agora": devolve à fila um job STALE (passou da janela de 12 h). Mesma regra de divulgação de contato da 2ª via; ordem de
+  // N6 "Imprimir agora": devolve à fila um job STALE (passou da janela de 12 h). P13 "Imprimir de novo": o mesmo para um job FAILED (gastou as
+  // tentativas): tentativas zeradas, disponível já e janela de 12 h recomeçando. Mesma regra de divulgação de contato da 2ª via; ordem de
   // travas lockPrintMode (compartilhado) → pedido → PrintJob; a transição é um UPDATE condicional (dois cliques = 1 efeito).
   async printNow(actor: { storeId: string; userId: string; role: PanelRole }, jobId: string) {
     await this.requireQueueMode(actor.storeId);
@@ -355,28 +384,37 @@ export class PrintJobService {
           if (!row) throw err(404, "PRINT_JOB_NOT_FOUND", "Esta impressão não existe mais.");
           if (row.status === "CANCELADO" && job.kind !== "ORDER_CANCEL_NOTICE") throw err(409, "ORDER_CANCELED", "Pedido cancelado: não há o que imprimir.");
         }
-        const rows = await tx.$queryRaw<{ id: string }[]>`
-          UPDATE "PrintJob"
+        // `prev` trava a linha e guarda de onde ela veio (STALE ou FAILED, e o código da falha) para a auditoria.
+        const rows = await tx.$queryRaw<{ from: PrintJobStatus; code: string | null }[]>`
+          WITH prev AS (
+            SELECT "id", "status", "lastErrorCode" FROM "PrintJob"
+             WHERE "id" = ${jobId} AND "storeId" = ${actor.storeId} AND "status" IN ('STALE', 'FAILED')
+             FOR UPDATE)
+          UPDATE "PrintJob" j
              SET "status" = 'PENDING', "attempts" = 0, "availableAt" = ${NOW}, "resumedAt" = ${NOW}, "claimedByTokenId" = NULL, "leaseUntil" = NULL,
                  "ackStatus" = NULL, "lastErrorCode" = NULL, "lastError" = NULL, "updatedAt" = ${NOW}
-           WHERE "id" = ${jobId} AND "storeId" = ${actor.storeId} AND "status" = 'STALE'
-          RETURNING "id"`;
-        return rows.length === 1;
+            FROM prev
+           WHERE j."id" = prev."id" AND j."storeId" = ${actor.storeId}
+          RETURNING prev."status" AS "from", prev."lastErrorCode" AS "code"`;
+        return rows[0] ?? null;
       },
       { maxWait: 15_000, timeout: 30_000 },
     );
     const current = await this.db.printJob.findFirstOrThrow({ where: { id: jobId, storeId: actor.storeId } });
     if (moved) {
-      this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "print.print_now", targetType: "PrintJob", targetId: jobId });
+      const metadata = { from: moved.from, ...(moved.code ? { code: normalizeFailureCode(moved.code) } : {}) };
+      this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "print.print_now", targetType: "PrintJob", targetId: jobId, metadata });
       this.publish(actor.storeId, { type: "print.available" });
       return this.view(current);
     }
-    // Não estava STALE: quem chegou antes já o devolveu à fila (ou ele já saiu) ⇒ idempotente; cancelado/falho definitivo não volta.
+    // Não estava STALE nem FAILED: quem chegou antes já o devolveu à fila (ou ele já saiu) ⇒ idempotente; cancelado não volta.
     if (current.status === "PENDING" || current.status === "CLAIMED" || current.status === "PRINTED") return this.view(current);
     throw err(409, "PRINT_JOB_NOT_STALE", "Este trabalho não está esperando para imprimir agora.");
   }
 
   // Resumo para o aviso do painel (RN-IMP-20: "{n} pedidos não saíram na impressora"). Varre a janela também sem impressora conectada.
+  // Impressões antigas (15/12/2026): conta só os parados das últimas PRINT_HEALTH_HOURS (como a saúde da impressão) e só em loja com
+  // impressora cadastrada. A loja que nasce na fila (D3) e passa meses sem impressora não vê "500 tíquetes aguardam retomada".
   async summary(storeId: string): Promise<{ stale: number }> {
     let staled = 0;
     if ((await loadPrintMode(this.db, storeId)) === "QUEUE") {
@@ -386,7 +424,59 @@ export class PrintJobService {
       });
       if (staled > 0) this.publishPanel(storeId, { type: "print.stale", count: staled });
     }
-    return { stale: await this.db.printJob.count({ where: { storeId, status: "STALE" } }) };
+    if ((await this.db.deviceToken.count({ where: { storeId, revokedAt: null } })) === 0) return { stale: 0 };
+    const since = new Date(this.now().getTime() - PRINT_HEALTH_HOURS * 3_600_000);
+    return { stale: await this.db.printJob.count({ where: { storeId, status: "STALE", OR: [{ createdAt: { gte: since } }, { resumedAt: { gte: since } }] } }) };
+  }
+
+  // P13 — a cozinha recebeu o papel? Leitura barata para as telas de operação (consultada a cada minuto e a cada evento print.*/device.*).
+  // - printers/printersOnline: chaves não revogadas; "online" = visto nos últimos ONLINE_AFTER_MINUTES (a mesma regra da lista de dispositivos).
+  // - Sem chave ⇒ NO_PRINTER e nada mais é consultado (loja sem impressora não tem alarme nem marca "não impresso").
+  // - LEGACY não consome jobs: só printers/online contam.
+  // - QUEUE: tíquetes que vão para a cozinha (original e 2ª via) das últimas 24 h, de pedido aberto que a cozinha ainda NÃO recebeu
+  //   (sem `printedAt` e sem nenhum desses tíquetes PRINTED): FAILED, STALE ou esperando há mais de QUEUE_WATCH_MINUTES (PENDING já liberado,
+  //   ou CLAIMED com lease vencida: a impressora que o pegou caiu). Só leitura: não varre a janela de 12 h (um PENDING velho conta em `waiting`).
+  //   Índices: (storeId, status, …) do PrintJob e (orderId) para o "já saiu?".
+  async health(storeId: string): Promise<PrintHealth> {
+    const mode = await loadPrintMode(this.db, storeId);
+    const onlineSince = new Date(this.now().getTime() - ONLINE_AFTER_MINUTES * 60_000);
+    const [printers, printersOnline] = await Promise.all([
+      this.db.deviceToken.count({ where: { storeId, revokedAt: null } }),
+      this.db.deviceToken.count({ where: { storeId, revokedAt: null, lastSeenAt: { gt: onlineSince } } }),
+    ]);
+    const counts = { printers, printersOnline, failed: 0, stale: 0, waiting: 0 };
+    let problemOrderIds: string[] = [];
+    if (printers > 0 && mode === "QUEUE") {
+      const finals = [...FINAL_STATUSES] as string[];
+      const [row] = await this.db.$queryRaw<{ failed: number; stale: number; waiting: number; orderIds: string[] | null }[]>`
+        WITH bad AS (
+          SELECT j."orderId", j."status", j."createdAt"
+            FROM "PrintJob" j
+            JOIN "Order" o ON o."id" = j."orderId" AND o."storeId" = j."storeId"
+           WHERE j."storeId" = ${storeId}
+             AND j."status" IN ('FAILED', 'STALE', 'PENDING', 'CLAIMED')
+             AND j."kind" IN ('ORDER_KITCHEN', 'ORDER_REPRINT')
+             AND j."createdAt" >= ${NOW} - make_interval(hours => ${PRINT_HEALTH_HOURS}::int)
+             AND (j."status" IN ('FAILED', 'STALE')
+                  OR (j."status" = 'PENDING' AND j."availableAt" <= ${NOW} - make_interval(mins => ${QUEUE_WATCH_MINUTES}::int))
+                  OR (j."status" = 'CLAIMED' AND j."leaseUntil" <= ${NOW} - make_interval(mins => ${QUEUE_WATCH_MINUTES}::int)))
+             AND o."status"::text <> ALL(${finals}::text[])
+             AND o."printedAt" IS NULL
+             AND NOT EXISTS (SELECT 1 FROM "PrintJob" p
+                              WHERE p."orderId" = j."orderId" AND p."storeId" = j."storeId"
+                                AND p."kind" IN ('ORDER_KITCHEN', 'ORDER_REPRINT') AND p."status" = 'PRINTED'))
+        SELECT count(*) FILTER (WHERE "status" = 'FAILED')::int AS "failed",
+               count(*) FILTER (WHERE "status" = 'STALE')::int AS "stale",
+               count(*) FILTER (WHERE "status" IN ('PENDING', 'CLAIMED'))::int AS "waiting",
+               (SELECT array_agg(x."orderId" ORDER BY x."first")
+                  FROM (SELECT "orderId", min("createdAt") AS "first" FROM bad GROUP BY "orderId" ORDER BY "first" LIMIT ${PRINT_HEALTH_MAX_ORDERS}) x) AS "orderIds"
+          FROM bad`;
+      counts.failed = row?.failed ?? 0;
+      counts.stale = row?.stale ?? 0;
+      counts.waiting = row?.waiting ?? 0;
+      problemOrderIds = row?.orderIds ?? [];
+    }
+    return { mode, ...counts, problemOrderIds, status: printHealthStatus(counts) };
   }
 
   async createTest(actor: { storeId: string; userId: string }) {

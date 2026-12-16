@@ -30,6 +30,8 @@ export const queueWatchJob: Job = {
         tx.$queryRaw<{ storeId: string }[]>`
           SELECT s."id" AS "storeId" FROM "Store" s
            WHERE s."printMode" = 'QUEUE'
+             -- D3: loja nova nasce na fila; sem impressora cadastrada, tíquete esperando não é defeito (não alerta).
+             AND EXISTS (SELECT 1 FROM "DeviceToken" t WHERE t."storeId" = s."id" AND t."revokedAt" IS NULL)
              AND EXISTS (SELECT 1 FROM "PrintJob" j
                           WHERE j."storeId" = s."id" AND j."status" = 'PENDING' AND j."kind" <> 'TEST'
                             AND j."availableAt" <= ${utc(cutoff)} AND j."createdAt" <= ${utc(cutoff)})
@@ -56,7 +58,8 @@ export const queueWatchJob: Job = {
   async lagMs({ now, db }) {
     const rows = await db.$queryRaw<{ oldest: Date | null }[]>`
       SELECT min(j."createdAt") AS oldest FROM "PrintJob" j JOIN "Store" s ON s."id" = j."storeId"
-       WHERE s."printMode" = 'QUEUE' AND j."status" = 'PENDING' AND j."kind" <> 'TEST'`;
+       WHERE s."printMode" = 'QUEUE' AND j."status" = 'PENDING' AND j."kind" <> 'TEST'
+         AND EXISTS (SELECT 1 FROM "DeviceToken" t WHERE t."storeId" = s."id" AND t."revokedAt" IS NULL)`;
     const oldest = rows[0]?.oldest;
     return oldest ? Math.max(0, now.getTime() - oldest.getTime()) : null;
   },
