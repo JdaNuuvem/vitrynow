@@ -5,11 +5,12 @@ import type { FastifyPluginAsync } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
 import { createOrderSchema, pixBrCode } from "@meucardapio/shared-types";
 import { storePixState } from "../lib/storePix";
+import { proofPixExpiresAt } from "../lib/mercadopago";
 import { quoteOrder } from "../lib/quoteOrder";
 import { gatewayForStore } from "../modules/storePayments/gateway";
 import { PixUnavailableError } from "../modules/storePayments/storePayments.service";
 import { orderService } from "../modules/orders/orders.module";
-import { customerMessageFor, messageActorFor, moneyLineFor } from "../lib/cancelMessages";
+import { customerMessageFor, customerReasonCode, messageActorFor, moneyLineFor } from "../lib/cancelMessages";
 import { DomainError, useDomainErrors } from "../shared/errors";
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { buildMenuView } from "../lib/menuView";
@@ -44,7 +45,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
   const existing = await prisma.order.findUnique({
     where: { storeId_manualKey: { storeId, manualKey: key } },
     select: {
-      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true,
+      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true, createdAt: true,
       payment: { select: { providerPaymentId: true, pixQrCode: true, pixQrCodeBase64: true, expiresAt: true } },
     },
   });
@@ -71,7 +72,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
     const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: existing.totalCents, txid: existing.code });
-      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: null, receiverName: pixKey.receiverName } } };
+      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(existing.createdAt), receiverName: pixKey.receiverName } } };
     }
   }
   return { status: 200, body: base };
@@ -109,7 +110,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     }
 
     const parsed = createOrderSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten(), code: "VALIDATION_ERROR" }); // A28: código estável; o detalhe por campo segue em `error`
     const input = parsed.data;
 
     // NG-08 (B19): anti-abuso do pedido público. Cada pedido pode imprimir um tíquete (papel físico) assim que chega, então o limite por IP (acima) não basta:
@@ -200,7 +201,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const subtotalCents = itemsData.reduce((sum, item) => sum + item.lineTotalCents, 0);
 
     if (store.minOrderCents !== null && subtotalCents < store.minOrderCents) {
-      return reply.code(400).send({ error: minOrderMessage(store.minOrderCents) });
+      return reply.code(400).send({ error: minOrderMessage(store.minOrderCents), code: "MIN_ORDER" });
     }
 
     let coupon = null;
@@ -209,16 +210,16 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         where: { storeId_code: { storeId: store.id, code: input.couponCode.trim().toUpperCase() } },
       });
       if (!coupon || !coupon.active) {
-        return reply.code(400).send({ error: "Este cupom não existe ou não vale nesta loja." });
+        return reply.code(400).send({ error: "Este cupom não existe ou não vale nesta loja.", code: "COUPON_INVALID" });
       }
       if (coupon.expiresAt && coupon.expiresAt < new Date()) {
-        return reply.code(400).send({ error: "Este cupom expirou." });
+        return reply.code(400).send({ error: "Este cupom expirou.", code: "COUPON_EXPIRED" });
       }
       if (coupon.maxUses !== null && coupon.usedCount >= coupon.maxUses) {
         return reply.code(400).send({ error: COUPON_EXHAUSTED_MESSAGE, code: "COUPON_EXHAUSTED" });
       }
       if (coupon.minOrderCents !== null && subtotalCents < coupon.minOrderCents) {
-        return reply.code(400).send({ error: couponMinOrderMessage(coupon.minOrderCents) });
+        return reply.code(400).send({ error: couponMinOrderMessage(coupon.minOrderCents), code: "COUPON_MIN_ORDER" });
       }
     }
 
@@ -270,10 +271,10 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const paymentMethod = zeroTotal ? null : toOrderPaymentMethod(input.paymentMethod);
     if (!zeroTotal && input.changeForCents !== undefined) {
       if (paymentMethod !== "DINHEIRO") {
-        return reply.code(400).send({ error: "Troco só vale para pagamento em dinheiro." });
+        return reply.code(400).send({ error: "Troco só vale para pagamento em dinheiro.", code: "CHANGE_ONLY_CASH" });
       }
       if (input.changeForCents < totalCents) {
-        return reply.code(400).send({ error: "O valor para troco precisa cobrir o total do pedido." });
+        return reply.code(400).send({ error: "O valor para troco precisa cobrir o total do pedido.", code: "CHANGE_TOO_LOW" });
       }
     }
     // Pix pela CHAVE da loja (sem pagamento online): o cliente recebe o "copia e cola" com o valor e ENVIA O COMPROVANTE; só então o
@@ -333,12 +334,13 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       throw error;
     }
     // API-41: "recebemos seu pedido" no WhatsApp. PIX do provedor espera a aprovação (payments.service avisa nessa hora).
-    if (!usePix && !proofRequired) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
+    // A4: agendado retido só avisa quando o job schedule.release soltar (a loja ainda não viu o pedido).
+    if (!usePix && !proofRequired && !held) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: totalCents, txid: order.code });
       return reply.code(201).send({
         orderId: order.id, code: order.code, token: accessToken.token, totalCents, discountCents, ...(scheduledFor ? { scheduledFor } : {}),
-        payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: null, receiverName: pixKey.receiverName, proofRequired: true },
+        payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(order.createdAt), receiverName: pixKey.receiverName, proofRequired: true },
       });
     }
     if (!usePix) {
@@ -421,8 +423,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       // Mesma fonte do painel: frase fixa por (motivo, ator) + linha de dinheiro calculada agora (sem prazo).
       cancelReason: cancelRow
         ? {
-            customerMessage: customerMessageFor(cancelRow.reasonCode, messageActorFor(cancelRow.source)),
-            moneyLine: moneyLineFor(order.payment, cancelRow.reasonCode),
+            customerMessage: customerMessageFor(customerReasonCode(cancelRow.reasonCode, order.payment), messageActorFor(cancelRow.source)),
+            moneyLine: moneyLineFor(order.payment, customerReasonCode(cancelRow.reasonCode, order.payment)),
           }
         : null,
     };
@@ -453,7 +455,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       order: { code: order.code, type: order.type, status: order.status, createdAt: order.createdAt.toISOString(), awaitingPayment: order.awaitingPayment },
       timeline: history.map((h) => ({ status: h.status, at: h.createdAt.toISOString() })),
       cancelReason: cancelRow
-        ? { customerMessage: customerMessageFor(cancelRow.reasonCode, messageActorFor(cancelRow.source)), moneyLine: moneyLineFor(order.payment, cancelRow.reasonCode) }
+        ? { customerMessage: customerMessageFor(customerReasonCode(cancelRow.reasonCode, order.payment), messageActorFor(cancelRow.source)), moneyLine: moneyLineFor(order.payment, customerReasonCode(cancelRow.reasonCode, order.payment)) }
         : null,
     };
   });

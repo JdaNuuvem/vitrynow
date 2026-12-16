@@ -2,6 +2,7 @@ import { errorTag } from "./errorTag";
 import { utc } from "../lib/sqlTime";
 import { enqueueOrderTicket } from "../modules/printJobs/printJobs.queue";
 import { publishToStore } from "../realtime/hub";
+import { notifyOrderStatus } from "../modules/whatsapp/notifications";
 import { FINAL_STATUSES } from "../lib/orderStateMachine";
 import { claimWithLock } from "./lock";
 import { JOB_LOCK_KEYS } from "./lockKeys";
@@ -41,6 +42,9 @@ export const scheduleReleaseJob: Job = {
           if (released) {
             publishToStore(storeId, { type: "order.created", orderId: id });
             if (released.queued) publishToStore(storeId, { type: "print.available" });
+            // A4: o "recebemos seu pedido" do agendado sai AQUI (dinheiro, cartão, Pix aprovado ou comprovante enviado). Só quem venceu a
+            // troca held true→false chega aqui, e a fila do WhatsApp tem dedupe por pedido+status: sai uma vez só.
+            void notifyOrderStatus({ storeId, orderId: id, status: "PENDENTE" }).catch(() => {});
             processed += 1;
           }
         } catch (error) {

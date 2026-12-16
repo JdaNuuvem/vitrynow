@@ -6,7 +6,8 @@ export function withTextTooLongCode(payload: string): string {
   if (!payload.includes(TEXT_TOO_LONG_PREFIX)) return payload;
   try {
     const body = JSON.parse(payload) as { code?: string; error?: { fieldErrors?: Record<string, unknown> } };
-    if (body.code || !body.error?.fieldErrors || typeof body.error !== "object") return payload;
+    // A28: o genérico VALIDATION_ERROR dá lugar ao código mais específico (texto longo); qualquer outro código fica.
+    if ((body.code && body.code !== "VALIDATION_ERROR") || !body.error?.fieldErrors || typeof body.error !== "object") return payload;
     for (const [field, messages] of Object.entries(body.error.fieldErrors)) {
       for (const message of Array.isArray(messages) ? messages : []) {
         const match = typeof message === "string" && message.startsWith(TEXT_TOO_LONG_PREFIX) ? /^Passou de (\d+) caracteres\.$/.exec(message) : null;

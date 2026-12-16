@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
 import { prismaAuditLogger } from "../../shared/audit";
 import { publishToStore } from "../../realtime/hub";
-import { verifyWebhookSignature } from "../../lib/mercadopago";
+import { proofPixExpiresAt, verifyWebhookSignature } from "../../lib/mercadopago";
 import { orderService } from "../orders/orders.module";
 import { limited, tooMany } from "../../lib/slidingLimit";
 import { providerErrorCode } from "../orders/orders.service";
@@ -20,22 +20,26 @@ const paymentRoutes: FastifyPluginAsync = async (app) => {
     const storeId = request.user.storeId;
     const now = Date.now();
     const rows = await prisma.order.findMany({
-      where: { storeId, awaitingPayment: true, status: "PENDENTE", payment: { is: { status: "PENDENTE" } } },
+      // A2: Pix pela chave da loja (sem `Payment`, esperando o comprovante) também aparece, com o mesmo prazo do job payment.expire.
+      where: { storeId, awaitingPayment: true, status: "PENDENTE", OR: [{ payment: { is: { status: "PENDENTE" } } }, { payment: { is: null }, paymentProofRequired: true, paymentProofAt: null }] },
       select: { id: true, code: true, customerName: true, totalCents: true, createdAt: true, payment: { select: { expiresAt: true } } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: 200,
     });
     return {
       count: rows.length,
-      orders: rows.map((o) => ({
-        id: o.id,
-        code: o.code,
-        customerName: o.customerName,
-        totalCents: o.totalCents,
-        createdAt: o.createdAt.toISOString(),
-        expiresAt: o.payment?.expiresAt?.toISOString() ?? null,
-        secondsLeft: o.payment?.expiresAt ? Math.max(0, Math.floor((o.payment.expiresAt.getTime() - now) / 1000)) : null,
-      })),
+      orders: rows.map((o) => {
+        const expiresAt = o.payment ? o.payment.expiresAt : proofPixExpiresAt(o.createdAt);
+        return {
+          id: o.id,
+          code: o.code,
+          customerName: o.customerName,
+          totalCents: o.totalCents,
+          createdAt: o.createdAt.toISOString(),
+          expiresAt: expiresAt?.toISOString() ?? null,
+          secondsLeft: expiresAt ? Math.max(0, Math.floor((expiresAt.getTime() - now) / 1000)) : null,
+        };
+      }),
     };
   });
 

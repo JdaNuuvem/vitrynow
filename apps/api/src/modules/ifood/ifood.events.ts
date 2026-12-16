@@ -5,6 +5,7 @@ import { errorTag } from "../../jobs/errorTag";
 import type { OrderService } from "../orders/orders.service";
 import { POLLING_MERCHANTS_PER_REQUEST, type IfoodClient, type IfoodEventPayload } from "./ifood.client";
 import { mapIfoodOrder, statusForEvent } from "./ifood.mapping";
+import { prepMinutesFor, releaseAtFor } from "../../lib/scheduling";
 
 type Tx = Prisma.TransactionClient;
 
@@ -65,7 +66,17 @@ const DETAILS_WINDOW_MS = 10 * 60_000;
 // Evento de status de um pedido que não temos (ex.: pedido de antes do vínculo): desiste depois de 5 tentativas.
 const MAX_EVENT_ATTEMPTS = 5;
 
-type Outcome = { done: true } | { done: false; retryInMs: number; error: string };
+// `lost`: o evento foi encerrado SEM criar o pedido (A29). Nunca em silêncio: erro gravado no evento, log de erro e auditoria `ifood.order_lost`.
+type Outcome = { done: true; lost?: string } | { done: false; retryInMs: number; error: string };
+
+/** A29: evento PLACED encerrado sem pedido. Fica no evento (lastError), no log de erro e na auditoria da loja (o painel conta em `lostOrders`). */
+async function recordLostOrder(db: PrismaClient, log: JobLogger, event: { id: string; merchantId: string; orderId: string }, why: string) {
+  const link = await db.ifoodMerchant.findUnique({ where: { merchantId: event.merchantId }, select: { storeId: true } });
+  log.error({ eventId: event.id, ifoodOrderId: event.orderId }, `ifood.sync: pedido do iFood NÃO importado (${why})`);
+  if (!link) return;
+  await db.auditLog.create({ data: { storeId: link.storeId, userId: null, action: IFOOD_ORDER_LOST, targetType: "IfoodOrder", targetId: event.orderId, metadata: { eventId: event.id, why } } });
+}
+export const IFOOD_ORDER_LOST = "ifood.order_lost";
 
 export async function processIfoodEvents(db: PrismaClient, client: IfoodClient, orders: OrderService, now: Date, ids: readonly string[], log: JobLogger): Promise<number> {
   let processed = 0;
@@ -81,7 +92,11 @@ export async function processIfoodEvents(db: PrismaClient, client: IfoodClient, 
     }
     const attempts = event.attempts + 1;
     if (outcome.done || attempts >= MAX_EVENT_ATTEMPTS * 4) {
-      await db.ifoodEvent.update({ where: { id }, data: { processedAt: now, attempts, ...(outcome.done ? { lastError: null } : { lastError: outcome.error.slice(0, 500) }) } });
+      // A29: PLACED que desiste (detalhes que nunca chegaram ou erro persistente) é pedido PERDIDO: registra, nunca só encerra.
+      const lost = outcome.done ? outcome.lost : event.fullCode === "PLACED" ? `falhou ${attempts} vezes: ${outcome.error}` : undefined;
+      const lastError = lost ? `Pedido não importado: ${lost}` : outcome.done ? null : outcome.error;
+      await db.ifoodEvent.update({ where: { id }, data: { processedAt: now, attempts, lastError: lastError?.slice(0, 500) ?? null } });
+      if (lost) await recordLostOrder(db, log, event, lost).catch((error: unknown) => log.error({ eventId: id, ...errorTag(error) }, "ifood.sync: falha ao registrar pedido perdido"));
       processed += 1;
     } else {
       await db.ifoodEvent.update({ where: { id }, data: { attempts, lastError: outcome.error.slice(0, 500), nextTryAt: new Date(now.getTime() + outcome.retryInMs) } });
@@ -117,7 +132,7 @@ async function createFromPlaced(db: PrismaClient, client: IfoodClient, orders: O
   if (await db.order.findUnique({ where: { externalId: event.orderId }, select: { id: true } })) return { done: true }; // PLACED repetido: nunca cria outro
   const details = await client.orderDetails(event.orderId);
   if (!details) {
-    if (now.getTime() - event.createdAt.getTime() > DETAILS_WINDOW_MS) return { done: true };
+    if (now.getTime() - event.createdAt.getTime() > DETAILS_WINDOW_MS) return { done: true, lost: "os detalhes não chegaram do iFood em 10 minutos" };
     return { done: false, retryInMs: Math.min(60_000, 5_000 * 2 ** event.attempts), error: "Detalhes do pedido ainda não disponíveis no iFood." };
   }
   const skus = (Array.isArray((details as { items?: unknown }).items) ? ((details as { items: Array<{ externalCode?: unknown }> }).items) : [])
@@ -126,12 +141,18 @@ async function createFromPlaced(db: PrismaClient, client: IfoodClient, orders: O
   const products = skus.length ? await db.product.findMany({ where: { storeId, sku: { in: skus } }, select: { id: true, sku: true } }) : [];
   const bySku = new Map(products.map((p) => [p.sku!, p.id]));
   const mapped = mapIfoodOrder(details, (sku) => bySku.get(sku) ?? null);
+  // A29: agendado do iFood segue a MESMA regra do agendado da loja (API-40): retido até a hora de preparo; o job schedule.release solta.
+  let held = false;
+  if (mapped.scheduledFor) {
+    const store = await db.store.findUniqueOrThrow({ where: { id: storeId }, select: { prepMinutesDelivery: true, prepMinutesPickup: true } });
+    held = releaseAtFor(mapped.scheduledFor, prepMinutesFor(mapped.type, store)) > now;
+  }
   try {
     await orders.create({
       origin: "IFOOD",
       storeId,
       items: mapped.lines,
-      release: true,
+      release: !held,
       fields: () => ({
         type: mapped.type,
         status: "PENDENTE",
@@ -148,6 +169,8 @@ async function createFromPlaced(db: PrismaClient, client: IfoodClient, orders: O
         paymentMethod: mapped.paymentMethod,
         changeForCents: mapped.changeForCents,
         scheduledFor: mapped.scheduledFor,
+        held,
+        statusHistory: { create: { status: "PENDENTE", source: "WEBHOOK" } }, // A29: linha do tempo começa na chegada, como no cardápio
         externalId: event.orderId,
         externalDisplayId: mapped.externalDisplayId,
         externalData: mapped.extra as unknown as Prisma.InputJsonValue,

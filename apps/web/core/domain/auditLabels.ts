@@ -2,6 +2,7 @@
 // nova da API sem rótulo aqui; se mesmo assim chegar uma, aparece como "outra ação" em vez do código cru.
 const AUDIT_ACTION_LABELS: Record<string, string> = {
   // Caixa
+  "subscription.period_reverted": "teve o período da assinatura desfeito por estorno",
   "cashier.open": "abriu o caixa",
   "cashier.close": "fechou o caixa",
   "cashier.movement": "tirou ou colocou dinheiro na gaveta",

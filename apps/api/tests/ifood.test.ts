@@ -240,6 +240,41 @@ describe("iFood — integração", () => {
     expect(await prisma.order.count({ where: { storeId } })).toBe(1);
   });
 
+  it("A29: detalhes que nunca chegam em 10 min: o evento encerra com erro, auditoria `ifood.order_lost` e o painel conta o pedido perdido", async () => {
+    await link();
+    fake.event("PLACED", "PLC", "2026-12-07T18:00:00.000Z");
+    await runPoll();
+    await runSync();
+    now = new Date(now.getTime() + 11 * 60_000);
+    await runSync();
+    expect(await prisma.order.count({ where: { storeId } })).toBe(0);
+    const event = await prisma.ifoodEvent.findFirstOrThrow({ where: { orderId: ORDER } });
+    expect(event.processedAt).not.toBeNull();
+    expect(event.lastError).toMatch(/^Pedido não importado/);
+    expect(await prisma.auditLog.findFirst({ where: { storeId, action: "ifood.order_lost", targetId: ORDER } })).not.toBeNull();
+    const status = JSON.parse((await app.inject({ method: "GET", url: "/api/store/ifood", headers: { cookie } })).body);
+    expect(status.lostOrders).toBe(1);
+  });
+
+  it("A29: pedido criado do iFood já tem a linha do tempo (PENDENTE); agendado fica retido até a hora de preparo", async () => {
+    await link();
+    const order = await placeOrder();
+    expect(await prisma.orderStatusHistory.findMany({ where: { orderId: order.id }, select: { status: true, source: true } })).toEqual([{ status: "PENDENTE", source: "WEBHOOK" }]);
+    expect(order.held).toBe(false);
+
+    await prisma.order.deleteMany({ where: { storeId } });
+    await prisma.ifoodEvent.deleteMany();
+    await prisma.store.update({ where: { id: storeId }, data: { prepMinutesDelivery: 30 } });
+    const start = new Date(now.getTime() + 3 * 60 * 60_000).toISOString();
+    fake.orders.set(ORDER, details({ orderTiming: "SCHEDULED", schedule: { deliveryDateTimeStart: start, deliveryDateTimeEnd: start } }));
+    fake.event("PLACED", "PLC", "2026-12-07T18:00:00.000Z", "evt-agendado");
+    await runPoll();
+    await runSync();
+    const agendado = await prisma.order.findUniqueOrThrow({ where: { externalId: ORDER } });
+    expect(agendado).toMatchObject({ held: true, scheduledFor: new Date(start) });
+    expect(await prisma.printJob.count({ where: { orderId: agendado.id } })).toBe(0);
+  });
+
   it("painel aceita, inicia preparo, pronto e despacha (entrega própria): cada passo vai ao iFood, na ordem", async () => {
     await link();
     const order = await placeOrder();

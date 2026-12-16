@@ -13,6 +13,12 @@ vi.mock("../src/lib/mercadopago", async (importOriginal) => {
   return { ...original, createPixPayment: vi.fn(), getPayment: vi.fn(), cancelPayment: vi.fn(), refundPayment: vi.fn() };
 });
 import * as mp from "../src/lib/mercadopago";
+// A27: o aviso de estorno tardio ao cliente (WhatsApp) — espiado aqui; o envio em si é da fila do WhatsApp.
+const lateRefundNotices = vi.hoisted(() => [] as string[]);
+vi.mock("../src/modules/whatsapp/notifications", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/modules/whatsapp/notifications")>()),
+  notifyLateRefund: async (input: { orderId: string }) => void lateRefundNotices.push(input.orderId),
+}));
 const createPix = vi.mocked(mp.createPixPayment);
 const getPayment = vi.mocked(mp.getPayment);
 const cancelPayment = vi.mocked(mp.cancelPayment);
@@ -254,6 +260,29 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(refundPayment).toHaveBeenCalledWith(providerPaymentId, `refund-${o!.payment!.id}`);
     expect(ws.count("order.created")).toBe(0);
     expect(await prisma.orderStatusHistory.count({ where: { orderId, kind: "CANCEL" } })).toBe(1); // sem segundo cancelamento
+  });
+
+  it("A27: PIX EXPIRADO que o provedor aprova depois vira estorno, avisa o cliente UMA vez e o status consultável fala de estorno (não de 'não aprovado')", async () => {
+    const ctx = await setup();
+    const { orderId, providerPaymentId } = await pixOrder(ctx);
+    lateRefundNotices.length = 0;
+    await provider(providerPaymentId, "expired");
+    await webhook(providerPaymentId);
+    expect((await orderOf(orderId))?.status).toBe("CANCELADO");
+    expect(lateRefundNotices).toEqual([]);
+
+    await provider(providerPaymentId, "approved");
+    await Promise.all([webhook(providerPaymentId), webhook(providerPaymentId)]);
+    const o = await orderOf(orderId);
+    expect({ status: o?.status, payment: o?.payment?.status }).toEqual({ status: "CANCELADO", payment: "REEMBOLSADO" });
+    expect(lateRefundNotices).toEqual([orderId]);
+
+    const status = json(await app.inject({ method: "GET", url: `/stores/${ctx.slug}/orders/${orderId}/payment-status`, headers: orderTokenHeader(orderId) }));
+    expect(status).toMatchObject({ terminal: true, paymentStatus: "REEMBOLSADO", orderStatus: "CANCELADO" });
+    expect(status.cancelReason.customerMessage).toBe("O pagamento chegou depois do cancelamento do pedido.");
+    expect(status.cancelReason.moneyLine).toMatch(/foi estornado/);
+    const tracking = json(await app.inject({ method: "GET", url: `/stores/${ctx.slug}/orders/${orderId}/tracking`, headers: orderTokenHeader(orderId) }));
+    expect(tracking.cancelReason.customerMessage).toBe(status.cancelReason.customerMessage);
   });
 
   it("aprovado depois de cancelado e o estorno falha: fica ESTORNO_PENDENTE com o pedido cancelado; a nova tentativa conclui sem novo cancelamento", async () => {
@@ -528,6 +557,31 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(days).toBeLessThanOrEqual(60.01);
   });
 
+  it("A22: mensalidade ESTORNADA devolve o período que comprou (uma vez); contestação não mexe no período", async () => {
+    const ctx = await setup("BASICO");
+    const a = await subscriptionCheckout(ctx);
+    const b = await subscriptionCheckout(ctx);
+    const pay = (x: typeof a, status: string) => subRemote(x.providerPaymentId, x.sp, status);
+    const end = async () => ((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
+    pay(a, "approved");
+    await webhook(a.providerPaymentId);
+    pay(b, "approved");
+    await webhook(b.providerPaymentId);
+    expect(await end()).toBeGreaterThan(59.5);
+
+    pay(a, "refunded");
+    await Promise.all([webhook(a.providerPaymentId), webhook(a.providerPaymentId)]);
+    const afterRefund = await end();
+    expect(afterRefund).toBeGreaterThan(29.5);
+    expect(afterRefund).toBeLessThanOrEqual(30.01);
+    expect(await prisma.auditLog.count({ where: { storeId: ctx.storeId, action: "subscription.period_reverted" } })).toBe(1);
+
+    pay(b, "charged_back");
+    await webhook(b.providerPaymentId);
+    expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: b.sp.id } })).status).toBe("CONTESTADO");
+    expect(Math.abs((await end()) - afterRefund)).toBeLessThan(0.01);
+  });
+
   it("assinatura: valor/referência divergentes não ativam; 'refunded' depois de aprovado não regride o estado", async () => {
     const ctx = await setup("BASICO");
     const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
@@ -548,7 +602,7 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     await webhook(providerPaymentId);
     expect((await prisma.subscriptionPayment.findUnique({ where: { providerPaymentId } }))?.status).toBe("REEMBOLSADO");
     const days = ((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
-    expect(days).toBeLessThanOrEqual(30.01); // o reembolso não renova nem estende nada
+    expect(days).toBeLessThanOrEqual(0.01); // A22: o reembolso devolve o período que a mensalidade comprou (nunca renova nem estende)
   });
 
   // ───────────── Parceiros: a mensalidade aprovada gera a comissão do parceiro da loja (lib/partnerCommission) ─────────────
