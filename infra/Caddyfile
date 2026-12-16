@@ -35,7 +35,8 @@
 	}
 }
 
-# Corpo comum aos três sites abaixo (mesmo proxy, mesmos limites, mesmas rotas fechadas): só o host/SNI muda.
+# Corpo comum aos sites abaixo (mesmo proxy, mesmos limites, mesmas rotas fechadas): só o host/SNI muda.
+# Argumento: QUAL site é (`plataforma` ou `dominio-proprio`), repassado ao web em `X-Vitry-Site` (A1, abaixo).
 (standard_site) {
 	encode zstd gzip
 
@@ -51,6 +52,11 @@
 	# visitante forjaria o segredo (ou o IP, escapando do rate limit). Provado por scripts/smoke-stack.sh (eco + controle).
 	request_header -x-internal-service-secret
 	request_header -x-visitor-ip
+
+	# A1 (domínio próprio): o web só serve "a raiz é o cardápio da loja dona deste host" quando a requisição chega pelo site
+	# `:443` dos domínios próprios. Quem diz isso é a BORDA, nunca o cliente: o valor é SEMPRE sobrescrito aqui (o que o
+	# visitante mandar nesse cabeçalho não chega ao web). Regras no web: apps/web/core/routing/customDomain.ts.
+	request_header X-Vitry-Site {args[0]}
 
 	# /api/admin/* (x-admin-token) foi APOSENTADO na API-25: nenhuma rota da API responde mais aí.
 	# O bloqueio fica como defesa (se alguém recriar algo nesse caminho, continua fora da internet
@@ -165,6 +171,9 @@
 		handle @modelo {
 			rewrite * /{re.modelo.1}
 			header Content-Type "model/gltf-binary"
+			# A1: o visualizador 3D baixa o .glb por fetch(); no domínio PRÓPRIO da loja a página é de outra origem. Arquivo público,
+			# imutável e sem cookie: liberar qualquer origem (sem credenciais) não expõe nada que a URL já não exponha.
+			header Access-Control-Allow-Origin "*"
 			header Cache-Control "public, max-age=31536000, immutable"
 			header X-Content-Type-Options "nosniff"
 			header Content-Security-Policy "default-src 'none'; sandbox"
@@ -206,7 +215,7 @@
 # 1) O domínio da plataforma ({DOMAIN}): emissão NORMAL no startup, como era antes (ACME HTTP-01; a borda resolve o
 #    nome em DNS antes de qualquer cliente).
 {$DOMAIN} {
-	import standard_site
+	import standard_site plataforma
 }
 
 # Opcional. A produção com a landing instalada usa o volume persistente /config.
@@ -218,13 +227,23 @@ import /config/vitry-landing/sites/*.caddy
 
 # 3) Tudo o mais que chega na borda por HTTPS — domínios PRÓPRIOS das lojas (cardapio.sualoja.com.br, verificados via TXT)
 #    e hosts desconhecidos: também ON-DEMAND. Host não VERIFIED no banco ⇒ o Caddy nega o handshake (o navegador vê erro de
-#    TLS: é preferível a servir o host errado com um certificado nosso). O roteamento continua pelo MESMO corpo: a loja é
-#    identificada por /loja/<slug> no caminho, então nenhuma regra de proxy muda.
+#    TLS: é preferível a servir o host errado com um certificado nosso). A1: o web recebe `X-Vitry-Site: dominio-proprio`,
+#    pergunta à API de qual loja é o host (GET /api/internal/store-host, só VERIFIED) e serve o cardápio dela NA RAIZ; painel,
+#    plataforma, parceiro e outras lojas dão 404 lá. A API, o login e o WebSocket NÃO existem no domínio próprio: a vitrine
+#    fala com a API pelo endereço da plataforma (NEXT_PUBLIC_API_URL), e o CORS da API aceita o domínio verificado só nas
+#    rotas públicas /stores/<slug>/... da mesma loja. Assim nenhum cookie de sessão (painel, plataforma, parceiro) nasce num
+#    domínio que não é nosso.
 :443 {
 	tls {
 		on_demand
 	}
-	import standard_site
+	@so_na_plataforma path /api/* /auth/* /stores/* /ws/* /health
+	handle @so_na_plataforma {
+		respond "not found" 404
+	}
+	handle {
+		import standard_site dominio-proprio
+	}
 }
 
 # 4) Porta 80 para tudo o que não for o domínio da plataforma: manda direto para https (como o redirect automático que o

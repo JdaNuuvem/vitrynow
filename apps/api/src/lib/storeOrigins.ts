@@ -38,11 +38,20 @@ function platformSubdomainSlug(host: string): string | null {
   return label && !label.includes(".") ? label : null;
 }
 
+/**
+ * FONTE ÚNICA de "este host é o domínio próprio VERIFICADO de qual loja?" (slug, ou null se não for de ninguém ou ainda
+ * PENDING). Sem cache: usada pelo CORS (abaixo, com cache) e pelo endpoint interno que o web consulta para servir o
+ * cardápio na raiz do domínio próprio (GET /api/internal/store-host).
+ */
+export async function verifiedStoreSlugByHost(host: string): Promise<string | null> {
+  const row = await prisma.storeDomain.findUnique({ where: { host }, select: { status: true, store: { select: { slug: true } } } });
+  return row?.status === "VERIFIED" ? row.store.slug.toLowerCase() : null;
+}
+
 async function verifiedDomainSlug(host: string, now: number): Promise<string | null> {
   const hit = cache.get(host);
   if (hit && hit.expiresAt > now) return hit.slug;
-  const row = await prisma.storeDomain.findUnique({ where: { host }, select: { status: true, store: { select: { slug: true } } } });
-  const slug = row?.status === "VERIFIED" ? row.store.slug.toLowerCase() : null;
+  const slug = await verifiedStoreSlugByHost(host);
   if (cache.size >= CACHE_MAX) cache.clear();
   cache.set(host, { slug, expiresAt: now + CACHE_TTL_MS });
   return slug;
