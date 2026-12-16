@@ -4,14 +4,16 @@ import { prisma } from "@meucardapio/db";
 import { customDomainSchema, type StoreDomainStatus, type StoreDomainView, storeMenuPath } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync } from "fastify";
 import { logAudit } from "../../lib/audit";
-import { isInternalConnection } from "../../lib/clientIp";
+import { isInternalConnection, isInternalService } from "../../lib/clientIp";
 import { isPrismaError } from "../../lib/logging";
+import { allowedOrigin, internalServiceSecrets } from "../../lib/securityConfig";
 import { storeMenuUrl } from "../../lib/storeMenuUrl";
+import { verifiedStoreSlugByHost } from "../../lib/storeOrigins";
 
 // Domínios e subdomínios da loja: o dono cadastra um host SEU (validado como nome de host puro em shared-types),
 // a API gera o valor de um registro TXT (`vitrynow-verify-<48 hex>`); o dono cola no DNS dele o registro
 // `_vitrynow.<host>` com esse valor. Cadastrou o host e "Verificar" chama resolveTxt: achou o token ⇒ VERIFIED
-// (o roteamento por host e o TLS do Caddy entram na fase seguinte). O subdomínio PADRÃO da plataforma
+// (o Caddy emite o certificado sob demanda e o web serve o cardápio da loja na raiz do host). O subdomínio PADRÃO da plataforma
 // (<slug>.PLATFORM_SUBDOMAIN_BASE) não é linha no banco: é derivado do slug a cada resposta.
 // Sem `PLATFORM_SUBDOMAIN_BASE` no servidor, `platform` vem null. `menuUrl` é sempre o endereço de verdade do cardápio
 // (app.<domínio>/<loja>), para a tela mostrar mesmo sem subdomínio.
@@ -33,6 +35,29 @@ function platformBase(): string | null {
 
 function inPlatformZone(host: string, base: string | null): boolean {
   return base !== null && (host === base || host.endsWith(`.${base}`));
+}
+
+/**
+ * Para onde o dono aponta o domínio (registro CNAME): o host do app (WEB_ORIGIN), o mesmo que o Caddy serve. O site
+ * `:443` do Caddy atende qualquer host que chegue a ele (certificado sob demanda, só para VERIFIED), então apontar o
+ * CNAME para cá basta. Null se WEB_ORIGIN não for uma URL.
+ */
+function dnsTarget(): string | null {
+  try {
+    return new URL(allowedOrigin()).hostname || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Quem pode perguntar "host → loja" (GET /api/internal/store-host): o web, pela rede interna e com o segredo de serviço
+ * (SEC-24). Sem segredo configurado (dev, ou `API_INTERNAL_SECRET=none`), basta a conexão vir da rede interna, como o
+ * ask de TLS. A internet nunca chega: o Caddy responde 404 a /api/internal/* em todos os sites.
+ */
+function isInternalCaller(request: Parameters<typeof isInternalService>[0]): boolean {
+  if (isInternalService(request)) return true;
+  return internalServiceSecrets().length === 0 && isInternalConnection(request);
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -70,6 +95,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     return {
       domains: rows.map(view),
       menuUrl: storeMenuUrl(store),
+      dnsTarget: dnsTarget(),
       platform: base ? { host: `${store.slug}.${base}`, url: `https://${store.slug}.${base}${storeMenuPath(store.slug)}` } : null,
     };
   });
@@ -135,6 +161,19 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     if (row?.status === "VERIFIED") return { allowed: true };
     request.log.info({ domain: host }, "on-demand TLS: emissão de certificado recusada");
     return reply.code(404).send({});
+  });
+
+  // A1: host → loja, para o web servir o cardápio na RAIZ do domínio próprio (middleware do Next). Só domínio VERIFIED
+  // responde com o slug; PENDING, removido, desconhecido ou fora do formato de host ⇒ 404 (mesma resposta para tudo: não dá
+  // para enumerar). Só o web chama (isInternalCaller); o Caddy barra /api/internal/* vindo da internet.
+  app.get("/api/internal/store-host", async (request, reply) => {
+    if (!isInternalCaller(request)) return reply.code(404).send({});
+    const query = request.query as { host?: unknown };
+    const parsed = customDomainSchema.safeParse(typeof query.host === "string" ? query.host : "");
+    if (!parsed.success) return reply.code(404).send({});
+    const slug = await verifiedStoreSlugByHost(parsed.data);
+    if (!slug) return reply.code(404).send({});
+    return { slug };
   });
 };
 
