@@ -1,7 +1,7 @@
 import { panelRoleSchema } from "@meucardapio/shared-types";
 import fp from "fastify-plugin";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { prisma } from "@meucardapio/db";
+import { prisma, type OrderSource } from "@meucardapio/db";
 import {
   MUTATING_METHODS,
   PANEL_ROUTE_POLICY,
@@ -12,7 +12,7 @@ import {
 } from "../lib/routePolicy";
 import { getEntitlements, getRequestEntitlements } from "../lib/subscription";
 import { storeHoursService } from "../modules/storeHours/storeHours.module";
-import { isStorefrontReplay } from "../lib/orderIdempotency";
+import { isPublicOrderReplay } from "../lib/orderIdempotency";
 
 // Portão central da assinatura (ADR-0003 §2.3, B17, CA-B17-08): impõe Consulta e Suspensão a TODA rota
 // pela tabela de `lib/routePolicy.ts`, sem `if` espalhado. Funciona no `onRoute`: cada rota com
@@ -86,6 +86,9 @@ const deviceGate = async (request: FastifyRequest, reply: FastifyReply) => {
   return undefined;
 };
 
+// Rotas de pedido público que aceitam `Idempotency-Key` e a origem do pedido que a repetição procura (S-05/C2 na vitrine; P3 no QR da mesa).
+const REPLAY_SOURCE_BY_ROUTE: Record<string, OrderSource> = { "/stores/:slug/orders": "CLIENTE", "/stores/:slug/tables/:qrToken/orders": "QR_MESA" };
+
 // Pedido público (cardápio/QR): loja sem `publicOrders` ⇒ 409 SUBSCRIPTION_INACTIVE, sem citar plano nem cobrança (RN-A-02).
 const publicOrderGate = async (request: FastifyRequest, reply: FastifyReply) => {
   const { slug } = request.params as { slug?: string };
@@ -101,8 +104,9 @@ const publicOrderGate = async (request: FastifyRequest, reply: FastifyReply) => 
   const body = request.body as { scheduledFor?: unknown } | undefined;
   // Só na rota do cardápio: no QR da mesa o campo não existe e não pode furar o horário.
   if (request.routeOptions.url === "/stores/:slug/orders" && typeof body?.scheduledFor === "string") return undefined;
-  // S-05/C2: repetição de um pedido que JÁ existe (a resposta se perdeu na rede) não é pedido novo: a rota devolve o mesmo pedido mesmo com a loja fechada agora.
-  if (request.routeOptions.url === "/stores/:slug/orders" && (await isStorefrontReplay(store.id, request.headers))) return undefined;
+  // S-05/C2 (vitrine) e P3 (QR da mesa): repetição de um pedido que JÁ existe (a resposta se perdeu na rede) não é pedido novo: a rota devolve o mesmo pedido mesmo com a loja fechada agora.
+  const replaySource = REPLAY_SOURCE_BY_ROUTE[request.routeOptions.url ?? ""];
+  if (replaySource && (await isPublicOrderReplay(store.id, replaySource, request.headers))) return undefined;
   const hours = await storeHoursService.publicStatus(slug);
   if (hours && hours.status.status !== "ABERTO") {
     const { reason, nextOpenAt, message } = hours.status;

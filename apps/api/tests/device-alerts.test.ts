@@ -34,6 +34,8 @@ describe("PC-24 — alertas de dispositivo", () => {
   async function setup() {
     const { cookie, response } = await registerStore(app);
     const { id: storeId, slug } = json(response).store;
+    // Estes testes partem de uma loja no modo antigo (LEGACY); desde a D3 a loja nova nasce na fila (QUEUE).
+    await prisma.store.update({ where: { id: storeId }, data: { printMode: "LEGACY" } });
     const cat = json(await app.inject({ method: "POST", url: "/api/catalog/categories", headers: { cookie: cookie! }, payload: { name: "X" } })).category.id;
     const productId = json(await app.inject({ method: "POST", url: "/api/catalog/products", headers: { cookie: cookie! }, payload: { categoryId: cat, name: "P", priceCents: 1000 } })).product.id as string;
     const mkToken = async (label = "PC") => json(await app.inject({ method: "POST", url: "/api/device-tokens", headers: { cookie: cookie! }, payload: { label } })).token.token as string;
@@ -376,6 +378,20 @@ describe("PC-24 — alertas de dispositivo", () => {
     expect(lag).toBeGreaterThanOrEqual(29 * 60_000);
   });
 
+  it("D3: loja na fila SEM impressora cadastrada (ou só com chave revogada) não recebe alerta nem conta no atraso do detector", async () => {
+    const ctx = await setup();
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { printMode: "QUEUE" } });
+    const o = await order(ctx);
+    await velho(o.orderId);
+    await prisma.deviceToken.updateMany({ where: { storeId: ctx.storeId }, data: { revokedAt: new Date() } });
+    expect((await rodar()).processed).toBe(0);
+    expect(await rows(ctx.storeId)).toHaveLength(0);
+    expect(await queueWatchJob.lagMs!({ now: new Date(), db: prisma, log } as never)).toBeNull();
+    // a impressora volta a existir: o tíquete parado vira alerta
+    await prisma.deviceToken.updateMany({ where: { storeId: ctx.storeId }, data: { revokedAt: null } });
+    expect((await rodar()).processed).toBe(1);
+  });
+
   it("P1 DETECTOR com 230 lojas paradas: as 230 recebem alerta (vários lotes no MESMO tick) e, com lotes curtos, o tick seguinte começa pelas que NUNCA foram alertadas", async () => {
     const N = 230;
     const quando = new Date(Date.now() - 30 * 60_000);
@@ -383,6 +399,8 @@ describe("PC-24 — alertas de dispositivo", () => {
     const lojas = await prisma.store.findMany({ where: { slug: { startsWith: "parada-" } }, select: { id: true } });
     expect(lojas).toHaveLength(N);
     await prisma.printJob.createMany({ data: lojas.map((l) => ({ storeId: l.id, kind: "ORDER_KITCHEN" as const, createdAt: quando, availableAt: quando })) });
+    // D3: o detector só olha loja com impressora cadastrada.
+    await prisma.deviceToken.createMany({ data: lojas.map((l, i) => ({ storeId: l.id, tokenHash: `parada-hash-${i}`, tokenPreview: "abcd" })) });
     const alertadas = async () => (await prisma.deviceAlert.findMany({ where: { code: "QUEUE_WITHOUT_PRINTER" }, select: { storeId: true }, distinct: ["storeId"] })).length;
     // (a) o lote do job é 200: com um lote só, as 30 lojas de id maior ficavam sem alerta; agora o MESMO tick faz mais lotes
     expect((await queueWatchJob.runOnce({ now: new Date(), db: prisma, log, limit: 200 })).processed).toBe(N);

@@ -210,9 +210,14 @@ describe("N6/N8 — janela de 12 h e eventos de impressão", () => {
     await ageJob(x.id, 13);
     await ageJob(y.id, 40);
     expect((await summary()).statusCode).toBe(401);
-    expect(json(await summary(a.owner))).toEqual({ stale: 2 }); // nenhum claim aconteceu: o resumo varre
+    // nenhum claim aconteceu: o resumo varre (os dois viram STALE), mas só conta o das últimas 24 h (o de 40 h não é mais "retomável")
+    expect(json(await summary(a.owner))).toEqual({ stale: 1 });
+    expect((await prisma.printJob.findUniqueOrThrow({ where: { id: y.id } })).status).toBe("STALE");
     expect(json(await summary(b.owner))).toEqual({ stale: 0 });
-    expect(json(await summary(a.owner))).toEqual({ stale: 2 }); // idempotente
+    expect(json(await summary(a.owner))).toEqual({ stale: 1 }); // idempotente
+    // loja sem impressora cadastrada (D3: nasce na fila e pode usar só a tela) não tem aviso de tíquete parado
+    await prisma.deviceToken.updateMany({ where: { storeId: a.storeId }, data: { revokedAt: new Date() } });
+    expect(json(await summary(a.owner))).toEqual({ stale: 0 });
   });
 
   it("N8: claim ⇒ print.claimed; ack ⇒ print.printed; falha definitiva ⇒ print.job_failed com código; só o PAINEL recebe (a impressora só print.available)", async () => {

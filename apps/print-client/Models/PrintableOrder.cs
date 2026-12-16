@@ -19,6 +19,28 @@ namespace MeuCardapio.PrintClient.Models
         [JsonProperty("priceCents")] public int PriceCents { get; set; }
     }
 
+    // Schema 5 (P6): tiquete de ALTERACAO do pedido (item cancelado ou acrescentado depois que a cozinha ja recebeu o tiquete).
+    // O servidor manda o que SAIU e o que ENTROU; `orderNotes` e a observacao ORIGINAL do pedido, porque o campo `notes` leva
+    // o resumo da alteracao para o cliente antigo, que nao conhece este bloco e imprime so o `notes`.
+    public class PrintableAlteration
+    {
+        [JsonProperty("removed")] public List<PrintableAlterationLine> Removed { get; set; } = new List<PrintableAlterationLine>();
+        [JsonProperty("added")] public List<PrintableAlterationLine> Added { get; set; } = new List<PrintableAlterationLine>();
+        [JsonProperty("orderNotes")] public string OrderNotes { get; set; }
+        // Schema 6 (P9): o pedido MUDOU DE MESA. `tableFrom` = mesa de onde saiu ("Mesa 01"); a mesa nova e o `tableLabel` do tiquete.
+        // Presente = o tiquete e "MESA ALTERADA" (sem SAIU/ENTROU), para o prato nao ir para a mesa antiga.
+        [JsonProperty("tableFrom")] public string TableFrom { get; set; }
+        // Schema 6 (P10): REFAZER prato (faltou, foi para a mesa errada ou voltou). `remake` = o motivo ("O cliente devolveu"); os
+        // pratos a refazer vem em `added`. Presente = o tiquete e "REFAZER" (sem SAIU/ENTROU), sem cobrar de novo.
+        [JsonProperty("remake")] public string Remake { get; set; }
+    }
+
+    public class PrintableAlterationLine
+    {
+        [JsonProperty("quantity")] public int Quantity { get; set; }
+        [JsonProperty("productName")] public string ProductName { get; set; }
+    }
+
     public class PrintableOrder
     {
         [JsonProperty("orderId")] public string OrderId { get; set; }
@@ -77,6 +99,8 @@ namespace MeuCardapio.PrintClient.Models
         [JsonProperty("round")] public int? Round { get; set; }
         [JsonProperty("requestedBy")] public string RequestedBy { get; set; }
         [JsonProperty("customerRemoved")] public bool? CustomerRemoved { get; set; }
+        // v5: tiquete de ALTERACAO (P6). Presente = imprime "ALTERACAO DO PEDIDO" com o que saiu e o que entrou, e a lista atual.
+        [JsonProperty("alteration")] public PrintableAlteration Alteration { get; set; }
         // Job TEST sem tíquete do servidor: o cliente imprime o tíquete de teste próprio (não vem da API).
         [JsonIgnore] public bool IsTest { get; set; }
         // Veio de um job de REIMPRESSÃO (2ª via pedida no painel): só a cozinha, sem via extra no balcão.

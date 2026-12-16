@@ -1,5 +1,6 @@
 import { Prisma, type prisma as prismaClient, type PrintMode, type CustomerReceiptMode } from "@meucardapio/db";
 import { NOW_UTC } from "../../lib/sqlTime";
+import { staleWindowSeconds } from "../../lib/printJobs";
 import type { AuditLogger } from "../../shared/audit";
 import { CodedError } from "../../shared/errors";
 
@@ -19,7 +20,8 @@ export async function loadPrintMode(db: Pick<Db, "store">, storeId: string): Pro
 export type PrintConference = {
   // R1b: job PENDING de pedido que o legado já imprimiu ⇒ reimprimiria. (0 depois de LEGACY→QUEUE)
   pendingJobOfPrintedOrder: number;
-  // R1: pedido imprimível (não impresso, não cancelado, não aguardando pagamento) SEM job ORDER_KITCHEN ⇒ nunca imprimiria. (0 depois de LEGACY→QUEUE)
+  // R1: pedido imprimível (não impresso, não cancelado, não aguardando pagamento, dentro da janela de retomada) SEM job ORDER_KITCHEN
+  // ⇒ nunca imprimiria. (0 depois de LEGACY→QUEUE). O mais antigo que a janela não sai sozinho de propósito (lib/printJobs printableSince).
   printableOrderWithoutJob: number;
   // R2: job PRINTED de pedido com printedAt nulo ⇒ o legado reimprimiria. (0 depois de QUEUE→LEGACY)
   printedJobOfUnprintedOrder: number;
@@ -57,6 +59,7 @@ export class PrintModeService {
     const [r1] = await db.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM "Order" o
        WHERE o."storeId" = ${storeId} AND o."printedAt" IS NULL AND o."status" <> 'CANCELADO' AND o."awaitingPayment" = false AND o."held" = false
+         AND GREATEST(o."createdAt", COALESCE(o."scheduledFor", o."createdAt")) >= ${NOW} - make_interval(secs => ${staleWindowSeconds()}::double precision)
          AND NOT EXISTS (SELECT 1 FROM "PrintJob" j WHERE j."orderId" = o."id" AND j."kind" = 'ORDER_KITCHEN')`;
     const [r2] = await db.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM "Order" o JOIN "PrintJob" j ON j."orderId" = o."id"
@@ -143,12 +146,14 @@ export class PrintModeService {
         FROM "Order" o
        WHERE o."id" = j."orderId" AND j."storeId" = ${storeId} AND o."storeId" = ${storeId}
          AND j."kind" = 'ORDER_KITCHEN' AND j."status" = 'PENDING' AND o."printedAt" IS NOT NULL`;
-    // R1: pedido imprimível sem job ganha o job do fluxo normal (mesma dedupeKey: "<orderId>:ORDER_KITCHEN").
+    // R1: pedido imprimível sem job ganha o job do fluxo normal (mesma dedupeKey: "<orderId>:ORDER_KITCHEN"). Só dentro da janela de
+    // retomada: pedido antigo nunca impresso (loja que ficou sem impressora) não vira tíquete novo na virada.
     const created = await tx.$executeRaw`
       INSERT INTO "PrintJob" ("id", "storeId", "kind", "orderId", "maxAttempts", "dedupeKey", "availableAt", "createdAt", "updatedAt")
       SELECT 'c' || replace(gen_random_uuid()::text, '-', ''), o."storeId", 'ORDER_KITCHEN', o."id", 3, o."id" || ':ORDER_KITCHEN', ${NOW}, ${NOW}, ${NOW}
         FROM "Order" o
        WHERE o."storeId" = ${storeId} AND o."printedAt" IS NULL AND o."status" <> 'CANCELADO' AND o."awaitingPayment" = false AND o."held" = false
+         AND GREATEST(o."createdAt", COALESCE(o."scheduledFor", o."createdAt")) >= ${NOW} - make_interval(secs => ${staleWindowSeconds()}::double precision)
          AND NOT EXISTS (SELECT 1 FROM "PrintJob" j WHERE j."orderId" = o."id" AND j."kind" = 'ORDER_KITCHEN')
       ON CONFLICT ("dedupeKey") DO NOTHING`;
     return { closedPendingJobs: closed, createdJobs: created, markedOrdersPrinted: 0 };

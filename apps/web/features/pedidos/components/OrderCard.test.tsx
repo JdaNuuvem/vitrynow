@@ -223,3 +223,15 @@ describe("OrderCard: pedido do iFood (homologação §3t)", () => {
     expect(screen.queryByText(/iFood/)).toBeNull();
   });
 });
+
+// P12 (auditoria de exceções, D4): produto esgotou depois que o pedido chegou.
+describe("OrderCard: produto esgotado (P12)", () => {
+  it("mostra a faixa com os produtos esgotados; sem o campo (API antiga) ou lista vazia, nada", () => {
+    setup({ soldOutItems: ["Coca", "Batata"] });
+    expect(screen.getByRole("status")).toHaveTextContent("Esgotado: Coca, Batata");
+  });
+  it("sem produto esgotado não há faixa", () => {
+    setup({ soldOutItems: [] });
+    expect(screen.queryByText(/Esgotado:/)).toBeNull();
+  });
+});

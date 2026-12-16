@@ -31,6 +31,8 @@ export type SaleOrder = {
   createdAt: Date;
   paidAt: Date | null;
   receiptId: string | null;
+  /** P16: cancelado com a devolução lançada no caixa (DEVOLUCAO). O dinheiro ENTROU na gaveta: conta como recebido e sai pela devolução. */
+  cashRefunded?: boolean;
 };
 export type SaleReceipt = {
   id: string;
@@ -39,6 +41,8 @@ export type SaleReceipt = {
   serviceFeeCents: number;
   orderIds: string[];
   payments: { id: string; method: string; amountCents: number; changeForCents?: number }[];
+  /** P8: recebimento estornado. Não é venda; o dinheiro dele ENTROU no caixa (conta como recebido) e saiu pela DEVOLUCAO do estorno. */
+  reversed?: boolean;
 };
 export type SaleCashMovement = { type: "SUPRIMENTO" | "SANGRIA" | "DEVOLUCAO"; amountCents: number; createdAt: Date };
 
@@ -140,7 +144,7 @@ export function summarizeFinancials(input: FinancialsInput): { sales: SalesSumma
     add(sales.byPaymentMethod, o.paymentMethod ?? "NAO_IDENTIFICADO", revenue);
   }
   for (const r of receipts) {
-    if (!inRange(r.receivedAt)) continue;
+    if (!inRange(r.receivedAt) || r.reversed) continue;
     sell("MESA", r.receivedAt, r.totalCents);
     for (const p of r.payments) add(sales.byPaymentMethod, p.method, p.amountCents);
   }
@@ -155,7 +159,8 @@ export function summarizeFinancials(input: FinancialsInput): { sales: SalesSumma
   let toReceiveCount = 0;
   let toReceiveCents = 0;
   for (const o of orders) {
-    if (o.paymentMethod !== "DINHEIRO" || o.type === "MESA" || o.receiptId || o.status === "CANCELADO") continue;
+    // Cancelado não conta, salvo se a devolução foi lançada (P16): aí entrou (+) e saiu pela DEVOLUCAO (−), e o caixa mostra os dois.
+    if (o.paymentMethod !== "DINHEIRO" || o.type === "MESA" || o.receiptId || (o.status === "CANCELADO" && !o.cashRefunded)) continue;
     if (o.paidAt) {
       if (inSession(o.paidAt)) receivedCashCents += o.totalCents;
     } else if (isSaleStatus(o.status) && !o.awaitingPayment && o.createdAt.getTime() <= to) {

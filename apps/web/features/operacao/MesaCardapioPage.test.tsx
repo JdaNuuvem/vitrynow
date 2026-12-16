@@ -50,7 +50,19 @@ it("mantém o prato em destaque ao voltar e envia o carrinho à mesa indicada pe
   fireEvent.click(within(review).getByRole("button", { name: /Enviar pedido/ }));
   await waitFor(() => expect(request).toHaveBeenCalledWith(path + "/orders", "POST",
     expect.objectContaining({ items: expect.arrayContaining([expect.objectContaining({ productId: "Missô", quantity: 1 })]) }),
-    { "x-device-token": expect.any(String) }));
+    { "x-device-token": expect.any(String), "idempotency-key": expect.stringMatching(/^mesa-[0-9a-f]{32}$/) }));
+});
+
+it("P14: aparelho sem internet não tenta enviar o pedido da mesa e avisa", async () => {
+  visit(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Adicionar Missô" }));
+  fireEvent.click(screen.getByRole("button", { name: /Ver carrinho/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+  const review = screen.getByRole("dialog", { name: "Revisar pedido da mesa" });
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  fireEvent.click(within(review).getByRole("button", { name: /Enviar pedido/ }));
+  expect(await screen.findByText(/Sem internet neste aparelho\. O pedido não foi enviado/)).toBeInTheDocument();
+  expect(request).not.toHaveBeenCalledWith(path + "/orders", expect.anything(), expect.anything(), expect.anything());
 });
 
 it("mantém os serviços na consulta sem habilitar a compra", async () => {

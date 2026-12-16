@@ -141,6 +141,21 @@ describe("API-24 — receber a mesa", () => {
     expect((await prisma.order.findUniqueOrThrow({ where: { id } })).status).not.toBe("CANCELADO");
   });
 
+  it("P5: depois de receber, o painel já mostra o Cancelar bloqueado (mesa recebida) para o dono e para o funcionário", async () => {
+    const l = await loja();
+    const id = await pedidoAceito(l, l.p40);
+    const antes = json(await app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { cookie: l.owner } })).order;
+    expect((antes.allowedTransitions as { kind: string }[]).some((t) => t.kind === "CANCEL")).toBe(true);
+    await receber(l, { paymentMethod: "PIX" });
+    for (const cookie of [l.owner, l.staff]) {
+      const depois = json(await app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { cookie } })).order;
+      expect((depois.allowedTransitions as { kind: string }[]).some((t) => t.kind === "CANCEL")).toBe(false);
+      expect(depois.blocked).toContainEqual({ to: "CANCELADO", kind: "CANCEL", reason: "ORDER_ALREADY_RECEIVED" });
+      // O avanço segue liberado: receber não serve o prato.
+      expect((depois.allowedTransitions as { kind: string }[]).some((t) => t.kind === "ADVANCE")).toBe(true);
+    }
+  });
+
   it("conta mudou: expectedTotalCents diferente => 409 TOTAL_CHANGED com o total atual; mesa vazia => NOTHING_TO_RECEIVE; segundo recebimento da mesma conta => NOTHING_TO_RECEIVE", async () => {
     const l = await loja();
     const vazia = await receber(l, { paymentMethod: "PIX" });
@@ -186,8 +201,13 @@ describe("API-24 — receber a mesa", () => {
     const l = await loja();
     await pedidoAceito(l, l.p40);
     await pedidoAceito(l, l.p25); // conta 65,00
-    const r = await receber(l, { paymentMethod: "PIX", expectedTotalCents: 6500, includeServiceFee: true, discountCents: 150 }, l.owner);
+    // P2 (auditoria de exceções): desconto sem motivo é recusado; com motivo (lista fechada), o código vai para a auditoria.
+    const semMotivo = await receber(l, { paymentMethod: "PIX", expectedTotalCents: 6500, includeServiceFee: true, discountCents: 150 }, l.owner);
+    expect([semMotivo.statusCode, json(semMotivo).code, Object.keys(json(semMotivo).fields ?? {})]).toEqual([400, "VALIDATION_ERROR", ["discountReason"]]);
+    const r = await receber(l, { paymentMethod: "PIX", expectedTotalCents: 6500, includeServiceFee: true, discountCents: 150, discountReason: "CLIENTE_FREQUENTE" }, l.owner);
     expect(r.statusCode, r.body).toBe(201);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "table.receive", targetId: json(r).receipt.id } }); // gravado na transação
+    expect(audit.metadata).toMatchObject({ discountCents: 150, discountReason: "CLIENTE_FREQUENTE", totalCents: 7000 });
     expect(json(r).receipt).toMatchObject({ subtotalCents: 6500, serviceFeeCents: 650, discountCents: 150, totalCents: 7000, method: "PIX" });
     const receipt = await prisma.receipt.findFirstOrThrow({ include: { payments: true } });
     expect([receipt.subtotalCents, receipt.serviceFeeCents, receipt.discountCents, receipt.totalCents, receipt.payments[0].amountCents]).toEqual([6500, 650, 150, 7000, 7000]);
@@ -204,11 +224,11 @@ describe("API-24 — receber a mesa", () => {
     expect((await app.inject({ method: "POST", url: "/api/store/qr-settings", headers: { cookie: l.owner }, payload: { serviceFeePercent: 31 } })).statusCode).toBe(400);
     await app.inject({ method: "POST", url: "/api/store/qr-settings", headers: { cookie: l.owner }, payload: { serviceFeePercent: 12 } });
     // limite padrão do STAFF: 10% (de 40,00 = 4,00)
-    const acima = await receber(l, { paymentMethod: "PIX", discountCents: 401 });
+    const acima = await receber(l, { paymentMethod: "PIX", discountCents: 401, discountReason: "CORTESIA" });
     expect([acima.statusCode, json(acima).code]).toEqual([403, "DISCOUNT_ABOVE_LIMIT"]);
-    expect([(await receber(l, { paymentMethod: "PIX", discountCents: 4000 }, l.owner)).statusCode]).toEqual([400]); // DISCOUNT_TOO_HIGH
+    expect([(await receber(l, { paymentMethod: "PIX", discountCents: 4000, discountReason: "CORTESIA" }, l.owner)).statusCode]).toEqual([400]); // DISCOUNT_TOO_HIGH
     expect(await prisma.receipt.count()).toBe(0);
-    const ok = await receber(l, { paymentMethod: "PIX", includeServiceFee: true, discountCents: 400 });
+    const ok = await receber(l, { paymentMethod: "PIX", includeServiceFee: true, discountCents: 400, discountReason: "ERRO_DO_PEDIDO" });
     expect(json(ok).receipt).toMatchObject({ subtotalCents: 4000, serviceFeeCents: 480, discountCents: 400, totalCents: 4080 });
   });
 
@@ -259,5 +279,24 @@ describe("API-24 — receber a mesa", () => {
     const semToken = json(await app.inject({ method: "GET", url: `/stores/${l.store.slug}/tables/${l.mesa.qrToken}/my-orders` }));
     expect(semToken.orders).toEqual([]);
     expect((await app.inject({ method: "GET", url: `/stores/${l.store.slug}/tables/${l.mesa.qrToken}/account` })).statusCode).toBe(404);
+  });
+  // P15 (auditoria de exceções): receber com prato ainda a caminho é permitido, mas a conta avisa e a mesa fica "paga, aguardando pratos".
+  it("P15: a conta conta os pedidos não entregues; depois de receber, a mesa mostra quantos ainda estão a caminho", async () => {
+    const l = await loja();
+    const servido = await pedidoAceito(l, l.p40);
+    for (const to of ["EM_PREPARO", "PRONTO", "CONCLUIDO"]) {
+      expect((await app.inject({ method: "POST", url: `/api/orders/${servido}/transition`, headers: { cookie: l.staff }, payload: { to } })).statusCode).toBe(200);
+    }
+    const aCaminho = await pedidoAceito(l, l.p25); // aceito, ainda na cozinha
+    expect((await conta(l)).undeliveredOrders).toBe(1);
+    const mesas = async () => json(await app.inject({ method: "GET", url: "/api/tables", headers: { cookie: l.staff } })).tables.find((t: { id: string }) => t.id === l.mesa.id);
+    expect((await mesas()).paidAwaitingOrders).toBe(0); // ainda não recebida: é conta aberta, não "paga"
+    expect((await receber(l, { paymentMethod: "PIX" })).statusCode).toBe(201);
+    expect(await mesas()).toMatchObject({ paidAwaitingOrders: 1, accountOrders: 0 });
+    await app.inject({ method: "POST", url: `/api/orders/${aCaminho}/transition`, headers: { cookie: l.staff }, payload: { to: "EM_PREPARO" } });
+    await app.inject({ method: "POST", url: `/api/orders/${aCaminho}/transition`, headers: { cookie: l.staff }, payload: { to: "PRONTO" } });
+    expect((await mesas()).paidAwaitingOrders).toBe(1); // pronto, mas ainda não entregue
+    await app.inject({ method: "POST", url: `/api/orders/${aCaminho}/transition`, headers: { cookie: l.staff }, payload: { to: "CONCLUIDO" } });
+    expect((await mesas()).paidAwaitingOrders).toBe(0);
   });
 });

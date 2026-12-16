@@ -85,6 +85,17 @@
   font-weight: 650;
 }
 .reels-menu__list-btn svg { width: 17px; height: 17px; }
+/* Cardápio da mesa: a mesa do pedido fica visível no topo. */
+.reels-menu__table {
+  flex: none;
+  padding: 4px 10px;
+  border: 1px solid var(--loja-line);
+  border-radius: 99px;
+  color: var(--loja-ink);
+  font-size: .8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .reels-menu__filters { justify-content: space-between; }
 .reels-menu__chips {
   position: relative;

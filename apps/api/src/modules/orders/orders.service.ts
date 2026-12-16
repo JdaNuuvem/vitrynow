@@ -1,6 +1,6 @@
-import { panelRoleSchema, sanitizeText, charLength, textTooLongMessage, TEXT_TOO_LONG_CODE } from "@meucardapio/shared-types";
-import { type Prisma, type prisma as prismaClient, type Order, type OrderStatus, type Payment } from "@meucardapio/db";
-import type { WsServerMessage } from "@meucardapio/shared-types";
+import { panelRoleSchema, sanitizeText, charLength, textTooLongMessage, TEXT_TOO_LONG_CODE, CANCEL_REQUEST_KITCHEN_ANSWERS, CANCEL_REQUEST_REJECT_TEXT_MAX } from "@meucardapio/shared-types";
+import { type Prisma, type prisma as prismaClient, type Order, type OrderCancelRequest, type OrderStatus, type Payment, type PrintMode } from "@meucardapio/db";
+import { KITCHEN_CANCELED_CAP, KITCHEN_CANCELED_WINDOW_MIN, KITCHEN_ORDERS_CAP, memberName, ORDER_TIMELINE_CAP, SERVE_ORDERS_CAP, UNDO_REASON_CODES, UNDO_REASON_TEXT_MAX, type OrderTimelineEntry, type UndoReasonCode, type KitchenBoardView, type KitchenCanceledView, type KitchenOrderView, type ServeBoardView, type ServeOrderView, type WaiterBoardView, type WaiterCallView, type WsServerMessage } from "@meucardapio/shared-types";
 import { CodedError } from "../../shared/errors";
 import { createOrder, type CreateOrderCommand } from "./orders.create";
 import type { AuditLogger } from "../../shared/audit";
@@ -12,24 +12,36 @@ import {
   FINAL_STATUSES,
   HUMAN_REASON_CODES,
   SYSTEM_REASON_CODES,
-  UNDO_WINDOW_MS,
+  DELIVERY_UNDO_WINDOW_MS, UNDO_WINDOW_MS,
   allowedTransitions,
   blockedTransitions,
   isRefundInProgress,
   type BlockedTransition,
   canCancel,
+  canDecideCancelRequest,
+  canRequestCancel,
   holdsMoney,
   isAdvanceAllowed,
   type Actor as ActorKind,
+  type CancelPower,
   type Role,
 } from "../../lib/orderStateMachine";
 import { MAX_REFUND_AUTO_ATTEMPTS, refundAutoRetryable } from "../../lib/refundPolicy";
-import { toPanelOrder, type ContactAccess } from "./orders.view";
+import { toCancelRequestView, toPanelOrder, type ContactAccess } from "./orders.view";
+import { loadPrintMode } from "../printJobs/printMode.service";
+import { optionLine, tableLabelOf } from "../../lib/printable";
+import { itemEditBlock } from "../../lib/orderItemEdit";
+import { addOrderItems, cancelOrderItem } from "./orders.items";
+import { moveOrderTable, type TableMoveInput } from "./orders.tableMove";
+import { remakeAllowed, remakeOrder, type RemakeInput } from "./orders.remake";
+import type { OrderLine } from "../../lib/orderItems";
 import { authorizeContactView } from "./contactAccess";
 import { assertPhoneSearchRate, HISTORY_STAFF_FULL_PHONE_DIGITS, OPEN_ORDER_STATUSES, parseSearch, recordPhoneRefusal, searchOrderHistory, type HistoryQuery } from "./orders.history";
 import { closedTodayIds, KANBAN_OLD_OPEN_CAP, KANBAN_TODAY_OPEN_HARD_CAP } from "./orders.kanban";
 import { safeTimeZone, startOfStoreDay } from "../../lib/storeTime";
 import { deductStockForOrder, reverseStockForOrder, type StockAlert } from "../../lib/stock";
+import { soldOutNow } from "../../lib/stockOut";
+import { paidReturnOf } from "../../lib/paidReturn";
 import { logDelivererEvent } from "../../lib/deliveries";
 import { notifyOrderCanceled, notifyOrderStatus } from "../whatsapp/notifications";
 import { enqueueIfoodCancel, enqueueIfoodStatus, isIfoodOrder } from "../ifood/ifood.outbox";
@@ -42,7 +54,11 @@ const OPEN_STATUSES: OrderStatus[] = [...OPEN_ORDER_STATUSES];
 export const INTERNAL_NOTE_MAX = 500;
 export const CANCEL_REASON_TEXT_MAX = 500; // texto do motivo "OUTRO" (a tela já limita em 500)
 
-export type PanelActor = { storeId: string; userId: string; role: Role };
+// `manager` = funcionário com a função GERENTE (decisão D1 do dono): cancela em preparo e decide pedido de cancelamento.
+export type PanelActor = { storeId: string; userId: string; role: Role; manager?: boolean };
+const powerOf = (actor: PanelActor): CancelPower => ({ manager: actor.role === panelRoleSchema.enum.STAFF && actor.manager === true });
+// P7: só o pedido de cancelamento EM ABERTO acompanha o pedido nas leituras do painel (o histórico fica na linha do tempo).
+const PENDING_CANCEL_REQUEST = { where: { status: "PENDING" as const }, orderBy: { createdAt: "desc" as const }, take: 1 };
 // Sem campo editável ao cliente (GRW-15): o texto que o cliente vê é derivado de (código, ator) em lib/cancelMessages.
 export type CancelReason = { code: string; text?: string };
 export type RefundOutcome = "NONE" | "DONE" | "PENDING";
@@ -100,6 +116,26 @@ const STATE_CHANGED = () => err(409, "ORDER_STATE_CHANGED", "O pedido mudou enqu
 // Regras do pedido (ADR-0007 + contrato b3). O servidor é a única fonte das transições: toda
 // mudança é um UPDATE condicional (`WHERE status = :esperado`); contagem 0 ⇒ outro agente
 // (cliente, outro usuário, webhook) chegou antes. Efeitos colaterais só depois de a transição vencer.
+// O que o painel precisa saber além da linha do pedido: modo de impressão da loja e se o dinheiro caiu num caixa já fechado.
+// Itens como vão no tíquete da cozinha (nome com peso, adicionais e opções), sem preço: o mesmo nos ativos e nos cancelados.
+const KITCHEN_ITEMS = { orderBy: { id: "asc" }, include: { additionals: true, options: { orderBy: { id: "asc" } } } } as const satisfies Prisma.Order$itemsArgs;
+type KitchenItemRow = Prisma.OrderItemGetPayload<{ include: { additionals: true; options: true } }>;
+function kitchenItem(item: KitchenItemRow) {
+  return {
+    id: item.id,
+    quantity: item.quantity,
+    name: item.weightGrams ? `${item.productName} (${item.weightGrams} g)` : item.productName,
+    notes: item.notes,
+    extras: [...item.additionals.map((a) => a.name), ...item.options.map((o) => optionLine(o.groupName, o.name, o.quantity))],
+    // P6: item cancelado depois do pedido feito fica na tela da cozinha, riscado ("não fazer"), em vez de sumir sem aviso.
+    ...(item.canceledAt ? { canceled: true } : {}),
+  };
+}
+// P6: a lista, o quadro e as respostas das ações mostram só os itens ATIVOS (o cancelado fica no detalhe, riscado).
+const ACTIVE_ITEMS = { where: { canceledAt: null } } as const satisfies Prisma.Order$itemsArgs;
+
+type PanelFacts = { printMode: PrintMode; cashClosed: boolean; soldOutItems?: string[] };
+
 export class OrderService {
   constructor(
     private readonly db: Db,
@@ -126,11 +162,11 @@ export class OrderService {
   // paginados, por cursor (instante do encerramento, mais recente primeiro). PIX ainda não pago fica de fora (RN-KB-07).
   async list(actor: PanelActor, query: { cursor?: string; limit?: number }) {
     const limit = Math.min(Math.max(query.limit || 100, 1), 200);
-    const store = await this.db.store.findUnique({ where: { id: actor.storeId }, select: { timezone: true } });
+    const store = await this.db.store.findUnique({ where: { id: actor.storeId }, select: { timezone: true, printMode: true } });
     const timezone = safeTimeZone(store?.timezone);
     const now = this.now();
     const todayStart = startOfStoreDay(now, timezone, 0);
-    const include = { items: true, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" as const }, take: 3 } };
+    const include = { items: ACTIVE_ITEMS, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" as const }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST };
     const openWhere = { storeId: actor.storeId, awaitingPayment: false, held: false, status: { in: OPEN_STATUSES } }; // agendado retido fica fora até a liberação (API-40)
 
     const [older, today] = await Promise.all([
@@ -149,9 +185,15 @@ export class OrderService {
     const closed = page.ids.map((id) => byId.get(id)).filter((o): o is NonNullable<typeof o> => !!o);
 
     const orders = [...open, ...closed];
-    const roles = await this.rolesOf(orders.flatMap((o) => o.statusHistory.map((h) => h.userId)));
-    const closedCash = await this.closedCashOrderIds(actor.storeId, orders);
-    const decorate = ({ statusHistory, ...order }: (typeof orders)[number]) => this.decorate(order, statusHistory, actor.role, roles, undefined, closedCash.has(order.id));
+    const [roles, cashClosed, names, soldOut] = await Promise.all([
+      this.rolesOf(orders.flatMap((o) => o.statusHistory.map((h) => h.userId))),
+      this.closedCashIds(actor.storeId, orders),
+      this.namesOf(actor.storeId, orders.flatMap((o) => o.cancelRequests.map((r) => r.requestedById))),
+      this.soldOutItemsOf(actor.storeId, open),
+    ]);
+    const facts = { printMode: store?.printMode ?? "LEGACY" };
+    const decorate = ({ statusHistory, ...order }: (typeof orders)[number]) =>
+      this.decorate(order, statusHistory, actor, roles, undefined, { ...facts, cashClosed: cashClosed.has(order.id), soldOutItems: soldOut.get(order.id) ?? [] }, names);
     const decoratedOpen = open.map(decorate);
     // Dentro de cada coluna, quem espera há mais tempo no estado fica no topo (RN-KB-04); a tela agrupa por status.
     decoratedOpen.sort((a, b) => a.statusChangedAt.getTime() - b.statusChangedAt.getTime());
@@ -167,6 +209,150 @@ export class OrderService {
       openCapped: openHidden > 0,
       openHidden,
     };
+  }
+
+  // Modo cozinha (Pedidos › Modo cozinha): pedidos ACEITOS e EM PREPARO, com tudo que vai no tíquete da cozinha (itens, opções,
+  // adicionais, observações, mesa) e nada que a cozinha não usa (telefone, endereço, valores, pagamento). Pedido novo ainda não
+  // aceito fica no balcão: aqui só a contagem. Mesmo filtro do quadro (PIX aguardando e agendado retido ficam de fora).
+  async kitchen(actor: PanelActor): Promise<KitchenBoardView> {
+    const base = { storeId: actor.storeId, awaitingPayment: false, held: false };
+    const [rows, waitingAccept, canceled] = await Promise.all([
+      this.db.order.findMany({
+        where: { ...base, status: { in: ["CONFIRMADO", "EM_PREPARO"] } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: KITCHEN_ORDERS_CAP + 1,
+        include: {
+          payment: { select: { status: true } },
+          table: { select: { label: true } },
+          items: KITCHEN_ITEMS,
+          statusHistory: { orderBy: { seq: "desc" }, take: 1, select: { createdAt: true, kind: true, detail: true } },
+          cancelRequests: PENDING_CANCEL_REQUEST,
+        },
+      }),
+      this.db.order.count({ where: { ...base, status: "PENDENTE" } }),
+      this.kitchenCanceled(actor.storeId),
+    ]);
+    const capped = rows.length > KITCHEN_ORDERS_CAP;
+    const names = await this.namesOf(actor.storeId, rows.flatMap((o) => o.cancelRequests.map((r) => r.requestedById)));
+    const orders = rows.slice(0, KITCHEN_ORDERS_CAP).map((order): KitchenOrderView => ({
+      id: order.id,
+      code: order.code,
+      type: order.type,
+      status: order.status as KitchenOrderView["status"],
+      tableLabel: order.table ? tableLabelOf(order.table.label) : null,
+      customerName: order.customerName,
+      notes: order.notes,
+      createdAt: order.createdAt.toISOString(),
+      statusChangedAt: (order.statusHistory[0]?.createdAt ?? order.createdAt).toISOString(),
+      items: order.items.map(kitchenItem),
+      allowedTransitions: allowedTransitions(order, actor.role, powerOf(actor)),
+      cancelRequest: order.cancelRequests[0] ? toCancelRequestView(order.cancelRequests[0], names) : null,
+      // P10: voltou para REFAZER (a última mudança foi o "Refazer"): a cozinha vê quais pratos.
+      remake: order.statusHistory[0]?.kind === "REMAKE" ? order.statusHistory[0].detail ?? "" : null,
+    }));
+    // Quem espera há mais tempo no estado fica no topo (mesma regra do quadro, RN-KB-04).
+    orders.sort((a, b) => Date.parse(a.statusChangedAt) - Date.parse(b.statusChangedAt));
+    return { orders, canceled, waitingAccept, capped, serverNow: this.now().toISOString() };
+  }
+
+  // P4 (auditoria de exceções): pedido que estava NA COZINHA (aceito ou em preparo) e foi cancelado nos últimos minutos. Antes ele
+  // sumia da tela sem aviso e a cozinha podia continuar preparando. Parte do histórico (índice status+data): só as linhas de
+  // cancelamento recentes desta loja, e depois os pedidos delas. Cancelado de PRONTO não entra (a cozinha já tinha terminado).
+  private async kitchenCanceled(storeId: string): Promise<KitchenCanceledView[]> {
+    const since = new Date(this.now().getTime() - KITCHEN_CANCELED_WINDOW_MIN * 60_000);
+    const rows = await this.db.orderStatusHistory.findMany({
+      where: { storeId, status: "CANCELADO", createdAt: { gte: since } },
+      orderBy: { seq: "desc" },
+      take: KITCHEN_CANCELED_CAP,
+      select: { orderId: true, reasonCode: true, createdAt: true },
+    });
+    if (rows.length === 0) return [];
+    const orders = await this.db.order.findMany({
+      where: { id: { in: rows.map((row) => row.orderId) }, storeId, status: "CANCELADO", awaitingPayment: false, held: false },
+      include: {
+        table: { select: { label: true } },
+        items: KITCHEN_ITEMS,
+        statusHistory: { orderBy: { seq: "desc" }, take: 2, select: { status: true } },
+      },
+    });
+    const byId = new Map(orders.map((order) => [order.id, order]));
+    const out: KitchenCanceledView[] = [];
+    for (const row of rows) {
+      const order = byId.get(row.orderId);
+      const was = order?.statusHistory[1]?.status;
+      if (!order || (was !== "CONFIRMADO" && was !== "EM_PREPARO")) continue;
+      byId.delete(row.orderId); // duas linhas de cancelamento do mesmo pedido (não deveria haver): um cartão só
+      out.push({
+        id: order.id,
+        code: order.code,
+        type: order.type,
+        tableLabel: order.table ? tableLabelOf(order.table.label) : null,
+        customerName: order.customerName,
+        canceledAt: row.createdAt.toISOString(),
+        wasStatus: was,
+        reasonCode: row.reasonCode,
+        items: order.items.map(kitchenItem),
+      });
+    }
+    return out;
+  }
+
+  // Aviso ao garçom: pedidos de MESA prontos na cozinha e ainda não entregues. Só o necessário para levar o prato (mesa, itens, nome);
+  // sem telefone, valores nem pagamento. As mesas do próprio garçom vêm primeiro; dentro de cada grupo, quem espera há mais tempo.
+  async readyToServe(actor: PanelActor): Promise<ServeBoardView> {
+    const rows = await this.db.order.findMany({
+      where: { storeId: actor.storeId, type: "MESA", status: "PRONTO", tableId: { not: null } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: SERVE_ORDERS_CAP,
+      include: {
+        payment: { select: { status: true } },
+        table: { select: { label: true, waiterUserId: true, waiter: { select: { email: true, displayName: true } } } },
+        items: { where: { canceledAt: null }, orderBy: { id: "asc" }, select: { id: true, quantity: true, productName: true, weightGrams: true } },
+        statusHistory: { orderBy: { seq: "desc" }, take: 1, select: { createdAt: true } },
+      },
+    });
+    const orders = rows
+      .filter((order) => order.table && order.tableId)
+      .map((order): ServeOrderView => {
+        const serve = allowedTransitions(order, actor.role).find((t) => t.kind === "ADVANCE" && t.to === "CONCLUIDO");
+        return {
+          id: order.id,
+          code: order.code,
+          tableId: order.tableId!,
+          tableLabel: tableLabelOf(order.table!.label),
+          waiterName: order.table!.waiter ? memberName(order.table!.waiter) : null,
+          mine: order.table!.waiterUserId === actor.userId,
+          customerName: order.customerName,
+          readySince: (order.statusHistory[0]?.createdAt ?? order.createdAt).toISOString(),
+          items: order.items.map((item) => ({ id: item.id, quantity: item.quantity, name: item.weightGrams ? `${item.productName} (${item.weightGrams} g)` : item.productName })),
+          serve: serve ? { to: serve.to, label: serve.label } : null,
+        };
+      })
+      .sort((a, b) => Number(b.mine) - Number(a.mine) || Date.parse(a.readySince) - Date.parse(b.readySince));
+    return { orders, serverNow: this.now().toISOString() };
+  }
+
+  // Modo garçom: os pratos prontos (os mesmos do aviso) e os chamados das mesas ainda não atendidos ("Chamar atendente" e
+  // "Pedir a conta"). Só mesa, tipo, hora e garçom responsável. Mesa desativada não conta (o QR dela não chama). Uma mesa que
+  // chamou e pediu a conta aparece duas vezes: cada aviso é atendido à parte (POST /api/tables/:id/alerts/clear).
+  async waiterBoard(actor: PanelActor): Promise<WaiterBoardView> {
+    const [serve, tables] = await Promise.all([
+      this.readyToServe(actor),
+      this.db.table.findMany({
+        where: { storeId: actor.storeId, active: true, OR: [{ callWaiterAt: { not: null } }, { askBillAt: { not: null } }] },
+        orderBy: [{ position: "asc" }, { label: "asc" }],
+        take: SERVE_ORDERS_CAP,
+        select: { id: true, label: true, callWaiterAt: true, askBillAt: true, waiterUserId: true, waiter: { select: { email: true, displayName: true } } },
+      }),
+    ]);
+    const calls: WaiterCallView[] = [];
+    for (const table of tables) {
+      const base = { tableId: table.id, tableLabel: tableLabelOf(table.label), waiterName: table.waiter ? memberName(table.waiter) : null, mine: table.waiterUserId === actor.userId };
+      if (table.callWaiterAt) calls.push({ ...base, kind: "CALL_WAITER", since: table.callWaiterAt.toISOString() });
+      if (table.askBillAt) calls.push({ ...base, kind: "ASK_BILL", since: table.askBillAt.toISOString() });
+    }
+    calls.sort((a, b) => Number(b.mine) - Number(a.mine) || Date.parse(a.since) - Date.parse(b.since));
+    return { ...serve, calls };
   }
 
   // Histórico (RN-HP): busca e filtros por período; só linhas de lista (telefone mascarado, sem endereço).
@@ -233,12 +419,17 @@ export class OrderService {
   async get(actor: PanelActor, orderId: string) {
     const order = await this.db.order.findFirst({
       where: { id: orderId, storeId: actor.storeId },
-      include: { items: true, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 } },
+      include: { items: ACTIVE_ITEMS, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST },
     });
     if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
     const { statusHistory, ...rest } = order;
-    const roles = await this.rolesOf(statusHistory.map((h) => h.userId));
-    return this.decorate(rest, statusHistory, actor.role, roles, undefined, await this.inClosedCash(rest));
+    const [roles, facts, names, soldOut] = await Promise.all([
+      this.rolesOf(statusHistory.map((h) => h.userId)),
+      this.factsOf(actor.storeId, order),
+      this.namesOf(actor.storeId, order.cancelRequests.map((r) => r.requestedById)),
+      this.soldOutItemsOf(actor.storeId, [order]),
+    ]);
+    return this.decorate(rest, statusHistory, actor, roles, undefined, { ...facts, soldOutItems: soldOut.get(order.id) ?? [] }, names);
   }
 
   // Detalhe do pedido (PRD-15): contato completo conforme papel e idade; a abertura com dado completo é auditada
@@ -246,15 +437,151 @@ export class OrderService {
   async detail(actor: PanelActor, orderId: string) {
     const order = await this.db.order.findFirst({
       where: { id: orderId, storeId: actor.storeId },
-      include: { items: { include: { additionals: true, options: true } }, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 } },
+      include: { items: { include: { additionals: true, options: true } }, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST },
     });
     if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
     const { statusHistory, ...rest } = order;
-    const roles = await this.rolesOf(statusHistory.map((h) => h.userId));
+    const [roles, baseFacts, timeline, names, soldOut] = await Promise.all([
+      this.rolesOf(statusHistory.map((h) => h.userId)),
+      this.factsOf(actor.storeId, order),
+      this.timelineOf(actor.storeId, order.id),
+      this.namesOf(actor.storeId, [...order.cancelRequests.map((r) => r.requestedById), ...order.items.map((i) => i.canceledById)]),
+      this.soldOutItemsOf(actor.storeId, [order]),
+    ]);
+    const facts = { ...baseFacts, soldOutItems: soldOut.get(order.id) ?? [] };
     const closedAt = statusHistory[0]?.createdAt ?? null;
     // Contato completo só depois de o rastro estar gravado (falha fechada; ver contactAccess.ts).
     const decision = await authorizeContactView({ db: this.db, audit: this.audit, now: this.now }, actor, order, closedAt);
-    return this.decorate(rest, statusHistory, actor.role, roles, { detail: true, access: decision.access, contactUnavailable: decision.unavailable }, await this.inClosedCash(rest));
+    return { ...this.decorate(rest, statusHistory, actor, roles, { detail: true, access: decision.access, contactUnavailable: decision.unavailable }, facts, names), timeline };
+  }
+
+  // P1 (auditoria de exceções): o histórico inteiro do pedido, na ordem, com quem fez. Nome = nome de exibição na equipe (sem ele,
+  // só o papel: o e-mail nunca sai). Só no detalhe; a lista do quadro não carrega isto.
+  // P7: os pedidos de cancelamento entram na mesma linha do tempo (pedido, resposta da cozinha e recusa; a aprovação é o CANCEL).
+  private async timelineOf(storeId: string, orderId: string): Promise<OrderTimelineEntry[]> {
+    const [rows, requests, edited, moves] = await Promise.all([
+      this.db.orderStatusHistory.findMany({
+        where: { orderId, storeId },
+        orderBy: { seq: "asc" },
+        take: ORDER_TIMELINE_CAP,
+        select: { status: true, kind: true, source: true, userId: true, reasonCode: true, reasonText: true, createdAt: true, detail: true },
+      }),
+      this.db.orderCancelRequest.findMany({ where: { orderId, storeId }, orderBy: { createdAt: "asc" }, take: ORDER_TIMELINE_CAP }),
+      // P6: itens cancelados e acrescentados depois do pedido feito.
+      this.db.orderItem.findMany({
+        where: { orderId, storeId, OR: [{ canceledAt: { not: null } }, { addedAt: { not: null } }] },
+        orderBy: { id: "asc" },
+        take: ORDER_TIMELINE_CAP,
+        select: { quantity: true, productName: true, weightGrams: true, canceledAt: true, canceledById: true, cancelReasonCode: true, cancelReasonText: true, addedAt: true, addedById: true },
+      }),
+      // P9: trocas de mesa.
+      this.db.orderTableMove.findMany({ where: { orderId, storeId }, orderBy: { createdAt: "asc" }, take: ORDER_TIMELINE_CAP }),
+    ]);
+    const ids = [
+      ...new Set(
+        [
+          ...rows.map((row) => row.userId),
+          ...requests.flatMap((r) => [r.requestedById, r.kitchenAnsweredById, r.decidedById]),
+          ...edited.flatMap((i) => [i.canceledById, i.addedById]),
+          ...moves.map((m) => m.userId),
+        ].filter((id): id is string => !!id),
+      ),
+    ];
+    const users = ids.length === 0 ? [] : await this.db.user.findMany({ where: { id: { in: ids }, storeId }, select: { id: true, role: true, displayName: true } });
+    const byId = new Map(users.map((user) => [user.id, user]));
+    const who = (userId: string | null) => {
+      const user = userId ? byId.get(userId) : undefined;
+      return { by: user?.displayName?.trim() || null, byRole: user?.role ?? null };
+    };
+    const entries: OrderTimelineEntry[] = rows.map((row) => ({
+      at: row.createdAt.toISOString(),
+      status: row.status,
+      kind: row.kind,
+      source: row.source,
+      ...who(row.userId),
+      reasonCode: row.reasonCode,
+      reasonText: row.reasonText,
+      ...(row.kind === "REMAKE" ? { item: row.detail } : {}), // P10: os pratos mandados refazer
+    }));
+    for (const r of requests) {
+      entries.push({ at: r.createdAt.toISOString(), status: "", kind: "CANCEL_REQUEST", source: "PANEL", ...who(r.requestedById), reasonCode: r.reasonCode, reasonText: r.reasonText });
+      if (r.kitchenAnsweredAt && r.kitchenAnswer) {
+        entries.push({ at: r.kitchenAnsweredAt.toISOString(), status: "", kind: "CANCEL_REQUEST_KITCHEN", source: "PANEL", ...who(r.kitchenAnsweredById), reasonCode: r.kitchenAnswer, reasonText: null });
+      }
+      if (r.status === "REJECTED" && r.decidedAt) {
+        entries.push({ at: r.decidedAt.toISOString(), status: "", kind: "CANCEL_REQUEST_REJECTED", source: "PANEL", ...who(r.decidedById), reasonCode: null, reasonText: r.decisionText });
+      }
+    }
+    // P6: cada item cancelado é uma linha; os acrescentados juntos (mesmo instante e mesma pessoa) viram uma linha só.
+    const itemText = (i: { quantity: number; productName: string; weightGrams: number | null }) => `${i.quantity}× ${i.weightGrams ? `${i.productName} (${i.weightGrams} g)` : i.productName}`;
+    const additions = new Map<string, { at: Date; by: string | null; items: string[] }>();
+    for (const i of edited) {
+      if (i.canceledAt) {
+        entries.push({ at: i.canceledAt.toISOString(), status: "", kind: "ITEM_CANCEL", source: "PANEL", ...who(i.canceledById), reasonCode: i.cancelReasonCode, reasonText: i.cancelReasonText, item: itemText(i) });
+      }
+      if (i.addedAt) {
+        const key = `${i.addedAt.toISOString()}|${i.addedById ?? ""}`;
+        const group = additions.get(key) ?? { at: i.addedAt, by: i.addedById, items: [] };
+        group.items.push(itemText(i));
+        additions.set(key, group);
+      }
+    }
+    for (const group of additions.values()) {
+      entries.push({ at: group.at.toISOString(), status: "", kind: "ITEM_ADD", source: "PANEL", ...who(group.by), reasonCode: null, reasonText: null, item: group.items.join(", ") });
+    }
+    for (const m of moves) {
+      entries.push({ at: m.createdAt.toISOString(), status: "", kind: "TABLE_MOVE", source: "PANEL", ...who(m.userId), reasonCode: m.reasonCode, reasonText: m.reasonText, item: `${m.fromLabel} → ${m.toLabel}` });
+    }
+    // Ordem do tempo; no mesmo instante, o histórico do pedido antes (sort estável).
+    return entries.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(0, ORDER_TIMELINE_CAP);
+  }
+
+  // Fatos da loja e do caixa que a máquina de estados precisa para não liberar botão que falha (P5) e para a faixa
+  // "Avise a cozinha" (P4: o painel só sabe que a impressora não avisa a cozinha se souber o modo de impressão).
+  private async factsOf(storeId: string, order: Pick<Order, "id" | "status" | "paymentMethod" | "paidAt" | "type">): Promise<PanelFacts> {
+    const [printMode, cashClosed] = await Promise.all([loadPrintMode(this.db, storeId), this.closedCashIds(storeId, [order])]);
+    return { printMode, cashClosed: cashClosed.has(order.id) };
+  }
+
+  // P12 (D4): pedido PENDENTE com produto que esgotou depois de chegar (manual ou pelo estoque) → nomes dos itens, para o aviso
+  // "Esgotado" no quadro e no detalhe. Só PENDENTE: o aceito já baixou o estoque dele (a falta é de quem vem depois). Pega
+  // também o pedido do iFood e o agendado liberado, que entram sem passar pela checagem do balcão.
+  private async soldOutItemsOf(
+    storeId: string,
+    orders: { id: string; status: OrderStatus; items: { productId: string | null; productName: string; canceledAt: Date | null }[] }[],
+  ): Promise<Map<string, string[]>> {
+    const pending = orders.filter((o) => o.status === "PENDENTE");
+    const ids = [...new Set(pending.flatMap((o) => o.items.filter((i) => !i.canceledAt && i.productId).map((i) => i.productId!)))];
+    if (ids.length === 0) return new Map();
+    const products = await this.db.product.findMany({ where: { storeId, id: { in: ids } }, select: { id: true, soldOut: true, soldOutUntil: true } });
+    const out = new Set((await soldOutNow(this.db, storeId, products, this.now())).map((p) => p.id));
+    const result = new Map<string, string[]>();
+    for (const order of pending) {
+      const names = [...new Set(order.items.filter((i) => !i.canceledAt && i.productId && out.has(i.productId)).map((i) => i.productName))];
+      if (names.length) result.set(order.id, names);
+    }
+    return result;
+  }
+
+  // Pedidos ABERTOS cujo dinheiro entrou num caixa que já fechou: a mesma regra de closedCashSessionOf, em lote (uma consulta só
+  // para o quadro inteiro). Só pedido em dinheiro, pago e fora de mesa pode cair aqui.
+  private async closedCashIds(storeId: string, orders: Pick<Order, "id" | "status" | "paymentMethod" | "paidAt" | "type">[]): Promise<Set<string>> {
+    const candidates = orders.filter((o) => !FINAL_STATUSES.includes(o.status) && o.paymentMethod === "DINHEIRO" && o.paidAt && o.type !== "MESA");
+    if (candidates.length === 0) return new Set();
+    const times = candidates.map((o) => o.paidAt!.getTime());
+    const sessions = await this.db.cashSession.findMany({
+      where: { storeId, closedAt: { not: null, gte: new Date(Math.min(...times)) }, openedAt: { lte: new Date(Math.max(...times)) } },
+      select: { openedAt: true, closedAt: true },
+    });
+    return new Set(candidates.filter((o) => sessions.some((s) => s.openedAt <= o.paidAt! && s.closedAt! >= o.paidAt!)).map((o) => o.id));
+  }
+
+  // Nome de exibição na equipe (sem nome, null; o e-mail nunca sai). Só usuários desta loja.
+  private async namesOf(storeId: string, userIds: (string | null)[]): Promise<Map<string, string | null>> {
+    const ids = [...new Set(userIds.filter((u): u is string => !!u))];
+    if (ids.length === 0) return new Map();
+    const users = await this.db.user.findMany({ where: { id: { in: ids }, storeId }, select: { id: true, displayName: true } });
+    return new Map(users.map((u) => [u.id, u.displayName?.trim() || null]));
   }
 
   private async rolesOf(userIds: (string | null)[]) {
@@ -266,23 +593,35 @@ export class OrderService {
 
   // Monta a resposta do painel por ALLOWLIST (orders.view.ts): nunca espalha a linha do Prisma.
   private decorate(
-    order: PanelOrderSource,
+    order: PanelOrderSource & { cancelRequests?: OrderCancelRequest[] },
     history: HistoryRow[],
-    role: Role,
+    actor: PanelActor,
     roles: Map<string, string>,
     opts: { detail: boolean; access: ContactAccess; contactUnavailable?: "AUDIT_UNAVAILABLE" | null } = { detail: false, access: "MASKED" },
-    closedCash = false,
+    facts: PanelFacts = { printMode: "LEGACY", cashClosed: false },
+    names: Map<string, string | null> = new Map(),
   ) {
+    const role = actor.role;
+    const power = powerOf(actor);
     const last = history[0];
-    const undo = this.undoInfo(order, history, role);
+    const undo = this.undoInfo(order, history, role, power);
+    const machine = { ...order, cashClosed: facts.cashClosed };
+    const pendingRequest = order.cancelRequests?.[0] ?? null;
+    // P6: o que este usuário pode fazer com os itens (só no detalhe). Bloqueio = por que os itens não mudam.
+    const itemBlock = opts.detail ? itemEditBlock(order) : null;
+    const itemEdit = opts.detail ? { block: itemBlock, canCancel: !itemBlock && canCancel(machine, role, power), canAdd: !itemBlock } : undefined;
+    // P10: "Refazer" (só no detalhe): pedido de mesa pronto ou entregue, conta aberta, para o dono e o gerente.
+    const canRemake = opts.detail ? remakeAllowed(order) && (role === panelRoleSchema.enum.OWNER || power.manager === true) : undefined;
     const cancelRow = order.status === "CANCELADO" && last?.kind === "CANCEL" ? last : null;
     return toPanelOrder(
       order,
       {
         statusChangedAt: last?.createdAt ?? order.createdAt,
         serverNow: this.now(),
-        allowedTransitions: allowedTransitions(order, role, { closedCash }),
-        blocked: [...blockedTransitions(order, role, { closedCash }), ...this.undoBlocked(order, history, role)],
+        allowedTransitions: allowedTransitions(machine, role, power),
+        blocked: [...blockedTransitions(machine, role, power), ...this.undoBlocked(order, history, role, power)],
+        printMode: facts.printMode,
+        soldOutItems: facts.soldOutItems ?? [],
         canUndo: undo.canUndo,
         undoUntil: undo.until?.toISOString() ?? null,
         cancel: cancelRow && {
@@ -293,14 +632,35 @@ export class OrderService {
           moneyLine: moneyLineFor(order.payment, cancelRow.reasonCode),
           at: cancelRow.createdAt.toISOString(),
           by: cancelRow.source === "CUSTOMER" ? "CUSTOMER" : cancelRow.source === "PANEL" ? (roles.get(cancelRow.userId ?? "") ?? panelRoleSchema.enum.OWNER) : "SYSTEM",
+          // P16: o que voltar ao cliente (lançado no caixa ou "devolver" pela maquininha, Pix ou vale); null = nada pela loja.
+          paidReturn: paidReturnOf(order),
         },
+        cancelRequest: pendingRequest ? toCancelRequestView(pendingRequest, names) : null,
+        canRequestCancel: !pendingRequest && canRequestCancel(machine, role, power),
+        canDecideCancelRequest: !!pendingRequest && canDecideCancelRequest(role, power),
+        itemEdit,
+        canRemake,
+        names,
       },
       opts,
     );
   }
 
+  // P10 (auditoria de exceções): "Entregue na mesa" por engano. Pedido de MESA que acabou de ir de Pronto para Concluído, com a conta
+  // ainda aberta (não recebida nem paga): o dono e o gerente voltam para Pronto (o prato volta ao aviso do garçom) nos primeiros
+  // 15 min, com motivo. Depois disso, ninguém (nem o dono): a correção vira "Refazer" ou "Mudar de mesa". null = não é esse caso.
+  private deliveryUndo(order: Pick<OrderWithPayment, "type" | "status" | "receiptId" | "paidAt" | "payment">, history: Pick<HistoryRow, "kind" | "status" | "createdAt">[], role: Role, power: CancelPower): "OPEN" | "EXPIRED" | null {
+    const [last, prev] = history;
+    if (order.type !== "MESA" || order.status !== "CONCLUIDO" || !last || !prev || last.kind !== "ADVANCE" || last.status !== "CONCLUIDO" || prev.status !== "PRONTO") return null;
+    if (order.receiptId || order.paidAt || order.payment?.status === "ESTORNO_PENDENTE") return null;
+    if (role !== panelRoleSchema.enum.OWNER && power.manager !== true) return null;
+    return this.now().getTime() - last.createdAt.getTime() > DELIVERY_UNDO_WINDOW_MS ? "EXPIRED" : "OPEN";
+  }
+
   // Desfazer só vale para a última ação "para frente" (kind ADVANCE) e nunca depois de um desfazer.
-  private undoInfo(order: OrderWithPayment, history: HistoryRow[], role: Role): { canUndo: boolean; until: Date | null } {
+  private undoInfo(order: OrderWithPayment, history: HistoryRow[], role: Role, power: CancelPower = {}): { canUndo: boolean; until: Date | null } {
+    const delivery = this.deliveryUndo(order, history, role, power);
+    if (delivery) return delivery === "OPEN" ? { canUndo: true, until: new Date(history[0].createdAt.getTime() + DELIVERY_UNDO_WINDOW_MS) } : { canUndo: false, until: null };
     const [last, prev] = history;
     if (!last || !prev || FINAL_STATUSES.includes(order.status) || last.kind !== "ADVANCE" || last.status !== order.status) {
       return { canUndo: false, until: null };
@@ -313,7 +673,9 @@ export class OrderService {
   }
 
   // Desfazer existe (última ação "para frente") mas não está disponível para este usuário.
-  private undoBlocked(order: OrderWithPayment, history: HistoryRow[], role: Role): BlockedTransition[] {
+  private undoBlocked(order: OrderWithPayment, history: HistoryRow[], role: Role, power: CancelPower = {}): BlockedTransition[] {
+    const delivery = this.deliveryUndo(order, history, role, power);
+    if (delivery) return delivery === "EXPIRED" ? [{ to: "PRONTO", kind: "UNDO", reason: "DELIVERY_UNDO_EXPIRED" }] : [];
     const [last, prev] = history;
     if (!last || !prev || FINAL_STATUSES.includes(order.status) || last.kind !== "ADVANCE" || last.status !== order.status) return [];
     if (isRefundInProgress(order.payment)) return [{ to: prev.status, kind: "UNDO", reason: "REFUND_PENDING" }];
@@ -345,6 +707,8 @@ export class OrderService {
       });
       if (moved.count !== 1) throw STATE_CHANGED();
       await tx.orderStatusHistory.create({ data: { orderId: order.id, storeId: actor.storeId, status: to, userId: actor.userId, source: "PANEL", kind: "ADVANCE" } });
+      // P7: pedido entregue/concluído com pedido de cancelamento ainda em aberto: o pedido de cancelamento fecha sem decisão (CLOSED).
+      if (to === "CONCLUIDO") await tx.orderCancelRequest.updateMany({ where: { orderId: order.id, storeId: actor.storeId, status: "PENDING" }, data: { status: "CLOSED", decidedAt: this.now() } });
       // ESTOQUE: aceitar (sair de PENDENTE) dá baixa da ficha técnica na mesma transação.
       if (order.status === "PENDENTE") stockAlerts = (await deductStockForOrder(tx, { id: order.id, storeId: actor.storeId }, this.now()))?.alerts ?? [];
       // iFood: o status volta para lá pela fila (mesma transação: ou muda aqui E avisa o iFood, ou nada muda).
@@ -358,20 +722,41 @@ export class OrderService {
   }
 
   // ───────────── Desfazer ─────────────
-  async undo(actor: PanelActor, orderId: string) {
+  // P2 (auditoria de exceções): motivo do desfazer. Dentro do prazo é opcional (o aviso logo depois do toque manda TOQUE_ERRADO);
+  // depois do prazo (só o dono chega lá) é obrigatório. Corpo sem zod: confere tipo, limpa o texto e limita, como no cancelamento.
+  private validateUndoReason(reason: unknown, required: boolean): { reasonCode: UndoReasonCode; reasonText: string | null } | null {
+    if (reason == null) {
+      if (required) throw err(400, "UNDO_REASON_REQUIRED", "Escolha o motivo para desfazer.");
+      return null;
+    }
+    const raw = reason as { code?: unknown; text?: unknown };
+    const reasonCode = UNDO_REASON_CODES.find((c) => c === raw.code);
+    if (!reasonCode || (raw.text != null && typeof raw.text !== "string")) throw err(400, "REASON_INVALID", "Motivo inválido.");
+    const text = typeof raw.text === "string" ? sanitizeText(raw.text, { multiline: false }) : "";
+    if (charLength(text) > UNDO_REASON_TEXT_MAX) throw err(400, TEXT_TOO_LONG_CODE, textTooLongMessage(UNDO_REASON_TEXT_MAX));
+    if (reasonCode === "OUTRO" && !text) throw err(400, "UNDO_REASON_REQUIRED", "Descreva o motivo para desfazer.");
+    return { reasonCode, reasonText: reasonCode === "OUTRO" ? text : null };
+  }
+
+  async undo(actor: PanelActor, orderId: string, reason?: unknown) {
     const order = await this.db.order.findFirst({
       where: { id: orderId, storeId: actor.storeId },
       include: { payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 2 } },
     });
     if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
-    if (order.status === "CANCELADO" || order.status === "CONCLUIDO") throw err(409, "INVALID_TRANSITION", "Este pedido não pode ser desfeito.");
+    // P10: "Entregue na mesa" volta para Pronto (dono e gerente, 15 min, sempre com motivo). Outro Concluído continua final.
+    const delivery = this.deliveryUndo(order, order.statusHistory, actor.role, powerOf(actor));
+    if (delivery === "EXPIRED") throw err(409, "DELIVERY_UNDO_EXPIRED", "O prazo para desfazer a entrega (15 min) acabou.");
+    if (order.status === "CANCELADO" || (order.status === "CONCLUIDO" && delivery !== "OPEN")) throw err(409, "INVALID_TRANSITION", "Este pedido não pode ser desfeito.");
     if (order.payment?.status === "ESTORNO_PENDENTE") throw err(409, "REFUND_PENDING", "Há um estorno em andamento neste pedido.");
 
     const [last, prev] = order.statusHistory;
     if (!last || !prev || last.kind !== "ADVANCE" || last.status !== order.status) throw err(409, "NOTHING_TO_UNDO", "Não há ação para desfazer.");
-    if (actor.role !== panelRoleSchema.enum.OWNER && this.now().getTime() - last.createdAt.getTime() > UNDO_WINDOW_MS) {
+    const late = delivery !== "OPEN" && this.now().getTime() - last.createdAt.getTime() > UNDO_WINDOW_MS;
+    if (actor.role !== panelRoleSchema.enum.OWNER && late) {
       throw err(409, "UNDO_WINDOW_EXPIRED", "O prazo para desfazer acabou.");
     }
+    const why = this.validateUndoReason(reason, late || delivery === "OPEN");
 
     await this.runTx(async (tx) => {
       const moved = await tx.order.updateMany({
@@ -379,12 +764,17 @@ export class OrderService {
         data: { status: prev.status },
       });
       if (moved.count !== 1) throw STATE_CHANGED();
-      await tx.orderStatusHistory.create({ data: { orderId: order.id, storeId: actor.storeId, status: prev.status, userId: actor.userId, source: "PANEL", kind: "UNDO" } });
+      await tx.orderStatusHistory.create({
+        data: { orderId: order.id, storeId: actor.storeId, status: prev.status, userId: actor.userId, source: "PANEL", kind: "UNDO", reasonCode: why?.reasonCode ?? null, reasonText: why?.reasonText ?? null },
+      });
       // ESTOQUE: desfazer o aceite devolve a baixa (o próximo aceite baixa de novo).
       if (prev.status === "PENDENTE") await reverseStockForOrder(tx, { id: order.id, storeId: actor.storeId }, this.now());
+      // P1 (auditoria de exceções): o registro entra NA MESMA transação; se não gravar, o desfazer não acontece. Só o código do motivo.
+      await tx.auditLog.create({
+        data: { storeId: actor.storeId, userId: actor.userId, action: "order.undo", targetType: "Order", targetId: order.id, metadata: { from: order.status, to: prev.status, ...(why ? { reason: why.reasonCode } : {}) } },
+      });
     });
     this.publish(actor.storeId, { type: "order.updated", orderId: order.id });
-    this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "order.undo", targetType: "Order", targetId: order.id, metadata: { from: order.status, to: prev.status } });
     return this.get(actor, order.id);
   }
 
@@ -416,24 +806,6 @@ export class OrderService {
     });
   }
 
-  // A11: o botão de cancelar precisa saber do caixa fechado (só pedido ativo interessa: final não cancela).
-  private async inClosedCash(order: Pick<Order, "storeId" | "paymentMethod" | "paidAt" | "type" | "status">): Promise<boolean> {
-    if (FINAL_STATUSES.includes(order.status)) return false;
-    return !!(await this.closedCashSessionOf(order));
-  }
-
-  // Mesma regra de `closedCashSessionOf`, em lote para a lista (uma consulta só).
-  private async closedCashOrderIds(storeId: string, orders: Pick<Order, "id" | "paymentMethod" | "paidAt" | "type" | "status">[]): Promise<Set<string>> {
-    const candidates = orders.filter((o) => o.paymentMethod === "DINHEIRO" && o.paidAt && o.type !== "MESA" && !FINAL_STATUSES.includes(o.status));
-    if (candidates.length === 0) return new Set();
-    const times = candidates.map((o) => o.paidAt!.getTime());
-    const sessions = await this.db.cashSession.findMany({
-      where: { storeId, closedAt: { not: null, gte: new Date(Math.min(...times)) }, openedAt: { lte: new Date(Math.max(...times)) } },
-      select: { openedAt: true, closedAt: true },
-    });
-    return new Set(candidates.filter((o) => sessions.some((c) => c.openedAt <= o.paidAt! && c.closedAt! >= o.paidAt!)).map((o) => o.id));
-  }
-
   async cancelByPanel(actor: PanelActor, orderId: string, reason: CancelReason | undefined, acknowledgeClosedCash = false, stockWasted = false) {
     const valid = this.validateReason(reason);
     const order = await this.load(actor.storeId, orderId);
@@ -441,7 +813,7 @@ export class OrderService {
     if (order.payment?.status === "ESTORNO_PENDENTE") throw err(409, "REFUND_PENDING", "Há um estorno em andamento neste pedido.");
     // iFood: quem cancela é o iFood. Pedimos lá (fila) e o pedido só vira CANCELADO aqui quando o evento CANCELLED chegar.
     if (isIfoodOrder(order)) {
-      if (!canCancel(order, actor.role)) throw err(403, "FORBIDDEN_ROLE", "Só o dono da loja pode cancelar este pedido.");
+      if (!canCancel(order, actor.role, powerOf(actor))) throw err(403, "FORBIDDEN_ROLE", "Só o dono da loja pode cancelar este pedido.");
       await enqueueIfoodCancel(this.db, order, valid.code);
       this.audit.log({ storeId: actor.storeId, userId: actor.userId, action: "ifood.cancel_requested", targetType: "Order", targetId: order.id, metadata: { reason: valid.code } });
       return { order: await this.get(actor, orderId), refund: "NONE" as RefundOutcome, ifoodCancelRequested: true };
@@ -451,7 +823,7 @@ export class OrderService {
       if (!acknowledgeClosedCash) throw err(409, "CASH_CLOSED_ACK_REQUIRED", "Confirme que entende que isso afeta o caixa já fechado.");
       return this.cancelClosedCashOrder(actor, order, valid, stockWasted);
     }
-    if (!canCancel(order, actor.role)) throw err(403, "FORBIDDEN_ROLE", "Só o dono da loja pode cancelar este pedido.");
+    if (!canCancel(order, actor.role, powerOf(actor))) throw err(403, "FORBIDDEN_ROLE", "Só o dono ou o gerente pode cancelar este pedido agora. Peça o cancelamento.");
     const refund = await this.cancelOrder(order, { source: "PANEL", userId: actor.userId, actor: actor.role, reason: valid, ...(stockWasted ? { stockWasted: true } : {}) });
     return { order: await this.get(actor, orderId), refund };
   }
@@ -531,7 +903,9 @@ export class OrderService {
     const sink = { noticeQueued: false };
     const completed = await this.runTx(async (tx) => {
       await lockPrintMode(tx, order.storeId); // ANTES de qualquer linha de pedido (ordem única de travas: loja → pedido → pagamento)
-      return this.applyCancel(tx, order, origin, { expected: order.status, noMoney: true, sink });
+      const done = await this.applyCancel(tx, order, origin, { expected: order.status, noMoney: true, sink });
+      if (done) await this.recordPaidReturn(tx, order, origin);
+      return done;
     });
     if (!completed) {
       // Perdeu a corrida: ou o pagamento foi aprovado agora (vira saga) ou o status mudou (outro chegou antes).
@@ -558,6 +932,30 @@ export class OrderService {
       }
     }
     return "NONE";
+  }
+
+  // P16 (E16): pedido pago à mão e cancelado. Dinheiro recebido no caixa ABERTO vira DEVOLUCAO nesse caixa (a trava do caixa vem
+  // depois da do pedido, como no cancelamento de caixa fechado); cartão, Pix pela chave e vale ficam como "devolver ao cliente".
+  // Na MESMA transação do cancelamento: ou cancela com o registro, ou nada muda. Regra em lib/paidReturn.ts.
+  private async recordPaidReturn(tx: Tx, order: OrderWithPayment, origin: CancelOrigin) {
+    const due = paidReturnOf({ ...order, status: "CANCELADO", cashRefundMovementId: null });
+    if (!due) return;
+    let inCash = false;
+    if (due.method === "DINHEIRO") {
+      const open = await tx.$queryRaw<{ id: string; openedAt: Date }[]>`SELECT "id", "openedAt" FROM "CashSession" WHERE "storeId" = ${order.storeId} AND "closedAt" IS NULL ORDER BY "openedAt" DESC LIMIT 1 FOR UPDATE`;
+      // Recebido antes deste caixa abrir (sem caixa naquela hora): o dinheiro não está nesta gaveta; fica como "devolver ao cliente".
+      if (open[0] && open[0].openedAt.getTime() <= order.paidAt!.getTime()) {
+        const role = origin.actor === "CUSTOMER" || origin.actor === "SYSTEM" ? null : origin.actor;
+        const movement = await tx.cashMovement.create({
+          data: { cashSessionId: open[0].id, storeId: order.storeId, type: "DEVOLUCAO", amountCents: due.amountCents, reason: "DEVOLUCAO_CLIENTE", createdByUserId: origin.userId, createdByRole: role },
+        });
+        await tx.order.update({ where: { id: order.id }, data: { cashRefundMovementId: movement.id } });
+        inCash = true;
+      }
+    }
+    await tx.auditLog.create({
+      data: { storeId: order.storeId, userId: origin.userId, action: "order.paid_return", targetType: "Order", targetId: order.id, metadata: { method: due.method, amountCents: due.amountCents, inCash, reason: origin.reason.code } },
+    });
   }
 
   // UPDATE condicional + histórico + devolução do cupom + libera entregador (ADR-0007 §5.1).
@@ -600,6 +998,25 @@ export class OrderService {
         customerMessage: customerMessageFor(origin.reason.code, messageActorFor(origin.source)),
       },
     });
+    // P7: o pedido de cancelamento em aberto se resolve junto. Cancelado por alguém da equipe = APROVADO por essa pessoa; pelo cliente
+    // ou pelo sistema = CLOSED (ninguém decidiu).
+    const byPanel = origin.source === "PANEL" && !!origin.userId;
+    const approved = await tx.orderCancelRequest.updateMany({
+      where: { orderId: order.id, storeId: order.storeId, status: "PENDING" },
+      data: byPanel ? { status: "APPROVED", decidedById: origin.userId, decidedAt: now } : { status: "CLOSED", decidedAt: now },
+    });
+    // P1 (auditoria de exceções): o registro do cancelamento entra NA MESMA transação (antes era gravado depois, "se der"). Só códigos:
+    // a nota do "Outro" fica no histórico do pedido, nunca na auditoria (ADR-0014). `stockWasted` = a loja disse que já tinha preparado.
+    await tx.auditLog.create({
+      data: {
+        storeId: order.storeId,
+        userId: origin.userId,
+        action: "order.cancel",
+        targetType: "Order",
+        targetId: order.id,
+        metadata: { source: origin.source, reason: origin.reason.code, ...(origin.stockWasted ? { stockWasted: true } : {}), ...(byPanel && approved.count > 0 ? { approvedRequest: true } : {}) },
+      },
+    });
     // Tíquete que ainda não começou a imprimir não deve sair: a cozinha não recebe pedido cancelado.
     await cancelPendingTickets(tx, { id: order.id, storeId: order.storeId });
     // Se algum tíquete já saiu (ou está saindo), a cozinha precisa do AVISO de cancelamento: criado NA MESMA transação,
@@ -621,14 +1038,122 @@ export class OrderService {
     if (order.printedAt) this.publish(order.storeId, { type: "order.cancel_notice", orderId: order.id });
     // API-41: aviso de WhatsApp do cancelamento (fire-and-forget; nunca lança).
     void notifyOrderCanceled({ storeId: order.storeId, orderId: order.id, reasonCode: origin.reason.code, source: origin.source }).catch(() => {});
-    this.audit.log({
-      storeId: order.storeId,
-      userId: origin.userId,
-      action: "order.cancel",
-      targetType: "Order",
-      targetId: order.id,
-      metadata: { source: origin.source, reason: origin.reason.code },
+    // A auditoria do cancelamento já foi gravada na transação (applyCancel).
+  }
+
+  // ───────────── Pedido de cancelamento (P7 da auditoria de exceções, fase 2) ─────────────
+  // Quem não pode cancelar agora PEDE, com o mesmo motivo do cancelamento. A cozinha responde se já preparou; o dono ou o gerente (D1)
+  // aprova cancelando pelo fluxo normal (applyCancel marca APPROVED na mesma transação) ou recusa com motivo. O cliente do QR não pede
+  // (D5): não há rota pública. Cada passo grava a auditoria na mesma transação; o texto livre fica na tabela, nunca na auditoria.
+  async requestCancel(actor: PanelActor, orderId: string, reason: CancelReason | undefined) {
+    const valid = this.validateReason(reason);
+    const order = await this.load(actor.storeId, orderId);
+    const facts = await this.factsOf(actor.storeId, order);
+    const machine = { ...order, cashClosed: facts.cashClosed };
+    if (!canRequestCancel(machine, actor.role, powerOf(actor))) {
+      const direct = actor.role === panelRoleSchema.enum.OWNER || (!facts.cashClosed && canCancel(order, actor.role, powerOf(actor)));
+      if (direct && !FINAL_STATUSES.includes(order.status)) throw err(409, "CANCEL_REQUEST_NOT_NEEDED", "Você pode cancelar este pedido direto, sem pedir.");
+      throw err(409, "CANCEL_REQUEST_NOT_ALLOWED", "Este pedido não aceita pedido de cancelamento.");
+    }
+    try {
+      await this.runTx(async (tx) => {
+        // Trava a linha do pedido: um cancelamento ou conclusão ao mesmo tempo espera, e o que chegar depois vê o estado novo.
+        const rows = await tx.$queryRaw<{ status: OrderStatus; receiptId: string | null }[]>`SELECT "status", "receiptId" FROM "Order" WHERE "id" = ${order.id} AND "storeId" = ${actor.storeId} FOR UPDATE`;
+        const locked = rows[0];
+        if (!locked || FINAL_STATUSES.includes(locked.status) || locked.receiptId) throw err(409, "CANCEL_REQUEST_NOT_ALLOWED", "Este pedido não aceita pedido de cancelamento.");
+        await tx.orderCancelRequest.create({
+          data: { storeId: actor.storeId, orderId: order.id, requestedById: actor.userId, reasonCode: valid.code, reasonText: valid.text ?? null },
+        });
+        await tx.auditLog.create({
+          data: { storeId: actor.storeId, userId: actor.userId, action: "order.cancel_request", targetType: "Order", targetId: order.id, metadata: { reason: valid.code, status: locked.status } },
+        });
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === "P2002") throw err(409, "CANCEL_REQUEST_EXISTS", "Já pediram o cancelamento deste pedido. Aguarde a decisão do dono ou do gerente.");
+      throw error;
+    }
+    this.publish(actor.storeId, { type: "order.updated", orderId: order.id });
+    return this.get(actor, order.id);
+  }
+
+  // A cozinha (ou quem estiver vendo o pedido) diz se já preparou: o dono decide sabendo se o insumo vira desperdício (D6). Pode corrigir.
+  async answerCancelRequest(actor: PanelActor, orderId: string, answer: unknown) {
+    const value = CANCEL_REQUEST_KITCHEN_ANSWERS.find((a) => a === answer);
+    if (!value) throw err(400, "VALIDATION_ERROR", "Resposta inválida.");
+    const done = await this.runTx(async (tx) => {
+      const updated = await tx.orderCancelRequest.updateMany({
+        where: { orderId, storeId: actor.storeId, status: "PENDING" },
+        data: { kitchenAnswer: value, kitchenAnsweredById: actor.userId, kitchenAnsweredAt: this.now() },
+      });
+      if (updated.count === 0) return false;
+      await tx.auditLog.create({ data: { storeId: actor.storeId, userId: actor.userId, action: "order.cancel_request_kitchen", targetType: "Order", targetId: orderId, metadata: { answer: value } } });
+      return true;
     });
+    if (!done) throw err(409, "CANCEL_REQUEST_NOT_FOUND", "Não há pedido de cancelamento em aberto neste pedido.");
+    this.publish(actor.storeId, { type: "order.updated", orderId });
+    return this.get(actor, orderId);
+  }
+
+  // Recusar: só o dono ou o gerente, com motivo (vai para a linha do tempo; a auditoria guarda só que houve recusa).
+  async rejectCancelRequest(actor: PanelActor, orderId: string, text: unknown) {
+    if (!canDecideCancelRequest(actor.role, powerOf(actor))) throw err(403, "FORBIDDEN_ROLE", "Só o dono ou o gerente decide o pedido de cancelamento.");
+    if (text != null && typeof text !== "string") throw err(400, "VALIDATION_ERROR", "Motivo inválido.");
+    const why = typeof text === "string" ? sanitizeText(text, { multiline: false }) : "";
+    if (!why) throw err(400, "CANCEL_REQUEST_REJECT_REASON_REQUIRED", "Escreva o motivo da recusa.");
+    if (charLength(why) > CANCEL_REQUEST_REJECT_TEXT_MAX) throw err(400, TEXT_TOO_LONG_CODE, textTooLongMessage(CANCEL_REQUEST_REJECT_TEXT_MAX));
+    const done = await this.runTx(async (tx) => {
+      const updated = await tx.orderCancelRequest.updateMany({
+        where: { orderId, storeId: actor.storeId, status: "PENDING" },
+        data: { status: "REJECTED", decidedById: actor.userId, decidedAt: this.now(), decisionText: why },
+      });
+      if (updated.count === 0) return false;
+      await tx.auditLog.create({ data: { storeId: actor.storeId, userId: actor.userId, action: "order.cancel_request_reject", targetType: "Order", targetId: orderId, metadata: {} } });
+      return true;
+    });
+    if (!done) throw err(409, "CANCEL_REQUEST_NOT_FOUND", "Não há pedido de cancelamento em aberto neste pedido.");
+    this.publish(actor.storeId, { type: "order.updated", orderId });
+    return this.get(actor, orderId);
+  }
+
+  // ───────────── Itens de um pedido já feito (P6 da auditoria de exceções, fase 2; decisão D6) ─────────────
+  // Regras e passos em orders.items.ts. Motivo do cancelamento do item: a mesma lista e a mesma validação do cancelamento do pedido.
+  async cancelItem(actor: PanelActor, orderId: string, itemId: string, body: { reason?: CancelReason; stockWasted?: unknown } | null | undefined) {
+    const reason = this.validateReason(body?.reason);
+    await cancelOrderItem(this.db, this.publish, this.now, { storeId: actor.storeId, userId: actor.userId, role: actor.role, power: powerOf(actor) }, orderId, itemId, {
+      reason,
+      stockWasted: body?.stockWasted === true,
+    });
+    return this.get(actor, orderId);
+  }
+
+  async addItems(actor: PanelActor, orderId: string, lines: OrderLine[], soldOutConfirmed: string[] = []) {
+    await addOrderItems(this.db, this.publish, this.now, { storeId: actor.storeId, userId: actor.userId, role: actor.role, power: powerOf(actor) }, orderId, lines, soldOutConfirmed);
+    return this.get(actor, orderId);
+  }
+
+  // ───────────── Refazer prato de mesa (P10 da auditoria de exceções, fase 2) ─────────────
+  // Regras e passos em orders.remake.ts. Quem: o dono e o gerente. Devolve o pedido como fica e o resumo (o que a cozinha recebeu).
+  async remake(actor: PanelActor, orderId: string, input: RemakeInput) {
+    if (actor.role !== panelRoleSchema.enum.OWNER && !powerOf(actor).manager) throw err(403, "REMAKE_FORBIDDEN", "Só o dono ou o gerente manda refazer.");
+    const text = input.reason.code === "OUTRO" ? (input.reason.text ?? "").trim() : "";
+    if (input.reason.code === "OUTRO" && !text) throw err(400, "REMAKE_TEXT_REQUIRED", "Escreva o motivo de refazer.");
+    const remake = await remakeOrder(this.db, this.publish, this.now, { storeId: actor.storeId, userId: actor.userId }, orderId, {
+      ...input,
+      reason: { ...input.reason, text: text || undefined }, // texto livre só em OUTRO
+    });
+    return { order: await this.detail(actor, orderId), remake }; // o detalhe: a tela do pedido mostra o histórico novo
+  }
+
+  // ───────────── Mudar o pedido de mesa (P9 da auditoria de exceções, fase 2) ─────────────
+  // Regras e passos em orders.tableMove.ts. Devolve o pedido como fica e o resumo da troca (a tela diz se a cozinha recebeu o tíquete).
+  async moveTable(actor: PanelActor, orderId: string, input: TableMoveInput) {
+    const text = input.reason.code === "OUTRO" ? (input.reason.text ?? "").trim() : "";
+    if (input.reason.code === "OUTRO" && !text) throw err(400, "TABLE_MOVE_TEXT_REQUIRED", "Escreva o motivo da troca de mesa.");
+    const move = await moveOrderTable(this.db, this.publish, this.now, { storeId: actor.storeId, userId: actor.userId }, orderId, {
+      tableId: input.tableId,
+      reason: { ...input.reason, text: text || undefined }, // texto livre só em OUTRO
+    });
+    return { order: await this.get(actor, orderId), move: { from: move.from, to: move.to, kitchenTicket: move.kitchenTicket, kitchenNotice: move.kitchenNotice } };
   }
 
   // ───────────── Saga de estorno (ADR-0007 §5.2) ─────────────

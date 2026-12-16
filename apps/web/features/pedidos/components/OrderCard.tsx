@@ -8,6 +8,7 @@ import { Icon, type IconName } from "@/shared/icons/Icon";
 import { ageLevel, ageText, orderAgeMinutes } from "../orderAge";
 import type { CardAction } from "../orderActions";
 import { OrderActions } from "./OrderActions";
+import { cancelRequestCardText } from "../cancelRequest";
 
 type OrderCardProps = {
   order: Order;
@@ -25,6 +26,8 @@ type OrderCardProps = {
   onUndo: (order: Order) => void;
   onRetryRefund: (order: Order) => void;
   onAssignDeliverer: (order: Order, delivererId: string) => void;
+  // P7: pedir o cancelamento (quem não pode cancelar).
+  onRequestCancel?: (order: Order) => void;
 };
 
 const channelIcon: Record<Order["type"], IconName> = { DELIVERY: "delivery", MESA: "mesa", BALCAO: "pickup" };
@@ -48,7 +51,7 @@ export function paymentBadges(order: Order): { text: string; tone: "ok" | "warn"
   return badges.slice(0, 2);
 }
 
-export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = false, canRetryRefund = false, onOpen, onAdvance, onOpenCancel, onUndo, onRetryRefund, onAssignDeliverer }: OrderCardProps) {
+export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = false, canRetryRefund = false, onOpen, onAdvance, onOpenCancel, onUndo, onRetryRefund, onAssignDeliverer, onRequestCancel }: OrderCardProps) {
   const selectable = deliverers.filter((deliverer) => deliverer.active || deliverer.id === order.delivererId);
   const minutes = orderAgeMinutes(order, nowMs);
   const level = ageLevel(minutes, order.status);
@@ -100,6 +103,16 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
         {order.paymentProof?.sentAt && <span className="pedidos-card__proof" title="O cliente enviou o comprovante do Pix">Comprovante</span>}
         {ifood && <span className="pedidos-card__ifood">iFood{order.external?.displayId ? ` #${order.external.displayId}` : ""}</span>}
       </div>
+      {/* P7: pedido de cancelamento em aberto; o cartão avisa todo mundo (a decisão fica no detalhe). */}
+      {order.cancelRequest && (
+        <p className="pedidos-card__cancel-request" role="status">
+          {cancelRequestCardText(order.cancelRequest)}
+        </p>
+      )}
+      {/* P12 (D4): produto esgotou depois que o pedido chegou (ainda não aceito): confira antes de aceitar. */}
+      {order.soldOutItems && order.soldOutItems.length > 0 && (
+        <p className="pedidos-card__sold-out" role="status">Esgotado: {order.soldOutItems.join(", ")}</p>
+      )}
       {acceptLeft !== null && (
         <p className={`pedidos-card__ifood-timer${acceptLeft <= 3 ? " is-urgent" : ""}`} role="status">
           {acceptLeft > 0 ? `Aceite em até ${acceptLeft} min ou o iFood cancela` : "Prazo do iFood esgotado: aceite agora"}
@@ -135,7 +148,7 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
       )}
 
       {!readOnly && (
-        <OrderActions order={order} busy={busy} canRetryRefund={canRetryRefund} onAdvance={onAdvance} onOpenCancel={onOpenCancel} onUndo={onUndo} onRetryRefund={onRetryRefund} />
+        <OrderActions order={order} busy={busy} canRetryRefund={canRetryRefund} onAdvance={onAdvance} onOpenCancel={onOpenCancel} onUndo={onUndo} onRetryRefund={onRetryRefund} onRequestCancel={onRequestCancel} />
       )}
     </article>
   );

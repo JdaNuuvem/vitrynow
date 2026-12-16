@@ -10,8 +10,9 @@ type HookState = {
   loadState: "loading" | "ready" | "error";
   notice: string | null;
   undoOffer: { orderId: string; text: string } | null;
+  cashAlert: boolean;
 };
-const state: HookState = { orders: [], openHidden: 0, loadState: "ready", notice: null, undoOffer: null };
+const state: HookState = { orders: [], openHidden: 0, loadState: "ready", notice: null, undoOffer: null, cashAlert: false };
 const fns = {
   transition: vi.fn(),
   undo: vi.fn(),
@@ -21,6 +22,7 @@ const fns = {
   dismissNotice: vi.fn(),
   dismissUndo: vi.fn(),
   retryLoad: vi.fn(),
+  dismissCashAlert: vi.fn(),
 };
 vi.mock("./hooks/usePedidos", () => ({
   usePedidos: () => ({ ...state, deliverers: [], busyId: null, ...fns }),
@@ -36,6 +38,10 @@ vi.mock("./detail/OrderDetailPanel", () => ({
 
 let role: "OWNER" | "STAFF" | null = "OWNER";
 vi.mock("@/core/session/useCurrentRole", () => ({ useCurrentRole: () => role }));
+// P13/P14: faixas de impressão e de conexão têm testes próprios; aqui só confirma que o quadro as monta.
+let printHealth: import("@/features/impressoras/printHealth").PrintHealth | null = null;
+vi.mock("@/features/impressoras/hooks/usePrintHealth", () => ({ usePrintHealth: () => ({ health: printHealth, reload: vi.fn(), onRealtime: vi.fn() }) }));
+vi.mock("./components/ConnectionNotice", () => ({ ConnectionNotice: () => <p>faixa de conexão</p> }));
 
 const accept = { to: "CONFIRMADO", label: "Aceitar", kind: "ADVANCE", primary: true };
 const refuse = { to: "CANCELADO", label: "Recusar", kind: "CANCEL", requires: { reason: true } };
@@ -51,6 +57,7 @@ beforeEach(() => {
   state.loadState = "ready";
   state.notice = null;
   state.undoOffer = null;
+  state.cashAlert = false;
   role = "OWNER";
   query = "";
   Object.values(router).forEach((fn) => fn.mockReset());
@@ -213,7 +220,27 @@ describe("PedidosPage: ações, avisos e desfazer", () => {
     const toast = screen.getByRole("status");
     expect(toast).toHaveTextContent("Pedido #0001 · Em preparo.");
     await userEvent.click(within(toast).getByRole("button", { name: "Desfazer" }));
-    expect(fns.undo).toHaveBeenCalledWith("1");
+    expect(fns.undo).toHaveBeenCalledWith("1", { code: "TOQUE_ERRADO" }); // P2: o aviso logo depois do toque manda o motivo sozinho
+  });
+
+  // P2 (auditoria de exceções): voltar um passo pelo cartão pede o motivo antes de chamar a API.
+  it("'Voltar um passo' no cartão abre a folha de motivo; só envia com motivo (e nota em Outro)", async () => {
+    state.orders = [order("1", "EM_PREPARO", "0001", { canUndo: true, allowedTransitions: [] } as Partial<Order>)];
+    render(<PedidosPage />);
+    await userEvent.click(screen.getByLabelText("Mais ações do pedido 0001"));
+    await userEvent.click(screen.getByRole("button", { name: "Voltar um passo" }));
+    const dialog = screen.getByRole("dialog", { name: "Voltar um passo no pedido #0001" });
+    const submit = within(dialog).getByRole("button", { name: "Voltar um passo" });
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).getByText("Escolha um motivo para continuar")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByLabelText("Outro"));
+    expect(within(dialog).getByText("Escreva o motivo para continuar")).toBeInTheDocument();
+    await userEvent.click(submit);
+    expect(fns.undo).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByLabelText("Cliente mudou o pedido"));
+    await userEvent.click(submit);
+    expect(fns.undo).toHaveBeenCalledWith("1", { code: "CLIENTE_MUDOU" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("nunca usa confirm() nativo (o estorno agora passa pela folha)", async () => {
@@ -389,5 +416,45 @@ describe("PedidosPage: faixa dos abertos escondidos pelo teto (API-70, WEB-37)",
     state.orders = [order("1", "PENDENTE", "0001")];
     render(<PedidosPage />);
     expect(within(column("Novos")).getByText("#0001")).toBeInTheDocument();
+  });
+});
+
+// P5 (auditoria de exceções): caixa fechado com diferença acima da tolerância aparece no quadro do dono.
+describe("PedidosPage: aviso de diferença no caixa", () => {
+  it("mostra o aviso com o link do caixa e o botão de fechar; sem o evento, nada", async () => {
+    const { unmount } = render(<PedidosPage />);
+    expect(screen.queryByText("Um caixa foi fechado com diferença acima da tolerância.")).not.toBeInTheDocument();
+    unmount();
+
+    state.cashAlert = true;
+    render(<PedidosPage />);
+    const aviso = screen.getByText("Um caixa foi fechado com diferença acima da tolerância.").closest("[role=status]") as HTMLElement;
+    expect(within(aviso).getByRole("link", { name: "Ver o caixa" })).toHaveAttribute("href", "/dashboard/caixa");
+    await userEvent.click(within(aviso).getByRole("button", { name: "Fechar" }));
+    expect(fns.dismissCashAlert).toHaveBeenCalledTimes(1);
+  });
+});
+
+// P13/P14 (auditoria de exceções): o quadro monta a faixa de conexão e a de impressão.
+describe("PedidosPage: faixas de conexão e de impressão", () => {
+  beforeEach(() => { printHealth = null; });
+
+  it("impressora sem resposta: o dono vai para Impressoras; a equipe, para a fila", () => {
+    printHealth = { mode: "QUEUE", printers: 1, printersOnline: 0, failed: 0, stale: 0, waiting: 2, problemOrderIds: ["o1", "o2"], status: "OFFLINE" };
+    const { unmount } = render(<PedidosPage />);
+    expect(screen.getByText("faixa de conexão")).toBeInTheDocument();
+    expect(screen.getByText(/A impressora não responde\. Os pedidos aparecem só aqui na tela\. 2 pedidos ainda não foram impressos\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver impressoras" })).toHaveAttribute("href", "/dashboard/impressoras");
+    unmount();
+
+    role = "STAFF";
+    render(<PedidosPage />);
+    expect(screen.getByRole("link", { name: "Ver fila de impressão" })).toHaveAttribute("href", "/dashboard/impressoras/fila");
+  });
+
+  it("impressão em dia ou loja sem impressora: nenhuma faixa de impressão", () => {
+    printHealth = { mode: "LEGACY", printers: 0, printersOnline: 0, failed: 0, stale: 0, waiting: 0, problemOrderIds: [], status: "NO_PRINTER" };
+    render(<PedidosPage />);
+    expect(screen.queryByText(/impress/i)).not.toBeInTheDocument();
   });
 });

@@ -235,8 +235,338 @@ Nada mudou no `apps/web`. O que a API passou a fazer e o que o web pode usar:
 4. **Revisar o que foi aplicado nas suas telas**: §1 (cores), §3b (máscaras/limites e 3 telas).
 5. **iFood (§3t):** tela nova `/dashboard/conta/ifood` e 5 propostas para o card/detalhe do pedido e Minha loja.
 6. ~~Conferir se as telas criadas pelo backend seguem o seu padrão~~ — **CONFERIDO em 27/11/2026**: estoque/lucro, relatórios, salão, prato 3D, Reels, importação, equipe e caixa já usam `PageHeading`, `StateMessage` e `ds-button`. A exceção era `operacao/` (Mesas, Horários, QR da mesa), com um estilo de botão próprio (`.operacao button`, `operacao__primary`, `operacao__button`): **trocado** por `ds-button` / `--primary` / `--quiet` em `MesasPage.tsx`, `HorariosPage.tsx` e `TableQr.tsx`; `operacao.css` agora só estiliza botão SEM `ds-button`. `MesaCardapioPage` (tela do cliente, estilo da loja) não mudou. Espaçamento em px é o mesmo padrão das suas telas (catálogo, início), então ficou.
+7. **Revisar a fase 1 das exceções** (seção logo abaixo): toques no quadro e no detalhe do pedido, Histórico, Modo cozinha, fechar conta, Mesas, Salão (painel lateral), QR da mesa, vitrine e fila de impressão, mais 2 propostas.
+8. **Revisar a fase 2 das exceções** (seção logo abaixo, aplicada; a P11 em parte): pedido de cancelamento no quadro, no detalhe do pedido e no Modo cozinha; cancelar e acrescentar item no detalhe, no modo "Acrescentar ao pedido" da tela Novo pedido e no Modo cozinha (P6); esgotado pelo estoque no Cardápio, no quadro, no detalhe, no Novo pedido e na vitrine (P12); a devolução do pedido pago e cancelado no detalhe (P16); o estorno do recebimento na conta da mesa (P8); "Mudar de mesa" na conta da mesa (P9); "Refazer prato" no detalhe, REFAZER no Modo cozinha e o prazo de desfazer a entrega (P10).
+9. **Lista completa do que revisar, adaptar e implementar:** `docs/FRONTEND_AJUSTES.md` (16/12/2026). Organiza por módulo (NFC, cardápio, Reels, Salão, balcão, garçom, cozinha, impressoras, cancelamentos, mesas, exceções e permissões) tudo o que está neste documento e na auditoria de exceções, com prioridade (P1 a P3), dependência do backend e critério de conclusão de cada tarefa. Comece pelo índice "Visão geral".
 
 ---
+
+## Exceções da operação, FASE 2 — APLICADA em 15/12/2026, a P11 em parte (a pedido do dono: "corrige as impressões antigas e começa a fase 2")
+
+Decisões do dono aplicadas nesta fase: D1 (o gerente também aprova), D2 (a cozinha cancela antes do preparo), D4 (estoque zerado esgota o produto sozinho), D5 (o cliente do QR não pede cancelamento), D6 (item já preparado vira desperdício). Ordem: P7 + P11, depois P6, P12 e por fim P16, P8, P9 e P10. Mesmo padrão visual da fase 1 (classes `cancel-dialog` e `pedido-refund`, `StateMessage`, `Button`; CSS novo só com tokens). O Salão 3D não mudou.
+
+### P7 + parte da P11: pedido de cancelamento — APLICADO em 15/12/2026
+- **Quem cancela:** o dono, sempre. O **gerente** (funcionário com a função Gerente escolhida) cancela em qualquer estado aberto, menos pedido pago online (o estorno continua só do dono). O resto da equipe (inclusive a cozinha, D2) cancela antes do preparo; depois, **pede**. Funcionário sem função NÃO conta como gerente (veja "Para decidir" abaixo).
+- **API nova:** `POST /api/orders/:id/cancel-request` `{ reason: { code, text? } }` (mesmos códigos do cancelamento), `POST .../cancel-request/kitchen` `{ answer: "PREPARADO" | "NAO_COMECEI" }` e `POST .../cancel-request/reject` `{ text }` (obrigatório, até 200). As 3 devolvem `{ order }`. Aprovar é o `/cancel` de sempre: ele marca o pedido de cancelamento como aprovado na mesma transação. Concluir o pedido fecha o pedido de cancelamento em aberto. O pedido do painel e do Modo cozinha ganha `cancelRequest` (`{ id, at, by, reasonCode, reasonText, kitchenAnswer, kitchenAnsweredAt }` ou `null`), `canRequestCancel` e `canDecideCancelRequest`. A linha do tempo ganha `CANCEL_REQUEST`, `CANCEL_REQUEST_KITCHEN` e `CANCEL_REQUEST_REJECTED`. Erros novos no catálogo: `CANCEL_REQUEST_EXISTS`, `CANCEL_REQUEST_NOT_NEEDED`, `CANCEL_REQUEST_NOT_ALLOWED`, `CANCEL_REQUEST_NOT_FOUND` e `CANCEL_REQUEST_REJECT_REASON_REQUIRED`.
+- **Toques nas suas telas:**
+  - `features/pedidos/orderActions.ts`: o bloqueio agora diz "Só o dono ou o gerente pode cancelar depois que o preparo começou."; `deriveCardActions` devolve `cancelRequest` (`"CAN_REQUEST"`, `"WAITING"` ou `null`) e, nesses dois casos, o "Cancelar" bloqueado sai do menu ⋯.
+  - `components/OrderActions.tsx`: o menu ⋯ ganha "Pedir cancelamento" (prop nova e opcional `onRequestCancel`) ou o texto "Cancelamento pedido. Aguardando o dono ou o gerente.".
+  - `components/OrderCard.tsx`: faixa "Cancelamento pedido" (com "· Cozinha: Já preparado" quando houver resposta). CSS `.pedidos-card__cancel-request` em `pedidos-acoes.css`, com o mesmo desenho da faixa do iFood.
+  - `components/CancelRequestDialog.tsx` (NOVO): a folha de pedir, com as classes `cancel-dialog` e os mesmos motivos da folha de cancelar.
+  - `components/CancelOrderDialog.tsx`: com pedido de cancelamento aberto, a folha abre com o motivo pedido e, se a cozinha disse "Já preparado", com o desperdício marcado (D6).
+  - `detail/CancelRequestBox.tsx` (NOVO), no topo do detalhe: quem pediu, quando, o motivo e a resposta da cozinha; os botões da cozinha; para quem decide, "Cancelar o pedido" (abre a folha normal) e "Recusar" com motivo.
+  - `PedidosPage.tsx`: faixa `StateMessage` "N pedidos de cancelamento esperando sua decisão" com "Ver" (só para quem decide) e a folha nova. `hooks/usePedidos.ts`: `requestCancel`. `detail/detailRefreshKey.ts`: o pedido de cancelamento entra na chave (pedir não muda o status do pedido).
+  - `detail/OrderTimeline.tsx`: "Pediu o cancelamento", "Cozinha respondeu: …" e "Pedido de cancelamento recusado", com o motivo.
+  - Modo cozinha (`cozinha/CozinhaPage.tsx`, `useCozinha.ts`, `cozinha.css`): o cartão mostra "Pediram o cancelamento. Motivo: …. Segure o preparo até o dono ou o gerente decidir." e os botões "Já preparado" e "Ainda não começou".
+  - `core/gateways/OrdersGateway.ts` e `http/HttpOrdersGateway.ts`: `requestCancel`, `answerCancelRequest` e `rejectCancelRequest`; `CancelBody` ganha `stockWasted`. `core/domain/orders.ts`: os 3 campos novos do pedido.
+- Ficou para depois: o aviso no Salão 3D (painel lateral) e o pedido de cancelamento por item (vem com a P6). O entregador não pede (não tem a área Pedidos).
+- **Para decidir:** o funcionário convidado sem função aparece como "Gerente" na tela Equipe, mas não decide cancelamento. Ou a tela passa a mostrar "Sem função", ou ele passa a contar como gerente.
+
+### P6: cancelar um item ou acrescentar itens num pedido já feito (D6) — APLICADO em 15/12/2026
+- **Quem e quando:** cancelar item tem a mesma regra de cancelar o pedido. Antes do preparo, qualquer um da equipe. Depois, o dono e o gerente. Acrescentar: qualquer um da equipe. Os dois valem só com o pedido aberto e antes de sair para entrega. Ficam de fora:
+  - pedido do iFood (muda pelo iFood);
+  - pedido com cupom (o desconto não bateria);
+  - pedido com pagamento, online, Pix confirmado ou "já pago";
+  - pedido de mesa com a conta já recebida.
+
+  Nesses casos o jeito é cancelar e lançar de novo. O último item ativo não se cancela: cancele o pedido.
+- **O que acontece:**
+  - **Item cancelado:** fica no pedido, riscado no detalhe, com quem, quando e o motivo. Sai do total, da conta da mesa, dos relatórios e do lucro por prato. O desconto manual em % é refeito sobre o que ficou; taxa de entrega e gorjeta não mudam.
+  - **Estoque, item não feito:** os insumos voltam ao estoque.
+  - **Estoque, item já feito** (marcado na folha): os insumos não voltam e entram como desperdício.
+  - **Item acrescentado:** baixa o estoque na hora e mostra "Acrescentado às HH:MM".
+  - **Cozinha:** loja em fila (D3) com o tíquete da cozinha já impresso recebe um **tíquete de ALTERAÇÃO**. Ele traz "SAIU (NÃO PREPARAR)", "ENTROU" e o pedido como ficou. Ele não conta como 2ª via e a 2ª via pedida depois continua sendo a "1". Se o tíquete ainda estava na fila, ele sai já certo e não há tíquete de alteração.
+- **API nova:**
+  - `POST /api/orders/:id/items/:itemId/cancel` `{ reason: { code, text? }, stockWasted? }`: mesmos códigos de motivo do cancelamento; a tela oferece 5 deles.
+  - `POST /api/orders/:id/items` `{ items }`: mesmo formato de item do pedido manual, até 50 por vez e 100 no pedido. O preço vem do servidor.
+
+  As duas devolvem `{ order }`. Mudanças nas respostas:
+  - O **detalhe** traz todos os itens; cada um ganha `canceled` (`{ at, by, reasonCode, reasonText, stockWasted }` ou `null`) e `addedAt`. O pedido ganha `itemEdit` (`{ block, canCancel, canAdd }`); `block` é o código do catálogo de erros que explica o bloqueio.
+  - O **quadro**, a lista e as respostas das ações trazem só os itens ativos.
+  - O **Modo cozinha** traz o item cancelado com `canceled: true`.
+  - A **linha do tempo** ganha `ITEM_CANCEL` e `ITEM_ADD`, com o campo `item` ("1× Coca").
+
+  Erros novos no catálogo: `ITEM_EDIT_CLOSED`, `ITEM_EDIT_IFOOD`, `ITEM_EDIT_COUPON`, `ITEM_EDIT_PAID`, `ITEM_EDIT_RECEIVED`, `ITEM_CANCEL_FORBIDDEN`, `ITEM_NOT_FOUND`, `ITEM_ALREADY_CANCELED`, `ITEM_LAST_ACTIVE` e `ORDER_ITEMS_LIMIT`. Tíquete: `ticketSchemaVersion` 5, com o bloco `alteration`. O programa da impressora antigo ignora esse bloco e imprime o tíquete como "2ª VIA", com o resumo "ALTERAÇÃO — SAIU: … — ENTROU: …" na observação. O programa novo já desenha o bloco (`TicketBuilder.cs`, autoteste ok).
+- **Toques nas suas telas:**
+  - `detail/OrderDetailView.tsx`: a seção Itens virou `detail/OrderItemsSection.tsx` (NOVO). Ela é igual à anterior, mais:
+    - o item cancelado vem riscado (`li.is-canceled`, com "Item cancelado:" para leitor de tela) e com "Cancelado por Ana às 12:30 · Item em falta · desperdício";
+    - "Acrescentado às …";
+    - o botão "Cancelar item" em cada item ativo, quando o servidor deixa e não é o último;
+    - o aviso do bloqueio, com o texto do catálogo;
+    - o link "Acrescentar item".
+
+    `DetailHandlers` ganha `onCancelItem` (opcional).
+  - `detail/OrderDetailPanel.tsx`: abre `components/CancelItemDialog.tsx` (NOVO, classes `cancel-dialog`, com "O item já foi feito" só em preparo ou pronto), chama `orders.cancelItem` e recarrega o detalhe.
+  - `pedidos-detalhe.css`: `.is-canceled`, `.pedido-detalhe__item-status`, `.pedido-detalhe__item-cancel` (cor `--danger`, área de toque de 44 px) e `.pedido-detalhe__add-item`. Só tokens.
+  - `novo/ManualOrderPage.tsx`: prop nova e opcional `addTo`, que é a mesma tela no modo "Acrescentar ao pedido #…". Nesse modo:
+    - não aparecem os dados do pedido nem a taxa;
+    - envia por `orders.addItems`;
+    - mostra o sucesso com "Abrir pedido";
+    - "← Voltar ao pedido" volta ao pedido.
+
+    Ela abre em `/dashboard/pedidos/novo?acrescentar=<id>`: `app/dashboard/pedidos/novo/page.tsx` lê o parâmetro. Não é página própria porque, sem o pedido, não serve; assim não entra no menu nem na busca.
+  - `detail/OrderTimeline.tsx`: "Item cancelado: 1× Coca" (tom de cancelamento, com motivo) e "Acrescentou: 2× Pizza".
+  - Modo cozinha (`cozinha/CozinhaPage.tsx`, `cozinha.css`): o item cancelado continua no cartão, riscado, com "Cancelado. Não preparar." e borda `--danger`.
+  - `core/domain/orderDetail.ts` (`canceled`, `addedAt` e `itemEdit`), `core/gateways/OrdersGateway.ts` e `http/HttpOrdersGateway.ts` (`cancelItem` e `addItems`), `core/domain/auditLabels.ts` ("cancelou item de pedido" e "acrescentou itens a pedido"). Regras da tela em `features/pedidos/orderItemEdit.ts` (NOVO).
+  - Testes: `orderItemEdit.test.ts` e `novo/AddItemsMode.test.tsx` (NOVOS), mais 5 em `OrderDetailPanel.test.tsx` e 1 em `CozinhaPage.test.tsx`.
+- **Ficou para depois:**
+  - pedido de cancelamento de UM item (hoje a equipe com o preparo começado pede ao gerente ou pede o cancelamento do pedido);
+  - chave contra envio repetido ao acrescentar (o botão trava enquanto envia; se a rede cair no meio, a tela pede para abrir o pedido e conferir);
+  - o tíquete de alteração no modo antigo de impressão (LEGACY);
+  - na fila de impressão, o tíquete de alteração aparece como "Segunda via";
+  - o instalador do programa da impressora com o desenho novo (precisa gerar de novo).
+
+### P12: esgotado igual em todos os canais, e o estoque zerado esgota sozinho (D4) — APLICADO em 15/12/2026
+- **A regra (servidor, fonte única `apps/api/src/lib/stockOut.ts`):** o produto fica esgotado pelo estoque quando um insumo da ficha técnica dele está ativo, **acompanhado** e com saldo zero ou negativo. Acompanhado (`Ingredient.stockControlled`, migração `20261221120000_esgotado_pelo_estoque`) = o insumo já teve compra ou contagem. Insumo cadastrado só para calcular o custo nunca esgota nada; sem isso, a loja que usa a ficha só para o lucro veria o cardápio inteiro esgotado. Não é gravado no produto: é calculado na leitura, então a compra ou a contagem seguinte traz o produto de volta sozinha. O esgotado manual (`soldOut`/`soldOutUntil`) continua à parte: um não desfaz o outro.
+- **Por canal:**
+  - **Vitrine e QR da mesa:** o cardápio já vem com `soldOut: true` (e some com "esconder esgotados"); o pedido é recusado com `ITEM_UNAVAILABLE`, como o esgotado manual. A vitrine é refeita sozinha quando um insumo acompanhado cruza o zero (a linha de revalidação entra na mesma transação da movimentação), quando a ficha muda e quando um insumo zerado é ativado ou desativado.
+  - **Cardápio aberto do cliente (E11):** a vitrine e o cardápio da mesa conferem o cardápio a cada 60 s (só com a aba visível) e ao voltar para a aba depois de pelo menos 15 s, sem piscar a tela e sem apagar o carrinho. Ao enviar, o servidor ainda confere.
+  - **Balcão (Novo pedido) e "Acrescentar item":** o servidor responde 409 `ITEM_SOLD_OUT` com `details.items` (`{ id, name }`) e o texto "Esgotado: X. Confira com a cozinha antes de lançar.". A tela mostra a caixa "Lançar mesmo assim (esgotado: X)"; marcada, reenvia com `confirmSoldOut: true` e o pedido entra. A auditoria guarda `soldOutConfirmed` (os produtos). A chave contra envio repetido não atrapalha: ela só é gravada quando o pedido é criado.
+  - **Salão:** usa o cardápio público, que já vem com o esgotado pelo estoque, e bloqueia o produto como antes. Se a tela estiver velha, o servidor responde "Esgotado" (o Salão não oferece lançar mesmo assim).
+  - **iFood e agendado:** entram (não há como recusar item no iFood), mas enquanto o pedido não for aceito ele traz `soldOutItems` (nomes dos itens) e o painel mostra o aviso.
+- **API (mudanças nas respostas):**
+  - `GET /api/catalog/categories` (Cardápio do painel): cada produto ganha `stockOut` (`{ ingredients: ["Carne"] }` ou `null`).
+  - Quadro (`GET /api/orders`), `GET /api/orders/:id` e o detalhe: o pedido ganha `soldOutItems: string[]`, preenchido só em PENDENTE (o pedido aceito já baixou o estoque dele; a falta é de quem vem depois). Os outros status trazem `[]`.
+  - `POST /api/orders` e `POST /api/orders/:id/items` aceitam `confirmSoldOut?: boolean`. Erro novo no catálogo: `ITEM_SOLD_OUT` (`api`: a frase da API traz os nomes).
+- **Toques nas suas telas:**
+  - `catalogo/components/ProductRow.tsx`: selo `StatusBadge` (tom `warning`) "Sem estoque: Carne" no produto ativo esgotado pelo estoque. `core/domain/catalog.ts` ganha `stockOut`.
+  - `pedidos/components/OrderCard.tsx`: linha "Esgotado: Pizza" (`role="status"`) no cartão; CSS `.pedidos-card__sold-out` em `pedidos-acoes.css`, só tokens (`--warn-bg`/`--warn`). `core/domain/orders.ts` ganha `soldOutItems`.
+  - `pedidos/detail/OrderDetailPanel.tsx`: `StateMessage` de aviso "Esgotado: …" com "Este pedido chegou antes de o produto esgotar. Confira com a cozinha antes de aceitar; se não houver, cancele o item ou o pedido."
+  - `pedidos/novo/ManualCatalog.tsx`: o produto esgotado pelo estoque mostra "Sem estoque: Carne" no lugar de "Esgotado no cardápio" e continua escolhível.
+  - `pedidos/novo/ManualOrderPage.tsx`: a caixa "Lançar mesmo assim" (classe `manual-check`, que já existia), nos modos Novo pedido e Acrescentar. `core/domain/manualOrder.ts` (`confirmSoldOut`), `OrdersGateway.ts` e `HttpOrdersGateway.ts` (`addItems(orderId, items, confirmSoldOut?)`).
+  - `loja/hooks/useMenuAutoRefresh.ts` (NOVO) e `loja/hooks/useMenu.ts` (`silentRefresh`: recarrega sem o estado de carregando e só aplica se nenhuma carga explícita começou no meio). Ligado em `loja/LojaPage.tsx` e `operacao/MesaCardapioPage.tsx`.
+  - Testes: `useMenuAutoRefresh.test.ts`, `ProductRow.test.tsx` e `novo/ManualCatalog.test.tsx` (NOVOS), mais 2 em `OrderCard.test.tsx` e 1 em `novo/AddItemsMode.test.tsx`.
+- **Ficou para depois:**
+  - a ficha técnica de uma opção (adicional) não esgota a opção, só o prato;
+  - não há aviso em tempo real do esgotado para o painel: o quadro recebe ao recarregar a lista (qualquer evento de pedido já recarrega);
+  - o Modo cozinha e o Salão não mostram o aviso do pedido pendente (a cozinha só vê o que foi aceito).
+
+### P16: devolução registrada ao cancelar pedido pago (E16) — APLICADO em 15/12/2026
+- **A regra (servidor, fonte única `apps/api/src/lib/paidReturn.ts`):** vale para o pedido pago "à mão" (dinheiro, maquininha, Pix pela chave da loja, vale) e depois cancelado. Tudo entra na mesma transação do cancelamento.
+  - **Dinheiro recebido no caixa que está aberto:** vira DEVOLUÇÃO nesse caixa (aparece como "Devolução ao cliente", com quem lançou). O recebido continua contando e a devolução sai, então o esperado não muda. Antes o pedido sumia do esperado sem rastro.
+  - **Dinheiro de caixa já fechado:** segue o fluxo que já existia (só o dono, com confirmação; a devolução sai do caixa atual).
+  - **Cartão, Pix pela chave e vale:** não há o que lançar na gaveta. O pedido mostra "Devolver R$ X ao cliente" e a auditoria guarda forma, valor e motivo (`order.paid_return`).
+  - **Fora:** pagamento online (o estorno é pelo provedor), mesa (o recebimento é que se estorna) e iFood.
+- **API:** o `cancel` do pedido (quadro, lista e detalhe) ganha `paidReturn`: `{ method, amountCents, inCash }` ou `null`. `inCash` = a devolução já está lançada no caixa. O resumo do caixa passa a contar o pedido cancelado com devolução lançada como recebido; a devolução já entrava nas saídas.
+- **Toques nas suas telas:**
+  - `pedidos/detail/OrderDetailView.tsx`: na seção Cancelamento, uma linha a mais com o texto de `paidReturnText` (NOVO em `detail/detailFormat.ts`): "Devolução de R$ 40,00 em dinheiro registrada no caixa." ou "Devolver R$ 40,00 ao cliente no cartão (crédito)." (Pix: "pelo Pix").
+  - `core/domain/orderDetail.ts` (`paidReturn` em `DetailCancel`) e `core/domain/auditLabels.ts` ("registrou devolução ao cliente de pedido pago").
+  - **Correção no Caixa:** `controlecaixa/components/MovementsList.tsx` quebrava com uma movimentação DEVOLUCAO, porque `movementReasons["DEVOLUCAO"]` não existe. Ela já podia aparecer antes, no cancelamento de caixa fechado, e com a P16 aparece em todo cancelamento em dinheiro. Agora `caixa/cashReasons.ts` (`movementReasonLabel`) devolve "Devolução ao cliente" para esse tipo, e `core/domain/cashier.ts` aceita `DEVOLUCAO` no `CashMovement` lido. O formulário de movimentação continua só com suprimento e sangria.
+  - Testes: `controlecaixa/components/MovementsList.test.tsx` (NOVO) e mais 1 em `detail/detailFormat.test.ts`.
+- **Ficou para depois:** marcar "devolvido" no cartão ou no Pix (hoje é um lembrete no pedido) e uma lista do dia com as devoluções a fazer.
+
+### P8: estornar o recebimento e reabrir a conta da mesa (E2) — APLICADO em 15/12/2026
+- **A regra (servidor, `POST /api/receipts/:id/reverse` em `apps/api/src/routes/tables.ts`):** só o dono, com o código de segurança (o mesmo propósito `refund` do estorno de pedido) e um motivo da lista `RECEIPT_REVERSE_REASON_CODES` (shared-types; rótulos em `RECEIPT_REVERSE_REASON_LABELS`; "Outro" exige texto). Uma transação:
+  - o recebimento fica marcado (`reversedAt`, quem, motivo, pedidos que voltaram), nunca apagado;
+  - os pedidos voltam para a conta aberta da mesa (sem recebimento e sem "pago");
+  - a parte em dinheiro sai do caixa aberto como DEVOLUÇÃO (sem caixa aberto: 409 `CASH_REQUIRED`, nada muda);
+  - cartão, Pix e vale voltam em `toReturn` (a loja devolve pela maquininha ou pelo banco) e ficam na auditoria (`table.receive_reverse`);
+  - o recebimento estornado sai das vendas, do resumo do caixa e dos relatórios.
+- **API:** a conta da mesa (`GET /api/tables/:id/account`) ganha `recentReceipts`: até 5 recebimentos das últimas 24 h ainda não estornados, `{ id, receivedAt, totalCents, payments: [{ method, amountCents }], orders }`. A resposta do estorno: `{ reversed: { id, orderIds, cashCents, toReturn } }`. Erros novos no catálogo: `RECEIPT_NOT_FOUND`, `RECEIPT_ALREADY_REVERSED`, `RECEIPT_REVERSE_TEXT_REQUIRED`.
+- **Toques nas suas telas:**
+  - `operacao/MesasPage.tsx`: na coluna "Pedidos da mesa", logo depois da lista, o bloco NOVO `operacao/RecentReceipts.tsx` ("Recebimentos recentes": hora, formas, quantos pedidos e total). O botão "Estornar e reabrir a conta" só aparece para o dono e abre a mesma folha de cancelar (classes `cancel-dialog`, importa `pedidos/pedidos-acoes.css`), com o efeito, o que sai do caixa, o que devolver por fora e o motivo. O resultado aparece no aviso da conta (`closeNotice`) e o formulário de fechamento recomeça.
+  - `operacao/TableCloseForm.tsx`: só o tipo `CloseAccount` ganha `recentReceipts?` (o formulário não muda).
+  - `core/domain/auditLabels.ts`: "estornou o recebimento e reabriu a conta de mesa".
+  - Teste: `operacao/RecentReceipts.test.tsx` (NOVO, 5 testes).
+- **Ficou para depois:** gerente e caixa pedirem o estorno ao dono; mesas que estavam juntas não se juntam de novo (cada pedido volta à sua mesa); listar as vendas estornadas à parte nos relatórios; marcar "devolvido" no cartão ou no Pix (hoje é lembrete).
+
+
+### P9: mudar o pedido de mesa (E6) — APLICADO em 15/12/2026
+- **A regra (servidor, `POST /api/orders/:id/move-table` em `apps/api/src/modules/orders/orders.tableMove.ts`):** quem trabalha em Mesas (dono, gerente, caixa e garçom; a cozinha não), com um motivo da lista `TABLE_MOVE_REASON_CODES` (shared-types; rótulos em `TABLE_MOVE_REASON_LABELS`; "Outro" exige texto). Corpo: `{ tableId, reason: { code, text? } }` (`moveOrderTableSchema`). Só pedido de MESA, não cancelado, não recebido e não pago; a mesa nova precisa estar ativa, ser da loja e ser outra. Uma transação:
+  - o pedido troca de mesa e a conta vai junto;
+  - a troca fica numa tabela própria (`OrderTableMove`: de qual mesa para qual, quem, motivo) e entra na linha do tempo do pedido como `kind: "TABLE_MOVE"` com `item: "01 → 05"`; a auditoria (`order.table_move`) leva só códigos;
+  - com o prato ainda na cozinha (Confirmado, Em preparo ou Pronto), a loja na fila (D3) e o tíquete já impresso, sai o tíquete MESA ALTERADA (`alteration.tableFrom`, schema 6); com o tíquete ainda na fila, ele já sai com a mesa nova; no modo antigo, a resposta pede para avisar a cozinha.
+- **API:** resposta `{ order, move: { from, to, kitchenTicket, kitchenNotice } }`; eventos `order.updated` e `table.updated` das duas mesas. A conta da mesa (`GET /api/tables/:id/account`) passa a mandar `tableId` em cada pedido. Erros novos no catálogo: `TABLE_MOVE_NOT_TABLE`, `TABLE_MOVE_CLOSED`, `TABLE_MOVE_SAME`, `TABLE_MOVE_INACTIVE`, `TABLE_MOVE_TEXT_REQUIRED`.
+- **Toques nas suas telas:**
+  - `operacao/MesasPage.tsx`: botão "Mudar de mesa" em cada pedido da conta; abre a folha NOVA `operacao/MoveOrderDialog.tsx` (mesas ativas menos a atual, motivo; mesmas classes `cancel-dialog`, importa `pedidos/pedidos-acoes.css`). O resultado aparece no aviso da conta (`closeNotice`).
+  - `operacao/TableCloseForm.tsx`: só o tipo dos pedidos da conta ganha `tableId?`.
+  - `pedidos/detail/OrderTimeline.tsx`: linha "Mudou de mesa: 01 → 05" com o motivo.
+  - `pedidos/pedidos-acoes.css`: `.cancel-dialog textarea` e `.cancel-dialog select` (com tokens), para a folha ter o seletor de mesa.
+  - `core/domain/auditLabels.ts`: "mudou pedido de mesa".
+  - Teste: `operacao/MoveOrderDialog.test.tsx` (NOVO, 4 testes).
+- **Ficou para depois:** mover um item só; o botão no Salão 3D e no Modo garçom.
+
+### P10: erro de entrega na mesa — desfazer a entrega e refazer prato (E9) — APLICADO em 15/12/2026
+- **Desfazer a entrega (servidor, o `POST /api/orders/:id/undo` de sempre):** pedido de MESA em Concluído logo depois de "Entregue" (Pronto → Concluído), conta aberta (não recebida, não paga, sem estorno em curso). Só o dono e o gerente, nos primeiros 15 min (`DELIVERY_UNDO_WINDOW_MS`; vale para o dono também) e SEMPRE com motivo (`UNDO_REASON_CODES`). Volta para Pronto (o prato volta ao aviso do garçom). Depois do prazo: `blocked` traz `{ to: "PRONTO", kind: "UNDO", reason: "DELIVERY_UNDO_EXPIRED" }` e o desfazer responde 409 `DELIVERY_UNDO_EXPIRED`. O "Voltar um passo" e a folha de motivo que já existem funcionam sozinhos (`canUndo`).
+- **Refazer prato (servidor, `POST /api/orders/:id/remake` em `apps/api/src/modules/orders/orders.remake.ts`):** dono e gerente; pedido de MESA em Pronto ou Concluído, conta aberta. Corpo: `{ itemIds, reason: { code, text? }, stockWasted? }` (`remakeOrderSchema`; motivos em `REMAKE_REASON_CODES`/`REMAKE_REASON_LABELS`: faltou, mesa errada, devolveu, outro; "Outro" exige texto). Uma transação:
+  - o pedido volta para Em preparo, sem cobrar de novo; o histórico ganha uma linha `kind: "REMAKE"` com os pratos (`item: "1× Pizza"`) e o motivo;
+  - `stockWasted` (o prato feito se perdeu): os insumos dos pratos refeitos saem como DESPERDÍCIO, motivo `PEDIDO_REFEITO` (o CMV da venda não muda);
+  - com a loja na fila e o tíquete já impresso, sai o tíquete REFAZER (`alteration.remake` = o motivo, `alteration.added` = os pratos; schema 6); no modo antigo, a resposta pede para avisar a cozinha;
+  - auditoria `order.remake` só com códigos.
+- **API:** resposta `{ order (detalhe), remake: { items, kitchenTicket, kitchenNotice, stockWasted } }`. O detalhe do pedido ganha `canRemake` (só no detalhe). O Modo cozinha (`GET /api/orders/kitchen`) ganha `remake` em cada pedido: os pratos ("1× Pizza") enquanto a última mudança for o "Refazer"; some quando a cozinha marca Pronto. Erros novos no catálogo: `DELIVERY_UNDO_EXPIRED`, `REMAKE_FORBIDDEN`, `REMAKE_INVALID`, `REMAKE_TEXT_REQUIRED`.
+- **Toques nas suas telas:**
+  - `pedidos/detail/OrderDetailPanel.tsx`: depois das ações extras, o bloco NOVO `pedidos/detail/RemakeAction.tsx` (botão "Refazer prato" só com `canRemake`; folha com os pratos, o motivo e "O prato feito se perdeu", que já vem marcado em "mesa errada" e "devolveu"; mesmas classes `cancel-dialog`). O resultado aparece ao lado do botão e o detalhe recarrega.
+  - `core/domain/orderDetail.ts`: `OrderDetail` ganha `canRemake?`.
+  - `pedidos/detail/OrderTimeline.tsx`: linha "Refazer: 1× Pizza" com o motivo (tom de desfazer).
+  - `pedidos/cozinha/CozinhaPage.tsx`: faixa "REFAZER: 1× Pizza" no cartão, com a mesma classe da observação (`cozinha-card__notes`; nenhum CSS novo).
+  - `pedidos/orderActions.ts`, `pedidos/orderErrors.ts` e `core/domain/orders.ts`: o motivo de bloqueio `DELIVERY_UNDO_EXPIRED` ("A entrega só volta nos primeiros 15 min.").
+  - `core/domain/stock.ts`: `SYSTEM_WASTE_REASONS` ganha `PEDIDO_REFEITO` ("Prato refeito (perdido)") para o Histórico do estoque e o Lucro.
+  - `core/domain/auditLabels.ts`: "mandou refazer prato de mesa".
+  - Testes: `pedidos/detail/RemakeAction.test.tsx` (NOVO, 5 testes); um caso a mais em `pedidos/cozinha/CozinhaPage.test.tsx` e em `pedidos/orderActions.test.ts`.
+- **Programa da impressora:** tíquete REFAZER ("REFAZER", "MOTIVO:", a lista REFAZER e o pedido completo para conferir). O instalador NÃO foi refeito: as versões antigas imprimem o resumo no OBS.
+- **Ficou para depois:** o garçom e o caixa pedirem o desfazer ou o refazer pela tela (hoje avisam o dono ou o gerente).
+
+---
+
+## Exceções da operação, FASE 1 — APLICADO em 15/12/2026 (a pedido do dono: "pode começar a fase 1 com as suas sugestões")
+
+Propostas P1, P2, P3, P4, P5, P13, P14 e P15 da auditoria (`/dev/excecoes`, `docs/AUDITORIA-EXCECOES.md`). O dono autorizou mexer nas telas existentes nesta fase; abaixo, **cada toque** nas suas telas. Visual: só `StateMessage`, `StatusBadge`, `Button` e as classes que já existiam (a folha de motivo reaproveita as classes `cancel-dialog`); CSS novo só com tokens. O Salão 3D (a cena) não mudou.
+
+**Telas e arquivos NOVOS (não mexem no existente):**
+- `features/pedidos/components/UndoReasonDialog.tsx` — folha "Por que voltar um passo?" (Toque errado / Marcado antes da hora / Cliente mudou o pedido / Outro com texto até 200).
+- `features/pedidos/detail/OrderTimeline.tsx` — "Histórico do pedido" no detalhe: o quê, quem (nome de exibição ou só o papel, **nunca o e-mail**), quando e motivo. Estilo `.pedido-timeline*` em `pedidos-detalhe.css`.
+- `features/pedidos/components/ConnectionNotice.tsx` + `hooks/useConnection.ts` — faixa "Sem internet neste aparelho." (na hora) ou "Sem conexão com o servidor. Tentando de novo…" (depois de 5 s fora). Some sozinha quando volta.
+- `shared/net/deviceOnline.ts` — `isDeviceOffline()` e o texto do bloqueio de envio.
+- `features/impressoras/printHealth.ts`, `hooks/usePrintHealth.ts`, `PrintHealthBanner.tsx` — faixa "A impressora não responde…" / "N pedidos não foram impressos…" com link para a fila (o dono vai para Impressoras quando a impressora não responde).
+
+**O que mudou no que já existia:**
+- `features/pedidos/PedidosPage.tsx` — faixa de conexão, faixa de impressão, aviso ao dono "Um caixa foi fechado com diferença acima da tolerância" (link "Ver o caixa", botão "Fechar"); "Voltar um passo" (cartão e detalhe) abre a folha de motivo; o "Desfazer" do aviso manda "Toque errado".
+- `features/pedidos/hooks/usePedidos.ts` — `cashAlert`/`dismissCashAlert` (evento `cashier.difference_over_tolerance`); `undo(id, reason?)`; opção `onEvent` (repassa cada evento do tempo real, para a faixa de impressão não abrir outra conexão).
+- `features/pedidos/detail/OrderDetailPanel.tsx` — aviso "Pagamento para conferir" quando `payment.reconcileRequired`; linha do tempo no fim.
+- `features/pedidos/historico/HistoricoPage.tsx` — "Voltar um passo" também pela folha de motivo.
+- `core/gateways/OrdersGateway.ts` e `http/HttpOrdersGateway.ts` — `undo(orderId, reason?)` manda `{ reason: { code, text? } }`.
+- `core/gateways/RealtimeGateway.ts` e `http/WebSocketRealtimeGateway.ts` — método **opcional** `watchConnection(listener)`: avisa quando o tempo real cai e volta (não abre conexão; segue as do `subscribe`). Eventos e reconexão não mudaram.
+- `core/domain/orderDetail.ts` — `timeline?`. `core/domain/manualOrder.ts` — `DISCOUNT_REASON_LABELS` (os rótulos saíram de `ManualOrderPage.tsx`, que agora importa daqui).
+- `features/pedidos/novo/ManualOrderPage.tsx` — sem internet no aparelho, não tenta enviar e avisa.
+- `features/pedidos/cozinha/` (Modo cozinha) — cartão "Pedido X cancelado. Pare o preparo." com motivo e itens riscados, na coluna onde estava, por 10 min, até "Ok, vi"; apita no cancelamento; faixas de conexão e de impressão.
+- `features/operacao/TableCloseForm.tsx` e `tableClose.ts` — com desconto, "Motivo do desconto" é obrigatório (mesma lista do balcão); aviso quando a mesa ainda tem pedido não entregue.
+- `features/operacao/MesasPage.tsx` — estado da mesa ganha " · Paga, aguardando pratos". `features/salao/SalaoPage.tsx` (painel lateral, não a cena 3D) — selo "Paga, aguardando pratos" e faixa de conexão. `features/salao/types.ts` — `paidAwaitingOrders?`.
+- `features/operacao/MesaCardapioPage.tsx` (QR da mesa) — manda `idempotency-key` e guarda a chave na aba (`features/loja/orderAttempt.ts`); sem internet não tenta enviar.
+- `features/loja/hooks/useOrderFlow.ts` e `orderAttempt.ts` (vitrine) — chave da tentativa guardada na aba (sobrevive a recarregar); sem internet não tenta enviar.
+- `features/impressoras/PrintQueuePage.tsx` — "Imprimir de novo" para tíquete que Falhou (antes só "Imprimir agora" para o Parado); descrição da página citando os dois.
+- Testes ajustados nas suas telas: `PedidosPage`, `usePedidos`, `HistoricoPage`, `OrderDetailPanel`, `CozinhaPage`, `TableCloseForm`, `tableClose`, `MesaCardapioPage`, `useOrderFlow`, `PrintQueuePage`, `WebSocketRealtimeGateway`.
+
+**API (o que já existe para as telas):**
+- `POST /api/orders/:id/undo` aceita `{ reason: { code: "TOQUE_ERRADO"|"ANTES_DA_HORA"|"CLIENTE_MUDOU"|"OUTRO", text? } }`. Fora da janela de 2 min (só o dono) sem motivo ⇒ 400 `UNDO_REASON_REQUIRED`. Cancelar e desfazer gravam a auditoria na mesma transação.
+- `GET /api/orders/:id` traz `timeline: OrderTimelineEntry[]` (até 60). `GET /api/orders/kitchen` traz `canceled: KitchenCanceledView[]`.
+- `GET /api/tables` traz `paidAwaitingOrders` por mesa; a conta traz `undeliveredOrders`; receber com desconto exige `discountReason` (400 `VALIDATION_ERROR` em `fields.discountReason`). Trocar garçom, juntar, separar e receber auditados na mesma transação (o garçom anterior também).
+- `GET /api/print-jobs/health` (áreas Pedidos ou Mesas) e `POST /api/print-jobs/:id/print-now` também para FAILED.
+- Rota de pedido do QR aceita `Idempotency-Key` (reenvio devolve o pedido já gravado).
+- A lista de pedidos já trazia `printMode` (faixa "Avise a cozinha"); o teste de campos permitidos (`orders-privacy`) agora o inclui.
+
+**Diferenças do proposto (decididas na implementação):**
+- Desfazer dentro da janela não obriga motivo (o "Desfazer" do aviso usa "Toque errado"); fora da janela é obrigatório. Juntar e separar mesas são auditados sem pedir motivo (rotina).
+- O motivo do desconto da mesa fica só como código na auditoria (sem migração, sem texto livre).
+- "Paga, aguardando pratos" é texto e selo: o status da mesa e a cena 3D não mudam, e o aviso some 6 h depois do pagamento.
+- Envio bloqueado só quando o aparelho está sem rede nenhuma (`navigator.onLine`). Queda só do servidor não bloqueia: o envio tenta e a chave de idempotência evita o duplicado (bloquear por queda do WebSocket travaria lojas cuja rede barra WebSocket).
+- No Modo cozinha o link da faixa de impressão vai sempre para a fila (lá não se busca o papel de quem está logado).
+- D3 (o dono respondeu "o modo de impressão deve ser em fila"): **loja nova já nasce no modo fila**. Lojas antigas continuam como estão e trocam na tela Impressoras (a troca já reconcilia os tíquetes). O alerta "fila sem impressora", o atraso da fila e o aviso do checklist "A impressão automática está ligada, mas nenhuma impressora conectou" só contam loja que tem impressora cadastrada, para a loja recém-criada (que pode usar só a tela) não virar alerta. Nenhuma tela sua mudou por isso. Ficou para depois o tíquete de cancelamento no modo LEGACY (P4): nas lojas antigas a cozinha sabe pelo cartão no Modo cozinha e o quadro mostra "Avise a cozinha".
+- Desfazer não avisa o iFood (o iFood não tem como desconfirmar) nem a impressora.
+- **Impressões antigas (pedido do dono, 15/12/2026):** a impressora só imprime sozinha o pedido que ficou imprimível nas últimas 12 h (a mesma janela da fila). Vale para a 1ª impressora de uma loja no modo antigo e para a troca para a fila: o histórico de pedidos nunca impressos não sai mais de uma vez na cozinha. Na tela Fila de impressão, o aviso "N tíquetes aguardam retomada" conta só os das últimas 24 h e não aparece em loja sem impressora cadastrada. Nenhuma tela sua mudou.
+
+**PROPOSTAS para você revisar:**
+- QR da mesa: depois de 408/5xx o envio fica travado até abrir "Meus pedidos". Com a chave de idempotência, dá para liberar o reenvio direto; e hoje um 500 é tratado como "pode ter ido" (seguro, mas mais travado que o necessário).
+- Se quiser, a faixa de conexão pode ir também para Mesas e Histórico (hoje: quadro, Modo cozinha e Salão).
+
+---
+
+## Exceções da operação em /dev/excecoes — NOVA tela de documentação, 15/12/2026 (a pedido do dono)
+
+- Tela nova, só em desenvolvimento (`app/dev/excecoes`, ao lado de `/dev/fluxos`). Não muda nenhuma tela existente.
+- É a auditoria de exceções que o dono pediu: **matriz central** de quem pode o quê (hoje e proposta), **estados do pedido × ações**, **15 cenários com fluxograma** (erro ao lançar, item errado, cancelar item, alterar na cozinha, cancelar em preparo, duplicado, transferir mesa, trocar garçom, reabrir mesa, dividir e juntar contas, produto indisponível, erro de entrega, falha de impressão, sem conexão, divergências), **25 falhas** e **18 propostas** em 3 fases. Resumo, mermaid de cada cenário e as 6 decisões do dono em `docs/AUDITORIA-EXCECOES.md`.
+- Nos fluxogramas a cor diz o que existe hoje (verde já existe, amarelo em parte, vermelho é proposta, neutro é decisão ou fora do sistema), como na aba "Restaurante" de `/dev/fluxos`.
+- Reaproveita **sem alterar** o `FlowChart`/`LevelChip` da Saúde do sistema, as classes de `features/fluxos/fluxos.css` e `PageHeading`, `Panel`, `Tabs`, `DataTable`, `StatusBadge`, `StateMessage`. CSS novo (`features/excecoes/excecoes.css`) só com tokens.
+- Dados em `features/excecoes/` (`falhas.ts`, `matriz.ts`, `cenarios.ts`) com teste (`excecoes.test.ts`) que reprova id repetido, seta para caixa que não existe, falha sem proposta e arquivo citado que sumiu.
+- **Nada foi implementado nesta entrega.** A fase 1 veio depois, com autorização do dono: ver a seção "FASE 1" acima.
+- **Decisões do dono respondidas em 15/12/2026** (tabela no fim da tela; `DECISOES` em `matriz.ts` ganhou `resposta` e `efeito` no lugar de `sugestao`): D1 o gerente também aprova cancelamento; D2 a cozinha segue cancelando antes do preparo; D3 fila como padrão (aplicada); D4 estoque zerado esgota sozinho; D5 o cliente do QR **não** pede cancelamento; D6 item preparado e cancelado vira desperdício. A matriz proposta foi ajustada: a cozinha saiu da linha "Cancelar antes do preparo" e o cliente saiu de "pede".
+
+---
+
+## Modo garçom (tela nova para o celular do garçom) — APLICADO em 15/12/2026 (a pedido do dono)
+
+**Tela nova `/dashboard/mesas/garcom`** (Mesas > **Modo garçom**, ao lado de "Salão 3D"): o garçom deixa aberta no celular e é avisado quando a cozinha toca "Pronto" num pedido de mesa ou quando uma mesa chama pelo QR.
+- **Mesas chamando** ("Chamar atendente" e "Pedir a conta", tom de atenção como o aviso do Salão) com o botão **"Atendido"** (a mesma rota do Salão 3D, `POST /api/tables/:id/alerts/clear`, reaproveitando `clearAlert` de `features/salao/useSalao.ts`).
+- **Pratos prontos** com **"Entregue na mesa"** (os mesmos itens da faixa "Prato pronto").
+- "Sua mesa" primeiro; filtro **"Todas as mesas" / "Só as minhas"** guardado no aparelho (`vitrynow.garcom.filtro`). Com "Só as minhas" vazio, diz quantos avisos são de outras mesas e oferece "Ver todas as mesas".
+- Aviso novo: **bipe** (o mesmo som e a mesma chave `vitrynow.garcom.som` da faixa), **vibração** e, se o garçom saiu da tela, **notificação do navegador** (botão "Ativar notificações" / "Notificações ligadas/desligadas", guardado em `vitrynow.garcom.notificacao`). Tela **sempre acesa** enquanto aberta.
+- Atualiza em tempo real e a cada 20 s. Falha de carga: aviso com "Tentar de novo".
+- **Limite combinado com o dono:** sem push de verdade. Com o navegador fechado não há aviso. No iPhone a notificação só existe com o site instalado na tela inicial; fora disso a tela explica e segue com som e tela acesa.
+- Arquivos novos: `features/operacao/garcom/` (`GarcomPage.tsx`, `useGarcom.ts`, `waiter.ts`, `notify.ts`, `garcom.css`, teste), `app/dashboard/mesas/garcom/page.tsx` e **`public/garcom-sw.js`** (service worker só desta tela: no Android a notificação só existe por ele; não guarda cache, não intercepta requisição e não recebe push; escopo `/dashboard/mesas/garcom`).
+- Reaproveitado (código meu, de hoje): `useServe` agora recebe a rota e o intervalo (e devolve `loadFailed`); a trava de tela acesa do Modo cozinha virou `features/pedidos/cozinha/useWakeLock.ts`; `useArrivalChime` ganhou um retorno opcional `onArrive` (vibração e notificação).
+- Conferido no celular: a barra de baixo do painel cobria o último "Entregue na mesa". `garcom.css` e `cozinha.css` (Modo cozinha fora da tela cheia) ganharam espaço no fim da página até 800px, igual ao Início e a Mesas; o Modo garçom também usa a largura e a margem de página do design system (`--ds-page-width`, `--ds-page-gutter`), como `.mesas`.
+
+**O que mudou no que já existia (mínimo):**
+- `core/navigation/panelNavigation.ts`: entrada "Modo garçom" no grupo Mesas, depois de "Salão 3D" (ícone `bell`).
+- `features/shell/components/SectionNav.test.tsx`: Mesas agora mostra 3 abas; teste novo garante que no Modo garçom a aba ativa é ele, não "Mesas e QR".
+
+**API:** `GET /api/orders/waiter` → `WaiterBoardView` (`@meucardapio/shared-types`): os pratos prontos de `ready-to-serve` + `calls` (mesas ativas com chamado em aberto: mesa, tipo, desde quando, garçom responsável e `mine`). Funcionário: área Mesas.
+
+---
+
+## Aviso ao garçom ("Prato pronto") e o fluxo completo em /dev/fluxos — APLICADO em 15/12/2026 (a pedido do dono)
+
+**Aviso ao garçom:** quando a cozinha toca "Pronto" num pedido de MESA, aparece a faixa **"Prato pronto para servir"** no topo do **Salão 3D** e de **Mesas e QR** (as áreas da função Garçom). Sem prato pronto, a faixa não aparece.
+- Cada linha: mesa, número do pedido, "pronto há N min", de quem é a mesa ("Sua mesa" para o garçom responsável, que vem primeiro; senão "Garçom: nome"), nome do cliente e os itens.
+- Botão **"Entregue na mesa"** (o passo vem do servidor; mesma rota do quadro, `POST /api/orders/:id/transition`): o pedido fica Concluído e sai da faixa. Pedido que outro aparelho já entregou: aviso de `explainOrderError` e recarga.
+- **Bipe** quando um prato fica pronto com a tela aberta (abrir a tela não apita); "Som ligado/desligado" guardado no aparelho em `vitrynow.garcom.som`.
+- Atualiza em tempo real (filtro `affectsBoard` do quadro) e a cada 30 s.
+- Arquivos novos: `features/operacao/servir/ServeAlert.tsx`, `useServe.ts`, `servir.css` (tokens; mesmo formato do `salao-panel__alert`, no tom "ok").
+- O bipe do Modo cozinha virou um hook reaproveitado pelos dois: `features/pedidos/cozinha/useArrivalChime.ts`.
+
+**O que mudou no que já existia (mínimo):**
+- `features/salao/SalaoPage.tsx`: `<ServeAlert />` logo abaixo das mensagens, fora do modo "Organizar salão".
+- `features/operacao/MesasPage.tsx`: `<ServeAlert />` abaixo do "Como funciona".
+
+**API:** `GET /api/orders/ready-to-serve` → `ServeBoardView` (`@meucardapio/shared-types`): pedidos de MESA em Pronto, com mesa, itens, garçom responsável e `mine`; sem telefone, valores nem pagamento. Funcionário com área Pedidos ou Mesas acessa.
+
+**/dev/fluxos:** aba nova **"Restaurante: da chegada à entrega"** (logo depois de "Restaurante: mesa até a cozinha"): o caminho inteiro do pedido de mesa, em "S", da chegada até a mesa livre, com o aviso ao garçom e a entrega.
+
+---
+
+## Modo cozinha dentro de Pedidos — APLICADO em 15/12/2026 (a pedido do dono)
+
+O dono decidiu que a tela da cozinha é a tela de Pedidos; a sugestão aceita foi um "modo cozinha" dentro dela, sem criar outro sistema.
+
+**Tela nova:** `app/dashboard/pedidos/cozinha` → `features/pedidos/cozinha/CozinhaPage.tsx`.
+- Duas colunas: **A preparar** (aceitos) e **Em preparo**. Quem espera há mais tempo fica no topo. Pronto sai da tela.
+- Cartão grande: número, mesa (ou "Retirada · nome" / "Entrega · nome"), há quanto tempo está na etapa (aviso aos 10 min, alerta aos 20), observação do pedido em destaque, itens com adicionais, opções e observação do item.
+- Um botão grande por pedido com o passo que o **servidor** libera (`allowedTransitions`: "Iniciar preparo", "Pronto"), pela mesma rota do quadro (`POST /api/orders/:id/transition`), com o mesmo "Desfazer" (`UndoToast`) e os mesmos textos de erro (`explainOrderError`).
+- Pedido novo ainda não aceito NÃO aparece (o aceite continua no quadro): só o aviso "N pedidos novos esperando o aceite no balcão".
+- Botões: **Som ligado/desligado** (dois bipes gerados no navegador quando chega pedido novo; preferência guardada no aparelho em `vitrynow.cozinha.som`), **Tela cheia** (só a área da cozinha, sem o menu; some se o navegador não suportar) e "Voltar para Pedidos". A tela fica acesa enquanto aberta (Wake Lock, quando o navegador tem).
+- Atualiza em tempo real (mesmo filtro de eventos do quadro, `affectsBoard`) e a cada 60 s como reserva.
+- Visual: classes e tokens do quadro (`pedidos__count`, `pedidos__notice`, `pedidos__loading`, cores das etapas); CSS em `features/pedidos/cozinha/cozinha.css`, só tokens, quebra em 800 px.
+
+**O que mudou no que já existia (mínimo):**
+- `features/pedidos/PedidosPage.tsx`: link "Modo cozinha" no topo, ao lado de Agendados.
+- `core/navigation/panelNavigation.ts`: item "Modo cozinha" (área PEDIDOS), depois de "Pix pendentes". Aparece nas abas de Pedidos e na busca do menu; `SectionNav.test.tsx` atualizado com a aba nova.
+
+**API (lado backend):** `GET /api/orders/kitchen` devolve `KitchenBoardView` (`@meucardapio/shared-types`): só aceitos e em preparo, com itens completos (adicionais e opções como no tíquete) e **sem** telefone, endereço, valores nem pagamento; `waitingAccept` = contagem dos novos. Funcionário com área Pedidos ou Mesas acessa.
+
+**Achado (não aplicado no quadro):** no celular (390 px) o toast "Desfazer" de Pedidos corta o botão: `.pedidos-toast` centraliza com `left: 50%` + `translateX(-50%)`, e a largura automática fica em meia tela. No modo cozinha corrigi só dentro dele (`.cozinha .pedidos-toast { width: max-content; }`); a mesma linha em `pedidos-acoes.css` resolveria no quadro.
+
+**Sugestão (não aplicada):** o quadro principal não tem aviso sonoro de pedido novo. Se quiser, `features/pedidos/cozinha/chime.ts` pode ser reaproveitado no quadro para os pedidos que chegam em "Novos".
+
+---
+
+## Mesa até a cozinha: links da mesa (NFC), Reels na mesa com métricas e reserva pelo cliente — APLICADO em 15/12/2026 (a pedido do dono)
+
+O dono pediu o roteiro do restaurante: NFC na mesa → links → cardápio ou Reels que já sabem a mesa → balcão no Salão 3D → cozinha. A avaliação no Google fica **fora** da plataforma (decisão dele). Tudo reaproveita o visual que já existe; nada foi redesenhado.
+
+**Telas novas**
+- `app/loja/[slug]/m/[token]/links` (**links da mesa**, o endereço do NFC): mesmo visual do linktree. Mostra o nome da mesa (`features/loja/links/TableBadge.tsx`, via `GET /stores/:slug/tables/:qrToken`) e, antes das redes, os botões da casa: "Fazer pedido" (cardápio da mesa), "Ver pratos em vídeo" (Reels da mesa, `?reels=1`, só com vídeo publicado) e "Reservar mesa" (só com reserva pelo link ligada). Meta `referrer: no-referrer`, sem indexação.
+- `app/loja/[slug]/reservar` (**reserva pelo cliente**): moldura do linktree + campos `loja__label`/`loja__field`/`loja__cta`. O cliente informa nome, telefone, pessoas, dia e hora (no fuso da LOJA, `zonedToUtc`) e acompanha a resposta na mesma página; o código fica só no aparelho (localStorage) e vai no corpo da consulta. CSS novo: `features/loja/reserva/reserva.css` (só tokens `--loja-*`).
+
+**Toques no existente (pedidos pelo dono)**
+- `app/loja/[slug]/links/page.tsx`: o desenho do linktree foi **movido sem mudar** para `features/loja/links/LinktreeView.tsx` (as duas páginas usam o mesmo). Diferença visível: botão "Reservar mesa" quando a loja aceita reserva pelo link.
+- `features/operacao/MesaCardapioPage.tsx`: botão "Ver em vídeo" na barra da mesa (mesmo estilo de "Meus pedidos") abre o **mesmo `ReelsMenu` em tela cheia** do cardápio da loja. O carrinho é o da mesa: o pedido sai como pedido DESTA mesa. Abre direto em vídeo com `?reels=1` ou quando a loja escolheu o modelo Reels. CSS: 2 regras em `mesa-cardapio.css` (o vídeo vai até o pé da tela, ou até o carrinho). O nome da mesa ("Mesa 07") virou `tableDisplayName` em `features/loja/publicPaths.ts`.
+- `features/loja/reels/ReelsMenu.tsx`: props opcionais `tableLabel` (chip da mesa no topo, `.reels-menu__table`) e `onReelEvent` (métricas). `ReelsFeed.tsx` (`ReelsViewer`) ganhou `onReelEvent`; `ReelMedia.tsx` ganhou `onStarted`/`onWatched` (uma vez por vez que o vídeo fica ativo; "assistiu" = 95 % da duração). A prévia do painel não manda métrica.
+- `features/loja/LojaPage.tsx`: passa `onReelEvent` com origem `MENU` (só isso).
+- `features/reels/ReelsPage.tsx`: linha de números em cada vídeo (últimos 30 dias: visualizações, até o fim, toques em pedir e a parte "na mesa"), de `GET /api/reels/stats`. Se a métrica falhar, a lista segue igual.
+- `features/salao/SalaoExtras.tsx` (gaveta Reservas): pedidos do cliente chegam como **"Aguardando confirmação"** (tom `info`) com o telefone, um seletor de mesa, "Confirmar" e "Recusar"; no topo, a chave do dono **"Receber pedidos de reserva pelo link"** (`Switch` de `shared/ui`). `SalaoPage.tsx`: o botão "Reservas" mostra quantos pedidos aguardam (`StatusBadge` warning), vindo de `reservationRequests` em `GET /api/tables` (`useSalao`). CSS: `.salao-res__online` em `salao.css`.
+- `features/operacao/MesasPage.tsx`: botão **"Copiar link do NFC"** ao lado de "Copiar link" (copia `qrPath + "/links"`).
+
+**Backend (lado backend)**
+- Migração `20261218120000_reserva_cliente_metricas_reels`: status `REQUESTED` em `ReservationStatus`, `Reservation.createdByUserId` opcional e `publicTokenHash`, `Store.reservationsOnline` (desligado por padrão) e a tabela `ReelStat` (só contadores por vídeo, dia e origem).
+- Rotas: `POST /stores/:slug/reservations` (pedido; 2 por minuto por origem, até 30 aguardando por loja, horário entre 30 min e 60 dias, até 20 pessoas), `POST /stores/:slug/reservations/lookup`, `POST /api/reservations/settings` (só dono), `POST /stores/:slug/reels/:reelId/events` e `GET /api/reels/stats`. O cardápio público ganhou `store.reservations`. Textos de erro novos no catálogo: `RESERVATIONS_OFFLINE`, `RESERVATION_TIME_INVALID` e `RESERVATION_REQUESTS_FULL`.
+
+**Cozinha (só sugestão, nada feito):** o dono decidiu que a tela da cozinha é a tela de Pedidos. Proposta para quando quiser: um "modo cozinha" dentro de Pedidos, com só Aceitos e Em preparo, cartões grandes, um botão "Pronto" e aviso sonoro. Seria uma variação da mesma tela, não uma tela nova.
+
+## Fluxos do sistema em /dev/fluxos — NOVA tela de documentação, 15/12/2026 (a pedido do dono)
+
+- Tela nova, só em desenvolvimento (`app/dev/fluxos`, ao lado de `/dev/design-system`). Não muda nenhuma tela existente.
+- Reaproveita **sem alterar** o `FlowChart` da Saúde do sistema (`features/plataforma/saude`) e os componentes `PageHeading`, `Panel`, `Tabs`, `DataTable` e `StatusBadge`. O CSS novo (`features/fluxos/fluxos.css`) só usa tokens.
+- Conteúdo: 11 fluxogramas e 34 pontos de atenção da auditoria (`features/fluxos/achados.ts`). O resumo está em `docs/AUDITORIA-SISTEMA.md`.
+- Vários pontos são de telas do sócio, por exemplo a faixa do plano, o login e os nomes das faixas do quadro. Ficam só como proposta, nada foi corrigido.
 
 ## Programa da impressora para baixar na página Impressoras — APLICADO em 15/12/2026 (a pedido do dono; feito sobre os PRs #281 e #282)
 

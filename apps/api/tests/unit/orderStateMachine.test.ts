@@ -107,6 +107,7 @@ describe("máquina de estados do pedido (ADR-0007 §3)", () => {
     "REFUND_REQUIRES_OWNER",
     "CANCEL_AFTER_PREP_OWNER_ONLY",
     "UNDO_WINDOW_EXPIRED",
+    "DELIVERY_UNDO_EXPIRED", // P10: prazo de desfazer "Entregue na mesa" (o serviço calcula; o painel tem o texto em orderActions.ts)
     "FORBIDDEN_ROLE",
   ];
 

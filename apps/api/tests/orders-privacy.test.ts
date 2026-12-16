@@ -132,9 +132,9 @@ describe("API-54a — lista, ações e detalhe", () => {
     const [o] = json(await app.inject({ method: "GET", url: "/api/orders", headers: { cookie: ctx.owner } })).orders;
     expect(Object.keys(o).sort()).toEqual(
       [
-        "address", "allowedTransitions", "anonymized", "awaitingPayment", "blocked", "cancel", "canUndo", "canceledAt", "changeForCents", "code", "contactMasked", "createdAt",
+        "address", "allowedTransitions", "anonymized", "awaitingPayment", "blocked", "cancel", "cancelRequest", "canDecideCancelRequest", "canRequestCancel", "canUndo", "canceledAt", "changeForCents", "code", "contactMasked", "createdAt",
         "customerName", "customerPhone", "delivererId", "deliverer", "deliveryFeeCents", "discountCents", "hasAddress", "hasPhone", "id", "items", "notes",
-        "paidAt", "paymentMethod", "payment", "paymentProof", "printedAt", "serverNow", "status", "source", "statusChangedAt", "subtotalCents", "tableId", "tipCents", "totalCents", "type", "undoUntil", "updatedAt",
+        "paidAt", "paymentMethod", "payment", "paymentProof", "printedAt", "printMode", "serverNow", "soldOutItems", "status", "source", "statusChangedAt", "subtotalCents", "tableId", "tipCents", "totalCents", "type", "undoUntil", "updatedAt",
       ].sort(),
     );
     expect(Object.keys(o.items[0]).sort()).toEqual(["id", "notes", "productName", "quantity", "unitPriceCents"]);

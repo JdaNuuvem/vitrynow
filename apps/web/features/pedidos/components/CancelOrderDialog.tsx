@@ -8,6 +8,7 @@ import { CANCEL_REASONS, customerPhraseFor, validateCancel, type CancelDraft } f
 import { confirmCancelLabel, isRefundPending, kitchenNotWarned } from "../orderActions";
 import type { CancelOutcome } from "../hooks/usePedidos";
 import { orderHash } from "@/shared/format/orderCode";
+import { draftFromCancelRequest } from "../cancelRequest";
 
 // Texto validado pelo Ogilvy (17/11): primeiro o fato, depois o que fazer.
 export const KITCHEN_NOT_WARNED_MESSAGE = "Este pedido já foi impresso e a impressora não avisa o cancelamento. Avise a cozinha.";
@@ -27,7 +28,8 @@ type Props = {
 export function CancelOrderDialog({ order, refund, onConfirm, onRetryRefund, onClose }: Props) {
   const titleId = useId();
   const noteId = useId();
-  const [draft, setDraft] = useState<CancelDraft>({ code: null, text: "" });
+  // P7: com pedido de cancelamento em aberto, a folha já vem com o motivo pedido e, se a cozinha disse que preparou, o desperdício (D6).
+  const [draft, setDraft] = useState<CancelDraft>(() => draftFromCancelRequest(order));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Estorno já pedido: vem do pedido (reabrir a folha cai direto em "Tentar estorno") OU de uma tentativa feita nesta folha.

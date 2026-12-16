@@ -30,12 +30,14 @@ import { ReelsStrip, ReelsViewer } from "./reels/ReelsFeed";
 import { ReelArtwork } from "./reels/ReelMedia";
 import { Icon } from "@/shared/icons/Icon";
 import { ReelsMenu } from "./reels/ReelsMenu";
+import { trackReelEvent } from "./reels/reelMetrics";
 import { useReels } from "./reels/useReels";
 import { useInView } from "./hooks/useInView";
 import { useRevealOnEnter } from "./hooks/useRevealOnEnter";
 import { useScrolledPast } from "./hooks/useScrolledPast";
 import { useScrollSpy } from "./hooks/useScrollSpy";
 import { useMenu } from "./hooks/useMenu";
+import { useMenuAutoRefresh } from "./hooks/useMenuAutoRefresh";
 import { useOrderFlow } from "./hooks/useOrderFlow";
 import { useOrderHistory } from "./hooks/useOrderHistory";
 import { prefersReducedMotion, scrollBehavior } from "@/lib/motion";
@@ -57,7 +59,9 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 // Desenho, regras do carrinho, ciclo do pedido e HTTP vivem em arquivos próprios.
 export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Menu }) {
   const { storefront } = useStorefrontServices();
-  const { menu, notFound, error: menuError, loading: menuLoading, refresh, markClosedByServer } = useMenu(slug, initialMenu);
+  const { menu, notFound, error: menuError, loading: menuLoading, refresh, silentRefresh, markClosedByServer } = useMenu(slug, initialMenu);
+  // P12 (E11): o cardápio aberto confere sozinho o que esgotou (a cada minuto e ao voltar para a aba).
+  useMenuAutoRefresh(() => void silentRefresh(), !!menu);
   const history = useOrderHistory(slug);
   const order = useOrderFlow(slug, history.record);
 
@@ -371,7 +375,8 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
               setView("CLASSIC");
               requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu-return")?.focus());
             }}
-            startIndex={reelsIndex.current} onIndexChange={(i) => { reelsIndex.current = i; }} />
+            startIndex={reelsIndex.current} onIndexChange={(i) => { reelsIndex.current = i; }}
+            onReelEvent={(reelId, type) => trackReelEvent(slug, reelId, type, "MENU")} />
         ) : tab === "pedidos" ? (
           <div className="loja__column">
             <OrdersScreen timeZone={store.timezone} orders={history.orders} storeName={store.name} whatsapp={store.whatsapp} pendingPix={order.pendingPix} trackingFor={order.trackingFor} />
@@ -535,7 +540,8 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
         )}
 
         {reelsAt !== null && reels.length > 0 && (
-          <ReelsViewer storeSlug={slug} reels={reels} startIndex={reelsAt} closed={closed} onClose={() => {
+          <ReelsViewer storeSlug={slug} reels={reels} startIndex={reelsAt} closed={closed}
+            onReelEvent={(reelId, type) => trackReelEvent(slug, reelId, type, "MENU")} onClose={() => {
             reelOpenedFromHero.current = false;
             setReelsAt(null);
           }}

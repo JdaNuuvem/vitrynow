@@ -33,6 +33,8 @@ describe("QA-25 modo de impressão (API-12b)", () => {
   async function setup() {
     const { cookie, response } = await registerStore(app);
     const store = json(response).store as { id: string; slug: string };
+    // Estes testes partem de uma loja no modo antigo (LEGACY); desde a D3 a loja nova nasce na fila (QUEUE).
+    await prisma.store.update({ where: { id: store.id }, data: { printMode: "LEGACY" } });
     const cat = json(await app.inject({ method: "POST", url: "/api/catalog/categories", headers: { cookie: cookie! }, payload: { name: "C" } })).category.id;
     const productId = json(await app.inject({ method: "POST", url: "/api/catalog/products", headers: { cookie: cookie! }, payload: { categoryId: cat, name: "P", priceCents: 1000 } })).product.id as string;
     const token = json(await app.inject({ method: "POST", url: "/api/device-tokens", headers: { cookie: cookie! }, payload: { label: "PC" } })).token.token as string;

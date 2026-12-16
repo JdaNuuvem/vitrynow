@@ -7,6 +7,7 @@ import { REEL_LIMITS } from "../../lib/reelConfig";
 import { sniffMp4 } from "../../lib/mp4Sniff";
 import { ReelRejectedError, tooLong, type ReelTranscoder } from "../../lib/reelTranscoder";
 import { utc } from "../../lib/sqlTime";
+import { stockOutByProduct } from "../../lib/stockOut";
 
 // Reels (ADR-0021, REEL-1). O API só confere o conteúdo do contêiner (mp4Sniff), reserva a cota e enfileira; quem decodifica é o worker
 // (ffprobe + ffmpeg). O original fica numa quarentena PRIVADA (quarantine/…, nunca servida) e é apagado ao fim do job, também no erro.
@@ -153,11 +154,12 @@ export class ReelsService {
     });
     const byId = new Map(products.map((p) => [p.id, p]));
     const now = this.clock();
+    const stockOut = await stockOutByProduct(this.db, storeId, products.map((p) => p.id)); // P12 (D4)
     return reels.flatMap((r) => {
       const p = byId.get(r.productId!);
       if (!p) return [];
       const promoOn = p.promoCents !== null && (!p.promoStartsAt || p.promoStartsAt <= now) && (!p.promoEndsAt || p.promoEndsAt > now);
-      const soldOut = p.soldOut && (!p.soldOutUntil || p.soldOutUntil > now);
+      const soldOut = (p.soldOut && (!p.soldOutUntil || p.soldOutUntil > now)) || stockOut.has(p.id);
       // LISTA DE PERMISSÃO (SEC-18): só estes campos saem na rota pública
       return [{
         id: r.id,

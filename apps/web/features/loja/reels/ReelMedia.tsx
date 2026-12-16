@@ -25,13 +25,19 @@ type ReelMediaProps = {
   onToggleSound: () => void;
   fallback: ReactNode;
   onProgress?: (fraction: number) => void;
+  /** MÉTRICAS: o vídeo começou a tocar / chegou perto do fim (uma vez a cada vez que fica ativo). */
+  onStarted?: () => void;
+  onWatched?: () => void;
 };
 
-function ActiveVideo({ reel, muted, onToggleSound, onProgress }: Pick<ReelMediaProps, "muted" | "onToggleSound" | "onProgress"> & { reel: PublicReel }) {
+const WATCHED_FRACTION = 0.95;
+
+function ActiveVideo({ reel, muted, onToggleSound, onProgress, onStarted, onWatched }: Pick<ReelMediaProps, "muted" | "onToggleSound" | "onProgress" | "onStarted" | "onWatched"> & { reel: PublicReel }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
   const [failed, setFailed] = useState(false);
+  const reported = useRef({ started: false, watched: false });
 
   useEffect(() => {
     const el = video.current;
@@ -63,11 +69,17 @@ function ActiveVideo({ reel, muted, onToggleSound, onProgress }: Pick<ReelMediaP
     <video className="reel-media__video" style={{ opacity: hasFrame ? 1 : 0 }} ref={video}
       src={reel.videoUrl} muted={muted} loop playsInline preload="metadata"
       aria-label={`Vídeo de ${reel.product.name}`}
-      onLoadedData={() => setHasFrame(true)} onPlaying={() => { setHasFrame(true); setPlaying(true); }}
+      onLoadedData={() => setHasFrame(true)} onPlaying={() => {
+        setHasFrame(true);
+        setPlaying(true);
+        if (!reported.current.started) { reported.current.started = true; onStarted?.(); }
+      }}
       onPause={() => setPlaying(false)} onError={() => { setFailed(true); onProgress?.(0); }}
       onTimeUpdate={(event) => {
         const { duration, currentTime } = event.currentTarget;
-        if (duration > 0 && Number.isFinite(duration)) onProgress?.(Math.min(1, currentTime / duration));
+        if (!(duration > 0 && Number.isFinite(duration))) return;
+        onProgress?.(Math.min(1, currentTime / duration));
+        if (!reported.current.watched && currentTime / duration >= WATCHED_FRACTION) { reported.current.watched = true; onWatched?.(); }
       }} />
     <div className="reel-media__controls">
       <button type="button" className="reel-control" onClick={togglePlayback} aria-label={playing ? "Pausar vídeo" : "Reproduzir vídeo"}>
@@ -80,9 +92,10 @@ function ActiveVideo({ reel, muted, onToggleSound, onProgress }: Pick<ReelMediaP
   </>;
 }
 
-export function ReelMedia({ reel, imageUrl, active, near, muted, onToggleSound, fallback, onProgress }: ReelMediaProps) {
+export function ReelMedia({ reel, imageUrl, active, near, muted, onToggleSound, fallback, onProgress, onStarted, onWatched }: ReelMediaProps) {
   return <div className="reel-media">
     {(near || active) && <ReelArtwork poster={reel?.posterUrl} photo={imageUrl} eager={active} fallback={fallback} />}
-    {active && reel && <ActiveVideo key={reel.videoUrl} reel={reel} muted={muted} onToggleSound={onToggleSound} onProgress={onProgress} />}
+    {active && reel && <ActiveVideo key={reel.videoUrl} reel={reel} muted={muted} onToggleSound={onToggleSound} onProgress={onProgress}
+      onStarted={onStarted} onWatched={onWatched} />}
   </div>;
 }

@@ -38,7 +38,10 @@ export function affectsBoard(event?: RealtimeEvent): boolean {
 // Vários eventos seguidos (pedido novo → tíquete → impresso) viram UMA recarga.
 export const RELOAD_DEBOUNCE_MS = 300;
 
-export function usePedidos() {
+/** `onEvent`: recebe cada evento do tempo real antes do filtro do quadro (ex.: a faixa de impressão), sem abrir outra conexão. */
+export function usePedidos(options: { onEvent?: (event?: RealtimeEvent) => void } = {}) {
+  const onEventRef = useRef(options.onEvent);
+  onEventRef.current = options.onEvent;
   const router = useRouter();
   const { runProtected } = useSecurityConfirm();
   const { orders: ordersGateway, deliverers: deliverersGateway, realtime } = usePanelServices();
@@ -48,6 +51,8 @@ export function usePedidos() {
   const [deliverers, setDeliverers] = useState<Deliverer[]>([]);
   // Erro de uma ação, mostrado na página (role=alert) em vez de alert() nativo.
   const [notice, setNotice] = useState<string | null>(null);
+  // P5 (auditoria de exceções): o servidor avisa SÓ o dono (evento restrito) quando um caixa fecha com diferença acima da tolerância.
+  const [cashAlert, setCashAlert] = useState(false);
   const [undoOffer, setUndoOffer] = useState<UndoOffer | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   // C6: conta as recargas bem-sucedidas do quadro. O detalhe de um pedido que NÃO está no quadro (agendado retido, PIX aguardando)
@@ -84,6 +89,8 @@ export function usePedidos() {
     void loadDeliverers();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = realtime.subscribe((event) => {
+      onEventRef.current?.(event);
+      if (event?.type === "cashier.difference_over_tolerance") setCashAlert(true);
       if (!affectsBoard(event)) return;
       if (isResync(event)) void loadDeliverers();
       clearTimeout(timer);
@@ -125,11 +132,12 @@ export function usePedidos() {
     [ordersGateway, reload, fail],
   );
 
+  // P2: o aviso logo depois do toque manda "Toque errado"; o cartão e o detalhe mandam o motivo escolhido na folha.
   const undo = useCallback(
-    async (orderId: string) => {
+    async (orderId: string, reason?: { code: string; text?: string }) => {
       setNotice(null);
       setUndoOffer(null);
-      const result = await ordersGateway.undo(orderId);
+      const result = await ordersGateway.undo(orderId, reason);
       if (!result.ok) return setNotice(fail(result));
       await reload();
     },
@@ -160,6 +168,19 @@ export function usePedidos() {
       return { kind: "done" };
     },
     [ordersGateway, reload, fail, runProtected],
+  );
+
+  // P7: pede o cancelamento (o pedido não muda; o dono ou o gerente decide). Devolve o texto do erro, ou null quando deu certo.
+  const requestCancel = useCallback(
+    async (order: Order, draft: CancelDraft): Promise<string | null> => {
+      if (!draft.code) return "Escolha um motivo para continuar.";
+      const text = draft.text.trim();
+      const result = await ordersGateway.requestCancel(order.id, { code: draft.code, ...(draft.code === "OUTRO" && text ? { text } : {}) });
+      if (!result.ok) return fail(result);
+      await reload();
+      return null;
+    },
+    [ordersGateway, reload, fail],
   );
 
   const retryRefund = useCallback(
@@ -205,8 +226,11 @@ export function usePedidos() {
     undo,
     cancel,
     retryRefund,
+    requestCancel,
     assignDeliverer,
     dismissNotice: () => setNotice(null),
     dismissUndo: () => setUndoOffer(null),
+    cashAlert,
+    dismissCashAlert: () => setCashAlert(false),
   };
 }

@@ -13,6 +13,7 @@ import { limited, tooMany } from "../lib/slidingLimit";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { assertOrderMoneyFits } from "../lib/orderItems";
 import { quoteOrder } from "../lib/quoteOrder";
+import { soldOutNow } from "../lib/stockOut";
 import { sealOrderToken } from "../lib/orderLink";
 
 // API-13 — pedido lançado no PAINEL (B2). O servidor decide TODO preço (RN-B2-01); o pedido nasce CONFIRMADO (o atendente já o aceitou), com tíquete na MESMA
@@ -92,6 +93,15 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
         error: `Item indisponível no momento: ${unavailable.map((p) => p.name).join(", ")}.`,
         code: "ITEM_UNAVAILABLE",
         details: { items: unavailable.map((p) => ({ id: p.id, name: p.name })) },
+      });
+    }
+    // P12 (D4): produto esgotado (manual ou pelo estoque) só entra com a confirmação do funcionário; a tela mostra o aviso.
+    const soldOut = await soldOutNow(prisma, storeId, products, new Date());
+    if (soldOut.length > 0 && !input.confirmSoldOut) {
+      return reply.code(409).send({
+        error: `Esgotado: ${soldOut.map((p) => p.name).join(", ")}. Confira com a cozinha antes de lançar.`,
+        code: "ITEM_SOLD_OUT",
+        details: { items: soldOut.map((p) => ({ id: p.id, name: p.name })) },
       });
     }
     const built = await buildOrderLines(storeId, products, input.items);
@@ -180,7 +190,7 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
             action: "order.manual_create",
             targetType: "Order",
             targetId: created.id,
-            metadata: { channel: input.channel ?? null, type: input.type, totalCents, ...(input.discount ? { discountPercent: input.discount.percent, discountReason: input.discount.reason } : {}), ...(input.forceCoupon ? { couponForced: true } : {}), role },
+            metadata: { channel: input.channel ?? null, type: input.type, totalCents, ...(input.discount ? { discountPercent: input.discount.percent, discountReason: input.discount.reason } : {}), ...(input.forceCoupon ? { couponForced: true } : {}), ...(soldOut.length ? { soldOutConfirmed: soldOut.map((p) => p.id) } : {}), role },
           }),
       });
     } catch (error) {

@@ -76,6 +76,12 @@ export function tableStatusOf(t: { active: boolean; pendingOrders: number; accou
 // ---------- Juntar mesas (dia a dia) ----------
 // Mesas juntas viram UM grupo: a principal (a que foi tocada primeiro) + as juntadas. Uma conta só; ao receber, se separam.
 export const TABLE_JOIN_MAX = 8; // mesas por grupo
+// P15 (auditoria de exceções): pedido de mesa aceito que ainda não chegou à mesa (a cozinha não terminou ou o garçom não entregou).
+// A conta mostra quantos; depois de receber, a mesa aparece como "Paga, aguardando pratos" (só texto: o status e o 3D não mudam).
+export const TABLE_UNDELIVERED_STATUSES = ["CONFIRMADO", "EM_PREPARO", "PRONTO"] as const;
+/** Por quantas horas depois de receber a mesa ainda avisa "aguardando pratos" (pedido esquecido sem baixa não marca a mesa para sempre). */
+export const TABLE_PAID_AWAITING_HOURS = 6;
+export const TABLE_PAID_AWAITING_LABEL = "Paga, aguardando pratos";
 export const tableJoinSchema = z.object({ tableIds: z.array(z.string().min(1).max(50)).min(1).max(TABLE_JOIN_MAX - 1) }).strict()
   .refine((v) => new Set(v.tableIds).size === v.tableIds.length, "mesa repetida");
 
@@ -97,18 +103,24 @@ export function joinedSeats(seats: readonly number[]): number {
 // reservas, que lista a partir das mesmas 6 h atrás, para o gerente acertar a situação).
 export const RESERVATION_SOON_BEFORE_MIN = 30;
 export const RESERVATION_HOLD_MAX_LATE_MIN = 6 * 60;
-export const RESERVATION_STATUSES = ["BOOKED", "SEATED", "CANCELED", "NO_SHOW"] as const;
-export const RESERVATION_STATUS_LABEL: Record<(typeof RESERVATION_STATUSES)[number], string> = { BOOKED: "Reservada", SEATED: "Chegou", CANCELED: "Cancelada", NO_SHOW: "Não veio" };
-type ReservationStatusValue = (typeof RESERVATION_STATUSES)[number];
+// REQUESTED = pedida pelo cliente no link da loja; a equipe confirma (BOOKED) ou recusa (CANCELED). A equipe nunca volta uma reserva para REQUESTED.
+export const RESERVATION_STATUSES = ["REQUESTED", "BOOKED", "SEATED", "CANCELED", "NO_SHOW"] as const;
+export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
+export const RESERVATION_PANEL_STATUSES = ["BOOKED", "SEATED", "CANCELED", "NO_SHOW"] as const;
+export const RESERVATION_STATUS_LABEL: Record<ReservationStatus, string> = { REQUESTED: "Aguardando confirmação", BOOKED: "Reservada", SEATED: "Chegou", CANCELED: "Cancelada", NO_SHOW: "Não veio" };
+/** O que o CLIENTE lê ao acompanhar o pedido de reserva (a equipe vê RESERVATION_STATUS_LABEL). */
+export const RESERVATION_CUSTOMER_LABEL: Record<ReservationStatus, string> = { REQUESTED: "Aguardando o restaurante confirmar", BOOKED: "Reserva confirmada", SEATED: "Você chegou. Bom apetite!", CANCELED: "Reserva não confirmada ou cancelada", NO_SHOW: "Reserva encerrada" };
 // A14: trocas de situação permitidas (fonte única; o servidor recusa as demais com RESERVATION_INVALID_TRANSITION).
 // "Chegou" é final. "Cancelada" e "Não veio" podem voltar a "Reservada" (engano) e "Não veio" pode virar "Chegou" (atrasou).
-export const RESERVATION_TRANSITIONS: Record<ReservationStatusValue, readonly ReservationStatusValue[]> = {
+// O pedido do cliente (REQUESTED) só vira "Reservada" (confirmado) ou "Cancelada" (recusado); ninguém volta uma reserva para REQUESTED.
+export const RESERVATION_TRANSITIONS: Record<ReservationStatus, readonly ReservationStatus[]> = {
+  REQUESTED: ["BOOKED", "CANCELED"],
   BOOKED: ["SEATED", "CANCELED", "NO_SHOW"],
   SEATED: [],
   CANCELED: ["BOOKED"],
   NO_SHOW: ["BOOKED", "SEATED"],
 };
-export const canChangeReservationStatus = (from: ReservationStatusValue, to: ReservationStatusValue): boolean => from === to || RESERVATION_TRANSITIONS[from].includes(to);
+export const canChangeReservationStatus = (from: ReservationStatus, to: ReservationStatus): boolean => from === to || RESERVATION_TRANSITIONS[from].includes(to);
 
 const toMs = (v: Date | string | number) => (typeof v === "number" ? v : new Date(v).getTime());
 /** Janela de horários (startsAt) de reserva que pode prender uma mesa AGORA: do limite de atraso até 30 min à frente. */
@@ -124,6 +136,11 @@ export function reservationHoldsTable(r: { status: string; tableId: string | nul
   return at >= from.getTime() && at <= to.getTime();
 }
 
+// Pedido de reserva pelo cliente (link público da loja). Limites do pedido; a equipe ajusta mesa e duração ao confirmar.
+export const RESERVATION_ONLINE_MAX_PARTY = 20;
+export const RESERVATION_ONLINE_MAX_DAYS = 60;
+export const RESERVATION_ONLINE_MIN_LEAD_MIN = 30;
+
 const isoInstant = z.string().max(40).refine((v) => !Number.isNaN(new Date(v).getTime()), "data inválida");
 
 export const createReservationSchema = z.object({
@@ -137,10 +154,22 @@ export const createReservationSchema = z.object({
 }).strict();
 export type CreateReservationInput = z.infer<typeof createReservationSchema>;
 
-export const updateReservationSchema = createReservationSchema.partial().extend({ status: z.enum(RESERVATION_STATUSES).optional() }).strict()
+export const updateReservationSchema = createReservationSchema.partial().extend({ status: z.enum(RESERVATION_PANEL_STATUSES).optional() }).strict()
   .refine((v) => Object.keys(v).length > 0, "nada para alterar");
 
 export const reservationsQuerySchema = z.object({ from: isoInstant.optional(), to: isoInstant.optional() });
+
+/** Corpo do pedido de reserva do cliente. Telefone obrigatório: é por ele que o restaurante combina a reserva. */
+export const publicReservationRequestSchema = z.object({
+  customerName: textField({ max: 80, min: 1 }),
+  customerPhone: z.string().trim().max(PHONE_MAX_INPUT, PHONE_INVALID_MESSAGE).refine(isValidBrPhone, PHONE_INVALID_MESSAGE),
+  partySize: z.number().int().min(1).max(RESERVATION_ONLINE_MAX_PARTY),
+  startsAt: isoInstant,
+  notes: textField({ max: 300, multiline: true }).optional(),
+}).strict();
+export type PublicReservationRequestInput = z.infer<typeof publicReservationRequestSchema>;
+/** Liga/desliga o pedido de reserva pelo link da loja (só o dono). */
+export const reservationSettingsSchema = z.object({ online: z.boolean() }).strict();
 
 // Garçom responsável (null = ninguém) e pessoas na mesa (null = não informado).
 export const tableWaiterSchema = z.object({ userId: z.string().min(1).max(50).nullable() }).strict();

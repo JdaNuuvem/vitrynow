@@ -102,6 +102,11 @@ describe("deriveCardActions: desfazer", () => {
     const a = deriveCardActions(order({ canUndo: false, blocked: [{ to: "PENDENTE", reason: "UNDO_WINDOW_EXPIRED" }] }));
     expect(a.undo).toEqual({ enabled: false, reason: "Só o dono pode voltar este pedido." });
   });
+
+  it("P10: entrega na mesa depois dos 15 min: desabilitado com o prazo (nem o dono volta)", () => {
+    const a = deriveCardActions(order({ status: "CONCLUIDO", canUndo: false, blocked: [{ to: "PRONTO", reason: "DELIVERY_UNDO_EXPIRED" }] }));
+    expect(a.undo).toEqual({ enabled: false, reason: "A entrega só volta nos primeiros 15 min." });
+  });
 });
 
 describe("confirmCancelLabel: o botão repete o efeito e o valor", () => {
@@ -137,5 +142,29 @@ describe("isRefundPending (A12: estorno encerrado não fica em andamento)", () =
     expect(isRefundPending(order({ payment: { status: "ESTORNO_PENDENTE", refundPending: true, refundAbandoned: false } }))).toBe(true);
     expect(isRefundPending(order({ payment: { status: "ESTORNO_PENDENTE" } }))).toBe(true);
     expect(isRefundPending(order({ payment: { status: "APROVADO" } }))).toBe(false);
+  });
+});
+
+describe("deriveCardActions: pedido de cancelamento (P7)", () => {
+  const request = { id: "r1", at: "2026-12-15T12:00:00Z", by: "Ana", reasonCode: "CLIENTE_DESISTIU", reasonText: null, kitchenAnswer: null, kitchenAnsweredAt: null };
+  const blockedPrep = [{ to: "CANCELADO" as const, reason: "CANCEL_AFTER_PREP_OWNER_ONLY" as BlockedReasonCode }];
+
+  it("quem não cancela mas pode pedir: o menu troca o 'Cancelar' bloqueado por 'Pedir cancelamento'", () => {
+    const a = deriveCardActions(order({ status: "EM_PREPARO", blocked: blockedPrep, canRequestCancel: true }));
+    expect(a.cancelRequest).toBe("CAN_REQUEST");
+    expect(a.menu).toEqual([]);
+  });
+
+  it("já pediram e este usuário não decide: aguardando; quem decide vê o 'Cancelar' de sempre", () => {
+    expect(deriveCardActions(order({ status: "EM_PREPARO", blocked: blockedPrep, cancelRequest: request })).cancelRequest).toBe("WAITING");
+    const decide = deriveCardActions(order({ status: "EM_PREPARO", allowedTransitions: [refuse], cancelRequest: request, canDecideCancelRequest: true }));
+    expect(decide.cancelRequest).toBeNull();
+    expect(decide.menu.map((m) => m.label)).toEqual(["Recusar"]);
+  });
+
+  it("API antiga (sem os campos): nada muda", () => {
+    const a = deriveCardActions(order({ status: "EM_PREPARO", blocked: blockedPrep }));
+    expect(a.cancelRequest).toBeNull();
+    expect(a.menu[0].disabledReason).toBe("Só o dono ou o gerente pode cancelar depois que o preparo começou.");
   });
 });

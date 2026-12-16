@@ -25,6 +25,12 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/orders/:id/cancel": "finish", // API-02: cancelar/recusar com motivo (e estorno em saga)
   "POST /api/orders/:id/refund/retry": "finish", // API-02: tentar o estorno de novo
   "POST /api/orders/:id/undo": "finish", // API-02: desfazer dentro da janela
+  "POST /api/orders/:id/cancel-request": "finish", // P7: pedir o cancelamento de pedido já recebido (quem não pode cancelar)
+  "POST /api/orders/:id/cancel-request/kitchen": "finish", // P7: a cozinha diz se já preparou
+  "POST /api/orders/:id/cancel-request/reject": "finish", // P7: o dono ou o gerente recusa o pedido de cancelamento
+  "POST /api/orders/:id/remake": "finish", // P10: refazer prato de mesa (sem cobrar de novo; corrige a entrega)
+  "POST /api/orders/:id/move-table": "finish", // P9: mudar o pedido de mesa corrige onde ele está (nada é cobrado)
+  "POST /api/orders/:id/items/:itemId/cancel": "finish", // P6: cancelar UM item de pedido já recebido (encerra parte dele)
   "POST /api/orders/:id/pix-received": "finish", // Pix pela chave da loja: confirmar o dinheiro de pedido JÁ recebido
   "POST /api/orders/:id/status": "finish", // legado (alias deprecated até WEB-05)
   "POST /api/orders/:id/refund": "finish",
@@ -34,11 +40,12 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/orders/:id/delivery-issue": "finish", // ocorrência numa entrega em curso
   "POST /api/orders/:id/delivery-issue/resolve": "finish",
   "POST /api/orders/:id/refund/abandon": "finish", // API-61: encerrar sem estorno é desfecho de pedido JÁ recebido
-  "POST /api/print-jobs/:id/print-now": "allowed", // N6: reimprimir tíquete antigo (STALE) reduz prejuízo; vale na Consulta (decisão da main, mantida)
+  "POST /api/print-jobs/:id/print-now": "allowed", // N6: reimprimir tíquete parado (STALE) ou que falhou (FAILED, P13) reduz prejuízo; vale na Consulta (decisão da main, mantida)
   "POST /api/orders/:id/customer-receipt": "finish", // comprovante do cliente de pedido JÁ recebido (mesma regra da 2ª via)
   "POST /api/orders/:id/reprint": "finish", // API-12b: 2ª via de pedido JÁ recebido (STAFF só até 24 h; a regra é da rota)
   "POST /api/orders/:id/internal-note": "blocked", // API-54: anotação da equipe é cadastro, não encerra pedido
   "POST /api/orders": "blocked", // API-13: pedido MANUAL é pedido novo (RN-B2-13): Consulta 403 READ_ONLY, Suspensão 402
+  "POST /api/orders/:id/items": "blocked", // P6: acrescentar itens é venda nova (mesma regra do pedido manual)
 
   // — Caixa: fechar pode (RN-A-01); abrir e movimentar não —
   "POST /api/cashier/close": "finish",
@@ -161,6 +168,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "DELETE /api/tables/:id": "blocked",
   "POST /api/store/qr-settings": "blocked",
   "POST /api/tables/:id/receive": "finish", // API-24: receber a mesa encerra o que JA foi servido (RN-A-01)
+  "POST /api/receipts/:id/reverse": "finish", // P8: estornar o recebimento da mesa (dono + código de segurança) corrige o que já foi recebido
   "POST /api/catalog/categories/reorder": "blocked", // API-56
   "POST /api/catalog/categories/:id/move-products": "blocked",
   "POST /api/catalog/products/reorder": "blocked",
@@ -173,7 +181,8 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/tables/:id/waiter": "finish", // SALÃO 3D: garçom da mesa (operação do salão)
   "POST /api/tables/:id/guests": "finish", // SALÃO 3D: pessoas na mesa
   "POST /api/reservations": "blocked", // SALÃO 3D: reserva nova (compromisso novo)
-  "PATCH /api/reservations/:id": "finish", // SALÃO 3D: chegou/cancelar/remarcar o que já existe
+  "PATCH /api/reservations/:id": "finish", // SALÃO 3D: chegou/cancelar/remarcar o que já existe (e confirmar/recusar o pedido do cliente)
+  "POST /api/reservations/settings": "blocked", // SALÃO 3D: liga/desliga o pedido de reserva pelo link (configuração)
   "POST /api/tables/:id/alerts/clear": "finish", // SALÃO 3D: aviso da mesa atendido (operação do que já chegou)
   "POST /api/tables/:id/join": "finish", // SALÃO 3D: juntar mesas (operação do salão; a conta une, nada é cobrado)
   "POST /api/tables/:id/separate": "finish", // SALÃO 3D: separar mesas juntas
@@ -236,6 +245,11 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "GET /stores/:slug/tables/:qrToken/my-orders": "public-allowed",
   "POST /stores/:slug/tables/:qrToken/call-waiter": "public-allowed",
   "POST /stores/:slug/tables/:qrToken/ask-bill": "public-allowed",
+  // SALÃO 3D: o cliente PEDE reserva pelo link (compromisso novo, mesma regra do pedido público) e acompanha o que já pediu.
+  "POST /stores/:slug/reservations": "public-order",
+  "POST /stores/:slug/reservations/lookup": "public-allowed",
+  // REELS: métrica do vídeo (só contadores); nunca bloqueia o cardápio.
+  "POST /stores/:slug/reels/:reelId/events": "public-allowed",
   // API-25: back-office da plataforma tem sessao PROPRIA (cookie de plataforma), fora do portao de assinatura das lojas.
   "POST /api/platform/auth/login": "exempt",
   "POST /api/platform/auth/verify": "exempt",

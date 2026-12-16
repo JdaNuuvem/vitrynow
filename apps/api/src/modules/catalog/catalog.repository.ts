@@ -1,4 +1,5 @@
 import { orderOptionFields } from "../../lib/orderItems";
+import { stockOutByProduct } from "../../lib/stockOut";
 import { PrismaOptionGroupsRepository } from "../optionGroups/optionGroups.repository";
 import type { Category, Product, ProductAdditional, Prisma, prisma as prismaClient } from "@meucardapio/db";
 
@@ -91,9 +92,15 @@ export class PrismaCatalogRepository implements CatalogRepository {
       categories.flatMap((category) => category.products.map((product) => product.id)),
       true,
     );
+    // P12 (D4): esgotado pelo estoque, com os insumos zerados (à parte do esgotado manual).
+    const stockOut = await stockOutByProduct(this.db, storeId);
     return categories.map((category) => ({
       ...category,
-      products: category.products.map((product) => ({ ...product, ...orderOptionFields(groups.get(product.id) ?? []) })),
+      products: category.products.map((product) => ({
+        ...product,
+        ...orderOptionFields(groups.get(product.id) ?? []),
+        stockOut: stockOut.has(product.id) ? { ingredients: stockOut.get(product.id)! } : null,
+      })),
     }));
   }
 
@@ -215,7 +222,7 @@ export class PrismaCatalogRepository implements CatalogRepository {
 
   countOpenOrdersWithProduct(productId: string) {
     return this.db.order.count({
-      where: { status: { notIn: ["CONCLUIDO", "CANCELADO"] }, items: { some: { productId } } },
+      where: { status: { notIn: ["CONCLUIDO", "CANCELADO"] }, items: { some: { productId, canceledAt: null } } },
     });
   }
 

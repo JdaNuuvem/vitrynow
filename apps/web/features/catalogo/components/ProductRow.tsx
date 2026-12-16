@@ -56,6 +56,10 @@ export function ProductRow({ product, onEdit, onDelete, onAvailability, onGroups
           {!product.active && <StatusBadge>Inativo</StatusBadge>}
           {product.active && soldOut && !onAvailability && <StatusBadge tone="warning">Esgotado</StatusBadge>}
           {product.active && product.unavailableByOptions && <StatusBadge tone="warning">Opções obrigatórias indisponíveis</StatusBadge>}
+          {/* P12 (D4): esgotado pelo estoque vale mesmo com "Disponível" escolhido; volta sozinho quando o insumo entra. */}
+          {product.active && product.stockOut && (
+            <StatusBadge tone="warning">Sem estoque: {product.stockOut.ingredients.join(", ")}</StatusBadge>
+          )}
           {groups > 0 && <StatusBadge>{groups === 1 ? "1 opção de produto" : `${groups} opções de produto`}</StatusBadge>}
           {groups === 0 && additionals > 0 && <StatusBadge>{additionals === 1 ? "1 adicional" : `${additionals} adicionais`}</StatusBadge>}
         </div>

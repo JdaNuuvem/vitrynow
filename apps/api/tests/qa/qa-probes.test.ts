@@ -386,6 +386,8 @@ describe("QA probes — API", () => {
   // ───────────── Fluxo de impressão (regressão) ─────────────
   it("D16 fluxo do print-client: pending → printable → printed → fila vazia; cancelado não imprime", async () => {
     const ctx = await setupStore();
+    // Este teste parte de uma loja no modo antigo (LEGACY); desde a D3 a loja nova nasce na fila (QUEUE).
+    await prisma.store.update({ where: { id: ctx.storeId }, data: { printMode: "LEGACY" } });
     const tokenRes = await app.inject({ method: "POST", url: "/api/device-tokens", headers: { cookie: ctx.cookie }, payload: { label: "balcão" } });
     const token = JSON.parse(tokenRes.body).token.token as string;
     const auth = { authorization: `Bearer ${token}` };

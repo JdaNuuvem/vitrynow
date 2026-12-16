@@ -46,7 +46,16 @@ namespace MeuCardapio.PrintClient.Printing
             doc.Text(label, TicketAlign.Center, bold: true, scale: 1.3f);
             if (type == "MESA" && order.Round.HasValue && order.Round.Value > 0) doc.Text("RODADA " + order.Round.Value, TicketAlign.Center, bold: true);
             if (type == "MESA" && !string.IsNullOrWhiteSpace(order.RequestedBy)) doc.Text("Pedido por: " + S(order.RequestedBy), TicketAlign.Center);
-            if (!receipt && order.ReprintCount.HasValue && order.ReprintCount.Value > 0)
+            // Alteração (P6): não é "2ª VIA" (o pedido mudou); o destaque é o que saiu e o que entrou, logo abaixo do cabeçalho.
+            bool alteration = !receipt && order.Alteration != null;
+            // Troca de mesa (P9, schema 6): o destaque é "MESA ALTERADA", de qual mesa para qual; o pedido vem embaixo.
+            bool tableMove = alteration && !string.IsNullOrWhiteSpace(order.Alteration.TableFrom);
+            // Refazer (P10, schema 6): o destaque é "REFAZER", o motivo e só os pratos a refazer; o pedido vem embaixo só para conferir.
+            bool remake = alteration && !tableMove && !string.IsNullOrWhiteSpace(order.Alteration.Remake);
+            if (tableMove) doc.Text("MESA ALTERADA", TicketAlign.Center, bold: true, scale: 1.3f);
+            else if (remake) doc.Text("REFAZER", TicketAlign.Center, bold: true, scale: 1.3f);
+            else if (alteration) doc.Text("ALTERAÇÃO DO PEDIDO", TicketAlign.Center, bold: true, scale: 1.3f);
+            else if (!receipt && order.ReprintCount.HasValue && order.ReprintCount.Value > 0)
             {
                 doc.Text("2ª VIA (" + order.ReprintCount.Value + ")", TicketAlign.Center, bold: true);
                 var first = FormatDate(order.PrintedAtOriginal, timeZone);
@@ -55,6 +64,32 @@ namespace MeuCardapio.PrintClient.Printing
             var when = FormatDate(order.CreatedAt, timeZone);
             if (when.Length > 0) doc.Text(when, TicketAlign.Center, scale: 0.85f);
             doc.Rule();
+            if (tableMove)
+            {
+                var from = S(order.Alteration.TableFrom).ToUpperInvariant();
+                doc.Text("SAIU DA " + from, TicketAlign.Center, bold: true);
+                doc.Text("AGORA: " + label, TicketAlign.Center, bold: true, scale: 1.3f);
+                CutWarning(doc, order.Alteration.TableFrom, "mesa antiga cortada");
+                doc.Rule();
+                doc.Text("LEVAR PARA A MESA NOVA:", TicketAlign.Center, bold: true);
+                doc.Rule();
+            }
+            else if (remake)
+            {
+                doc.Text("MOTIVO: " + S(order.Alteration.Remake), bold: true);
+                CutWarning(doc, order.Alteration.Remake, "motivo cortado");
+                doc.Rule();
+                AlterationLines(doc, "REFAZER:", "", order.Alteration.Added);
+                doc.Text("PEDIDO COMPLETO (SÓ CONFERIR):", TicketAlign.Center, bold: true);
+                doc.Rule();
+            }
+            else if (alteration)
+            {
+                AlterationLines(doc, "SAIU (NÃO PREPARAR):", "- ", order.Alteration.Removed);
+                AlterationLines(doc, "ENTROU:", "+ ", order.Alteration.Added);
+                doc.Text("PEDIDO COMO FICOU:", TicketAlign.Center, bold: true);
+                doc.Rule();
+            }
 
             // 2) cliente
             bool anyCustomer = false;
@@ -100,12 +135,13 @@ namespace MeuCardapio.PrintClient.Printing
             }
             if (hiddenItems > 0) doc.Pair("... e mais " + hiddenItems + " itens (ver no painel)", Money(hiddenSum), bold: true);
 
-            // 4) observação do pedido
-            if (!string.IsNullOrWhiteSpace(order.Notes))
+            // 4) observação do pedido (na alteração, a ORIGINAL: o `notes` traz o resumo da alteração para o cliente antigo)
+            var orderNotes = alteration ? order.Alteration.OrderNotes : order.Notes;
+            if (!string.IsNullOrWhiteSpace(orderNotes))
             {
                 doc.Rule();
-                doc.Text("OBS: " + S(order.Notes), bold: true);
-                CutWarning(doc, order.Notes, "observação cortada");
+                doc.Text("OBS: " + S(orderNotes), bold: true);
+                CutWarning(doc, orderNotes, "observação cortada");
             }
             doc.Rule();
 
@@ -150,6 +186,24 @@ namespace MeuCardapio.PrintClient.Printing
             foreach (var l in PaymentLines(order, type)) doc.Text(l, TicketAlign.Center, bold: true, scale: 1.15f);
             doc.Rule();
             return doc;
+        }
+
+        // Bloco "SAIU" / "ENTROU" do tíquete de alteração: só quantidade e nome (sem valores; o total novo sai embaixo).
+        // Lista vazia não imprime o título. Mesmo teto de linhas da lista de itens.
+        static void AlterationLines(TicketDocument doc, string title, string mark, List<PrintableAlterationLine> lines)
+        {
+            if (lines == null || lines.Count == 0) return;
+            doc.Text(title, bold: true);
+            int shown = 0;
+            foreach (var l in lines)
+            {
+                if (l == null) continue;
+                if (shown >= TicketText.MaxItemLines) { doc.Text("  ... e mais " + (lines.Count - shown) + " (ver no painel)", bold: true); break; }
+                shown++;
+                doc.Text("  " + mark + l.Quantity + "x " + S(l.ProductName), bold: true, scale: 1.15f);
+                CutWarning(doc, l.ProductName, "nome do item cortado");
+            }
+            doc.Rule();
         }
 
         // Relogio do tiquete de teste (so o selftest troca, para o golden ter hora fixa).

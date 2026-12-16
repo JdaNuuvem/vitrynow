@@ -12,7 +12,7 @@ export type SetupIssue = { id: SetupCheckId; count: number };
 export type HiddenProduct = { id: string; name: string; categoryName: string | null; reasons: HiddenProductReason[] };
 
 export async function runSetupCheck(storeId: string, userId: string | null = null, now: Date = new Date()) {
-  const [store, categories, products, requiredGroups, unlinkedGroups, ingredients, ingredientsNoCost, productsNoRecipe, account, zones, activeZones, tables, deviceSeen, dish3dNoSize, domainsPending, cashTotal, cashOpen] =
+  const [store, categories, products, requiredGroups, unlinkedGroups, ingredients, ingredientsNoCost, productsNoRecipe, account, zones, activeZones, tables, deviceSeen, dish3dNoSize, domainsPending, cashTotal, cashOpen, printerRegistered] =
     await Promise.all([
       prisma.store.findUniqueOrThrow({
         where: { id: storeId },
@@ -41,6 +41,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
       prisma.storeDomain.count({ where: { storeId, status: "PENDING" } }),
       prisma.cashSession.count({ where: { storeId } }),
       prisma.cashSession.count({ where: { storeId, closedAt: null } }),
+      prisma.deviceToken.findFirst({ where: { storeId, revokedAt: null }, select: { id: true } }),
     ]);
   const [entitlements, user, freeProducts, negativeStock, reelsReady] = await Promise.all([
     getEntitlements(storeId, now),
@@ -104,7 +105,9 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   add("DELIVERY_ZONES_ALL_OFF", store.deliveryEnabled && zones > 0 && activeZones === 0 && refusesOutside);
   add("DELIVERY_ONLY_LISTED", store.deliveryEnabled && activeZones > 0 && refusesOutside, activeZones);
   add("QR_ORDERING_OFF", tables > 0 && !store.qrOrderingEnabled);
-  add("PRINT_QUEUE_NO_PRINTER", store.printMode === "QUEUE" && !deviceSeen);
+  // D3: loja nova já nasce na fila. Sem impressora cadastrada a loja usa só a tela (não é defeito); o aviso é para a
+  // impressora cadastrada que nunca conectou (mesma regra do alerta de fila parada em jobs/queueWatch.ts).
+  add("PRINT_QUEUE_NO_PRINTER", store.printMode === "QUEUE" && Boolean(printerRegistered) && !deviceSeen);
   add("DISH3D_NO_SIZE", dish3dNoSize > 0, dish3dNoSize);
   add("DOMAIN_PENDING", domainsPending > 0, domainsPending);
   // só avisa do caixa a quem já usa o caixa (abriu ao menos uma vez)

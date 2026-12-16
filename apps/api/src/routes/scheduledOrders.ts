@@ -12,7 +12,7 @@ const scheduledOrderRoutes: FastifyPluginAsync = async (app) => {
       take: 500,
       select: {
         id: true, code: true, type: true, status: true, scheduledFor: true, customerName: true, totalCents: true, paymentMethod: true, paidAt: true, createdAt: true,
-        items: { select: { productName: true, quantity: true } },
+        items: { where: { canceledAt: null }, select: { productName: true, quantity: true } },
       },
     });
     return { orders };

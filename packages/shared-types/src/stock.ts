@@ -67,6 +67,8 @@ export type ProductLossInput = z.infer<typeof productLossSchema>;
 
 // Motivo só do SISTEMA: pedido aceito, já preparado, e cancelado (os insumos não voltam ao estoque, viram desperdício).
 export const ORDER_CANCELED_WASTE_REASON = "PEDIDO_CANCELADO";
+// P10 (auditoria de exceções): prato refeito (voltou, foi para a mesa errada); o que se gasta de novo é desperdício.
+export const ORDER_REMADE_WASTE_REASON = "PEDIDO_REFEITO";
 
 // Contagem (só o dono): o saldo vira o contado; a diferença vira um ajuste registrado.
 export const stockCountSchema = z.object({ countedQty: z.number().int().min(0).max(100_000_000) }).strict();

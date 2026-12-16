@@ -7,14 +7,20 @@ import type { AllowedTransition, BlockedReasonCode, BlockedTransition, Order, Or
 // Textos do catálogo do Leonardo (leonardo\catalogo-codigos-erro.md §5b). O front nunca mostra o código.
 export const BLOCK_REASON_TEXT: Record<BlockedReasonCode, string> = {
   REFUND_REQUIRES_OWNER: "Só o dono pode cancelar pedido pago.",
-  CANCEL_AFTER_PREP_OWNER_ONLY: "Só o dono pode cancelar depois que o preparo começou.",
+  // D1 (decisão do dono, 15/12/2026): o gerente também cancela depois do preparo.
+  CANCEL_AFTER_PREP_OWNER_ONLY: "Só o dono ou o gerente pode cancelar depois que o preparo começou.",
   UNDO_WINDOW_EXPIRED: "Só o dono pode voltar este pedido.",
+  // P10: "Entregue na mesa" volta só nos primeiros 15 min (dono e gerente). Depois: Refazer ou Mudar de mesa.
+  DELIVERY_UNDO_EXPIRED: "A entrega só volta nos primeiros 15 min.",
   REFUND_PENDING: "O estorno deste pedido está em andamento.",
   AWAITING_PAYMENT: "Aguardando o pagamento do cliente.",
   CASH_CLOSED_OWNER_ONLY: "Só o dono pode cancelar pedido de caixa fechado.",
   ORDER_ALREADY_RECEIVED: "Esta mesa já foi recebida. Peça ao dono para estornar o recebimento.",
   FORBIDDEN_ROLE: "Seu perfil não permite esta ação.",
 };
+
+// P7: com o pedido de cancelamento em aberto, quem não decide vê que está aguardando (no lugar do botão bloqueado).
+export const CANCEL_REQUEST_WAITING_TEXT = "Cancelamento pedido. Aguardando o dono ou o gerente.";
 
 // Quem não é o dono não vê "Tentar estorno" habilitado: a API recusa com FORBIDDEN_ROLE (Deming, A1).
 export const RETRY_REFUND_OWNER_ONLY_TEXT = "Só o dono pode tentar o estorno de novo.";
@@ -51,6 +57,8 @@ export type CardActions = {
   undo: { enabled: boolean; reason: string | null };
   // Estorno pendente trava tudo menos "Tentar estorno" (RN-B3-01).
   refundPending: boolean;
+  // P7: "CAN_REQUEST" = este usuário não cancela mas pode PEDIR; "WAITING" = já pediram e quem decide é outro; null = nada.
+  cancelRequest: "CAN_REQUEST" | "WAITING" | null;
 };
 
 function fromAllowed(t: AllowedTransition): CardAction {
@@ -107,10 +115,12 @@ export function deriveCardActions(order: Order): CardActions {
   // Em pedido novo, "Recusar" (ou "Recusar e estornar") é o botão ao lado do principal.
   const cancels = all.filter((a) => a.kind === "CANCEL");
   const secondary = order.status === "PENDENTE" ? (cancels[0] ?? null) : null;
-  const menu = order.status === "PENDENTE" ? [] : cancels;
+  // P7: pedir (ou aguardar) substitui o "Cancelar" bloqueado no menu: o motivo do bloqueio já está no caminho que sobra.
+  const cancelRequest = order.canRequestCancel ? "CAN_REQUEST" : order.cancelRequest && !order.canDecideCancelRequest ? "WAITING" : null;
+  const menu = order.status === "PENDENTE" ? [] : cancelRequest ? cancels.filter((a) => !a.disabledReason) : cancels;
 
   const refundPending = isRefundPending(order);
-  const undoBlocked = (order.blocked ?? []).find((b) => b.reason === "UNDO_WINDOW_EXPIRED");
+  const undoBlocked = (order.blocked ?? []).find((b) => b.reason === "UNDO_WINDOW_EXPIRED" || b.reason === "DELIVERY_UNDO_EXPIRED");
 
   return {
     primary,
@@ -121,10 +131,11 @@ export function deriveCardActions(order: Order): CardActions {
       reason: refundPending
         ? BLOCK_REASON_TEXT.REFUND_PENDING
         : undoBlocked
-          ? BLOCK_REASON_TEXT.UNDO_WINDOW_EXPIRED
+          ? BLOCK_REASON_TEXT[undoBlocked.reason]
           : null,
     },
     refundPending,
+    cancelRequest,
   };
 }
 

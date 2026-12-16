@@ -1,0 +1,11 @@
+/* Página /dev/excecoes: só arranjo; cores, fontes e o fluxograma vêm do design system, de health.css e de fluxos.css. */
+.excecoes { max-width: var(--ds-page-width); margin-inline: auto; padding: var(--ds-space-6) var(--ds-page-gutter) var(--ds-space-10); display: grid; gap: var(--ds-space-6); }
+.excecoes__regras { margin: 0; padding-inline-start: var(--ds-space-6); display: grid; gap: var(--ds-space-2); font-size: var(--ds-text-sm); }
+.excecoes__regras span { color: var(--ink-soft); }
+.excecoes__numeros { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-6); margin: 0 0 var(--ds-space-3); padding: 0; list-style: none; font-size: var(--ds-text-sm); }
+.excecoes__ids { display: flex; flex-wrap: wrap; gap: var(--ds-space-1); }
+.excecoes__matriz .ds-table :is(th, td) { white-space: nowrap; }
+.excecoes__matriz .ds-table td:first-child { white-space: normal; min-width: 24ch; }
+.excecoes__matriz .ds-table td.excecoes__texto { white-space: normal; min-width: 26ch; }
+.excecoes__texto { min-width: 26ch; }
+.excecoes__ficha th[scope="row"] { color: var(--ink-soft); font-weight: 600; white-space: nowrap; }

@@ -14,6 +14,7 @@ const MENU_AFFECTING: RegExp[] = [
   /^\/api\/store\/menu-campaign\/(publish|unpublish)$/, // campanha: só publicar/retirar muda o que o cliente vê (salvar rascunho não)
   /^\/api\/products\/:id\/3d\/(publish|unpublish|remove|size)$/, // PRATO 3D: o modelo entra/sai do produto público
   /^\/api\/reels\/:id\/(publish|unpublish|remove)$/, // REELS: muda o `hasReels` do cardápio e a faixa de vídeos
+  /^\/api\/reservations\/settings$/, // SALÃO 3D: liga/desliga o botão "Reservar mesa" do linktree e do cardápio
 ];
 
 export const isMenuAffectingRoute = (method: string, url: string) =>

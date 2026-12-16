@@ -1,0 +1,161 @@
+/* Modo cozinha (Pedidos › Modo cozinha): mesmas cores, cantos e sombras do quadro de Pedidos, com letra maior para ler de longe
+   e um botão grande por pedido. Só tokens do design system. */
+.cozinha {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 16px 24px 24px;
+  color: var(--ink);
+}
+.cozinha .ds-heading { align-items: center; margin-block-end: 10px; }
+.cozinha .ds-heading h1 { margin: 0; font: 650 1.625rem/1.1 var(--ds-font-display); letter-spacing: -.035em; }
+/* Tela cheia: só a área da cozinha, no fundo do painel, rolando por dentro */
+.cozinha:fullscreen { overflow-y: auto; background: var(--surface-soft); }
+
+.cozinha__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-block-end: 10px;
+  padding: 10px 14px;
+  border-radius: var(--ds-radius-md);
+  background: var(--info-bg);
+  color: var(--info-ink);
+  font-weight: 600;
+}
+.cozinha__waiting { display: inline-flex; align-items: center; gap: 8px; }
+
+.cozinha__board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-lg);
+  background: var(--surface);
+  box-shadow: var(--ds-shadow-card);
+  overflow: hidden;
+}
+.cozinha__lane {
+  --stage-accent: var(--info-ink);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-inline-end: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface));
+}
+.cozinha__lane:last-child { border-inline-end: 0; }
+.cozinha__lane[data-lane="preparo"] { --stage-accent: var(--warn); }
+.cozinha .cozinha__lane h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font: 650 1.25rem/1.3 var(--ds-font-display);
+  letter-spacing: -.02em;
+}
+.cozinha__lane h2::before { content: ""; width: 4px; height: 22px; border-radius: 4px; background: var(--stage-accent); }
+.cozinha__lane h2 .pedidos__count {
+  margin-inline-start: auto;
+  background: color-mix(in srgb, var(--stage-accent) 10%, var(--surface));
+  color: var(--stage-accent);
+  font-size: 1rem;
+}
+.cozinha__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
+  gap: 12px;
+  padding: 12px;
+}
+.cozinha__empty { margin: 0; padding: 24px 8px; color: var(--ink-soft); text-align: center; }
+
+.cozinha-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--ds-radius-md);
+  background: var(--surface);
+  box-shadow: var(--ds-shadow-card);
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+.cozinha-card[data-urgency="warn"] { border-inline-start: 4px solid var(--warn-line); }
+.cozinha-card[data-urgency="danger"] { border-inline-start: 4px solid var(--danger); }
+.cozinha-card__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cozinha-card__code { padding: 2px 8px; border-radius: 6px; background: var(--surface-soft); font: 700 1.25rem/1.3 var(--ds-font-body); }
+.cozinha-card__who { min-width: 0; font: 700 1.125rem/1.25 var(--ds-font-display); }
+.cozinha-card__age { margin-inline-start: auto; color: var(--ink-soft); font-size: .9375rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cozinha-card__age--warn { color: var(--warn); }
+.cozinha-card__age--danger { color: var(--danger); }
+
+.cozinha-card__notes {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.cozinha-card__notes svg { flex: none; margin-block-start: 2px; }
+
+.cozinha-card__items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cozinha-card__items > li { padding-inline-start: 10px; border-inline-start: 3px solid var(--color-primary-twenty-five); }
+.cozinha-card__item { font-weight: 650; line-height: 1.35; }
+.cozinha-card__qty { font-variant-numeric: tabular-nums; }
+.cozinha-card__extras { margin: 2px 0 0; padding-inline-start: 18px; color: var(--ink-soft); font-size: .9375rem; }
+.cozinha-card__item-notes { margin: 2px 0 0; color: var(--warn); font-size: .9375rem; font-weight: 600; }
+/* P6: item cancelado num pedido em andamento: riscado e apagado, borda de perigo; o texto "Não preparar" diz, a cor só reforça. */
+.cozinha-card__items > li.cozinha-card__item--canceled { border-inline-start-color: var(--danger); }
+.cozinha-card__item--canceled .cozinha-card__item { color: var(--ink-soft); }
+.cozinha-card__item-stop { margin: 2px 0 0; color: var(--danger); font-size: .9375rem; font-weight: 700; }
+.cozinha-card__advance { min-height: 56px; margin-block-start: auto; font-size: 1.125rem; }
+
+/* P4: pedido cancelado enquanto a cozinha fazia. Borda e faixa de perigo, itens riscados e mais apagados (o texto diz "Cancelado";
+   a cor só reforça). */
+.cozinha-card--canceled { border-color: var(--danger-line); border-inline-start: 4px solid var(--danger); background: color-mix(in srgb, var(--danger-bg) 45%, var(--surface)); }
+.cozinha-card__canceled {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.cozinha-card__canceled svg { flex: none; margin-block-start: 2px; }
+/* P7: pediram o cancelamento (ainda não cancelado): mesmo desenho do aviso de cancelado, com as duas respostas da cozinha. */
+.cozinha-card__cancel-request {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.cozinha-card__cancel-request p { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.cozinha-card__cancel-request svg { flex: none; margin-block-start: 2px; }
+.cozinha-card__cancel-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+.cozinha-card__cancel-answers .ds-button[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.cozinha-card--canceled .cozinha-card__items { color: var(--ink-soft); }
+.cozinha-card--canceled .cozinha-card__items > li { border-inline-start-color: var(--danger-line); }
+/* "Desfazer": o toast do quadro centraliza com left: 50%, o que no celular deixa só meia tela de largura e corta o botão.
+   Aqui ele ocupa a largura do conteúdo (o limite de 100% - 32px do quadro continua valendo). */
+.cozinha .pedidos-toast { width: max-content; }
+
+@media (max-width: 800px) {
+  .cozinha { padding: 12px; }
+  .cozinha__board { grid-template-columns: minmax(0, 1fr); }
+  .cozinha__lane { border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .cozinha__lane:last-child { border-bottom: 0; }
+  .cozinha__list { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Celular: a barra de navegação do rodapé é fixa e cobriria o último botão (mesmo espaço que o Início reserva). */
+@media (max-width: 800px) { .cozinha:not([data-fullscreen]) { padding-bottom: calc(94px + env(safe-area-inset-bottom)); } }

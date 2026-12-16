@@ -16,8 +16,10 @@ describe("fechamento da mesa — mesma conta do servidor", () => {
   });
 
   it("pagamento único: manda só a forma (ela leva o total), taxa e desconto quando houver, e confere o troco", () => {
-    const one = buildReceiveBody({ subtotalCents: 6500, serviceFeePercent: 10, includeFee: true, discount: "1,50", parts: [part("PIX")] });
-    expect(one).toEqual({ ok: true, totalCents: 7000, body: { paymentMethod: "PIX", includeServiceFee: true, discountCents: 150, expectedTotalCents: 6500 } });
+    const one = buildReceiveBody({ subtotalCents: 6500, serviceFeePercent: 10, includeFee: true, discount: "1,50", discountReason: "CORTESIA", parts: [part("PIX")] });
+    expect(one).toEqual({ ok: true, totalCents: 7000, body: { paymentMethod: "PIX", includeServiceFee: true, discountCents: 150, discountReason: "CORTESIA", expectedTotalCents: 6500 } });
+    // P2 (auditoria de exceções): desconto sem motivo não sai da tela.
+    expect(buildReceiveBody({ subtotalCents: 6500, serviceFeePercent: 10, includeFee: true, discount: "1,50", parts: [part("PIX")] })).toEqual({ ok: false, error: "Escolha o motivo do desconto." });
     expect(buildReceiveBody({ subtotalCents: 4000, serviceFeePercent: 10, includeFee: false, discount: "", parts: [part("DINHEIRO", "", "30,00")] })).toEqual({ ok: false, error: "O valor para troco precisa cobrir o total." });
     expect(buildReceiveBody({ subtotalCents: 4000, serviceFeePercent: 10, includeFee: false, discount: "", parts: [part("PIX", "", "50,00")] })).toEqual({ ok: false, error: "Troco só se aplica a pagamento em dinheiro." });
     expect(buildReceiveBody({ subtotalCents: 4000, serviceFeePercent: 10, includeFee: false, discount: "40,00", parts: [part("PIX")] })).toEqual({ ok: false, error: "O desconto não pode zerar a conta." });

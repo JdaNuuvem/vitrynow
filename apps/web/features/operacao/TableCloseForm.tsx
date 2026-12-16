@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { DISCOUNT_REASON_LABELS, type DiscountReason } from "@/core/domain/manualOrder";
 import type { PaymentMethod } from "@/core/domain/storefront";
 import { formatCents } from "@/shared/format/money";
-import { buildReceiveBody, closeTotals, parseMoney, type PaymentPart, type ReceiveBody } from "./tableClose";
+import { buildReceiveBody, closeTotals, DISCOUNT_REASON_MISSING, parseMoney, undeliveredText, type PaymentPart, type ReceiveBody } from "./tableClose";
 import { centsToInput, lastPaysRest, splitEqual } from "./splitBill";
+import type { RecentReceipt } from "./RecentReceipts";
 
 // FECHAR A CONTA DA MESA: resumo (consumo, taxa, desconto, total) + COMO VÃO PAGAR, com a divisão calculada sozinha:
 //  - "Uma pessoa paga tudo": só a forma (e o troco, se for dinheiro);
@@ -15,9 +17,13 @@ import { centsToInput, lastPaysRest, splitEqual } from "./splitBill";
 
 export type CloseAccount = {
   table: { id: string; label: string };
-  orders: { id: string; code: string; status: string; totalCents: number; createdAt?: string; items?: { productName: string; quantity: number; unitPriceCents: number; lineTotalCents?: number; additionals?: string[] }[] }[];
+  orders: { id: string; code: string; status: string; totalCents: number; createdAt?: string; /** P9: mesa do pedido (API antiga não manda). */ tableId?: string; items?: { productName: string; quantity: number; unitPriceCents: number; lineTotalCents?: number; additionals?: string[] }[] }[];
   pendingOrders: number;
+  /** P15: pedidos da conta que ainda não chegaram à mesa (API antiga não manda). */
+  undeliveredOrders?: number;
   totalCents: number;
+  /** P8: recebimentos das últimas 24 h, para o dono estornar (API antiga não manda). */
+  recentReceipts?: RecentReceipt[];
 };
 
 type Mode = "ONE" | "EQUAL" | "VALUES";
@@ -49,6 +55,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
   const [people, setPeople] = useState<Person[]>(() => [newPerson(), newPerson()]);
   const [includeFee, setIncludeFee] = useState(true);
   const [discount, setDiscount] = useState("");
+  const [discountReason, setDiscountReason] = useState<DiscountReason | "">("");
   const [error, setError] = useState("");
 
   const feeOn = includeFee && feePercent > 0;
@@ -72,6 +79,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
   const rest = mode === "VALUES" && !split.invalid ? split.shares[split.shares.length - 1] : 0;
   const problem = discountCents === null ? "Desconto inválido."
     : total <= 0 ? "O desconto não pode zerar a conta."
+    : discountCents > 0 && !discountReason ? DISCOUNT_REASON_MISSING
     : split.invalid ? "Confira os valores digitados (ex.: 25,50)."
     : mode === "VALUES" && rest < 0 ? `Os valores passam do total em ${formatCents(-rest)}.`
     : null;
@@ -86,7 +94,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
 
   function submit() {
     if (problem) return setError(problem);
-    const built = buildReceiveBody({ subtotalCents: account.totalCents, serviceFeePercent: feePercent, includeFee: feeOn, discount, parts: parts() });
+    const built = buildReceiveBody({ subtotalCents: account.totalCents, serviceFeePercent: feePercent, includeFee: feeOn, discount, discountReason: discountReason || null, parts: parts() });
     if (!built.ok) return setError(built.error);
     setError("");
     onReceive(built.body);
@@ -111,6 +119,18 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
           <dt><label>Desconto (R$)<input inputMode="decimal" placeholder="0,00" value={discount} disabled={busy} onChange={(e) => setDiscount(e.target.value)} /></label></dt>
           <dd>{discountCents ? `− ${formatCents(discountCents)}` : "—"}</dd>
         </div>
+        {/* P2 (auditoria de exceções): desconto pede o motivo, na mesma lista fechada do pedido manual. */}
+        {discountCents ? (
+          <div>
+            <dt><label>Motivo do desconto
+              <select value={discountReason} disabled={busy} onChange={(e) => setDiscountReason(e.target.value as DiscountReason | "")}>
+                <option value="">Escolha…</option>
+                {Object.entries(DISCOUNT_REASON_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label></dt>
+            <dd>{discountReason ? null : <span className="operacao__muted">Obrigatório com desconto</span>}</dd>
+          </div>
+        ) : null}
         <div className="operacao__summary-total"><dt>Total a receber</dt><dd>{formatCents(Math.max(0, total))}</dd></div>
       </dl>
 
@@ -175,6 +195,8 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
       ) : null}
       {splitting ? <p className="operacao__muted">Pagar em mais de uma forma está nos planos pagos. Dinheiro em qualquer parte exige o caixa aberto.</p> : null}
       {account.pendingOrders > 0 ? <p className="operacao__warning">Aceite ou recuse os {account.pendingOrders} pedido(s) pendente(s) antes de receber.</p> : null}
+      {/* P15: receber com prato a caminho é permitido; o aviso evita a surpresa (e a mesa fica marcada até a entrega). */}
+      {account.undeliveredOrders ? <p className="operacao__warning" role="status">{undeliveredText(account.undeliveredOrders)}</p> : null}
       {error ? <p className="operacao__message" role="alert">{error}</p> : null}
       <button className="ds-button ds-button--primary conta-fechar__receber" type="submit" disabled={busy || !ready}>Receber {formatCents(Math.max(0, total))}</button>
     </form>

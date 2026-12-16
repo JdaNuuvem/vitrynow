@@ -16,11 +16,17 @@ import { cartLineMustBeReviewed, isBelowMinOrder, quoteCart } from "@/features/l
 import { restoreReturnPoint, type ReturnPoint } from "@/features/loja/focusReturn";
 import { lojaTitleFont } from "@/features/loja/fonts";
 import { useCart } from "@/features/loja/hooks/useCart";
+import { useMenuAutoRefresh } from "@/features/loja/hooks/useMenuAutoRefresh";
 import { CloseIcon, SearchIcon } from "@/features/loja/icons";
 import { localDishCutouts } from "@/features/loja/localDishArtwork";
+import { beginAttempt, settleAttempt, type OrderAttempt } from "@/features/loja/orderAttempt";
 import { orderNeedsUpdatedCatalog } from "@/features/loja/productOptions";
 import { isCompactCategory, isStoreAcceptingOrders, quickAddMode } from "@/features/loja/storeInfo";
 import { lojaThemeStyle } from "@/features/loja/theme";
+import { ReelsMenu } from "@/features/loja/reels/ReelsMenu";
+import { trackReelEvent } from "@/features/loja/reels/reelMetrics";
+import { useReels } from "@/features/loja/reels/useReels";
+import { tableDisplayName } from "@/features/loja/publicPaths";
 import { formatCents } from "@/shared/format/money";
 import { Icon } from "@/shared/icons/Icon";
 import { operationRequest } from "./storeOperations";
@@ -28,6 +34,7 @@ import "@/features/loja/loja.css";
 import "@/features/loja/cardapio.css";
 import "@/features/loja/purchase.css";
 import "@/features/loja/vitrine.css";
+import { isDeviceOffline, OFFLINE_SEND_MESSAGE } from "@/shared/net/deviceOnline";
 import "./mesa-cardapio.css";
 
 type TableMenu = Menu & {
@@ -98,6 +105,9 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   const [device, setDevice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  // P3: tentativa de envio em aberto (sem resposta definitiva). Reenviar depois de falha de rede ou recarregar a página (guardada na aba,
+  // por loja + mesa) reusa a chave e a API devolve o pedido já gravado; carrinho diferente ganha chave nova.
+  const attemptRef = useRef<OrderAttempt | null>(null);
   const [needsOrderCheck, setNeedsOrderCheck] = useState(false);
   const [needsPriceReview, setNeedsPriceReview] = useState(false);
   const [error, setError] = useState("");
@@ -106,6 +116,10 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
   const [historyLoading, setHistoryLoading] = useState(false);
   const returnPoint = useRef<ReturnPoint | null>(null);
   const lastFeaturedDish = useRef<string | undefined>(undefined);
+  // REELS na mesa: o mesmo cardápio em vídeo de tela cheia da loja; o que entra no carrinho sai como pedido DESTA mesa.
+  // Abre em vídeo quando a loja escolheu o modelo Reels ou quando o linktree da mesa pediu (?reels=1).
+  const [view, setView] = useState<"LIST" | "REELS" | null>(null);
+  const reelsIndex = useRef(0);
 
   useEffect(() => {
     try { setDevice(localStorage.getItem(deviceKey)); } catch { /* O pedido ainda pode ser acompanhado nesta aba. */ }
@@ -125,14 +139,24 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
     }
   }, [path]);
   useEffect(() => { void loadMenu(); }, [loadMenu]);
+  // P12 (E11): rebusca EM SILÊNCIO a cada minuto e ao voltar para a aba, para o cliente ver o que esgotou antes de pedir.
+  // Falhou? Fica o cardápio da tela (sem erro nem "carregando").
+  const silentMenu = useCallback(() => {
+    operationRequest<TableMenu>(`${path}/menu`).then((result) => { if (result.ok) setMenu(result.data); }).catch(() => undefined);
+  }, [path]);
+  useMenuAutoRefresh(silentMenu, !!menu);
 
   const accepting = !!menu?.qr.orderingEnabled && isStoreAcceptingOrders(menu.store);
   const products = useMemo(() => new Map(menu?.categories.flatMap((category) => category.products.map((product) => [product.id, product] as const))), [menu]);
+  const { reels: publishedReels } = useReels(slug, menu?.store.hasReels === true);
+  const reels = useMemo(() => publishedReels.filter((reel) => products.has(reel.product.id)), [publishedReels, products]);
+  const wantsReels = useMemo(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("reels") === "1", []);
+  const inReels = !!menu && (view ?? (wantsReels || menu.store.menuLayout === "REELS" ? "REELS" : "LIST")) === "REELS";
   const categories = menu?.categories.filter((category) => category.products.length > 0) ?? [];
   const featured = useMemo(() => featuredDishes(menu?.categories ?? []), [menu]);
   const showFeatured = featured.length > 0 && !query.trim();
   const hideCover = showFeatured || !!query.trim();
-  const tableName = menu && (/^mesa\s/iu.test(menu.table.label) ? menu.table.label : `Mesa ${menu.table.label}`);
+  const tableName = menu && tableDisplayName(menu.table.label);
   const cart = useCart(products);
   const hasUnavailable = cart.cart.some((line) => cartLineMustBeReviewed(line, products.get(line.productId)));
   const belowMinimum = isBelowMinOrder(cart.totalCents, menu?.store.minOrderCents ?? null, cart.cart.length > 0);
@@ -191,6 +215,7 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
 
   async function sendOrder() {
     if (!cart.cart.length || !accepting || pending.current || hasUnavailable || belowMinimum || needsOrderCheck) return;
+    if (isDeviceOffline()) { setError(OFFLINE_SEND_MESSAGE); return; } // P14: sem rede o envio falharia de certeza
     pending.current = true;
     setBusy(true);
     setError("");
@@ -202,8 +227,12 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
       notes: orderNotes.trim() || undefined,
       items: quoteCart(cart.cart, products),
     };
+    const scope = { slug, table: token };
+    const attempt = beginAttempt(scope, attemptRef.current, JSON.stringify(body), "mesa");
+    attemptRef.current = attempt;
     try {
-      const result = await operationRequest<{ code: string; deviceToken?: string }>(`${path}/orders`, "POST", body, { "x-device-token": sentDevice });
+      const result = await operationRequest<{ code: string; deviceToken?: string }>(`${path}/orders`, "POST", body, { "x-device-token": sentDevice, "idempotency-key": attempt.key });
+      if (!settleAttempt(scope, attempt, result)) attemptRef.current = null;
       if (result.ok) {
         const value = result.data.deviceToken ?? sentDevice;
         if (value !== sentDevice) rememberDevice(value);
@@ -292,6 +321,12 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
                   <button type="button" className="mesa-cardapio__history-link" onClick={() => { setDialog("history"); void loadOrders(); }}>
                     <Icon name="orders" size={17} />Meus pedidos
                   </button>
+                  {products.size > 0 && <button type="button" className="mesa-cardapio__history-link" onClick={() => {
+                    setView("REELS");
+                    requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".reels-menu__list-btn")?.focus({ preventScroll: true }));
+                  }}>
+                    <Icon name="play" size={17} />Ver em vídeo
+                  </button>}
                 </div>
                 <div className="mesa-cardapio__service-buttons">
                   <button type="button" disabled={busy} onClick={() => void alertStaff("call-waiter")}><Icon name="bell" size={18} />Chamar atendente</button>
@@ -330,6 +365,15 @@ export function MesaCardapioPage({ slug, token }: { slug: string; token: string 
                 })}
               </>}
             </div>
+            {inReels && <ReelsMenu storeSlug={slug} storeName={menu.store.name} logoUrl={menu.store.logoUrl} categories={categories} reels={reels}
+              quantityByProduct={cart.quantityByProduct} closed={!accepting || busy} covered={dialog !== null} tableLabel={tableName ?? undefined}
+              onAdd={quickAdd} onOpen={(product) => openDetails(product)}
+              onShowList={() => {
+                setView("LIST");
+                requestAnimationFrame(() => document.querySelector<HTMLElement>(".mesa-cardapio__actions h2")?.scrollIntoView({ block: "center" }));
+              }}
+              startIndex={reelsIndex.current} onIndexChange={(i) => { reelsIndex.current = i; }}
+              onReelEvent={(reelId, type) => trackReelEvent(slug, reelId, type, "TABLE")} />}
             {cart.itemCount > 0 && (
               <button className="loja__cart-bar" type="button" onClick={() => setDialog("cart")}>
                 <span className="loja__cart-bar-left"><span className="loja__cart-bar-count">{cart.itemCount}</span>Ver carrinho</span>

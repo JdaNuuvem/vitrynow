@@ -4,7 +4,8 @@ import { NotFoundError } from "../../shared/errors";
 import { hashToken, tokenPreview } from "../../lib/tokenHash";
 import type { DeviceTokensRepository } from "./deviceTokens.repository";
 
-const ONLINE_AFTER_MINUTES = 3;
+// Também usado pela saúde da impressão (GET /api/print-jobs/health): a mesma regra de "online" nas duas telas.
+export const ONLINE_AFTER_MINUTES = 3;
 
 export type DeviceTokensClock = {
   now(): Date;

@@ -16,6 +16,7 @@ export function useSalao() {
   const [roomShape, setRoomShape] = useState<RoomShape>("RECT");
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
+  const [reservationRequests, setReservationRequests] = useState(0);
   const version = useRef(0);
   // ORGANIZANDO O SALÃO: as posições ainda não salvas valem mais que as do servidor. A recarga (aviso em tempo real,
   // a de 60 s, a da junção de mesas) continua trazendo status, conta e junções, mas mantém o `layout` da tela.
@@ -24,10 +25,11 @@ export function useSalao() {
 
   const reloadTables = useCallback(async () => {
     const current = ++version.current;
-    const result = await operationRequest<{ tables: SalaoTable[] }>("/api/tables");
+    const result = await operationRequest<{ tables: SalaoTable[]; reservationRequests?: number }>("/api/tables");
     if (current !== version.current) return;
     if (!result.ok) return setError(result.error);
     setError(null);
+    setReservationRequests(result.data.reservationRequests ?? 0);
     // mantém a MESMA referência das mesas que não mudaram (o memo do 3D evita redesenhá-las)
     setTables((prev) => mergeTables(prev, result.data.tables, holdLayout.current));
   }, []);
@@ -60,7 +62,7 @@ export function useSalao() {
     };
   }, [realtime, reloadTables, reloadFloor]);
 
-  return { tables, setTables, elements, setElements, roomShape, setRoomShape, error, locked, reloadTables, reloadFloor, setHoldLayout };
+  return { tables, setTables, elements, setElements, roomShape, setRoomShape, error, locked, reloadTables, reloadFloor, setHoldLayout, reservationRequests };
 }
 
 export async function loadAccount(tableId: string) {

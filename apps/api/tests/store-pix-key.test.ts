@@ -96,6 +96,23 @@ describe("Pix pela chave da loja", () => {
     expect(order.paidAt).toBeNull();
   });
 
+  it("reenvio com a mesma chave (resposta perdida): devolve o mesmo pedido, o mesmo copia e cola e ainda pede o comprovante", async () => {
+    const l = await loja();
+    const send = () =>
+      app.inject({ method: "POST", url: `/stores/${l.slug}/orders`, headers: { "idempotency-key": "11111111-2222-4333-8444-555555555555" }, payload: { type: "BALCAO", items: [{ productId: l.productId, quantity: 1 }], paymentMethod: "PIX" } });
+    const first = await send();
+    expect(first.statusCode, first.body).toBe(201);
+    const again = await send();
+    expect(again.statusCode, again.body).toBe(200);
+    const a = json(first), b = json(again);
+    expect(b.replay).toBe(true);
+    expect(b.orderId).toBe(a.orderId);
+    expect(b.token).toBe(a.token);
+    expect(b.payment).toEqual(a.payment);
+    expect(b.payment.proofRequired).toBe(true);
+    expect((await enviarComprovante(l, b.orderId, b.token, PNG)).statusCode).toBe(201);
+  });
+
   it("aviso 'O Pix não aparece para o cliente' some quando a loja cadastra a chave", async () => {
     const l = await loja({ key: false });
     const ids = async () => json(await app.inject({ method: "GET", url: "/api/setup-check", headers: { cookie: l.cookie } })).issues.map((i: { id: string }) => i.id);

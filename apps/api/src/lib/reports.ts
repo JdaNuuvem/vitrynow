@@ -78,7 +78,8 @@ export async function buildReport(storeId: string, range: ReportRange): Promise<
   const window = Prisma.sql`o."storeId" = ${storeId} AND o."awaitingPayment" = false AND o."createdAt" >= ${utc(range.fromUtc)} AND o."createdAt" < ${utc(range.toExclusiveUtc)}`;
   const localDay = Prisma.sql`to_char((o."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timeZone}, 'YYYY-MM-DD')`;
 
-  const rWindow = Prisma.sql`r."storeId" = ${storeId} AND r."receivedAt" >= ${utc(range.fromUtc)} AND r."receivedAt" < ${utc(range.toExclusiveUtc)}`;
+  // P8: recebimento estornado não é venda (os pedidos voltaram para a conta e entram no próximo recebimento).
+  const rWindow = Prisma.sql`r."storeId" = ${storeId} AND r."receivedAt" >= ${utc(range.fromUtc)} AND r."receivedAt" < ${utc(range.toExclusiveUtc)} AND r."reversedAt" IS NULL`;
   const rDay = Prisma.sql`to_char((r."receivedAt" AT TIME ZONE 'UTC') AT TIME ZONE ${range.timeZone}, 'YYYY-MM-DD')`;
 
   const [totals, days, payments, types, products, deliverers, cash, rTotal, rDays, rPayments, rProducts] = await Promise.all([
@@ -117,8 +118,8 @@ export async function buildReport(storeId: string, range: ReportRange): Promise<
       FROM "OrderItem" i
       JOIN "Order" o ON o."id" = i."orderId"
       LEFT JOIN LATERAL (SELECT sum(x."priceCents") AS "extra" FROM "OrderItemAdditional" x WHERE x."orderItemId" = i."id") a ON true
-      WHERE ${window} AND ${sale}
-      GROUP BY 1`), // o top 10 sai depois de juntar com os produtos das mesas
+      WHERE ${window} AND ${sale} AND i."canceledAt" IS NULL
+      GROUP BY 1`), // o top 10 sai depois de juntar com os produtos das mesas; item cancelado (P6) não é venda
     prisma.$queryRaw<{ name: string; count: bigint; revenue: bigint }[]>(Prisma.sql`
       SELECT d."name" AS "name", count(*) AS "count", sum(o."totalCents")::bigint AS "revenue"
       FROM "Order" o JOIN "Deliverer" d ON d."id" = o."delivererId"
@@ -142,7 +143,7 @@ export async function buildReport(storeId: string, range: ReportRange): Promise<
              sum((i."unitPriceCents" + coalesce(a."extra", 0)) * i."quantity")::bigint AS "revenue", coalesce(sum(i."weightGrams"), 0)::bigint AS "grams"
       FROM "OrderItem" i JOIN "Order" o ON o."id" = i."orderId" JOIN "Receipt" r ON r."id" = o."receiptId"
       LEFT JOIN LATERAL (SELECT sum(x."priceCents") AS "extra" FROM "OrderItemAdditional" x WHERE x."orderItemId" = i."id") a ON true
-      WHERE ${rWindow} AND o."status" <> 'CANCELADO' GROUP BY 1`),
+      WHERE ${rWindow} AND o."status" <> 'CANCELADO' AND i."canceledAt" IS NULL GROUP BY 1`),
   ]);
 
   const t = totals[0];

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Order } from "@/core/domain/orders";
-import { deriveCardActions, RETRY_REFUND_OWNER_ONLY_TEXT, type CardAction } from "../orderActions";
+import { CANCEL_REQUEST_WAITING_TEXT, deriveCardActions, RETRY_REFUND_OWNER_ONLY_TEXT, type CardAction } from "../orderActions";
 
 type OrderActionsProps = {
   order: Order;
@@ -12,11 +12,13 @@ type OrderActionsProps = {
   onOpenCancel: (order: Order, action: CardAction) => void;
   onUndo: (order: Order) => void;
   onRetryRefund: (order: Order) => void;
+  // P7: abre a folha de pedir o cancelamento (quem não pode cancelar). Sem ela (tela que não oferece), o item não aparece.
+  onRequestCancel?: (order: Order) => void;
 };
 
 // Botões do pedido (principal, recusar, menu ⋯) vindos de `allowedTransitions`/`blocked`. Usados no cartão do quadro
 // e no rodapé do detalhe: as duas telas mostram as MESMAS ações, nunca regras diferentes.
-export function OrderActions({ order, busy = false, canRetryRefund = false, onAdvance, onOpenCancel, onUndo, onRetryRefund }: OrderActionsProps) {
+export function OrderActions({ order, busy = false, canRetryRefund = false, onAdvance, onOpenCancel, onUndo, onRetryRefund, onRequestCancel }: OrderActionsProps) {
   const actions = deriveCardActions(order);
   // Botão bloqueado: continua visível e o MOTIVO aparece escrito (não só um botão cinza), ligado por aria-describedby.
   function blockedButton(action: CardAction, className: string) {
@@ -34,7 +36,9 @@ export function OrderActions({ order, busy = false, canRetryRefund = false, onAd
   }
 
   const menuItems = actions.menu;
-  const hasMenu = menuItems.length > 0 || actions.undo.enabled || actions.refundPending || Boolean(actions.undo.reason);
+  const canRequest = actions.cancelRequest === "CAN_REQUEST" && Boolean(onRequestCancel);
+  const waiting = actions.cancelRequest === "WAITING";
+  const hasMenu = menuItems.length > 0 || actions.undo.enabled || actions.refundPending || Boolean(actions.undo.reason) || canRequest || waiting;
 
   return (
     <div className="pedidos-card__actions">
@@ -80,6 +84,12 @@ export function OrderActions({ order, busy = false, canRetryRefund = false, onAd
                 </button>
               ),
             )}
+            {canRequest && (
+              <button type="button" className="pedidos-card__menu-danger" disabled={busy} onClick={() => onRequestCancel?.(order)}>
+                Pedir cancelamento
+              </button>
+            )}
+            {waiting && <span className="pedidos-card__reason">{CANCEL_REQUEST_WAITING_TEXT}</span>}
           </div>
         </details>
       )}

@@ -39,6 +39,20 @@ export function useMenu(slug: string, initialMenu?: Menu) {
     }
   }, [storefront, slug]);
 
+  // P12 (E11): rebusca EM SILÊNCIO (sem "carregando" nem erro) para o cardápio aberto ver o que esgotou. Só aplica se nenhuma
+  // busca normal começou no meio, e só a mais recente.
+  const silentId = useRef(0);
+  const silentRefresh = useCallback(async () => {
+    const base = requestId.current;
+    const mine = ++silentId.current;
+    try {
+      const result = await storefront.getMenu(slug);
+      if (result.ok && base === requestId.current && mine === silentId.current) setMenu(result.data);
+    } catch {
+      /* fica o cardápio que já está na tela */
+    }
+  }, [storefront, slug]);
+
   useEffect(() => {
     if (!initialMenu) void load();
     // Ignora respostas antigas após desmontar, trocar de loja ou iniciar um refresh.
@@ -47,5 +61,5 @@ export function useMenu(slug: string, initialMenu?: Menu) {
   }, [load]);
 
   // Rebusca o cardápio (ex.: a loja fechou pra pedidos enquanto o cliente montava o carrinho).
-  return { menu, notFound, error, loading, refresh: load, markClosedByServer };
+  return { menu, notFound, error, loading, refresh: load, silentRefresh, markClosedByServer };
 }

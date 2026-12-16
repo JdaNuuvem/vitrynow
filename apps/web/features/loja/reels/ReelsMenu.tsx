@@ -11,6 +11,7 @@ import { startingPrice } from "../productOptions";
 import { quickAddMode } from "../storeInfo";
 import { ReelRating, ReelSocialActions } from "./ReelEngagement";
 import { ReelMedia } from "./ReelMedia";
+import type { ReelEventHandler } from "./reelMetrics";
 import type { PublicReel } from "./useReels";
 import "./reels-menu.css";
 
@@ -29,11 +30,15 @@ type ReelsMenuProps = {
   onIndexChange?: (index: number) => void;
   covered?: boolean;
   preview?: boolean;
+  /** MÉTRICAS do vídeo (cardápio público; a prévia do painel não passa). */
+  onReelEvent?: ReelEventHandler;
+  /** Cardápio da MESA: mostra a mesa no topo (o pedido sai para ela). */
+  tableLabel?: string;
 };
 
 export function ReelsMenu({
   storeName, storeSlug, logoUrl, categories, reels, quantityByProduct, closed, onAdd, onOpen, onShowList,
-  startIndex = 0, onIndexChange, covered = false, preview = false,
+  startIndex = 0, onIndexChange, covered = false, preview = false, onReelEvent, tableLabel,
 }: ReelsMenuProps) {
   const slides = useMemo(() => {
     const byProduct = new Map(reels.map((reel) => [reel.product.id, reel]));
@@ -113,6 +118,7 @@ export function ReelsMenu({
       <header className="reels-menu__top">
         <div className="reels-menu__brand">
           <h1 aria-label={storeName}><StoreWordmark name={storeName} logoUrl={logoUrl} compact /></h1>
+          {tableLabel && <span className="reels-menu__table">{tableLabel}</span>}
           <button type="button" className="reels-menu__list-btn" onClick={onShowList}><ListIcon />Ver em lista</button>
         </div>
         {slides.length > 0 && <div className="reels-menu__filters">
@@ -156,7 +162,9 @@ export function ReelsMenu({
                     <img className="reels-menu__ambient" src={product.imageUrl} draggable={false} alt="" aria-hidden="true" />
                   )}
                   <ReelMedia reel={reel} imageUrl={product.imageUrl} active={current && !covered} near={Math.abs(i - index) <= 1} muted={muted}
-                    onToggleSound={() => setMuted((value) => !value)} fallback={
+                    onToggleSound={() => setMuted((value) => !value)}
+                    onStarted={reel && onReelEvent ? () => onReelEvent(reel.id, "view") : undefined}
+                    onWatched={reel && onReelEvent ? () => onReelEvent(reel.id, "complete") : undefined} fallback={
                       <div className="reels-menu__placeholder" aria-hidden="true"><span>{category.icon || storeInitials(product.name)}</span></div>
                     } />
                   {i === 0 && current && !reel && slides.length > 1 && (
@@ -186,7 +194,10 @@ export function ReelsMenu({
                       Detalhes <Icon name="chevronRight" size={14} />
                     </button>
                   </div>
-                  <button type="button" className="reels-menu__add" disabled={preview || unavailable || closed} onClick={() => onAdd(product)}
+                  <button type="button" className="reels-menu__add" disabled={preview || unavailable || closed} onClick={() => {
+                    if (reel) onReelEvent?.(reel.id, "add");
+                    onAdd(product);
+                  }}
                     aria-label={`${action} ${product.name}`}>
                     {!unavailable && !closed && !configure && (quantity ? <Icon name="check" size={18} /> : <PlusIcon />)}
                     <span key={quantity} className="reels-menu__add-label" data-in-cart={quantity > 0 || undefined} aria-live="polite">

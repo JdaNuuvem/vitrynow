@@ -138,3 +138,68 @@ describe("WebSocketRealtimeGateway: reconexão (C1)", () => {
     stop2();
   });
 });
+
+describe("WebSocketRealtimeGateway: aviso de conexão (P14)", () => {
+  beforeEach(() => {
+    FakeSocket.all = [];
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", FakeSocket);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("avisa na hora o estado atual e depois só quando muda: caiu, voltou", async () => {
+    const gateway = new WebSocketRealtimeGateway();
+    const onChange = vi.fn();
+    const unwatch = gateway.watchConnection(onChange);
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    const stop = gateway.subscribe(vi.fn());
+    last().open();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    last().drop();
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    last().drop(); // tentativa falhou: segue fora, sem aviso repetido
+    expect(onChange).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS);
+    last().open();
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    stop();
+    unwatch();
+  });
+
+  it("sair da tela com a conexão caída não deixa o aviso preso; parar de ouvir não recebe mais nada", () => {
+    const gateway = new WebSocketRealtimeGateway();
+    const onChange = vi.fn();
+    const unwatch = gateway.watchConnection(onChange);
+    const stop = gateway.subscribe(vi.fn());
+    last().drop();
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    stop();
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    unwatch();
+    const again = gateway.subscribe(vi.fn());
+    last().drop();
+    expect(onChange).toHaveBeenCalledTimes(3);
+    again();
+  });
+
+  it("aparelho sem rede (evento offline do navegador) avisa mesmo com o socket ainda aberto", () => {
+    const gateway = new WebSocketRealtimeGateway();
+    const onChange = vi.fn();
+    const unwatch = gateway.watchConnection(onChange);
+    const stop = gateway.subscribe(vi.fn());
+    last().open();
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    window.dispatchEvent(new Event("offline"));
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    onLine.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    expect(onChange).toHaveBeenLastCalledWith(true);
+    stop();
+    unwatch();
+  });
+});

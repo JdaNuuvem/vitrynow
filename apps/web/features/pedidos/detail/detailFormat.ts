@@ -63,6 +63,15 @@ export function paymentView(order: Pick<OrderDetail, "paymentMethod" | "payment"
   return { lines: ["Forma de pagamento não informada"], highlight: null };
 }
 
+// P16 (auditoria de exceções): o que voltou ou precisa voltar ao cliente do pedido pago e cancelado.
+export function paidReturnText(paid: { method: string; amountCents: number; inCash: boolean }): string {
+  const value = formatCents(paid.amountCents);
+  if (paid.inCash) return `Devolução de ${value} em dinheiro registrada no caixa.`;
+  if (paid.method === "DINHEIRO") return `Devolver ${value} em dinheiro ao cliente (o valor não estava no caixa aberto).`;
+  if (paid.method === "PIX") return `Devolver ${value} ao cliente pelo Pix.`;
+  return `Devolver ${value} ao cliente no cartão${CARD_LABEL[paid.method] ? ` (${CARD_LABEL[paid.method]})` : ""}.`;
+}
+
 export type ValueRow = { label: string; cents: number; sign?: "minus"; note?: string };
 
 // Valores na ordem do tíquete: subtotal, desconto, taxa, gorjeta, total. Desconto, taxa e gorjeta só aparecem se houver.

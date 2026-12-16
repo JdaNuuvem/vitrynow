@@ -9,6 +9,8 @@ import { buildReport, resolveRange } from "../lib/reports";
 import { utc } from "../lib/sqlTime";
 import { applyMovement, costCentsOf, MILLI, undoLoss, undoPurchase, unitCostFromTotal, wasteProduct } from "../lib/stock";
 import { storeTimeZone } from "../lib/storeTz";
+import { scheduleMenuRevalidation } from "../lib/menuRevalidation";
+import { ingredientOut } from "../lib/stockOut";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { publishToStore } from "../realtime/hub";
 import { reais, toCsv, type ReportRange } from "../lib/reports";
@@ -90,6 +92,8 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
     try {
       const ingredient = await prisma.ingredient.update({ where: { id }, data: parsed.data });
       logAudit({ storeId, userId, action: "stock.ingredient_update", targetType: "Ingredient", targetId: id, metadata: parsed.data });
+      // P12: desativar ou reativar um insumo zerado e controlado muda o que está esgotado no cardápio.
+      if (parsed.data.active !== undefined && ingredient.stockControlled && ingredient.stockQty <= 0) await scheduleMenuRevalidation(storeId);
       return { ingredient: ingredientView(ingredient, true) };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new CodedError(409, "INGREDIENT_NAME_TAKEN", "Já existe um insumo com esse nome.");
@@ -190,7 +194,15 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
     const result = await prisma.$transaction(async (tx) => {
       const [row] = await tx.$queryRaw<{ stockQty: number }[]>`SELECT "stockQty" FROM "Ingredient" WHERE "id" = ${id} AND "storeId" = ${storeId} FOR UPDATE`;
       const diff = parsed.data.countedQty - row.stockQty;
-      if (diff === 0) return { diff, movementId: null, alert: null };
+      if (diff === 0) {
+        // P12 (D4): contar (mesmo sem diferença) = a loja acompanha este saldo. Se já estava zerado, os produtos esgotam agora.
+        const before = await tx.ingredient.findUniqueOrThrow({ where: { id }, select: { active: true, stockControlled: true, stockQty: true } });
+        if (!before.stockControlled) {
+          await tx.ingredient.update({ where: { id }, data: { stockControlled: true } });
+          if (ingredientOut({ ...before, stockControlled: true })) await scheduleMenuRevalidation(storeId, tx);
+        }
+        return { diff, movementId: null, alert: null };
+      }
       const movement = await applyMovement(tx, { storeId, ingredientId: id, type: "ADJUSTMENT", quantity: diff, reason: diff > 0 ? "CONTAGEM_SOBRA" : "CONTAGEM_FALTA", userId, now: new Date() });
       return { diff, movementId: movement.id, alert: movement.alert };
     });
@@ -317,6 +329,7 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
       if (parsed.data.items.length) await tx.recipeItem.createMany({ data: parsed.data.items.map((i) => ({ storeId, productId: id, ingredientId: i.ingredientId, quantity: i.quantity })) });
     });
     logAudit({ storeId, userId, action: "stock.recipe_product", targetType: "Product", targetId: id, metadata: { name: product.name, items: parsed.data.items } });
+    await scheduleMenuRevalidation(storeId); // P12: a ficha nova pode esgotar ou liberar o produto
     return recipeView(await prisma.recipeItem.findMany({ where: { storeId, productId: id }, orderBy: { id: "asc" } }), true);
   });
 
@@ -551,7 +564,7 @@ async function buildProfit(storeId: string, range: ReportRange) {
                coalesce(sum(i."cogsCents"), 0)::bigint AS "cost", count(i."cogsCents") AS "costed"
         FROM "OrderItem" i JOIN "Order" o ON o."id" = i."orderId"
         LEFT JOIN LATERAL (SELECT sum(x."priceCents") AS "extra" FROM "OrderItemAdditional" x WHERE x."orderItemId" = i."id") a ON true
-        WHERE o."storeId" = ${storeId} AND o."stockDeductedAt" IS NOT NULL AND o."status" <> 'CANCELADO'
+        WHERE o."storeId" = ${storeId} AND o."stockDeductedAt" IS NOT NULL AND o."status" <> 'CANCELADO' AND i."canceledAt" IS NULL
           AND o."stockDeductedAt" >= ${utc(range.fromUtc)} AND o."stockDeductedAt" < ${utc(range.toExclusiveUtc)}
         GROUP BY 1 ORDER BY 4 DESC LIMIT 100`),
       prisma.$queryRaw<{ cost: bigint }[]>(Prisma.sql`SELECT coalesce(sum(m."costCents"), 0)::bigint AS "cost" FROM "StockMovement" m WHERE ${window} AND m."type" = 'PURCHASE'`),

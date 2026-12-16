@@ -1,6 +1,7 @@
 import type { Store } from "@meucardapio/db";
 import { prisma } from "@meucardapio/db";
 import { isSoldOutNow } from "./soldOut";
+import { stockOutByProduct } from "./stockOut";
 import { promoActive } from "./productPrice";
 import { fromPriceCents, unavailableGroups, type GroupRow } from "../modules/optionGroups/optionGroups.domain";
 import { PrismaOptionGroupsRepository } from "../modules/optionGroups/optionGroups.repository";
@@ -26,13 +27,14 @@ export async function buildMenuView(store: Store) {
   });
   const groupsByProduct = await new PrismaOptionGroupsRepository(prisma).groupsForProducts(store.id, categories.flatMap((c) => c.products.map((p) => p.id)));
   const now = new Date();
+  const stockOut = await stockOutByProduct(prisma, store.id); // P12 (D4): esgotado pelo estoque vale igual ao manual
   const visibleCategories = categories.map(({ products, ...category }) => ({
     ...category,
     products: products
       .map(({ soldOut, soldOutUntil, ...product }) => {
         // O espelho LEGACY_ADDITIONALS ja sai em `additionals`; aqui so os grupos reais (sem duplicar a escolha).
         const real: GroupRow[] = (groupsByProduct.get(product.id) ?? []).filter((g) => g.source !== "LEGACY_ADDITIONALS");
-        return { ...product, soldOut: isSoldOutNow({ soldOut, soldOutUntil }, now), optionGroups: real, unavailable: unavailableGroups(real).length > 0, fromPriceCents: fromPriceCents(real), promoActiveNow: promoActive(product, now) };
+        return { ...product, soldOut: isSoldOutNow({ soldOut, soldOutUntil }, now) || stockOut.has(product.id), optionGroups: real, unavailable: unavailableGroups(real).length > 0, fromPriceCents: fromPriceCents(real), promoActiveNow: promoActive(product, now) };
       })
       .filter((product) => product.sellAlone) // adicional que não vende sozinho nunca aparece na vitrine (RN-PD-11/16)
       .filter((product) => !(store.hideSoldOutProducts && product.soldOut)),
@@ -42,7 +44,8 @@ export async function buildMenuView(store: Store) {
   // REELS: só diz SE há vídeo publicado (a vitrine busca a lista à parte, e só quando há). Sem chave geral ou sem plano = false.
   const hasReels = reelsEnabled() && features.includes("reels") && (await prisma.reel.count({ where: { storeId: store.id, status: "PUBLISHED", takedownAt: null } })) > 0;
   return {
-    store: { ...publicStore(store), campaign: await publicCampaign(store.id), scheduling: features.includes("scheduled_orders"), hasReels },
+    // SALÃO 3D: `reservations` = o cliente pode PEDIR reserva pelo link (chave do dono + recurso do plano); nunca cita plano.
+    store: { ...publicStore(store), campaign: await publicCampaign(store.id), scheduling: features.includes("scheduled_orders"), hasReels, reservations: store.reservationsOnline && features.includes("floor_3d") },
     categories: visibleCategories.map(publicCategory),
   };
 }

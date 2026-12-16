@@ -22,7 +22,7 @@ function setup(results: Array<HttpResult<unknown>>) {
   const hook = renderHook(() => useOrderFlow("loja", vi.fn()), { wrapper });
   const send = (f: CheckoutForm = form) => act(async () => void (await hook.result.current.submit(f, cart, 3000)));
   const keyOf = (call: number) => (placeOrder.mock.calls[call][2] as { idempotencyKey?: string }).idempotencyKey;
-  return { placeOrder, send, keyOf };
+  return { placeOrder, send, keyOf, result: () => hook.result.current };
 }
 
 describe("useOrderFlow: chave da tentativa (S-05/C2)", () => {
@@ -50,5 +50,24 @@ describe("useOrderFlow: chave da tentativa (S-05/C2)", () => {
     expect(t.keyOf(1)).not.toBe(t.keyOf(0));
     await t.send({ ...form, customerName: "Maria Clara" });
     expect(t.keyOf(2)).not.toBe(t.keyOf(1));
+  });
+
+  it("P3: queda de rede e página recarregada (hook novo, memória vazia): reenviar o mesmo pedido reusa a chave guardada na aba", async () => {
+    const antes = setup([network]);
+    await antes.send();
+    const depois = setup([placed, placed]);
+    await depois.send();
+    expect(depois.keyOf(0)).toBe(antes.keyOf(0));
+    await depois.send(); // pedido confirmado: o próximo ganha chave nova
+    expect(depois.keyOf(1)).not.toBe(depois.keyOf(0));
+  });
+
+  it("P14: aparelho sem internet não tenta enviar e avisa", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const t = setup([placed]);
+    await t.send();
+    expect(t.placeOrder).not.toHaveBeenCalled();
+    expect(t.result().error).toMatch(/Sem internet neste aparelho/);
+    onLine.mockRestore();
   });
 });

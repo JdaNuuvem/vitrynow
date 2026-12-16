@@ -1,4 +1,4 @@
-import { isSoldOutNow } from "../lib/soldOut";
+import { soldOutNow } from "../lib/stockOut";
 import { minOrderMessage, couponMinOrderMessage, deliveryZoneStatus, zoneMinOrderMessage } from "@meucardapio/shared-types";
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
@@ -45,7 +45,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
   const existing = await prisma.order.findUnique({
     where: { storeId_manualKey: { storeId, manualKey: key } },
     select: {
-      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true, createdAt: true,
+      id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true, createdAt: true, paymentProofRequired: true,
       payment: { select: { providerPaymentId: true, pixQrCode: true, pixQrCodeBase64: true, expiresAt: true } },
     },
   });
@@ -72,7 +72,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
     const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: existing.totalCents, txid: existing.code });
-      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(existing.createdAt), receiverName: pixKey.receiverName } } };
+      return { status: 200, body: { ...base, payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(existing.createdAt), receiverName: pixKey.receiverName, proofRequired: existing.paymentProofRequired } } };
     }
   }
   return { status: 200, body: base };
@@ -183,7 +183,9 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     // Produto pausado some do cardápio e não pode ser pedido por chamada direta (B08).
     // API-17: esgotado hoje também é recusado (RN-B11-04), mesmo se escondido ou enviado direto à API.
     const orderNow = new Date();
-    const unavailable = products.filter((p) => !p.active || isSoldOutNow(p, orderNow));
+    // P12 (D4): esgotado pelo estoque recusa igual ao manual (lib/stockOut.ts).
+    const soldOutIds = new Set((await soldOutNow(prisma, store.id, products, orderNow)).map((p) => p.id));
+    const unavailable = products.filter((p) => !p.active || soldOutIds.has(p.id));
     if (unavailable.length > 0) {
       // Mesmo código/forma para B11, QR de mesa e pedido manual (contrato B3 §8, item 3).
       return reply.code(400).send({

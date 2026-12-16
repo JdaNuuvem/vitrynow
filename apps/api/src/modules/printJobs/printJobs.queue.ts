@@ -1,4 +1,5 @@
 import type { Prisma } from "@meucardapio/db";
+import type { TicketAlteration } from "@meucardapio/shared-types";
 import { dedupeKeyFor, DEFAULT_MAX_ATTEMPTS } from "../../lib/printJobs";
 
 // Operações da fila que acontecem DENTRO de outras transações (criar o pedido, aprovar o pagamento, cancelar).
@@ -93,4 +94,23 @@ export async function enqueueCancelNoticeIfPrinted(tx: Tx, order: { id: string; 
     skipDuplicates: true,
   });
   return created.count === 1;
+}
+
+// P6 (auditoria de exceções, D6): item cancelado ou acrescentado DEPOIS que a cozinha recebeu o tíquete. Sai um tíquete de ALTERAÇÃO
+// (ORDER_REPRINT com `alteration`: só a cozinha, sem número de 2ª via) com o que saiu, o que entrou e o pedido como ficou. Tíquete ainda
+// na fila (PENDING) não precisa: ele é montado na hora de imprimir, já com os itens novos. Só no modo QUEUE (no LEGACY o painel avisa).
+// PRÉ-CONDIÇÃO: o chamador tomou `lockPrintMode(tx, storeId)` como a PRIMEIRA instrução da transação (mesma regra do aviso de cancelamento).
+export async function enqueueAlterationIfPrinted(tx: Tx, order: { id: string; storeId: string }, alteration: TicketAlteration): Promise<boolean> {
+  const store = await tx.store.findUnique({ where: { id: order.storeId }, select: { printMode: true } });
+  if (store?.printMode !== "QUEUE") return false;
+  const out = await tx.printJob.findFirst({
+    where: { storeId: order.storeId, orderId: order.id, kind: { in: ["ORDER_KITCHEN", "ORDER_REPRINT"] }, status: { in: ["PRINTED", "CLAIMED"] } },
+    select: { id: true },
+  });
+  if (!out) return false;
+  await tx.printJob.create({
+    data: { storeId: order.storeId, orderId: order.id, kind: "ORDER_REPRINT", maxAttempts: DEFAULT_MAX_ATTEMPTS, alteration },
+    select: { id: true },
+  });
+  return true;
 }

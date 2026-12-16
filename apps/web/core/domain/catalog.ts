@@ -14,6 +14,9 @@ export type Product = {
   active: boolean;
   soldOut?: boolean;
   soldOutUntil?: string | null;
+  // P12 (auditoria de exceções, D4): esgotado PELO ESTOQUE (algum insumo da ficha zerou), à parte do esgotado manual. Volta sozinho
+  // quando o insumo entra de novo. Traz os insumos zerados. A API antiga não manda: sem o campo, nada aparece.
+  stockOut?: { ingredients: string[] } | null;
   featured: boolean;
   additionals: Additional[];
 } & ProductOptions;

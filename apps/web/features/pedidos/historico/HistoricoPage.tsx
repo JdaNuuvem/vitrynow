@@ -12,6 +12,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { CardAction } from "../orderActions";
 import { CancelOrderDialog } from "../components/CancelOrderDialog";
 import { UndoToast } from "../components/UndoToast";
+import { UndoReasonDialog, type UndoReason } from "../components/UndoReasonDialog";
 import { OrderDetailPanel } from "../detail/OrderDetailPanel";
 import { detailRefreshKey } from "../detail/detailRefreshKey";
 import { useNow } from "../hooks/useNow";
@@ -52,6 +53,7 @@ export function HistoricoPage() {
   const query = useMemo(() => ({ ...readHistoryFilters(searchParams), q: search || undefined }), [searchParams, search]);
   const h = useOrderHistoryList(query);
   const [cancelTarget, setCancelTarget] = useState<CancelTarget>(null);
+  const [undoTarget, setUndoTarget] = useState<Order | null>(null);
   // Muda a cada ação concluída aqui: faz o detalhe aberto recarregar (o pedido pode nem estar no quadro).
   const [version, setVersion] = useState(0);
   const openedHere = useRef(false);
@@ -133,8 +135,9 @@ export function HistoricoPage() {
     await p.transition(order, action);
     afterAction();
   };
-  const undoById = async (orderId: string) => {
-    await p.undo(orderId);
+  // P2: o aviso logo depois do toque manda "Toque errado"; o detalhe pede o motivo na folha.
+  const undoById = async (orderId: string, reason: UndoReason = { code: "TOQUE_ERRADO" }) => {
+    await p.undo(orderId, reason);
     afterAction();
   };
   const assign = async (order: Order, delivererId: string) => {
@@ -234,6 +237,7 @@ export function HistoricoPage() {
         )}
 
         {p.undoOffer && <UndoToast text={p.undoOffer.text} onUndo={() => undoById(p.undoOffer!.orderId)} onDismiss={p.dismissUndo} />}
+        {undoTarget && <UndoReasonDialog order={undoTarget} onConfirm={(reason) => undoById(undoTarget.id, reason)} onClose={() => setUndoTarget(null)} />}
 
         {cancelTarget && current && (
           <CancelOrderDialog
@@ -267,7 +271,7 @@ export function HistoricoPage() {
           onClose={closeDetail}
           onAdvance={advance}
           onOpenCancel={(target, action) => setCancelTarget({ order: target, action })}
-          onUndo={(target) => undoById(target.id)}
+          onUndo={setUndoTarget}
           onRetryRefund={(target) => setCancelTarget({ order: target, action: RETRY_REFUND_ACTION })}
           onAssignDeliverer={assign}
         />

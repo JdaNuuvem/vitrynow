@@ -1,7 +1,11 @@
 import multipart from "@fastify/multipart";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { panelRoleSchema, reelUploadSchema } from "@meucardapio/shared-types";
+import { panelRoleSchema, reelEventSchema, reelUploadSchema, type ReelStatsView } from "@meucardapio/shared-types";
 import { logAudit } from "../../lib/audit";
+import { clientIpOf } from "../../lib/clientIp";
+import { clientKey } from "../../lib/clientKey";
+import { limited } from "../../lib/slidingLimit";
+import { storeToday } from "../../lib/storeDay";
 import { reelsEnabled, REEL_LIMITS } from "../../lib/reelConfig";
 import { getRequestEntitlements, requireFeature } from "../../lib/subscription";
 import { prisma } from "@meucardapio/db";
@@ -83,6 +87,60 @@ export function buildReelsRoutes(service: ReelsService): FastifyPluginAsync {
       if (!entitlements.features.includes("reels")) return { reels: [] };
       return { reels: await service.publicFeed(store.id) };
     });
+    // MÉTRICAS (público): o cardápio avisa quando um vídeo começou a tocar, foi assistido até o fim ou levou o prato ao carrinho.
+    // Só contadores por dia e origem (cardápio da loja ou da mesa); nada de quem assistiu. Um aviso por origem/vídeo/tipo/minuto
+    // (o cardápio também só manda 1 por sessão); o excesso é aceito e não conta, para o vídeo nunca travar por causa da métrica.
+    app.post("/stores/:slug/reels/:reelId/events", { config: { rateLimit: { max: 240, timeWindow: "1 minute" } } }, async (request, reply) => {
+      const parsed = reelEventSchema.safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR" });
+      const { slug, reelId } = request.params as { slug: string; reelId: string };
+      if (!reelsEnabled() || reelId.length > 64) return reply.code(202).send({ counted: false });
+      const { type, source } = parsed.data;
+      if (limited(`reel-event:${reelId}:${type}:${source}:${clientKey(clientIpOf(request))}`, 1)) return reply.code(202).send({ counted: false });
+      const reel = await prisma.reel.findFirst({
+        where: { id: reelId, status: "PUBLISHED", takedownAt: null, store: { slug, platformSuspendedAt: null } },
+        select: { id: true, storeId: true, store: { select: { timezone: true } } },
+      });
+      if (!reel) return reply.code(404).send({ error: "Vídeo não encontrado.", code: "REEL_NOT_FOUND" });
+      const day = storeToday(new Date(), reel.store.timezone);
+      const [views, completions, adds] = [Number(type === "view"), Number(type === "complete"), Number(type === "add")];
+      await prisma.$executeRaw`
+        INSERT INTO "ReelStat" ("reelId", "storeId", "day", "source", "views", "completions", "adds")
+        VALUES (${reel.id}, ${reel.storeId}, ${day}::date, ${source}, ${views}, ${completions}, ${adds})
+        ON CONFLICT ("reelId", "day", "source") DO UPDATE SET
+          "views" = "ReelStat"."views" + EXCLUDED."views",
+          "completions" = "ReelStat"."completions" + EXCLUDED."completions",
+          "adds" = "ReelStat"."adds" + EXCLUDED."adds"`;
+      return reply.code(202).send({ counted: true });
+    });
+
+    // Painel: totais de cada vídeo nos últimos `days` dias (padrão 30), no fuso da loja. "Na mesa" = vindo do cardápio da mesa.
+    app.get("/api/reels/stats", auth, async (request) => {
+      const raw = Number((request.query as { days?: string }).days);
+      const days = Number.isInteger(raw) && raw >= 1 && raw <= 90 ? raw : 30;
+      const { storeId } = request.user;
+      const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { timezone: true } });
+      const from = storeToday(new Date(Date.now() - (days - 1) * 24 * 3600_000), store.timezone);
+      const rows = await prisma.reelStat.groupBy({
+        by: ["reelId", "source"],
+        where: { storeId, day: { gte: new Date(`${from}T00:00:00.000Z`) } },
+        _sum: { views: true, completions: true, adds: true },
+      });
+      const byReel = new Map<string, ReelStatsView>();
+      for (const row of rows) {
+        const stat = byReel.get(row.reelId) ?? { reelId: row.reelId, views: 0, completions: 0, adds: 0, tableViews: 0, tableAdds: 0 };
+        stat.views += row._sum.views ?? 0;
+        stat.completions += row._sum.completions ?? 0;
+        stat.adds += row._sum.adds ?? 0;
+        if (row.source === "TABLE") {
+          stat.tableViews += row._sum.views ?? 0;
+          stat.tableAdds += row._sum.adds ?? 0;
+        }
+        byReel.set(row.reelId, stat);
+      }
+      return { days, stats: [...byReel.values()] };
+    });
+
     app.get("/api/reels/:id", auth, async (request) => {
       const { id } = request.params as { id: string };
       return { reel: await service.get(request.user.storeId, id) };

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import type { ManualOrderInput, ManualOrderResult } from "@/core/domain/manualOrder";
+import { DISCOUNT_REASON_LABELS, type ManualOrderInput, type ManualOrderResult } from "@/core/domain/manualOrder";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useStore, useStoreActions, useStoreCatalog } from "@/features/shell/StoreProvider";
@@ -13,12 +13,11 @@ import { Icon } from "@/shared/icons/Icon";
 import { choiceLabels, lineChoicesValid, orderNeedsUpdatedCatalog } from "@/features/loja/productOptions";
 import { ManualCatalog, ManualItemDialog } from "./ManualCatalog";
 import { addSimpleLine, clearOpening, initialFields, isSimpleProduct, lineCents, openingKey, toManualInput, type DraftLine, type ManualFields } from "./manualOrder";
+import { isDeviceOffline, OFFLINE_SEND_MESSAGE } from "@/shared/net/deviceOnline";
+import { orderHash } from "@/shared/format/orderCode";
 import "./manual-order.css";
 
-const reasonLabels = {
-  CORTESIA: "Cortesia", ERRO_DO_PEDIDO: "Erro no pedido", CLIENTE_FREQUENTE: "Cliente frequente",
-  PROMOCAO_DO_DIA: "Promoção do dia", OUTRO: "Outro",
-};
+const reasonLabels = DISCOUNT_REASON_LABELS; // fonte única em core/domain/manualOrder (também no fechamento da mesa)
 const paymentLabels = {
   DINHEIRO: "Dinheiro", PIX: "Pix presencial", CREDITO: "Crédito", DEBITO: "Débito",
   VR: "Vale-refeição", VA: "Vale-alimentação",
@@ -26,6 +25,14 @@ const paymentLabels = {
 type Attempt = { key: string; input: ManualOrderInput };
 const unknownResult = "Ainda não foi possível confirmar o lançamento. Tente novamente com os mesmos dados.";
 const orderHref = (id: string) => "/dashboard/pedidos?pedido=" + encodeURIComponent(id);
+// P6: no modo "acrescentar" não há chave de repetição; resposta perdida pede para conferir o pedido antes de tentar de novo.
+const unknownAddResult = "Não deu para confirmar se os itens entraram. Abra o pedido e confira antes de tentar de novo.";
+type AddTarget = { id: string; code: string };
+// P12 (D4): o servidor recusa produto esgotado (manual ou pelo estoque) até o funcionário confirmar; os nomes vêm em `details.items`.
+const soldOutNames = (details: unknown): string[] => {
+  const items = (details as { items?: { name?: unknown }[] } | undefined)?.items;
+  return Array.isArray(items) ? items.map((item) => (typeof item?.name === "string" ? item.name : "")).filter(Boolean) : [];
+};
 
 function OrderFields({ fields, set, owner }: {
   fields: ManualFields; owner: boolean;
@@ -69,7 +76,9 @@ function OrderFields({ fields, set, owner }: {
   </>;
 }
 
-export function ManualOrderPage() {
+// `addTo` (P6, auditoria de exceções): ACRESCENTAR itens a um pedido já feito. Mesmo cardápio e mesma lista; sem dados do cliente,
+// pagamento nem desconto (o pedido já tem). O servidor recalcula o total e avisa a cozinha (tíquete de alteração).
+export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
   const store = useStore();
   const { categories, error: catalogError } = useStoreCatalog();
   const { refreshCatalog } = useStoreActions();
@@ -86,9 +95,14 @@ export function ManualOrderPage() {
   const [conflict, setConflict] = useState<ManualOrderResult | null>(null);
   const [created, setCreated] = useState<ManualOrderResult | null>(null);
   const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
+  const [target, setTarget] = useState<AddTarget | null>(null);
+  const [targetError, setTargetError] = useState("");
+  const [added, setAdded] = useState(false);
+  const [soldOut, setSoldOut] = useState<string[] | null>(null);
+  const [confirmSoldOut, setConfirmSoldOut] = useState(false);
   const sending = useRef(false);
   const key = useRef<string | null>(null);
-  const locked = busy || checkingCatalog || !!retry || !!conflict;
+  const locked = busy || checkingCatalog || !!retry || !!conflict || (!!addTo && !target);
   const products = useMemo(() => new Map(categories?.flatMap((category) => category.products.map((product) => [product.id, product] as const)) ?? []), [categories]);
   const pricedLines = lines.map((line) => ({ ...line, product: products.get(line.product.id) ?? line.product }));
   const needsReview = (line: DraftLine) => {
@@ -98,6 +112,17 @@ export function ManualOrderPage() {
   const hasReview = pricedLines.some(needsReview);
   const quantity = lines.reduce((sum, line) => sum + line.quantity, 0);
   const subtotal = pricedLines.reduce((sum, line) => sum + lineCents(line), 0);
+
+  useEffect(() => {
+    if (!addTo) return;
+    let current = true;
+    orders.get(addTo).then(result => {
+      if (!current) return;
+      if (result.ok && result.data.order?.code) setTarget({ id: result.data.order.id, code: result.data.order.code });
+      else setTargetError(result.ok ? "Pedido não encontrado." : result.error || "Não foi possível abrir o pedido.");
+    }).catch(() => { if (current) setTargetError("Não foi possível abrir o pedido."); });
+    return () => { current = false; };
+  }, [addTo, orders]);
 
   useEffect(() => {
     if (!created) return;
@@ -115,15 +140,40 @@ export function ManualOrderPage() {
     if (store && key.current) clearOpening(store.id, key.current);
     key.current = null;
     setRetry(null); setConflict(null); setError(""); setCreated(null); setConfirmedTotal(null);
-    setFields(initialFields); setLines([]); setNeedsNewPrice(false);
+    setFields(initialFields); setLines([]); setNeedsNewPrice(false); setSoldOut(null); setConfirmSoldOut(false);
+  }
+  async function submitAdd() {
+    if (!target || !lines.length || sending.current || checkingCatalog || hasReview || added) return;
+    if (isDeviceOffline()) { setError(OFFLINE_SEND_MESSAGE); return; }
+    sending.current = true;
+    setBusy(true); setError("");
+    try {
+      const result = await orders.addItems(target.id, toManualInput(pricedLines, fields, owner).items, confirmSoldOut);
+      if (result.ok) { setAdded(true); setLines([]); setSoldOut(null); setConfirmSoldOut(false); }
+      else if (result.status >= 400 && result.status < 500 && result.status !== 408) {
+        setError(result.error || "Confira os itens e tente novamente.");
+        if (result.code === "ITEM_SOLD_OUT") setSoldOut(soldOutNames(result.details));
+        if (result.code === "ITEM_PRICE_CHANGED") setNeedsNewPrice(true);
+        if (orderNeedsUpdatedCatalog(result.code)) {
+          setCheckingCatalog(true);
+          try { await refreshCatalog(); } finally { setCheckingCatalog(false); }
+        }
+      } else setError(unknownAddResult);
+    } catch {
+      setError(unknownAddResult);
+    } finally {
+      sending.current = false; setBusy(false);
+    }
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (addTo) return void submitAdd();
     if (!store || !lines.length || sending.current || checkingCatalog || (!retry && hasReview) || created || conflict) return;
     if (!retry && fields.type === "DELIVERY" && !fields.address.trim()) {
       setError("Informe o endereço de entrega."); return;
     }
-    const attempt = retry ?? { key: key.current ?? openingKey(store.id), input: toManualInput(pricedLines, fields, owner) };
+    if (isDeviceOffline()) { setError(OFFLINE_SEND_MESSAGE); return; } // P14: sem rede o envio falharia de certeza
+    const attempt = retry ?? { key: key.current ?? openingKey(store.id), input: { ...toManualInput(pricedLines, fields, owner), ...(confirmSoldOut ? { confirmSoldOut: true } : {}) } };
     key.current = attempt.key;
     sending.current = true;
     setBusy(true); setError("");
@@ -140,6 +190,7 @@ export function ManualOrderPage() {
           setError("Uma tentativa anterior já gerou um pedido. Os dados desta tentativa não foram lançados.");
         } else {
           setError(result.error || "Confira os dados do pedido e tente novamente.");
+          if (result.code === "ITEM_SOLD_OUT") setSoldOut(soldOutNames(result.details));
           if (result.code === "ITEM_PRICE_CHANGED") setNeedsNewPrice(true);
           if (orderNeedsUpdatedCatalog(result.code)) {
             setCheckingCatalog(true);
@@ -157,9 +208,16 @@ export function ManualOrderPage() {
   }
 
   return <main className="manual-page">
-    <Link href="/dashboard/pedidos" className="manual-back">← Pedidos</Link>
-    <h1>Novo pedido</h1>
-    {created ? <section className="manual-success" aria-live="polite">
+    <Link href={addTo ? orderHref(addTo) : "/dashboard/pedidos"} className="manual-back">{addTo ? "← Voltar ao pedido" : "← Pedidos"}</Link>
+    <h1>{addTo ? (target ? `Acrescentar ao pedido ${orderHash(target.code)}` : "Acrescentar ao pedido") : "Novo pedido"}</h1>
+    {addTo && targetError && <p className="manual-error" role="alert">{targetError}</p>}
+    {addTo && added && target ? <section className="manual-success" aria-live="polite">
+      <span className="manual-success__icon"><Icon name="orders" size={30} /></span>
+      <h2>Itens acrescentados ao pedido {orderHash(target.code)}</h2>
+      <p>O total foi refeito. Se a cozinha já tinha o pedido, sai um tíquete de alteração.</p>
+      <div className="manual-actions"><Link href={orderHref(target.id)}>Abrir pedido</Link>
+        <button type="button" className="manual-primary" onClick={() => setAdded(false)}>Acrescentar mais</button></div>
+    </section> : created ? <section className="manual-success" aria-live="polite">
       <span className="manual-success__icon"><Icon name="orders" size={30} /></span>
       <h2>Pedido {created.code} confirmado</h2>
       {confirmedTotal !== null && <p>Total do pedido <strong>{formatCents(confirmedTotal)}</strong></p>}
@@ -178,7 +236,7 @@ export function ManualOrderPage() {
         const details = field.closest("details");
         if (details) details.open = true;
       }}>
-        <div className="manual-heading"><h2>Pedido atual</h2><span aria-live="polite">{quantity} {quantity === 1 ? "item" : "itens"}</span></div>
+        <div className="manual-heading"><h2>{addTo ? "Itens a acrescentar" : "Pedido atual"}</h2><span aria-live="polite">{quantity} {quantity === 1 ? "item" : "itens"}</span></div>
         {pricedLines.length ? <ul className="manual-lines">{pricedLines.map((line, i) => <li key={i}>
           <div><strong>{line.quantity} × {line.product.name}</strong>
             {choiceLabels(line.product, line).length > 0 && <small>{choiceLabels(line.product, line).join(" · ")}</small>}
@@ -189,16 +247,18 @@ export function ManualOrderPage() {
             <button type="button" disabled={locked} aria-label={"Remover " + line.product.name} onClick={() => setLines(old => old.filter((_, index) => i !== index))}>Remover</button></div>
           <span>{formatCents(lineCents(line))}</span>
         </li>)}</ul> : <div className="manual-empty"><Icon name="orders" size={28} /><p>Escolha um produto no cardápio para começar.</p></div>}
-        <fieldset className="manual-fields" disabled={locked}><legend>Dados do pedido</legend>
+        {!addTo && <fieldset className="manual-fields" disabled={locked}><legend>Dados do pedido</legend>
           <OrderFields fields={fields} set={set} owner={owner} />
-        </fieldset>
-        <div className="manual-subtotal"><span>Subtotal dos itens</span><strong>{formatCents(subtotal)}</strong></div>
-        {fields.type === "DELIVERY" && store && <div className="manual-fee"><span>Taxa de entrega</span><span>{formatCents(store.deliveryFeeCents)}</span></div>}
+        </fieldset>}
+        <div className="manual-subtotal"><span>{addTo ? "Valor dos itens acrescentados" : "Subtotal dos itens"}</span><strong>{formatCents(subtotal)}</strong></div>
+        {!addTo && fields.type === "DELIVERY" && store && <div className="manual-fee"><span>Taxa de entrega</span><span>{formatCents(store.deliveryFeeCents)}</span></div>}
         {error && <p className="manual-error" role="alert">{error}</p>}
+        {soldOut && <label className="manual-check"><input type="checkbox" checked={confirmSoldOut} disabled={busy} onChange={e => setConfirmSoldOut(e.target.checked)} />
+          Lançar mesmo assim{soldOut.length ? ` (esgotado: ${soldOut.join(", ")})` : ""}</label>}
         {conflict ? <div className="manual-actions">{conflict.orderId && <Link href={orderHref(conflict.orderId)}>Ver pedido {conflict.code}</Link>}
           <button type="button" onClick={reset}>Começar outro pedido</button></div>
-          : <button className="manual-primary manual-submit" type="submit" disabled={!store || busy || checkingCatalog || (!retry && hasReview) || !lines.length}>
-            {checkingCatalog ? "Atualizando cardápio…" : busy ? "Enviando…" : retry ? "Tentar novamente" : needsNewPrice ? "Confirmar novo valor" : "Confirmar pedido"}</button>}
+          : <button className="manual-primary manual-submit" type="submit" disabled={!store || busy || checkingCatalog || (!retry && hasReview) || !lines.length || (!!addTo && !target)}>
+            {checkingCatalog ? "Atualizando cardápio…" : busy ? "Enviando…" : retry ? "Tentar novamente" : needsNewPrice ? "Confirmar novo valor" : addTo ? "Acrescentar ao pedido" : "Confirmar pedido"}</button>}
       </form>
       {itemDialog && <ManualItemDialog
         initialLine={itemDialog.line}

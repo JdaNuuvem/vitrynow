@@ -1,7 +1,7 @@
 // API-23 — impressão da rodada (ADR-0002 §2.7, ADR-0004): o tíquete da mesa sai com MESA, RODADA e QUEM PEDIU; cada pedido da mesa é uma rodada, imprime ao chegar (com ou sem aceite).
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
-import { printableOrderSchema } from "@meucardapio/shared-types";
+import { printableOrderSchema, TICKET_SCHEMA_VERSION } from "@meucardapio/shared-types";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { buildPrintableOrder } from "../src/lib/printable";
 import { makeApp, registerStore, resetDb } from "./helpers";
@@ -37,14 +37,14 @@ describe("API-23 — impressão da rodada da mesa", () => {
     app.inject({ method: "POST", url: `/stores/${l.store.slug}/tables/${mesa.qrToken}/orders`, headers, payload: { items: [{ productId: l.productId, quantity: 1 }], ...body } });
   const claim = async (l: Loja) => json(await app.inject({ method: "POST", url: "/api/device/print-jobs/claim", headers: { authorization: `Bearer ${l.token}` }, payload: {} })).job;
 
-  it("FELIZ: pedido da mesa imprime AO CHEGAR, mesmo com aceite ligado; o tíquete traz Mesa 12, rodada 1 e Aparelho 1; schema válido, versão 4", async () => {
+  it("FELIZ: pedido da mesa imprime AO CHEGAR, mesmo com aceite ligado; o tíquete traz Mesa 12, rodada 1 e Aparelho 1; schema válido, versão atual do contrato", async () => {
     const l = await loja();
     const r = json(await pedir(l));
     expect(r.status).toBe("PENDENTE"); // o aceite só muda o estado
     const job = await claim(l);
     expect(job).toMatchObject({ kind: "ORDER_KITCHEN" });
     expect(printableOrderSchema.safeParse(job.ticket).success).toBe(true);
-    expect(job.ticket).toMatchObject({ orderId: r.orderId, type: "MESA", tableLabel: "Mesa 12", round: 1, requestedBy: "Aparelho 1", ticketSchemaVersion: 4, address: null, customerPhone: null });
+    expect(job.ticket).toMatchObject({ orderId: r.orderId, type: "MESA", tableLabel: "Mesa 12", round: 1, requestedBy: "Aparelho 1", ticketSchemaVersion: TICKET_SCHEMA_VERSION, address: null, customerPhone: null });
     expect(JSON.stringify(job.ticket)).not.toMatch(/mcd_|deviceTokenHash/);
   });
 

@@ -30,7 +30,14 @@ describe("SSOT D10 — tíquete: zod (API) == PrintableOrder.cs (print-client)",
   it("adicional: mesmas chaves nos dois lados", () => {
     expect(csharpProps("PrintableOrderAdditional")).toEqual(Object.keys(additional).sort());
   });
+  // v5 (P6): tíquete de alteração. O bloco e as linhas dele também espelham o C#.
+  const alteration = order.alteration.unwrap().shape;
+  const alterationLine = alteration.removed.element.shape;
+  it("alteração: mesmas chaves nos dois lados (bloco e linha)", () => {
+    expect(csharpProps("PrintableAlteration")).toEqual(Object.keys(alteration).sort());
+    expect(csharpProps("PrintableAlterationLine")).toEqual(Object.keys(alterationLine).sort());
+  });
   it("versão do contrato documentada é a atual", () => {
-    expect(TICKET_SCHEMA_VERSION).toBe(4); // subiu a versão? confira o C# e atualize aqui
+    expect(TICKET_SCHEMA_VERSION).toBe(6); // subiu a versão? confira o C# e atualize aqui
   });
 });

@@ -6,6 +6,7 @@ import type { Deliverer } from "@/core/domain/orders";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { PanelServicesProvider, type PanelServices } from "@/core/services/PanelServices";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
+import { errorMessages } from "@meucardapio/shared-types/errors";
 import { OrderDetailPanel } from "./OrderDetailPanel";
 
 // Id no formato real da API (cuid): o detalhe recusa qualquer outro formato sem fazer requisição.
@@ -240,6 +241,48 @@ describe("OrderDetailPanel: tipos de pedido e máscara do servidor (UI-D-04, CA-
   });
 });
 
+describe("OrderDetailPanel: pagamento com divergência (P5 da auditoria de exceções)", () => {
+  it("reconcileRequired mostra 'Pagamento para conferir'; sem ele, nada", async () => {
+    const pay = (reconcileRequired: boolean) => ({ status: "APROVADO", amountCents: 9530, expiresAt: null, refundPending: false, reconcileRequired });
+    setup(vi.fn().mockResolvedValue(ok({ order: detail({ payment: pay(true), paymentMethod: "PIX" } as Partial<OrderDetail>) })));
+    const notice = await screen.findByText("Pagamento para conferir");
+    expect(notice.closest("[role=status]")).toHaveTextContent("Confira no app do provedor e com o cliente");
+  });
+
+  it("pagamento sem divergência não mostra o aviso", async () => {
+    setup(vi.fn().mockResolvedValue(ok({ order: detail({ payment: { status: "APROVADO", amountCents: 9530, expiresAt: null, refundPending: false, reconcileRequired: false }, paymentMethod: "PIX" } as Partial<OrderDetail>) })));
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    expect(screen.queryByText("Pagamento para conferir")).not.toBeInTheDocument();
+  });
+});
+
+describe("OrderDetailPanel: histórico do pedido (P1 da auditoria de exceções)", () => {
+  const entry = (over: Record<string, unknown>) => ({ at: "2026-11-17T19:00:00.000Z", status: "PENDENTE", kind: "ADVANCE", source: "SYSTEM", by: null, byRole: null, reasonCode: null, reasonText: null, ...over });
+  it("mostra cada mudança com hora, o que foi, quem fez (nome e papel, ou só o papel) e o motivo", async () => {
+    const timeline = [
+      entry({}),
+      entry({ at: "2026-11-17T19:02:00.000Z", status: "CONFIRMADO", source: "PANEL", by: "Rafa", byRole: "STAFF" }),
+      entry({ at: "2026-11-17T19:05:00.000Z", status: "PENDENTE", kind: "UNDO", source: "PANEL", byRole: "OWNER", reasonCode: "OUTRO", reasonText: "cliente pediu para esperar" }),
+      entry({ at: "2026-11-18T13:10:00.000Z", status: "CANCELADO", kind: "CANCEL", source: "PANEL", byRole: "OWNER", reasonCode: "ITEM_EM_FALTA" }),
+    ];
+    setup(vi.fn().mockResolvedValue(ok({ order: detail({ timeline } as Partial<OrderDetail>) })));
+    const history = within(await screen.findByRole("region", { name: "Histórico do pedido" }));
+    const rows = history.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows).toEqual([
+      "16:00Pedido recebido · Sistema",
+      "16:02Confirmado · Rafa (equipe)",
+      "16:05Desfeito: voltou para Pendente · DonoMotivo: Outro · cliente pediu para esperar",
+      "18/11, 10:10Cancelado · DonoMotivo: Item em falta",
+    ]);
+  });
+
+  it("API antiga sem histórico: a seção não aparece", async () => {
+    setup(vi.fn().mockResolvedValue(ok({ order: detail() })));
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    expect(screen.queryByRole("region", { name: "Histórico do pedido" })).not.toBeInTheDocument();
+  });
+});
+
 describe("OrderDetailPanel: ações do servidor (UI-D-14)", () => {
   it("o rodapé mostra o botão principal vindo de allowedTransitions e ele avança o pedido", async () => {
     const { onAdvance } = setup(vi.fn().mockResolvedValue(ok({ order: detail() })));
@@ -360,5 +403,89 @@ describe("OrderDetailPanel: teclado e foco (UI-D-15)", () => {
     expect(screen.getByRole("dialog")).toHaveAttribute("aria-modal", "true");
     await userEvent.click(screen.getByRole("button", { name: "Fechar detalhe do pedido" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// P6 (auditoria de exceções, D6): cancelar UM item e acrescentar itens. O servidor diz quem pode (`itemEdit`); a tela só mostra.
+describe("OrderDetailPanel: cancelar item e acrescentar (P6)", () => {
+  const editable = (over: Partial<OrderDetail> = {}) =>
+    detail({
+      itemEdit: { block: null, canCancel: true, canAdd: true },
+      items: [
+        { id: "i1", productName: "Calabresa", quantity: 2, unitPriceCents: 4500, notes: null },
+        { id: "i2", productName: "Guaraná 350 ml", quantity: 1, unitPriceCents: 700, notes: null, addedAt: "2026-11-17T19:10:00.000Z" },
+        { id: "i3", productName: "Batata", quantity: 1, unitPriceCents: 1500, notes: null, canceled: { at: "2026-11-17T19:05:00.000Z", by: "Ana", reasonCode: "ITEM_EM_FALTA", reasonText: null, stockWasted: true } },
+      ],
+      ...over,
+    });
+
+  function mount(get: ReturnType<typeof vi.fn>, cancelItem = vi.fn()) {
+    render(
+      <PanelServicesProvider services={{ orders: { get, cancelItem } } as unknown as PanelServices}>
+        <SecurityConfirmProvider>
+          <OrderDetailPanel orderId={OID} listOrder={undefined} refreshKey="a" deliverers={deliverers} nowMs={NOW} busy={false} canRetryRefund desktop
+            onClose={vi.fn()} onAdvance={vi.fn()} onOpenCancel={vi.fn()} onUndo={vi.fn()} onRetryRefund={vi.fn()} onAssignDeliverer={vi.fn()} />
+        </SecurityConfirmProvider>
+      </PanelServicesProvider>,
+    );
+    return { get, cancelItem };
+  }
+
+  it("item cancelado fica riscado com quem, motivo e desperdício; acrescentado mostra a hora; botões só nos itens ativos", async () => {
+    mount(vi.fn().mockResolvedValue(ok({ order: editable() })));
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    const items = section("Itens");
+    const batata = within(items).getByText(/1× Batata/).closest("li")!;
+    expect(batata).toHaveClass("is-canceled");
+    expect(within(batata).getByText("Item cancelado:", { exact: false })).toBeInTheDocument();
+    expect(within(batata).getByText(/^Cancelado por Ana às \d{2}:\d{2} · Item em falta · desperdício$/)).toBeInTheDocument();
+    expect(within(batata).queryByRole("button", { name: /Cancelar item/ })).toBeNull();
+    const guarana = within(items).getByText(/1× Guaraná/).closest("li")!;
+    expect(within(guarana).getByText(/^Acrescentado às \d{2}:\d{2}$/)).toBeInTheDocument();
+    expect(within(items).getAllByRole("button", { name: /Cancelar item/ })).toHaveLength(2);
+    expect(within(items).getByRole("link", { name: "Acrescentar item" })).toHaveAttribute("href", `/dashboard/pedidos/novo?acrescentar=${OID}`);
+  });
+
+  it("com um só item ativo não há 'Cancelar item' (o último = cancelar o pedido)", async () => {
+    mount(vi.fn().mockResolvedValue(ok({ order: editable({ items: [editable().items[0], editable().items[2]] }) })));
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    expect(within(section("Itens")).queryByRole("button", { name: /Cancelar item/ })).toBeNull();
+  });
+
+  it("bloqueado: mostra o porquê do catálogo de erros e nenhum botão; pedido encerrado não mostra aviso", async () => {
+    mount(vi.fn().mockResolvedValue(ok({ order: editable({ itemEdit: { block: "ITEM_EDIT_COUPON", canCancel: false, canAdd: false } }) })));
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    const items = within(section("Itens"));
+    expect(items.getByText(errorMessages.ITEM_EDIT_COUPON.message)).toBeInTheDocument();
+    expect(items.queryByRole("button", { name: /Cancelar item/ })).toBeNull();
+    expect(items.queryByRole("link", { name: "Acrescentar item" })).toBeNull();
+  });
+
+  it("cancela um item em preparo marcando 'já foi feito': manda motivo e desperdício, fecha e recarrega o detalhe", async () => {
+    const get = vi.fn().mockResolvedValue(ok({ order: editable() }));
+    const cancelItem = vi.fn().mockResolvedValue(ok({ order: editable() }));
+    mount(get, cancelItem);
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    await userEvent.click(within(section("Itens")).getByRole("button", { name: "Cancelar item Calabresa" }));
+    const sheet = await screen.findByRole("dialog", { name: "Cancelar item do pedido #0123" });
+    expect(within(sheet).getByText(/2× Calabresa/)).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Cliente desistiu" }));
+    await userEvent.click(within(sheet).getByRole("checkbox", { name: /já\s+foi feito/ }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Cancelar item" }));
+    await waitFor(() => expect(cancelItem).toHaveBeenCalledWith(OID, "i1", { reason: { code: "CLIENTE_DESISTIU" }, stockWasted: true }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cancelar item do pedido #0123" })).toBeNull());
+    await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it("recusado pelo servidor: a folha fica aberta com o texto do erro", async () => {
+    const cancelItem = vi.fn().mockResolvedValue({ ok: false, status: 409, error: errorMessages.ITEM_EDIT_PAID.message, code: "ITEM_EDIT_PAID" });
+    mount(vi.fn().mockResolvedValue(ok({ order: editable({ status: "CONFIRMADO" }) })), cancelItem);
+    await screen.findByRole("heading", { level: 2, name: "Pedido #0123" });
+    await userEvent.click(within(section("Itens")).getByRole("button", { name: "Cancelar item Calabresa" }));
+    const sheet = await screen.findByRole("dialog", { name: "Cancelar item do pedido #0123" });
+    expect(within(sheet).queryByRole("checkbox")).toBeNull(); // confirmado: ainda não foi feito
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Item em falta" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Cancelar item" }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(errorMessages.ITEM_EDIT_PAID.message);
   });
 });

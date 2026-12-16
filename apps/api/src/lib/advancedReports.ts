@@ -21,7 +21,7 @@ export function previousRange(range: ReportRange): ReportRange {
 export async function buildAdvancedReport(storeId: string, range: ReportRange) {
   const sale = Prisma.sql`o."status"::text = ANY(${[...SALE_STATUSES]}) AND o."type"::text <> 'MESA' AND o."awaitingPayment" = false`;
   const oWin = Prisma.sql`o."storeId" = ${storeId} AND o."createdAt" >= ${utc(range.fromUtc)} AND o."createdAt" < ${utc(range.toExclusiveUtc)}`;
-  const rWin = Prisma.sql`r."storeId" = ${storeId} AND r."receivedAt" >= ${utc(range.fromUtc)} AND r."receivedAt" < ${utc(range.toExclusiveUtc)}`;
+  const rWin = Prisma.sql`r."storeId" = ${storeId} AND r."receivedAt" >= ${utc(range.fromUtc)} AND r."receivedAt" < ${utc(range.toExclusiveUtc)} AND r."reversedAt" IS NULL`; // P8: estornado não é venda
   const tz = range.timeZone;
   // Vendas (pedido + recebimento de mesa) num único conjunto: instante local e valor.
   const sales = Prisma.sql`

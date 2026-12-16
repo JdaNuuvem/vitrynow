@@ -101,19 +101,24 @@ export const receivePaymentPartSchema = z.object({
   amountCents: z.number().int().positive().max(1_000_000_000),
   changeForCents: z.number().int().positive().max(100_000_000).optional(), // só dinheiro: "troco para" desta parte
 }).strict();
+// Motivo de desconto em LISTA FECHADA (sem texto livre: o atendente poderia digitar dado do cliente). Mesma lista no pedido manual
+// (RN-B2-06) e no fechamento da mesa (P2 da auditoria de exceções).
+export const MANUAL_DISCOUNT_REASONS = ["CORTESIA", "ERRO_DO_PEDIDO", "CLIENTE_FREQUENTE", "PROMOCAO_DO_DIA", "OUTRO"] as const;
+export type DiscountReasonCode = (typeof MANUAL_DISCOUNT_REASONS)[number];
 export const receiveTableSchema = z.object({
   paymentMethod: paymentMethodSchema.optional(),
   changeForCents: z.number().int().positive().max(100_000_000).optional(), // dinheiro: "troco para"
   payments: z.array(receivePaymentPartSchema).min(2).max(10).optional(),
   includeServiceFee: z.boolean().optional(), // padrão: sem taxa
   discountCents: z.number().int().nonnegative().max(1_000_000_000).optional(),
+  discountReason: z.enum(MANUAL_DISCOUNT_REASONS).optional(), // P2: obrigatório quando há desconto (vai só o código para a auditoria)
   expectedTotalCents: z.number().int().positive().max(1_000_000_000).optional(), // o que a tela mostrava como CONTA (antes de taxa/desconto): se mudou, 409 TOTAL_CHANGED
 }).strict().refine((v) => (v.paymentMethod !== undefined) !== (v.payments !== undefined), { message: "informe paymentMethod OU payments", path: ["paymentMethod"] })
-  .refine((v) => v.payments === undefined || v.changeForCents === undefined, { message: "com payments, o troco vai em cada parte", path: ["changeForCents"] });
+  .refine((v) => v.payments === undefined || v.changeForCents === undefined, { message: "com payments, o troco vai em cada parte", path: ["changeForCents"] })
+  .refine((v) => !v.discountCents || v.discountReason !== undefined, { message: "escolha o motivo do desconto", path: ["discountReason"] });
 export type ReceiveTableInput = z.infer<typeof receiveTableSchema>;
 
 // API-13 — pedido lançado no PAINEL (atendente). O servidor calcula todo preço (RN-B2-01); a tela manda só ids e quantidades. Sem MESA no BASICO (RN-B2-13).
-export const MANUAL_DISCOUNT_REASONS = ["CORTESIA", "ERRO_DO_PEDIDO", "CLIENTE_FREQUENTE", "PROMOCAO_DO_DIA", "OUTRO"] as const;
 export const manualOrderChannelSchema = z.enum(["TELEFONE", "WHATSAPP", "BALCAO", "OUTRO"]);
 export const createManualOrderSchema = z.object({
   type: z.enum(["DELIVERY", "BALCAO", "MESA"]), // MESA (salão 3D): lança na conta da mesa; paga no fechamento
@@ -125,6 +130,7 @@ export const createManualOrderSchema = z.object({
   items: z.array(createOrderItemSchema).min(1).max(100),
   couponCode: couponCodeInput.optional(),
   forceCoupon: z.boolean().optional(), // só OWNER: aceita cupom esgotado (RN-B2-05)
+  confirmSoldOut: z.boolean().optional(), // P12 (D4): o funcionário viu o aviso de produto esgotado e lança mesmo assim
   paymentMethod: paymentMethodSchema.optional(),
   alreadyPaid: z.boolean().optional(), // "já pago": o dinheiro foi recebido agora (em dinheiro exige caixa aberto, RN-B2-07)
   changeForCents: z.number().int().positive().max(100_000_000).optional(),
@@ -133,6 +139,10 @@ export const createManualOrderSchema = z.object({
   channel: manualOrderChannelSchema.optional(),
 });
 export type CreateManualOrderInput = z.infer<typeof createManualOrderSchema>;
+// P6 (auditoria de exceções): acrescentar itens a um pedido já feito. Os mesmos itens do pedido manual (o servidor decide o preço).
+// `confirmSoldOut` (P12, D4): o funcionário viu o aviso de produto esgotado e confirmou lançar mesmo assim.
+export const addOrderItemsSchema = z.object({ items: z.array(createOrderItemSchema).min(1).max(50), confirmSoldOut: z.boolean().optional() }).strict();
+export type AddOrderItemsInput = z.infer<typeof addOrderItemsSchema>;
 
 // ST-34: e-mail sempre normalizado na entrada (sem espaços nas pontas e em minúsculas), para "VITIMA@x" e
 // "vitima@x" nunca virarem duas contas. Vale para login, cadastro, convite e esqueci-a-senha.
@@ -289,7 +299,21 @@ export type OrderPaymentMethod = z.infer<typeof orderPaymentMethodSchema>;
 // aprovado e verificado (webhook com valor/referência conferidos). Nenhum token, QR, e-mail nem id do provedor aqui.
 export const ticketPaymentStatusSchema = z.enum(["PAGO", "A_COBRAR", "ESTORNADO"]);
 export type TicketPaymentStatus = z.infer<typeof ticketPaymentStatusSchema>;
-export const TICKET_SCHEMA_VERSION = 4; // 4 = mesa: `tableLabel`, `round` e `requestedBy` preenchidos (API-23); 1 = contrato anterior (sem os campos do B4); 2 = B4; 3 = `nothingToCharge` (API-66). O print-client antigo ignora o que não conhece
+export const TICKET_SCHEMA_VERSION = 6; // 6 = `alteration.tableFrom` (P9: tíquete MESA ALTERADA) e `alteration.remake` (P10: tíquete REFAZER); 5 = `alteration` (P6: tíquete de alteração do pedido); 4 = mesa: `tableLabel`, `round` e `requestedBy` preenchidos (API-23); 1 = contrato anterior (sem os campos do B4); 2 = B4; 3 = `nothingToCharge` (API-66). O print-client antigo ignora o que não conhece
+
+// P6 (fase 2 da auditoria de exceções, D6): o que SAIU e o que ENTROU num pedido que a cozinha já tinha recebido. Só quantidade e nome
+// (o nome como no tíquete, com o peso). Guardado no job (PrintJob.alteration) e enviado no tíquete com `orderNotes` (a observação original:
+// o `notes` do tíquete de alteração leva o resumo para o print-client antigo, que não conhece este bloco).
+const ticketAlterationLineSchema = z.object({ quantity: z.number().int().positive(), productName: z.string().max(200) });
+// P9: `tableFrom` = rótulo da mesa de onde o pedido saiu (tíquete MESA ALTERADA; a mesa nova é a `tableLabel` do tíquete). Sem itens.
+// P10: `remake` = motivo de REFAZER (rótulo); os pratos a refazer vão em `added` (não são cobrados de novo).
+export const ticketAlterationSchema = z.object({
+  removed: z.array(ticketAlterationLineSchema).max(100),
+  added: z.array(ticketAlterationLineSchema).max(100),
+  tableFrom: z.string().max(80).optional(),
+  remake: z.string().max(80).optional(),
+});
+export type TicketAlteration = z.infer<typeof ticketAlterationSchema>;
 
 export const printableOrderSchema = z.object({
   orderId: z.string(),
@@ -327,6 +351,8 @@ export const printableOrderSchema = z.object({
   // API-52c (LGPD): true = os dados do cliente foram removidos a pedido (`Order.anonymizedAt`). O tíquete imprime a linha fixa
   // "Dados do cliente removidos" no lugar de nome/telefone/endereço. Aditivo: o print-client antigo ignora e imprime só o que vier (nada).
   customerRemoved: z.boolean().optional(),
+  // v5 (P6): presente = tíquete de ALTERAÇÃO ("ALTERAÇÃO DO PEDIDO", o que saiu e o que entrou, e o pedido como ficou). Aditivo.
+  alteration: ticketAlterationSchema.extend({ orderNotes: z.string().nullable() }).optional(),
   items: z.array(
     z.object({
       productName: z.string(),
@@ -1277,6 +1303,14 @@ export type ReelErrorCode = keyof typeof REEL_ERRORS;
 /** Entrada do envio (`POST /api/reels?productId=`); o arquivo vai no corpo multipart. */
 export const reelUploadSchema = z.object({ productId: z.string().trim().min(1).max(64) }).strict();
 export type ReelUploadInput = z.infer<typeof reelUploadSchema>;
+/** Métrica pública de um vídeo: começou a tocar, assistiu até o fim ou pôs o prato no carrinho; no cardápio da loja ou da mesa. */
+export const REEL_EVENT_TYPES = ["view", "complete", "add"] as const;
+export const REEL_EVENT_SOURCES = ["MENU", "TABLE"] as const;
+export type ReelEventType = (typeof REEL_EVENT_TYPES)[number];
+export type ReelEventSource = (typeof REEL_EVENT_SOURCES)[number];
+export const reelEventSchema = z.object({ type: z.enum(REEL_EVENT_TYPES), source: z.enum(REEL_EVENT_SOURCES) }).strict();
+/** Totais de um vídeo no período (painel). */
+export type ReelStatsView = { reelId: string; views: number; completions: number; adds: number; tableViews: number; tableAdds: number };
 export const reelSchema = z
   .object({
     id: z.string(),
@@ -1300,3 +1334,183 @@ export const reelUploadResultSchema = z.object({ reelId: z.string(), status: z.l
 // iFood (modules/ifood): ligar a loja (ID da loja no iFood) e pausar/retomar o recebimento de pedidos de lá.
 export const ifoodLinkSchema = z.object({ merchantId: z.string().trim().uuid("Informe o ID da loja no iFood (formato 00000000-0000-0000-0000-000000000000).") });
 export const ifoodActiveSchema = z.object({ active: z.boolean() });
+
+// Linha do tempo do pedido no detalhe do painel (P1 da auditoria de exceções): uma linha por mudança (avançar, desfazer, cancelar,
+// sistema), do começo ao fim. `by` = nome de exibição de quem fez na equipe; sem nome cadastrado, null e a tela mostra só o papel
+// (o e-mail nunca aparece). `reasonText` = nota da loja (só em OUTRO), que já aparece no detalhe do cancelamento.
+// P7 (fase 2): o pedido de cancelamento entra na linha do tempo como CANCEL_REQUEST (quem pediu e o motivo), CANCEL_REQUEST_KITCHEN
+// (a resposta da cozinha: `reasonCode` = PREPARADO ou NAO_COMECEI) e CANCEL_REQUEST_REJECTED (`reasonText` = motivo da recusa). A
+// aprovação é o próprio CANCEL. Nessas linhas `status` é o status do pedido naquele momento quando conhecido, senão "".
+export type OrderTimelineEntry = {
+  at: string;
+  status: string;
+  kind: "ADVANCE" | "UNDO" | "CANCEL" | "SYSTEM" | "CANCEL_REQUEST" | "CANCEL_REQUEST_KITCHEN" | "CANCEL_REQUEST_REJECTED" | "ITEM_CANCEL" | "ITEM_ADD" | "TABLE_MOVE" | "REMAKE";
+  source: "PANEL" | "CUSTOMER" | "SYSTEM" | "WEBHOOK";
+  by: string | null;
+  byRole: "OWNER" | "STAFF" | null;
+  reasonCode: string | null;
+  reasonText: string | null;
+  /** P6: o item cancelado ("1× Pizza") ou os itens acrescentados de uma vez ("2× Coca, 1× Pastel"). P9: a troca de mesa ("01 → 05").
+   *  P10: os pratos mandados refazer ("1× Pizza"). */
+  item?: string | null;
+};
+/** Teto de linhas da linha do tempo (as primeiras; um pedido normal tem de 3 a 6). */
+export const ORDER_TIMELINE_CAP = 60;
+
+// P7 da auditoria de exceções (fase 2): pedido de cancelamento. Quem não pode cancelar PEDE (com o mesmo motivo do cancelamento);
+// a cozinha responde se já preparou; o dono ou o gerente (decisão D1) cancela pelo fluxo normal ou recusa com motivo. O cliente do
+// QR não pede (D5). `by` = nome de exibição de quem pediu (sem nome, null: a tela mostra "Equipe"); o e-mail nunca sai.
+export const CANCEL_REQUEST_KITCHEN_ANSWERS = ["PREPARADO", "NAO_COMECEI"] as const;
+export type CancelRequestKitchenAnswer = (typeof CANCEL_REQUEST_KITCHEN_ANSWERS)[number];
+export const CANCEL_REQUEST_KITCHEN_LABELS: Record<CancelRequestKitchenAnswer, string> = {
+  PREPARADO: "Já preparado",
+  NAO_COMECEI: "Ainda não começou",
+};
+export const CANCEL_REQUEST_REJECT_TEXT_MAX = 200;
+export type OrderCancelRequestView = {
+  id: string;
+  at: string;
+  by: string | null;
+  reasonCode: string;
+  reasonText: string | null;
+  kitchenAnswer: CancelRequestKitchenAnswer | null;
+  kitchenAnsweredAt: string | null;
+};
+
+// Desfazer a última etapa de um pedido (P2 da auditoria de exceções). O "Desfazer" do aviso logo depois do toque manda TOQUE_ERRADO
+// sozinho; desfazer depois (pelo cartão ou pelo detalhe) pede o motivo. Passado o prazo de desfazer (só o dono pode), o motivo é
+// obrigatório na API. O texto livre só existe em OUTRO e fica no histórico do pedido, nunca na auditoria (ADR-0014).
+export const UNDO_REASON_CODES = ["TOQUE_ERRADO", "ANTES_DA_HORA", "CLIENTE_MUDOU", "OUTRO"] as const;
+export type UndoReasonCode = (typeof UNDO_REASON_CODES)[number];
+export const UNDO_REASON_LABELS: Record<UndoReasonCode, string> = {
+  TOQUE_ERRADO: "Toque errado",
+  ANTES_DA_HORA: "Marcado antes da hora",
+  CLIENTE_MUDOU: "Cliente mudou o pedido",
+  OUTRO: "Outro",
+};
+export const UNDO_REASON_TEXT_MAX = 200;
+
+// P9 (auditoria de exceções): mudar o pedido de mesa (lançado na mesa errada ou o cliente mudou de lugar). Quem trabalha em Mesas.
+// Motivo em lista fechada; o texto livre só em OUTRO (fica no histórico da troca, nunca na auditoria, ADR-0014).
+export const TABLE_MOVE_REASON_CODES = ["MESA_ERRADA", "CLIENTE_MUDOU", "OUTRO"] as const;
+export type TableMoveReasonCode = (typeof TABLE_MOVE_REASON_CODES)[number];
+export const TABLE_MOVE_REASON_LABELS: Record<TableMoveReasonCode, string> = {
+  MESA_ERRADA: "Lançado na mesa errada",
+  CLIENTE_MUDOU: "O cliente mudou de mesa",
+  OUTRO: "Outro",
+};
+// P10 (auditoria de exceções): REFAZER prato de mesa (faltou, foi para a mesa errada ou o cliente devolveu). Dono e gerente. O pedido
+// volta para "Em preparo" com os pratos escolhidos marcados, sem cobrar de novo; a cozinha recebe o tíquete REFAZER. `stockWasted` = o
+// prato feito se perdeu (os insumos do que se refaz contam como desperdício, PEDIDO_REFEITO).
+export const REMAKE_REASON_CODES = ["PRATO_FALTOU", "MESA_ERRADA", "VOLTOU", "OUTRO"] as const;
+export type RemakeReasonCode = (typeof REMAKE_REASON_CODES)[number];
+export const REMAKE_REASON_LABELS: Record<RemakeReasonCode, string> = {
+  PRATO_FALTOU: "Prato faltou na mesa",
+  MESA_ERRADA: "Foi para a mesa errada",
+  VOLTOU: "O cliente devolveu",
+  OUTRO: "Outro",
+};
+export const remakeOrderSchema = z
+  .object({
+    itemIds: z.array(z.string().trim().min(1).max(64)).min(1).max(100),
+    reason: z.object({ code: z.enum(REMAKE_REASON_CODES), text: textField({ max: UNDO_REASON_TEXT_MAX }).optional() }).strict(),
+    stockWasted: z.boolean().optional(),
+  })
+  .strict();
+export const moveOrderTableSchema = z
+  .object({
+    tableId: z.string().trim().min(1).max(64),
+    reason: z.object({ code: z.enum(TABLE_MOVE_REASON_CODES), text: textField({ max: UNDO_REASON_TEXT_MAX }).optional() }).strict(),
+  })
+  .strict();
+
+// P8 (auditoria de exceções): estornar o recebimento da mesa e reabrir a conta. Só o dono, com o código de segurança ("refund").
+// Motivo em lista fechada; o texto livre só em OUTRO (fica no recebimento, nunca na auditoria, ADR-0014).
+export const RECEIPT_REVERSE_REASON_CODES = ["FORMA_ERRADA", "VALOR_ERRADO", "MESA_ERRADA", "VAI_CONSUMIR_MAIS", "OUTRO"] as const;
+export type ReceiptReverseReasonCode = (typeof RECEIPT_REVERSE_REASON_CODES)[number];
+export const RECEIPT_REVERSE_REASON_LABELS: Record<ReceiptReverseReasonCode, string> = {
+  FORMA_ERRADA: "Forma de pagamento errada",
+  VALOR_ERRADO: "Valor ou desconto errado",
+  MESA_ERRADA: "Recebido na mesa errada",
+  VAI_CONSUMIR_MAIS: "O cliente vai pedir mais",
+  OUTRO: "Outro",
+};
+export const reverseReceiptSchema = z
+  .object({ reason: z.object({ code: z.enum(RECEIPT_REVERSE_REASON_CODES), text: textField({ max: UNDO_REASON_TEXT_MAX }).optional() }).strict() })
+  .strict();
+
+// Modo cozinha (Pedidos › Modo cozinha): só o que a cozinha precisa para preparar. Sem telefone, endereço, valores nem pagamento.
+// Os botões continuam vindo do servidor (`allowedTransitions`, a mesma regra do quadro); a tela não decide o fluxo.
+// `canceled` (P6): item cancelado depois do pedido feito; a cozinha vê riscado ("não fazer"). Ausente = ativo.
+export type KitchenItemView = { id: string; quantity: number; name: string; notes: string | null; extras: string[]; canceled?: boolean };
+export type KitchenOrderView = {
+  id: string;
+  code: string;
+  type: "MESA" | "DELIVERY" | "BALCAO";
+  status: "CONFIRMADO" | "EM_PREPARO";
+  tableLabel: string | null;
+  customerName: string | null;
+  notes: string | null;
+  createdAt: string;
+  statusChangedAt: string;
+  items: KitchenItemView[];
+  allowedTransitions: { to: string; label: string; kind: "ADVANCE" | "CANCEL"; primary?: boolean }[];
+  /** P7: pedido de cancelamento em aberto (a cozinha responde "Já preparado" ou "Ainda não começou"). */
+  cancelRequest: OrderCancelRequestView | null;
+  /** P10: o pedido voltou para REFAZER estes pratos ("1× Pizza"); null = preparo normal. */
+  remake?: string | null;
+};
+/** Pedido que a cozinha estava fazendo (aceito ou em preparo) e foi CANCELADO há pouco (P4 da auditoria de exceções): em vez de sumir
+ *  da tela, fica riscado por `KITCHEN_CANCELED_WINDOW_MIN` minutos para ninguém continuar preparando. `reasonCode` = código do motivo
+ *  (nunca o texto livre); `wasStatus` = onde ele estava na cozinha. Sem contato, valores nem pagamento, como os outros. */
+export type KitchenCanceledView = {
+  id: string;
+  code: string;
+  type: "MESA" | "DELIVERY" | "BALCAO";
+  tableLabel: string | null;
+  customerName: string | null;
+  canceledAt: string;
+  wasStatus: "CONFIRMADO" | "EM_PREPARO";
+  reasonCode: string | null;
+  items: KitchenItemView[];
+};
+/** Resposta de GET /api/orders/kitchen. `waitingAccept` = pedidos novos que o balcão ainda não aceitou (a cozinha só vê o número).
+ *  `canceled` é opcional só para a tela nova conviver com uma API antiga durante o deploy (sem ele = lista vazia). */
+export type KitchenBoardView = { orders: KitchenOrderView[]; canceled?: KitchenCanceledView[]; waitingAccept: number; capped: boolean; serverNow: string };
+/** Por quantos minutos o pedido cancelado continua na tela da cozinha, e quantos no máximo (os mais recentes). */
+export const KITCHEN_CANCELED_WINDOW_MIN = 10;
+export const KITCHEN_CANCELED_CAP = 20;
+/** Teto de pedidos na tela da cozinha (os mais antigos primeiro); acima disso `capped` avisa. */
+export const KITCHEN_ORDERS_CAP = 60;
+
+// Aviso ao garçom (Salão 3D e Mesas): pedidos de MESA que a cozinha marcou como Pronto e ainda não foram entregues.
+// `mine` = a mesa é do garçom que está olhando (garçom responsável). `serve` = o passo que o servidor libera ("Entregue na mesa").
+export type ServeOrderView = {
+  id: string;
+  code: string;
+  tableId: string;
+  tableLabel: string;
+  waiterName: string | null;
+  mine: boolean;
+  customerName: string | null;
+  readySince: string;
+  items: { id: string; quantity: number; name: string }[];
+  serve: { to: string; label: string } | null;
+};
+/** Resposta de GET /api/orders/ready-to-serve: quem espera há mais tempo primeiro; as mesas do próprio garçom antes das outras. */
+export type ServeBoardView = { orders: ServeOrderView[]; serverNow: string };
+export const SERVE_ORDERS_CAP = 50;
+
+// MODO GARÇOM (/dashboard/mesas/garcom): o que o garçom tem para atender agora. Pratos prontos (os mesmos do aviso) e os
+// chamados do QR da mesa ainda não atendidos: "Chamar atendente" (CALL_WAITER) e "Pedir a conta" (ASK_BILL).
+export type WaiterCallKind = "CALL_WAITER" | "ASK_BILL";
+export type WaiterCallView = {
+  tableId: string;
+  tableLabel: string;
+  kind: WaiterCallKind;
+  since: string;
+  waiterName: string | null;
+  mine: boolean;
+};
+/** Resposta de GET /api/orders/waiter: as mesas do próprio garçom primeiro; dentro de cada grupo, quem espera há mais tempo. */
+export type WaiterBoardView = ServeBoardView & { calls: WaiterCallView[] };

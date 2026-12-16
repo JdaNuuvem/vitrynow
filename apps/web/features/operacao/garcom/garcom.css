@@ -1,0 +1,32 @@
+/* Modo garçom (tela nova). Os itens reaproveitam o formato do aviso "Prato pronto" (servir.css); aqui só o que é da tela.
+   Só tokens do design system. Feita primeiro para o celular do garçom. */
+.garcom { box-sizing: border-box; display: grid; gap: 14px; max-width: var(--ds-page-width); padding: var(--ds-page-gutter); } /* mesma página que Mesas e QR */
+.garcom .ds-heading { margin-block-end: 0; }
+.garcom__hint { margin: 0; color: var(--ink-soft); font-size: .875rem; }
+.garcom__filter { display: flex; flex-wrap: wrap; gap: 8px; }
+.garcom__section { display: grid; gap: 8px; }
+.garcom__section h2 { display: flex; align-items: center; gap: 8px; margin: 0; font: 650 1.0625rem/1.3 var(--ds-font-display); }
+.garcom__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: 700 .8125rem/1.6 var(--ds-font-body);
+}
+.garcom__what { font-weight: 650; }
+.garcom__age { color: var(--warn); font-size: .875rem; font-weight: 650; }
+/* Chamado da mesa: tom de atenção (o mesmo do aviso de mesa do Salão); prato pronto segue no tom "pronto". */
+.garcom__call { border-color: var(--warn-line); background: var(--warn-bg); }
+.garcom__call[data-mine] { border-inline-start: 4px solid var(--warn); }
+.garcom__call .garcom__what { color: var(--ink); }
+
+@media (max-width: 480px) {
+  .garcom__filter .ds-button { flex: 1 1 0; }
+  .garcom .ds-heading__actions { width: 100%; }
+}
+
+/* Celular: a barra de navegação do rodapé é fixa e cobriria o último botão (mesmo espaço que o Início reserva). */
+@media (max-width: 800px) { .garcom { padding-bottom: calc(94px + env(safe-area-inset-bottom)); } }

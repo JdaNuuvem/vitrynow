@@ -5,9 +5,9 @@ import { quoteOrder } from "../lib/quoteOrder";
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
-import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, floorLayoutSchema, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX } from "@meucardapio/shared-types";
+import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, reverseReceiptSchema, floorLayoutSchema, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_HOURS, TABLE_UNDELIVERED_STATUSES } from "@meucardapio/shared-types";
 import { getRequestEntitlements, requireFeature } from "../lib/subscription";
-import { logAudit } from "../lib/audit";
+import { logAudit, toRow } from "../lib/audit";
 import { buildMenuView } from "../lib/menuView";
 import { clientKey } from "../lib/clientKey";
 import { ORDER_TX_OPTIONS } from "../lib/order-code";
@@ -16,8 +16,9 @@ import { idempotencyKeyOf, orderBodyHash, tableOrderTokens } from "../lib/orderI
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { SALE_STATUSES } from "../lib/saleLines";
 import { limited, tooMany } from "../lib/slidingLimit";
-import { isSoldOutNow } from "../lib/soldOut";
+import { soldOutNow } from "../lib/stockOut";
 import { hashToken } from "../lib/tokenHash";
+import { mfaProofAccepted } from "../lib/mfaGate";
 import { orderService } from "../modules/orders/orders.module";
 import { publishToStore } from "../realtime/hub";
 import { CodedError, useDomainErrors } from "../shared/errors";
@@ -67,6 +68,7 @@ async function replayTableOrder(storeId: string, tableId: string, key: string, r
   if (existing.source !== "QR_MESA" || existing.tableId !== tableId || !parsed.success || existing.manualBodyHash !== tableBodyHash(tableId, parsed.data)) {
     return { status: 409, body: { error: "Este pedido já foi enviado. Atualize a página para fazer um novo.", code: "IDEMPOTENCY_KEY_REUSED" } };
   }
+  if (existing.status === "CANCELADO") return { status: 409, body: { error: "Este pedido foi cancelado. Faça o pedido de novo.", code: "ORDER_CANCELED" } };
   const tokens = tableOrderTokens(storeId, key);
   return {
     status: 200,
@@ -86,6 +88,7 @@ function deviceTokenOf(request: FastifyRequest): string | null {
 const RECEIVES_PER_MINUTE = 60;
 // Conta da mesa (RN-MB-02, virtual): pedidos ACEITOS (CONFIRMADO em diante), não cancelados, ainda não recebidos.
 // Mesas juntas: a conta é a soma das mesas do grupo (ids).
+const RECENT_RECEIPTS_HOURS = 24; // P8: recebimentos que a conta da mesa mostra (e o dono pode estornar)
 const accountWhere = (storeId: string, tableIds: string[]) => ({ storeId, tableId: { in: tableIds }, receiptId: null, paidAt: null, awaitingPayment: false, status: { in: [...SALE_STATUSES] } });
 
 type TableRow = { id: string; label: string; qrToken: string; active: boolean; position: number; posX: number; posZ: number; rotation: number; shape: string; seats: number; area: string | null; callWaiterAt: Date | null; askBillAt: Date | null; guests?: number | null; joinedToId?: string | null; waiterUserId?: string | null; waiter?: { id: string; email: string; displayName: string | null } | null };
@@ -111,12 +114,19 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   // ---------- Painel ----------
   app.get("/api/tables", { preHandler: app.requirePanelAuth }, async (request) => {
     const { storeId } = request.user;
-    const [store, tables, pending, account] = await Promise.all([
+    const [store, tables, pending, account, awaiting] = await Promise.all([
       prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { slug: true, qrOrderingEnabled: true, qrOrdersNeedApproval: true, serviceFeePercent: true } }),
       prisma.table.findMany({ where: { storeId }, orderBy: [{ position: "asc" }, { label: "asc" }], include: { waiter: { select: { id: true, email: true, displayName: true } } } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, status: "PENDENTE" }, _count: { _all: true }, _min: { createdAt: true } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, paidAt: null, awaitingPayment: false, status: { in: [...SALE_STATUSES] } }, _count: { _all: true }, _sum: { totalCents: true }, _min: { createdAt: true } }),
+      // P15: mesa já RECEBIDA com prato ainda a caminho (aceito, em preparo ou pronto sem entregar), nas últimas horas.
+      prisma.order.groupBy({
+        by: ["tableId"],
+        where: { storeId, tableId: { not: null }, receiptId: { not: null }, status: { in: [...TABLE_UNDELIVERED_STATUSES] }, paidAt: { gte: new Date(Date.now() - TABLE_PAID_AWAITING_HOURS * 3600_000) } },
+        _count: { _all: true },
+      }),
     ]);
+    const awaitingBy = new Map(awaiting.map((a) => [a.tableId, a._count._all]));
     // próxima reserva de cada mesa: a mais antiga ainda "Reservada" que pode prender a mesa (regra em shared-types:
     // reservationHoldsTable, sem expirar até o gerente marcar Chegou/Não veio) ou a próxima das 24 h seguintes
     const now = Date.now();
@@ -125,6 +135,8 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       orderBy: { startsAt: "asc" },
       select: { id: true, tableId: true, customerName: true, partySize: true, startsAt: true, status: true },
     });
+    // SALÃO 3D: pedidos de reserva do cliente aguardando a equipe (o botão "Reservas" mostra quantos)
+    const reservationRequests = await prisma.reservation.count({ where: { storeId, status: "REQUESTED", startsAt: { gte: new Date(now) } } });
     const nextBy = new Map<string, (typeof upcoming)[number]>();
     for (const r of upcoming) if (r.tableId && !nextBy.has(r.tableId)) nextBy.set(r.tableId, r);
     const pendingBy = new Map(pending.map((p) => [p.tableId, p._count._all]));
@@ -149,6 +161,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     }
     return {
       settings: { qrOrderingEnabled: store.qrOrderingEnabled, qrOrdersNeedApproval: store.qrOrdersNeedApproval, serviceFeePercent: store.serviceFeePercent },
+      reservationRequests,
       tables: tables.map((t) => {
         const acc = accountBy.get(t.id);
         const pendingOrders = pendingBy.get(t.id) ?? 0;
@@ -160,7 +173,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         const alone = tableStatusOf({ active: t.active, pendingOrders, accountOrders, callWaiterAt: t.callWaiterAt, askBillAt: t.askBillAt, reservedSoon, guests: t.guests });
         const group = groupInput.get(leaderOf(t))!;
         const status = t.active ? tableStatusOf(group) : alone;
-        return { ...tableView(t, store.slug), pendingOrders, accountOrders, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString(), holdsTable: reservedSoon } : null };
+        return { ...tableView(t, store.slug), pendingOrders, accountOrders, paidAwaitingOrders: awaitingBy.get(t.id) ?? 0, accountCents: acc?.totalCents ?? 0, free: pendingOrders === 0 && !acc, status, openedAt: firstOf(acc?.openedAt, pendingSince.get(t.id))?.toISOString() ?? null, nextReservation: next ? { id: next.id, customerName: next.customerName, partySize: next.partySize, startsAt: next.startsAt.toISOString(), holdsTable: reservedSoon } : null };
       }),
     };
   });
@@ -257,15 +270,23 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const group = await tableGroupOf(prisma, storeId, id);
     if (!group) return notFound(reply);
     const table = { id: group.leaderId, label: groupLabel(group.labels) };
-    const [orders, pendingList] = await Promise.all([
+    const [orders, pendingList, receipts] = await Promise.all([
       prisma.order.findMany({
         where: accountWhere(storeId, group.ids),
         orderBy: { createdAt: "asc" },
-        select: { id: true, code: true, status: true, totalCents: true, createdAt: true, customerName: true, items: { select: { productName: true, quantity: true, unitPriceCents: true, additionals: { select: { name: true, priceCents: true } } } } },
+        select: { id: true, code: true, status: true, totalCents: true, createdAt: true, customerName: true, tableId: true /* P9: a tela não oferece a mesa onde o pedido já está */, items: { where: { canceledAt: null }, select: { productName: true, quantity: true, unitPriceCents: true, additionals: { select: { name: true, priceCents: true } } } } }, // P6: item cancelado sai da conta
       }),
       // A10: os pendentes vêm listados (id) para o garçom aceitar/recusar daqui (POST /api/orders/:id/transition e /cancel já valem para MESAS).
       prisma.order.findMany({ where: { storeId, tableId: { in: group.ids }, receiptId: null, status: "PENDENTE" }, orderBy: { createdAt: "asc" }, select: { id: true, code: true, createdAt: true, customerName: true, totalCents: true } }),
+      // P8: recebimentos das últimas 24 h desta mesa (ou do grupo), ainda não estornados: a tela mostra e o dono pode estornar.
+      prisma.receipt.findMany({
+        where: { storeId, tableId: { in: group.ids }, reversedAt: null, receivedAt: { gte: new Date(Date.now() - RECENT_RECEIPTS_HOURS * 3_600_000) } },
+        orderBy: { receivedAt: "desc" },
+        take: 5,
+        select: { id: true, receivedAt: true, totalCents: true, payments: { select: { method: true, amountCents: true } }, _count: { select: { orders: true } } },
+      }),
     ]);
+    const recentReceipts = receipts.map(({ _count, ...r }) => ({ ...r, orders: _count.orders }));
     const tables = group.ids.map((tableId, i) => ({ id: tableId, label: group.labels[i] }));
     // C9: a linha vem com o TOTAL (unitário + adicionais legados, × quantidade; RN-B8-03) e os nomes dos adicionais: as linhas somam a conta.
     const withLines = orders.map((order) => ({
@@ -276,7 +297,9 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         lineTotalCents: (item.unitPriceCents + additionals.reduce((sum, additional) => sum + additional.priceCents, 0)) * item.quantity,
       })),
     }));
-    return { table, tables, orders: withLines, pendingOrders: pendingList.length, pendingOrderList: pendingList, totalCents: orders.reduce((sum, o) => sum + o.totalCents, 0) };
+    // P15: quantos pedidos da conta ainda não chegaram à mesa (receber continua liberado; a tela avisa).
+    const undeliveredOrders = orders.filter((o) => (TABLE_UNDELIVERED_STATUSES as readonly string[]).includes(o.status)).length;
+    return { table, tables, orders: withLines, pendingOrders: pendingList.length, pendingOrderList: pendingList, undeliveredOrders, totalCents: orders.reduce((sum, o) => sum + o.totalCents, 0), recentReceipts };
   });
 
   // RECEBER A MESA (API-24/42/43; RN-MB-03/04/05, ADR-0012): soma a conta no SERVIDOR e grava UM Receipt, marcando os pedidos.
@@ -368,13 +391,18 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       if (marked.count !== orders.length) throw new CodedError(409, "ORDER_STATE_CHANGED", "A conta da mesa mudou enquanto você agia. Atualize a tela.");
       // mesa(s) recebida(s): avisos e pessoas encerrados; mesas juntas se separam
       await tx.table.updateMany({ where: { id: { in: groupIds }, storeId }, data: { callWaiterAt: null, askBillAt: null, guests: null, joinedToId: null } });
+      // P1 (auditoria de exceções): o registro entra NA MESMA transação (dinheiro e desconto não ficam sem rastro). P2: motivo do desconto, só o código.
+      await tx.auditLog.create({
+        data: toRow({
+          storeId, userId, action: "table.receive", targetType: "Receipt", targetId: created.id,
+          metadata: {
+            tableId: leaderId, tableIds: groupIds, method, methods: parts.map((p) => p.method), subtotalCents, serviceFeeCents, discountCents, totalCents, orders: orders.length,
+            ...(discountCents > 0 ? { discountReason: input.discountReason } : {}),
+          },
+        }),
+      });
       return { ...created, orderIds: orders.map((o) => o.id) };
     }, ORDER_TX_OPTIONS);
-
-    logAudit({
-      storeId, userId, action: "table.receive", targetType: "Receipt", targetId: receipt.id,
-      metadata: { tableId: leaderId, tableIds: groupIds, method, methods: parts.map((p) => p.method), subtotalCents: receipt.subtotalCents, serviceFeeCents: receipt.serviceFeeCents, discountCents: receipt.discountCents, totalCents: receipt.totalCents, orders: receipt.orderIds.length },
-    });
     for (const orderId of receipt.orderIds) publishToStore(storeId, { type: "order.updated", orderId });
     for (const tableId of groupIds) publishToStore(storeId, { type: "table.updated", tableId });
     const single = parts.length === 1 ? parts[0] : null;
@@ -393,6 +421,63 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         orderIds: receipt.orderIds,
       },
     });
+  });
+
+  // P8 (auditoria de exceções): ESTORNAR O RECEBIMENTO e reabrir a conta. Só o dono, com o código de segurança e motivo. O recebimento
+  // fica marcado (nunca apagado) e deixa de ser venda; os pedidos voltam para a conta aberta da mesa; o dinheiro recebido sai do caixa
+  // ABERTO como DEVOLUCAO (sem caixa aberto: 409 CASH_REQUIRED). Cartão, Pix e vale voltam em `toReturn` (a loja devolve) e na auditoria.
+  // Uma transação, travas na ordem recebimento → pedidos (por id) → caixa. Mesas juntas não se juntam de novo: cada pedido volta à sua mesa.
+  app.post("/api/receipts/:id/reverse", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const { id } = request.params as { id: string };
+    const parsed = reverseReceiptSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Escolha o motivo do estorno.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    const reason = parsed.data.reason;
+    const text = reason.code === "OUTRO" ? (reason.text ?? "").trim() : "";
+    if (reason.code === "OUTRO" && !text) return reply.code(400).send({ error: "Escreva o motivo do estorno.", code: "RECEIPT_REVERSE_TEXT_REQUIRED" });
+    // Confere antes de gastar o código de segurança (recebimento de outra loja = 404, igual a inexistente).
+    const found = await prisma.receipt.findFirst({ where: { id, storeId }, select: { reversedAt: true } });
+    if (!found) return reply.code(404).send({ error: "Recebimento não encontrado.", code: "RECEIPT_NOT_FOUND" });
+    if (found.reversedAt) return reply.code(409).send({ error: "Este recebimento já foi estornado.", code: "RECEIPT_ALREADY_REVERSED" });
+    if (!(await mfaProofAccepted(request, "refund"))) return reply.code(403).send({ error: "Confirmação de segurança necessária.", code: "MFA_REQUIRED", purpose: "refund" });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ reversedAt: Date | null; tableId: string | null; totalCents: number }[]>`
+        SELECT "reversedAt", "tableId", "totalCents" FROM "Receipt" WHERE "id" = ${id} AND "storeId" = ${storeId} FOR UPDATE`;
+      if (!locked[0]) throw new CodedError(404, "RECEIPT_NOT_FOUND", "Recebimento não encontrado.");
+      if (locked[0].reversedAt) throw new CodedError(409, "RECEIPT_ALREADY_REVERSED", "Este recebimento já foi estornado.");
+      const orders = await tx.$queryRaw<{ id: string; tableId: string | null }[]>`
+        SELECT "id", "tableId" FROM "Order" WHERE "storeId" = ${storeId} AND "receiptId" = ${id} ORDER BY "id" FOR UPDATE`;
+      const payments = await tx.receiptPayment.findMany({ where: { receiptId: id, storeId }, select: { method: true, amountCents: true } });
+      const cashCents = payments.filter((p) => p.method === "DINHEIRO").reduce((sum, p) => sum + p.amountCents, 0);
+      let movementId: string | null = null;
+      if (cashCents > 0) {
+        const open = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CashSession" WHERE "storeId" = ${storeId} AND "closedAt" IS NULL ORDER BY "openedAt" DESC LIMIT 1 FOR UPDATE`;
+        if (!open[0]) throw new CodedError(409, "CASH_REQUIRED", "Abra o caixa para devolver o dinheiro deste recebimento.");
+        const movement = await tx.cashMovement.create({
+          data: { cashSessionId: open[0].id, storeId, type: "DEVOLUCAO", amountCents: cashCents, reason: "DEVOLUCAO_CLIENTE", createdByUserId: userId, createdByRole: panelRoleSchema.enum.OWNER },
+        });
+        movementId = movement.id;
+      }
+      const orderIds = orders.map((o) => o.id);
+      await tx.receipt.update({
+        where: { id },
+        data: { reversedAt: new Date(), reversedByUserId: userId, reversalReason: reason.code, reversalReasonText: text || null, reversalCashMovementId: movementId, reversedOrderIds: orderIds },
+      });
+      // Os pedidos voltam a ser a conta aberta da mesa (sem recebimento e sem "pago"); o histórico de cada um fica como estava.
+      await tx.order.updateMany({ where: { id: { in: orderIds }, storeId, receiptId: id }, data: { receiptId: null, paidAt: null } });
+      const toReturn = payments.filter((p) => p.method !== "DINHEIRO").map((p) => ({ method: p.method, amountCents: p.amountCents }));
+      await tx.auditLog.create({
+        data: toRow({
+          storeId, userId, action: "table.receive_reverse", targetType: "Receipt", targetId: id,
+          metadata: { tableId: locked[0].tableId, totalCents: locked[0].totalCents, cashCents, toReturn, orders: orderIds.length, reason: reason.code },
+        }),
+      });
+      return { orderIds, tableIds: [...new Set(orders.map((o) => o.tableId).filter((t): t is string => !!t))], cashCents, toReturn };
+    }, ORDER_TX_OPTIONS);
+    for (const orderId of result.orderIds) publishToStore(storeId, { type: "order.updated", orderId });
+    for (const tableId of result.tableIds) publishToStore(storeId, { type: "table.updated", tableId });
+    return { reversed: { id, orderIds: result.orderIds, cashCents: result.cashCents, toReturn: result.toReturn } };
   });
 
   // ---------- SALÃO 3D ----------
@@ -427,8 +512,11 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     if (target && !(await prisma.user.findFirst({ where: { id: target, storeId }, select: { id: true } }))) {
       throw new CodedError(404, "USER_NOT_FOUND", "Pessoa da equipe não encontrada.");
     }
-    await prisma.table.updateMany({ where: { id, storeId }, data: { waiterUserId: target } });
-    logAudit({ storeId, userId, action: "table.waiter", targetType: "Table", targetId: id, metadata: { waiterUserId: target } });
+    // P1: troca de garçom e o registro juntos (quem responde pela mesa nunca muda sem rastro).
+    await prisma.$transaction([
+      prisma.table.updateMany({ where: { id, storeId }, data: { waiterUserId: target } }),
+      prisma.auditLog.create({ data: toRow({ storeId, userId, action: "table.waiter", targetType: "Table", targetId: id, metadata: { waiterUserId: target, previousWaiterUserId: table.waiterUserId } }) }),
+    ]);
     publishToStore(storeId, { type: "table.updated", tableId: id });
     return { ok: true };
   });
@@ -467,10 +555,12 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       if (current.ids.length + targets.length > TABLE_JOIN_MAX) throw new CodedError(400, "TABLE_JOIN_INVALID", `Dá para juntar até ${TABLE_JOIN_MAX} mesas.`);
       if (others.some((r) => r.joinedToId !== null || r._count.joined > 0)) throw new CodedError(409, "TABLE_ALREADY_JOINED", "Uma das mesas já está junta com outra. Separe antes de juntar de novo.");
       await tx.table.updateMany({ where: { storeId, id: { in: targets } }, data: { joinedToId: current.leaderId } });
-      return tableGroupOf(tx, storeId, current.leaderId);
+      const joined = await tableGroupOf(tx, storeId, current.leaderId);
+      // P1: juntar e o registro na mesma transação (sem motivo obrigatório: é rotina do salão).
+      if (joined) await tx.auditLog.create({ data: toRow({ storeId, userId, action: "table.join", targetType: "Table", targetId: joined.leaderId, metadata: { tableIds: joined.ids, labels: joined.labels } }) });
+      return joined;
     });
     if (!group) return notFound(reply);
-    logAudit({ storeId, userId, action: "table.join", targetType: "Table", targetId: group.leaderId, metadata: { tableIds: group.ids, labels: group.labels } });
     for (const tableId of group.ids) publishToStore(storeId, { type: "table.updated", tableId });
     return { group: { leaderId: group.leaderId, tableIds: group.ids, label: groupLabel(group.labels) } };
   });
@@ -482,8 +572,11 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const group = await tableGroupOf(prisma, storeId, id);
     if (!group) return notFound(reply);
     if (group.ids.length > 1) {
-      await prisma.table.updateMany({ where: { storeId, joinedToId: group.leaderId }, data: { joinedToId: null } });
-      logAudit({ storeId, userId, action: "table.separate", targetType: "Table", targetId: group.leaderId, metadata: { tableIds: group.ids, labels: group.labels } });
+      // P1: separar e o registro juntos.
+      await prisma.$transaction([
+        prisma.table.updateMany({ where: { storeId, joinedToId: group.leaderId }, data: { joinedToId: null } }),
+        prisma.auditLog.create({ data: toRow({ storeId, userId, action: "table.separate", targetType: "Table", targetId: group.leaderId, metadata: { tableIds: group.ids, labels: group.labels } }) }),
+      ]);
       for (const tableId of group.ids) publishToStore(storeId, { type: "table.updated", tableId });
     }
     return { ok: true };
@@ -520,6 +613,15 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   // ---------- Público (QR) ----------
   const PUBLIC_LIMIT = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
 
+  // Linktree da mesa (NFC): só o nome da mesa, para a página mostrar "Mesa 12" (o cardápio vem à parte).
+  app.get("/stores/:slug/tables/:qrToken", PUBLIC_LIMIT, async (request, reply) => {
+    publicHeaders(reply);
+    const { slug, qrToken } = request.params as { slug: string; qrToken: string };
+    const found = await resolveTable(slug, qrToken);
+    if (!found) return notFound(reply);
+    return { table: { label: found.table.label } };
+  });
+
   app.get("/stores/:slug/tables/:qrToken/menu", PUBLIC_LIMIT, async (request, reply) => {
     publicHeaders(reply);
     const { slug, qrToken } = request.params as { slug: string; qrToken: string };
@@ -535,7 +637,9 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const found = await resolveTable(slug, qrToken);
     if (!found) return notFound(reply);
     const { table, store } = found;
-    // A6: chave de repetição OPCIONAL (cabeçalho Idempotency-Key, mesmo formato da vitrine). Sem chave, o comportamento é o de antes.
+    // A6/P3: chave de repetição OPCIONAL (cabeçalho Idempotency-Key, mesmo formato da vitrine). Sem chave, o comportamento é o de antes.
+    // A repetição vem ANTES dos limites, do teto de abertos e do "loja fechada", como na vitrine: o reenvio depois de uma queda de rede
+    // não é pedido novo, mesmo que o próprio pedido tenha completado o limite ou o teto.
     const idempotencyKey = idempotencyKeyOf(request.headers);
     if (idempotencyKey === null) return reply.code(400).send({ error: "Idempotency-Key inválida.", code: "IDEMPOTENCY_KEY_INVALID" });
     if (idempotencyKey) {
@@ -557,7 +661,8 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       return reply.code(400).send({ error: "Um ou mais produtos não estão mais no cardápio. Atualize a página.", code: "PRODUCT_NOT_FOUND" });
     }
     const now = new Date();
-    const unavailable = products.filter((p) => !p.active || isSoldOutNow(p, now));
+    const soldOutIds = new Set((await soldOutNow(prisma, store.id, products, now)).map((p) => p.id)); // P12 (D4)
+    const unavailable = products.filter((p) => !p.active || soldOutIds.has(p.id));
     if (unavailable.length > 0) {
       return reply.code(400).send({
         error: `Item indisponível no momento: ${unavailable.map((p) => p.name).join(", ")}.`,
@@ -578,6 +683,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     }
 
     // Token do aparelho: reaproveita o enviado; senão emite um novo (devolvido UMA vez). Só o hash vai ao banco.
+    // P3: com chave, os tokens emitidos aqui são derivados dela (a repetição devolve os mesmos); sem chave, aleatórios como sempre.
     const sent = deviceTokenOf(request);
     const derived = idempotencyKey ? tableOrderTokens(store.id, idempotencyKey) : null;
     const device = sent ? { token: sent, hash: hashToken(sent), issued: false } : { ...(derived?.device ?? newDeviceToken()), issued: true };
@@ -642,7 +748,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
             status: true,
             totalCents: true,
             createdAt: true,
-            items: { select: {
+            items: { where: { canceledAt: null }, select: {
               productName: true,
               quantity: true,
               unitPriceCents: true,

@@ -13,6 +13,18 @@ export function staleWindowSeconds(): number {
   return Math.round(hours * 3600);
 }
 
+// Impressões antigas (15/12/2026): só sai sozinho o pedido que ficou imprimível DENTRO da janela de retomada. Vale para a lista do
+// modo antigo (LEGACY), para a virada LEGACY→QUEUE e para a conferência dela. Assim a 1ª impressora de uma loja (ou a troca de modo)
+// não despeja na cozinha o histórico de pedidos nunca impressos. "Ficou imprimível" = criado, ou com hora marcada, dentro da janela
+// (o agendado é solto perto da hora marcada, então um agendado criado há dias e solto agora ainda sai).
+export function printableSince(now: Date): Date {
+  return new Date(now.getTime() - staleWindowSeconds() * 1000);
+}
+export function printableRecentlyWhere(now: Date) {
+  const since = printableSince(now);
+  return { OR: [{ createdAt: { gte: since } }, { scheduledFor: { gte: since } }] };
+}
+
 export function leaseSeconds(): number {
   const configured = Number(process.env.PRINT_LEASE_SECONDS);
   return Number.isFinite(configured) && configured >= 1 && configured <= 900 ? Math.floor(configured) : DEFAULT_LEASE_SECONDS;
@@ -54,4 +66,15 @@ export function sanitizeDeviceText(value: unknown, max = 200): string | null {
 // Chave de deduplicação: 1 job por (pedido, tipo) para o tíquete original e o aviso de cancelamento.
 export function dedupeKeyFor(orderId: string, kind: "ORDER_KITCHEN" | "ORDER_CANCEL_NOTICE" | "ORDER_CUSTOMER_RECEIPT"): string {
   return `${orderId}:${kind}`;
+}
+
+// P13 — saúde da impressão para quem opera (GET /api/print-jobs/health). Sem chave de impressora a loja não imprime e NÃO há alarme;
+// impressora sem resposta vem antes de tíquete parado (é a causa provável: nada vai sair enquanto ela não voltar).
+export type PrintHealthStatus = "NO_PRINTER" | "OK" | "OFFLINE" | "FAILING";
+export const PRINT_HEALTH_HOURS = 24; // só tíquetes das últimas 24 h: pedido esquecido aberto não vira alarme eterno
+export const PRINT_HEALTH_MAX_ORDERS = 50; // teto de ids devolvidos (a marca "não impresso" do quadro)
+export function printHealthStatus(c: { printers: number; printersOnline: number; failed: number; stale: number; waiting: number }): PrintHealthStatus {
+  if (c.printers <= 0) return "NO_PRINTER";
+  if (c.printersOnline <= 0) return "OFFLINE";
+  return c.failed + c.stale + c.waiting > 0 ? "FAILING" : "OK";
 }

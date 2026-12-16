@@ -32,12 +32,12 @@ export async function summarizeSession(db: Db | typeof prisma, storeId: string, 
         ...(session.closedAt ? [] : [{ paymentMethod: "DINHEIRO" as const, paidAt: null, status: { in: ["CONFIRMADO", "EM_PREPARO", "PRONTO", "SAIU_PARA_ENTREGA"] as ("CONFIRMADO" | "EM_PREPARO" | "PRONTO" | "SAIU_PARA_ENTREGA")[] } }]),
       ],
     },
-    select: { type: true, status: true, totalCents: true, deliveryFeeCents: true, tipCents: true, paymentMethod: true, createdAt: true, paidAt: true, awaitingPayment: true },
+    select: { type: true, status: true, totalCents: true, deliveryFeeCents: true, tipCents: true, paymentMethod: true, createdAt: true, paidAt: true, awaitingPayment: true, cashRefundMovementId: true },
   });
   // API-24: o recebimento da mesa entra pelo `receivedAt` (a venda da mesa é o recebimento, não o pedido).
   const receipts = await db.receipt.findMany({
     where: { storeId, receivedAt: { gte: session.openedAt, ...(session.closedAt ? { lte: session.closedAt } : {}) } },
-    select: { id: true, receivedAt: true, totalCents: true, serviceFeeCents: true, payments: { select: { method: true, amountCents: true, changeForCents: true } } },
+    select: { id: true, receivedAt: true, totalCents: true, serviceFeeCents: true, reversedAt: true, payments: { select: { method: true, amountCents: true, changeForCents: true } } },
   });
   return computeCashSummary(session, orders, session.closedAt ?? new Date(), receipts, await storeTimeZone(storeId, db));
 }
