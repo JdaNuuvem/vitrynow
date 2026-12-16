@@ -10,6 +10,7 @@ describe("CANCEL_REASONS (spec 02 §5.1, contrato §2.2)", () => {
       "CLIENTE_DESISTIU",
       "NAO_ATENDEU_ENDERECO",
       "DUPLICADO_OU_ERRO",
+      "AGENDAMENTO_NAO_ATENDIDO",
       "OUTRO",
     ]);
   });
@@ -92,5 +93,11 @@ describe("buildCancelBody (POST /api/orders/:id/cancel)", () => {
 
   it("sem motivo não monta corpo", () => {
     expect(() => buildCancelBody({ code: null, text: "" })).toThrow();
+  });
+});
+
+describe("A15: agendamento não atendido", () => {
+  it("aparece na lista com a frase do catálogo único", () => {
+    expect(customerPhraseFor("AGENDAMENTO_NAO_ATENDIDO")).toBe("A loja não conseguiu atender no horário agendado.");
   });
 });

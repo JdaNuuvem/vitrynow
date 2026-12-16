@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import type { PanelRole } from "@/core/gateways/AuthGateway";
-import { PANEL_ROUTES, staffSeesRoute, type PanelRoute } from "@/core/navigation/panelNavigation";
+import { panelRouteBlock, type PanelRoute } from "@/core/navigation/panelNavigation";
 import { StateMessage } from "@/shared/design/components";
 
 // EQUIPE-FUNCOES: o funcionário que abre (pelo endereço) uma página fora das áreas dele vê o aviso em vez da tela cheia de
@@ -11,8 +11,9 @@ import { StateMessage } from "@/shared/design/components";
 export function StaffAreaGuard({ role, areas, routes, children }: { role: PanelRole | null; areas: string[] | null; routes: PanelRoute[]; children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const page = PANEL_ROUTES.find((route) => route.href === pathname);
-  const blocked = !!page && !staffSeesRoute(page, role, areas);
+  // A8: mesma regra do menu (só do dono, áreas da equipe), também nas subpáginas.
+  const block = panelRouteBlock(pathname, role, areas);
+  const blocked = block !== null;
   const landing = routes.find((route) => route.area);
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export function StaffAreaGuard({ role, areas, routes, children }: { role: PanelR
   return (
     <main className="staff-area-guard">
       <StateMessage title="Esta parte do painel não está no seu acesso" tone="warning">
-        Peça ao dono da loja para liberar a área em Equipe.
+        {block === "OWNER_ONLY" ? "Esta página é só do dono da loja." : "Peça ao dono da loja para liberar a área em Equipe."}
       </StateMessage>
     </main>
   );

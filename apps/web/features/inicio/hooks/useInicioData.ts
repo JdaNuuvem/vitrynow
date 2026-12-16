@@ -7,6 +7,23 @@ import { catalogMessage } from "@/shared/errors/catalogMessage";
 import { monthRange, todayRange, weekRange, type SalesPeriod } from "../services/inicioMetrics";
 import { storeDateInput, storeMidnight } from "@/shared/format/storeTime";
 import { useStoreTimezone } from "@/features/shell/useStoreTimezone";
+import type { PanelRole } from "@/core/gateways/AuthGateway";
+import { staffSeesRoute } from "@/core/navigation/panelNavigation";
+import type { StaffArea } from "@meucardapio/shared-types/constants";
+
+/** Quem está no painel (useCurrentAccess). `userId` null = ainda carregando. */
+export type InicioAccess = { userId: string | null; role: PanelRole | null; areas: readonly string[] | null };
+
+// A9: o Início só chama as rotas das áreas da pessoa. Pix pendentes é de Pedidos; a lista do kanban é de Pedidos ou Mesas.
+// Sem a área, o cartão mostra o aviso de acesso (o mesmo de quando a API recusava) sem fazer a chamada.
+export const NO_ACCESS_MESSAGE = "Acesso indisponível para esta conta.";
+
+export function inicioOrderAccess(access?: InicioAccess) {
+  if (!access) return { ready: true, pix: true, kanban: true }; // sem informação de acesso (testes antigos): como antes
+  const ready = access.userId !== null;
+  const sees = (area: StaffArea) => staffSeesRoute({ area }, access.role, access.areas);
+  return { ready, pix: ready && sees("PEDIDOS"), kanban: ready && (sees("PEDIDOS") || sees("MESAS")) };
+}
 
 const REFRESH_INTERVAL_MS = 60_000;
 
@@ -35,7 +52,7 @@ function useSnapshot<T>(fetchData: () => Promise<HttpResult<T>>, enabled = true,
         if (result.ok) {
           setSnapshot({ data: result.data, error: null, updatedAt: new Date(), scope });
         } else if (result.status === 401 || result.status === 403) {
-          setSnapshot({ ...blank, error: "Acesso indisponível para esta conta." });
+          setSnapshot({ ...blank, error: NO_ACCESS_MESSAGE });
         } else if (result.status === 422 && result.code === "REPORT_TOO_LARGE") {
           setSnapshot({ ...blank, error: catalogMessage(result.code) ?? result.error });
         } else {
@@ -82,7 +99,8 @@ function useStoreDay(timeZone: string) {
   return day;
 }
 
-export function useInicioData(period: SalesPeriod = "week") {
+export function useInicioData(period: SalesPeriod = "week", access?: InicioAccess) {
+  const allowed = inicioOrderAccess(access);
   const { reports, orders } = usePanelServices();
   const timeZone = useStoreTimezone();
   const day = useStoreDay(timeZone);
@@ -102,13 +120,17 @@ export function useInicioData(period: SalesPeriod = "week") {
   const week = useSnapshot(loadWeek, true, scope);
   const legacySummary = [today.data, month.data, week.data].some((data) => data && data.openCount === undefined && !data.ruleChangedAt);
 
+  const open = useSnapshot(loadOpen, allowed.ready);
+  const waitingSnapshot = useSnapshot(loadWaiting, allowed.pix);
+  const waiting = allowed.ready && !allowed.pix ? { ...waitingSnapshot, error: NO_ACCESS_MESSAGE } : waitingSnapshot;
+
   return {
     today,
     ranges,
     month,
     week,
-    open: useSnapshot(loadOpen),
-    waiting: useSnapshot(loadWaiting),
-    legacyOrders: useSnapshot(loadOrders, legacySummary, scope),
+    open,
+    waiting,
+    legacyOrders: useSnapshot(loadOrders, legacySummary && allowed.kanban, scope),
   };
 }

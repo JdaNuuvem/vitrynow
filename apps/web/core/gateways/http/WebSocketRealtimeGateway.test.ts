@@ -101,4 +101,40 @@ describe("WebSocketRealtimeGateway: reconexão (C1)", () => {
     window.dispatchEvent(new Event("online"));
     expect(FakeSocket.all).toHaveLength(1);
   });
+
+  it("A17: várias assinaturas na mesma aba dividem UMA conexão e cada uma recebe os eventos", () => {
+    const gateway = new WebSocketRealtimeGateway();
+    const a = vi.fn();
+    const b = vi.fn();
+    const stopA = gateway.subscribe(a);
+    const stopB = gateway.subscribe(b);
+    expect(FakeSocket.all).toHaveLength(1);
+    last().open();
+    last().send({ type: "order.created" });
+    expect(a).toHaveBeenLastCalledWith({ type: "order.created" });
+    expect(b).toHaveBeenLastCalledWith({ type: "order.created" });
+
+    stopA();
+    expect(last().closed).toBe(false); // ainda há quem ouça
+    last().send({ type: "order.updated" });
+    expect(a).not.toHaveBeenCalledWith({ type: "order.updated" });
+    expect(b).toHaveBeenLastCalledWith({ type: "order.updated" });
+
+    stopB();
+    expect(last().closed).toBe(true); // o último saiu: fecha
+    gateway.subscribe(vi.fn())(); // assinar de novo abre outra conexão
+    expect(FakeSocket.all).toHaveLength(2);
+  });
+
+  it("A17: uma tela que falha ao tratar o evento não cala as outras", () => {
+    const gateway = new WebSocketRealtimeGateway();
+    const ok = vi.fn();
+    const stop1 = gateway.subscribe(() => { throw new Error("tela quebrada"); });
+    const stop2 = gateway.subscribe(ok);
+    last().open();
+    last().send({ type: "order.created" });
+    expect(ok).toHaveBeenCalledWith({ type: "order.created" });
+    stop1();
+    stop2();
+  });
 });

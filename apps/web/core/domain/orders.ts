@@ -42,6 +42,8 @@ export type BlockedTransition = { to: OrderStatus; reason: BlockedReasonCode };
 export type OrderPayment = {
   status: PaymentStatus;
   refundPending?: boolean;
+  /** API-61: o dono encerrou o estorno sem devolução (`refundAbandonedAt`); o status pode seguir ESTORNO_PENDENTE. */
+  refundAbandoned?: boolean;
   refundLastError?: string | null;
 };
 

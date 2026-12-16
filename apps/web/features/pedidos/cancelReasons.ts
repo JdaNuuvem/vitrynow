@@ -1,3 +1,5 @@
+import { catalogMessage } from "@/shared/errors/catalogMessage";
+
 // Motivos de recusa/cancelamento (spec 02 §5.1; códigos do contrato B3 §2.2). A lista e a ordem são
 // as da spec. `PAGAMENTO_NAO_APROVADO` NÃO está aqui: é só do sistema (a API devolve REASON_INVALID).
 //
@@ -12,6 +14,7 @@ export type CancelReasonCode =
   | "CLIENTE_DESISTIU"
   | "NAO_ATENDEU_ENDERECO"
   | "DUPLICADO_OU_ERRO"
+  | "AGENDAMENTO_NAO_ATENDIDO"
   | "OUTRO";
 
 export type CancelReason = {
@@ -22,6 +25,10 @@ export type CancelReason = {
 };
 
 export const CUSTOMER_PHRASE_MAX = 80;
+
+// A15: motivo que a API aceita (HUMAN_REASON_CODES) e faltava aqui. A frase ao cliente é a do catálogo único (SSOT D6),
+// a mesma que a API manda (cancelMessages.ts); o literal é só reserva se o catálogo deixar de aprovar o texto.
+const SCHEDULE_MISSED_PHRASE = catalogMessage("AGENDAMENTO_NAO_ATENDIDO") ?? "Pedido cancelado pela loja.";
 
 export const CANCEL_REASONS: readonly CancelReason[] = [
   { code: "ITEM_EM_FALTA", label: "Item em falta", customerPhrase: "Item indisponível no momento." },
@@ -35,6 +42,7 @@ export const CANCEL_REASONS: readonly CancelReason[] = [
   },
   // O motivo real (erro de lançamento) fica só no painel: a frase não expõe erro operacional da loja.
   { code: "DUPLICADO_OU_ERRO", label: "Pedido duplicado ou erro de lançamento", customerPhrase: "Pedido cancelado pela loja." },
+  { code: "AGENDAMENTO_NAO_ATENDIDO", label: "Agendamento não atendido", customerPhrase: SCHEDULE_MISSED_PHRASE },
   { code: "OUTRO", label: "Outro", customerPhrase: "Pedido cancelado pela loja." },
 ];
 

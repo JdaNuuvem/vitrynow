@@ -27,6 +27,15 @@ export function readPartnerReferral(search: string, storage: Pick<Storage, "getI
   return null;
 }
 
+/** A25: cadastro concluído, a indicação sai do navegador (um segundo cadastro no mesmo navegador não herda o parceiro). */
+export function clearPartnerReferral(storage: Pick<Storage, "removeItem"> | null = browserStorage()): void {
+  try { storage?.removeItem(STORAGE_KEY); } catch { /* sem armazenamento: nada guardado */ }
+}
+
+function browserStorage(): Storage | null {
+  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
+}
+
 /** Código de parceiro desta visita (da URL ou guardado), lido só no navegador. */
 export function usePartnerReferral(): string | null {
   const [code, setCode] = useState<string | null>(null);

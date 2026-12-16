@@ -82,8 +82,13 @@ function fromBlocked(b: BlockedTransition, status: OrderStatus): CardAction {
 
 // O estorno desse pedido já foi pedido e ainda não foi aceito. Sai do DADO do pedido (a API manda `refundPending` e o
 // status ESTORNO_PENDENTE), nunca de estado local de tela: reabrir a folha depois tem de continuar de onde parou.
+// A12: estorno ENCERRADO (`refundAbandoned`) não está mais em andamento, mesmo com o status ainda ESTORNO_PENDENTE; e quando a
+// API manda `refundPending` (já descontado o encerrado), ele é a resposta. O status sozinho só vale para API antiga, sem os campos.
 export function isRefundPending(order: Order): boolean {
-  return Boolean(order.payment?.refundPending) || order.payment?.status === "ESTORNO_PENDENTE";
+  const payment = order.payment;
+  if (!payment || payment.refundAbandoned) return false;
+  if (typeof payment.refundPending === "boolean") return payment.refundPending;
+  return payment.status === "ESTORNO_PENDENTE";
 }
 
 // API-67: em LEGACY a impressora não avisa a cozinha de um cancelamento, então o dono cancelaria comida já impressa sem

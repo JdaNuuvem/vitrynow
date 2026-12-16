@@ -31,6 +31,16 @@ export type PlanStatus = {
   trialEndsAt: string;
   daysLeft: number;
   state: PlanState;
+  /**
+   * A20: detalhe da assinatura (GET /api/store/subscription, que a API já devolve) para a faixa saber se é teste ou plano pago,
+   * se foi cancelada e se a loja está só para consulta ou suspensa. Ausente se a leitura falhar.
+   */
+  subscription?: {
+    state: "trial" | "active" | "canceled" | "past_due" | "expired";
+    currentPeriodEnd: string | null;
+    daysLeft: number;
+    phase?: "TRIAL" | "ACTIVE" | "READ_ONLY" | "SUSPENDED";
+  };
 };
 
 // Payload de POST /api/store/settings: campos de texto vazios limpam o valor no servidor.
