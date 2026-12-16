@@ -30,9 +30,12 @@ describe("onboarding e verificação de e-mail", () => {
     expect(r.response.statusCode).toBe(201);
     return { cookie: r.cookie!, email };
   };
+  // O cadastro manda DOIS e-mails: as boas-vindas saem na hora e a confirmação depois de gravar o token. Pegar "o último"
+  // às vezes devolvia as boas-vindas (CI da main, 16/12/2026); aqui só vale o e-mail que traz o link de confirmação.
+  const lastVerification = (to: string) => [...fake().outbox].reverse().find((m) => m.to === to && m.link?.includes("#token="));
   const waitMail = async (to: string) => {
     for (let i = 0; i < 30; i++) {
-      const mail = fake().last(to);
+      const mail = lastVerification(to);
       if (mail) return mail;
       await new Promise((r) => setTimeout(r, 50));
     }
@@ -87,7 +90,7 @@ describe("onboarding e verificação de e-mail", () => {
 
     await backdateTokens(email);
     expect((await resend(cookie)).statusCode).toBe(202);
-    const second = tokenFrom(fake().last(email)!.link!);
+    const second = tokenFrom(lastVerification(email)!.link!);
     expect(second).not.toBe(first);
     expect(json(await verify(first)).code).toBe("VERIFY_TOKEN_INVALID");
     expect((await verify(second)).statusCode).toBe(200);
