@@ -14,6 +14,8 @@ export type Achado = {
 };
 export type Situacao = "corrigido" | "parcial" | "proposta" | "adiado" | "mantido";
 export const SITUACAO_LABEL: Record<Situacao, string> = { corrigido: "Corrigido", parcial: "Em parte", proposta: "Proposta ao sócio", adiado: "Adiado", mantido: "Mantido" };
+/** Achado ainda em aberto (em parte, proposta ao sócio ou adiado). Corrigido e mantido estão encerrados. Dá a cor das caixas dos fluxos. */
+export const emAberto = (a: Pick<Achado, "situacao">): boolean => a.situacao === "parcial" || a.situacao === "proposta" || a.situacao === "adiado";
 
 export const GRAVIDADE_LABEL: Record<Gravidade, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
 export const VERIFICACAO_LABEL: Record<Achado["verificacao"], string> = { conferido: "Conferido no código", leitura: "A confirmar" };
@@ -82,7 +84,7 @@ export const ACHADOS: readonly Achado[] = [
   { id: "A21", situacao: "corrigido", resolucao: "Corrigido em #292.", gravidade: "baixa", verificacao: "conferido", titulo: "Limite reserva do plano é 1 usuário e 1 impressora",
     efeito: "O banco e o site dizem \"sem limite\"; se o plano vier sem limites, a loja cai para 1/1.",
     onde: "apps/api/src/lib/entitlements.ts:21" },
-  { id: "A22", situacao: "parcial", resolucao: "Contestação cancela a comissão (#292). Falta decidir se devolve o período pago e como estornar a implementação.", gravidade: "media", verificacao: "leitura", titulo: "Estorno não desfaz período nem comissão de implementação",
+  { id: "A22", situacao: "parcial", resolucao: "Estorno da mensalidade devolve o período e cancela a comissão; contestação também cancela a comissão (#292). A taxa de implementação não terá estorno (decisão final do dono). Segue aberta só a pergunta: a contestação de cartão devolve o período pago?", gravidade: "media", verificacao: "leitura", titulo: "Estorno não desfaz período nem comissão de implementação",
     efeito: "Mensalidade estornada mantém o período pago; pagamento manual e implementação não têm estorno.",
     onde: "apps/api/src/modules/payments/payments.service.ts:287; apps/api/src/lib/partnerCommission.ts:61" },
   { id: "A23", situacao: "corrigido", resolucao: "Corrigido em #291.", gravidade: "media", verificacao: "leitura", titulo: "Auditoria da loja tem lacunas",
@@ -103,7 +105,7 @@ export const ACHADOS: readonly Achado[] = [
   { id: "A28", situacao: "corrigido", resolucao: "Corrigido em #292 e #290.", gravidade: "baixa", verificacao: "leitura", titulo: "Erros do pedido sem código e com nome técnico",
     efeito: "Validação, pedido mínimo, cupom e troco voltam sem código; a tela mostra o nome do campo e detecta cupom por texto.",
     onde: "apps/api/src/routes/storefront.ts:112-276; apps/web/features/loja/components/CheckoutDrawer.tsx:131" },
-  { id: "A29", situacao: "parcial", resolucao: "Pedido perdido agora gera erro e auditoria (#292). Falta o alerta em tempo real no painel.", gravidade: "media", verificacao: "leitura", titulo: "iFood perde pedido sem alerta",
+  { id: "A29", situacao: "adiado", resolucao: "Integração com iFood suspensa; fica para o futuro.", gravidade: "media", verificacao: "leitura", titulo: "iFood perde pedido sem alerta",
     efeito: "Sem detalhes em 10 min o evento é encerrado sem erro nem auditoria; agendado do iFood vai direto para a cozinha; linha do tempo fica vazia.",
     onde: "apps/api/src/modules/ifood/ifood.events.ts:120; apps/api/src/routes/storefront.ts:446" },
   { id: "A30", situacao: "adiado", resolucao: "Adiado até existir mais de uma instância da API.", gravidade: "media", verificacao: "leitura", titulo: "Tempo real só funciona com uma instância",
