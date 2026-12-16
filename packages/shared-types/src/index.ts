@@ -76,9 +76,11 @@ export const createOrderSchema = z.object({
 });
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 
-// API-22 — mesa e pedido pelo QR (ADR-0002 nível 1). O cliente não manda preço, telefone nem forma de pagamento: paga ao receber a mesa (API-24).
+// API-22 — mesa e pedido pelo QR (ADR-0002 nível 1). O cliente não manda preço nem forma de pagamento: paga ao receber a mesa (API-24).
+// Telefone (16/12/2026): OPCIONAL e só para receber promoções e cupons da loja; quem manda autoriza (fica a data do consentimento no pedido).
 export const createTableOrderSchema = z.object({
   customerName: textField({ max: 60, min: 1 }).optional(),
+  customerPhone: phoneSchema.optional(),
   notes: textField({ max: 500, multiline: true }).optional(),
   items: z.array(createOrderItemSchema).min(1).max(100),
 });

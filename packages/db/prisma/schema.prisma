@@ -583,6 +583,8 @@ model Order {
   status        OrderStatus @default(PENDENTE)
   customerName  String?
   customerPhone String?
+  // Mesa (QR/NFC): o cliente deixou o telefone para receber promoções e cupons da loja (consentimento, LGPD). Null = não autorizou.
+  promoOptInAt  DateTime?
   address       String?
   notes         String?
   subtotalCents Int         @default(0)

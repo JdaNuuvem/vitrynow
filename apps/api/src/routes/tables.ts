@@ -703,6 +703,8 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           type: "MESA",
           status: direct ? "CONFIRMADO" : "PENDENTE",
           customerName: input.customerName?.normalize("NFC"),
+          // Telefone opcional, só para promoções e cupons: mandar é autorizar (a data fica como registro do consentimento).
+          ...(input.customerPhone ? { customerPhone: input.customerPhone, promoOptInAt: now } : {}),
           notes: input.notes,
           subtotalCents,
           totalCents: quotedTotalCents, // sem desconto, taxa nem forma de pagamento: o recebimento é na mesa (API-24)
