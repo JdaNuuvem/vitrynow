@@ -36,6 +36,15 @@ export function groupTables(tables: readonly SalaoTable[]): TableGroup[] {
     });
 }
 
+/**
+ * Reserva que prende a mesa (ou o grupo) AGORA: a mais antiga entre as mesas do grupo com `holdsTable` (a API decide pela
+ * regra única de shared-types). É a que o gerente marca como "Chegou" ou "Não veio" no painel da mesa.
+ */
+export function heldReservation(group: TableGroup): NonNullable<SalaoTable["nextReservation"]> | null {
+  const held = group.tables.map((t) => t.nextReservation).filter((r): r is NonNullable<SalaoTable["nextReservation"]> => !!r?.holdsTable);
+  return held.sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
+}
+
 /** Grupo de uma mesa (pela principal ou por uma juntada). */
 export function groupOf(groups: readonly TableGroup[], tableId: string): TableGroup | null {
   return groups.find((g) => g.tables.some((t) => t.id === tableId)) ?? null;

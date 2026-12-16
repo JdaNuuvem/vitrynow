@@ -30,13 +30,14 @@ export const MATERIALS = {
   windowNight: "#1c2a44", // vidro da janela (céu da noite)
   windowWarm: "#f2c17a", // reflexo quente na base do vidro
   warmLight: "#ffd59a", // luz de sanca, arandelas e pendentes
+  reserved: "#8f8f8b", // mesa RESERVADA: toalha e almofadas cinza até o gerente marcar Chegou/Não veio (decisão do dono)
 } as const;
 
 const STATUS_TOKEN: Record<TableStatus, string> = {
   FREE: "--ok",
   OCCUPIED: "--danger",
   WAITING: "--info-ink",
-  RESERVED: "--warn", // amarelo
+  RESERVED: "--ink-soft", // cinza (decisão do dono: mesa reservada aparece cinza)
   CALL_WAITER: "--ink", // escuro e pulsando
   ASK_BILL: "--color-primary",
   INACTIVE: "--line-strong",

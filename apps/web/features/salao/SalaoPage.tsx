@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { joinedSeats, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
+import { joinedSeats, RESERVATION_STATUS_LABEL, ROOM_SHAPE_LABEL, ROOM_SHAPES, TABLE_JOIN_MAX, TABLE_STATUS_LABEL, TABLE_STATUSES, type TableStatus } from "@meucardapio/shared-types";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { formatCents } from "@/shared/format/money";
@@ -11,7 +11,7 @@ import { STATUS_TOKEN_VAR } from "./scene/palette";
 import type { FloorElement, FloorElementKind, SalaoTable, Selection, TableAccount, TableShape } from "./types";
 import { resolveDrop } from "./dropTable";
 import { clearAlert, joinTables, loadAccount, saveFloor, separateTables, useSalao } from "./useSalao";
-import { groupOf, groupTables, joinCandidates, type TableGroup } from "./groups";
+import { groupOf, groupTables, heldReservation, joinCandidates, type TableGroup } from "./groups";
 import { AddOrderDialog, ReservationsDrawer, TableCrew, timeOf } from "./SalaoExtras";
 import { operationRequest } from "@/features/operacao/storeOperations";
 import type { TeamMember } from "./types";
@@ -21,7 +21,7 @@ import "./salao.css";
 const SalaoCanvas = dynamic(() => import("./scene/SalaoCanvas"), { ssr: false, loading: () => <div className="salao-canvas salao-canvas--loading">Montando o salão…</div> });
 
 const STATUS_TONE: Record<TableStatus, "neutral" | "success" | "warning" | "danger" | "info"> = {
-  FREE: "success", OCCUPIED: "danger", WAITING: "info", RESERVED: "warning", CALL_WAITER: "warning", ASK_BILL: "warning", INACTIVE: "neutral",
+  FREE: "success", OCCUPIED: "danger", WAITING: "info", RESERVED: "neutral", CALL_WAITER: "warning", ASK_BILL: "warning", INACTIVE: "neutral",
 };
 const SHAPE_LABEL: Record<TableShape, string> = { SQUARE: "Quadrada", ROUND: "Redonda", RECT: "Retangular" };
 const ELEMENT_LABEL: Record<FloorElementKind, string> = { WALL: "Parede", COUNTER: "Balcão", PLANT: "Planta", DOOR: "Porta" };
@@ -330,7 +330,7 @@ function TablePanel({ group, candidates, owner, me, team, onClose, onChanged }: 
       {error ? <StateMessage tone="danger" title="Algo deu errado">{error}</StateMessage> : null}
       {table.active ? <JoinTables group={group} candidates={candidates} onChanged={onChanged} /> : null}
       <TableCrew table={table} owner={owner} me={me} team={team} onChanged={onChanged} />
-      {table.nextReservation ? <p className="salao__muted">Próxima reserva: {timeOf(table.nextReservation.startsAt)} · {table.nextReservation.customerName} · {table.nextReservation.partySize}p</p> : null}
+      <TableReservation group={group} onChanged={onChanged} />
 
       <h3 className="salao-panel__section">Pedidos da conta</h3>
       {!account ? (
@@ -368,6 +368,43 @@ function TablePanel({ group, candidates, owner, me, team, onClose, onChanged }: 
       </div>
       {adding ? <AddOrderDialog table={table} onClose={() => setAdding(false)} onDone={() => { setAdding(false); onChanged(); }} /> : null}
     </aside>
+  );
+}
+
+/**
+ * Reserva da mesa no painel. Se ela PRENDE a mesa agora (mesa "Reservada"), o gerente marca direto "Chegou" ou "Não veio"
+ * (mesmo PATCH /api/reservations/:id da gaveta; quem pode é o que a API já deixa). Senão, só avisa a próxima reserva.
+ */
+function TableReservation({ group, onChanged }: { group: TableGroup; onChanged: () => void }) {
+  const held = heldReservation(group);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [held?.id]);
+  if (!held) {
+    const next = group.leader.nextReservation;
+    return next ? <p className="salao__muted">Próxima reserva: {timeOf(next.startsAt)} · {next.customerName} · {next.partySize}p</p> : null;
+  }
+  const late = Date.parse(held.startsAt) < Date.now() ? since(held.startsAt) : null;
+  async function mark(status: "SEATED" | "NO_SHOW") {
+    setBusy(true);
+    setError(null);
+    const r = await operationRequest(`/api/reservations/${encodeURIComponent(held!.id)}`, "PATCH", { status });
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    onChanged();
+  }
+  return (
+    <section className="salao-panel__reservation" aria-label="Reserva da mesa">
+      <span>
+        <strong>{TABLE_STATUS_LABEL.RESERVED}</strong> para {timeOf(held.startsAt)} · {held.customerName} · {held.partySize}p
+        {late ? <span className="salao__muted"> · atrasada há {late}</span> : null}
+      </span>
+      <div className="salao-panel__actions">
+        <Button variant="primary" busy={busy} onClick={() => void mark("SEATED")}>{RESERVATION_STATUS_LABEL.SEATED}</Button>
+        <Button busy={busy} onClick={() => void mark("NO_SHOW")}>{RESERVATION_STATUS_LABEL.NO_SHOW}</Button>
+      </div>
+      {error ? <StateMessage tone="danger" title="Não foi possível marcar a reserva">{error}</StateMessage> : null}
+    </section>
   );
 }
 

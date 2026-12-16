@@ -32,9 +32,19 @@
 .salao-tag[data-status="OCCUPIED"] .salao-tag__dot { background: var(--danger); }
 .salao-tag[data-status="WAITING"] .salao-tag__dot { background: var(--info-ink); }
 .salao-tag[data-status="CALL_WAITER"] .salao-tag__dot { background: var(--ink); }
-.salao-tag[data-status="RESERVED"] .salao-tag__dot { background: var(--warn); }
+.salao-tag[data-status="RESERVED"] .salao-tag__dot { background: var(--ink-soft); }
 .salao-tag[data-status="ASK_BILL"] .salao-tag__dot { background: var(--color-primary); }
 .salao-tag[data-status="INACTIVE"] .salao-tag__dot { background: var(--line-strong); }
+/* mesa RESERVADA: plaquinha cinza flutuando em cima da mesa até o gerente marcar Chegou/Não veio */
+.salao-tagstack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.salao-reserved {
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 10px; border-radius: var(--ds-radius-sm);
+  background: var(--ink-soft); color: var(--surface); box-shadow: var(--shadow-float); font-size: 12px; font-weight: 700; user-select: none;
+}
+.salao-reserved svg { width: 14px; height: 14px; flex: none; }
+/* painel da mesa: a reserva que prende a mesa, com Chegou / Não veio */
+.salao-panel__reservation { display: grid; gap: 8px; padding: 8px 12px; border-radius: var(--ds-radius-sm); background: var(--surface-soft); border: 1px solid var(--line-strong); font-size: var(--ds-text-sm); }
+.salao-panel__reservation .salao-panel__actions { justify-content: flex-start; }
 
 /* painel da mesa: lateral no computador, gaveta de baixo no celular (a visão do salão continua) */
 .salao-panel {

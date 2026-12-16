@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupOf, groupTables, joinCandidates } from "./groups";
+import { groupOf, groupTables, heldReservation, joinCandidates } from "./groups";
 import type { SalaoTable } from "./types";
 
 const mesa = (id: string, extra: Partial<SalaoTable> = {}, posX = 0): SalaoTable => ({
@@ -25,5 +25,17 @@ describe("salão: mesas juntas", () => {
   it("para juntar: só mesas ativas e sozinhas, da mais perto para a mais longe", () => {
     const groups = groupTables([mesa("01"), mesa("02", { joinedToId: "05" }, 1), mesa("05", {}, 9), mesa("03", {}, 6), mesa("04", { active: false }, 2), mesa("06", {}, 3)]);
     expect(joinCandidates(groups, groupOf(groups, "01")!).map((t) => t.id)).toEqual(["06", "03"]);
+  });
+
+  it("reserva que prende o grupo: a mais antiga com holdsTable entre as mesas juntas; sem ela, nenhuma", () => {
+    const res = (id: string, startsAt: string, holdsTable: boolean) => ({ id, customerName: id, partySize: 2, startsAt, holdsTable });
+    const groups = groupTables([
+      mesa("01", { nextReservation: res("futura", "2026-12-16T22:00:00.000Z", false) }),
+      mesa("02", { joinedToId: "01", nextReservation: res("atrasada", "2026-12-16T19:00:00.000Z", true) }),
+      mesa("03", { joinedToId: "01", nextReservation: res("agora", "2026-12-16T19:30:00.000Z", true) }),
+      mesa("04", { nextReservation: res("depois", "2026-12-16T23:00:00.000Z", false) }),
+    ]);
+    expect(heldReservation(groupOf(groups, "01")!)?.id).toBe("atrasada");
+    expect(heldReservation(groupOf(groups, "04")!)).toBeNull();
   });
 });

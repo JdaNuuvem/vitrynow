@@ -22,7 +22,8 @@ export type SalaoTable = {
   /** JUNTAR MESAS: id da mesa principal do grupo (null = sozinha ou é a principal). */
   joinedToId: string | null;
   waiter: { id: string; name: string } | null;
-  nextReservation: { id: string; customerName: string; partySize: number; startsAt: string } | null;
+  /** Reserva mais próxima da mesa. `holdsTable`: ela prende a mesa agora (mesa "Reservada" até o gerente marcar Chegou/Não veio). */
+  nextReservation: { id: string; customerName: string; partySize: number; startsAt: string; holdsTable: boolean } | null;
 };
 
 export type Reservation = {

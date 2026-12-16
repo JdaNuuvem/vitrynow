@@ -203,7 +203,7 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
   );
 }
 
-const STATUS_TONE = { BOOKED: "warning", SEATED: "success", CANCELED: "neutral", NO_SHOW: "danger" } as const;
+const STATUS_TONE = { BOOKED: "neutral", SEATED: "success", CANCELED: "neutral", NO_SHOW: "danger" } as const; // reservada = cinza, como a mesa no salão
 
 /** Gaveta de reservas: lista (próximos dias) + nova reserva + chegou / não veio / cancelar. */
 export function ReservationsDrawer({ tables, onClose, onChanged }: { tables: SalaoTable[]; onClose: () => void; onChanged: () => void }) {
