@@ -245,6 +245,8 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       await prisma.store.update({ where: { id: storeId }, data: { whatsapp: LOJA_NUM } });
       const cat = JSON.parse((await send("POST", "/api/catalog/categories", { name: "Pizzas" })).body).category.id as string;
       productId = JSON.parse((await send("POST", "/api/catalog/products", { categoryId: cat, name: "Pizza Calabresa", priceCents: 4500 })).body).product.id as string;
+      // A13: concluir pedido em dinheiro exige caixa aberto
+      await send("POST", "/api/cashier/open", { openingBalanceCents: 0 });
       return `Loja criada (HTTP ${r.response.statusCode}); produto "Pizza Calabresa" R$ 45,00.`;
     }, []);
 
