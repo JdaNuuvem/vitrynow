@@ -2,7 +2,7 @@
 
 **Para:** o dono e o sócio (frontend). **O que é:** o mapa de todo erro e exceção da operação do restaurante: quem pode tratar, com que permissão, quem fica sabendo e o que muda no pedido, na cozinha e no financeiro. **Estado:** o mapeamento veio antes de qualquer mudança (pedido do dono: "não implemente alterações antes de concluir esse mapeamento"). **A fase 1 foi aplicada em 15/12/2026** com as sugestões aceitas pelo dono (coluna "Aplicada" das propostas; nós "Fase 1" nos fluxogramas). As falhas descrevem o sistema antes dela. Em 15/12/2026 o dono também respondeu as decisões D1 a D6 (a D3, fila como padrão, já foi aplicada). **A fase 2 foi aplicada em 15/12/2026**, a P11 em parte (coluna "Aplicada"; nós "Fase 2"); a fase 3 espera o sinal.
 
-- **Versão navegável:** `/dev/excecoes` (só em desenvolvimento, ao lado de `/dev/fluxos`), com os fluxogramas clicáveis e o código de cada passo.
+- **Versão navegável:** `/dev/excecoes` (só em desenvolvimento; os fluxos do sistema ficam em `/plataforma/fluxos`), com os fluxogramas clicáveis e o código de cada passo.
 - **Fonte única:** `apps/web/features/excecoes/` (`falhas.ts`, `matriz.ts`, `cenarios.ts`). Este documento foi montado a partir deles em 15/12/2026; se divergir, vale o código. O teste `excecoes.test.ts` reprova id repetido, falha sem proposta e arquivo citado que deixou de existir.
 - **Como foi feito:** leitura das rotas, da máquina de estados do pedido (`orderStateMachine.ts`), das áreas por rota (`staffAreas.ts`), da impressão, do caixa e das telas. "Conferido no código" = aberto e confirmado; "A confirmar" = saiu da varredura e precisa de uma segunda olhada antes de virar tarefa.
 

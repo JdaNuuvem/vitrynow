@@ -13,7 +13,7 @@ import { CENARIOS, LEGENDA_CENARIO, type Cenario, type Ficha } from "./cenarios"
 import { FALHAS, FASE_LABEL, PROPOSTAS, REGRAS, falhasDe, propostasDe, type Falha, type Proposta } from "./falhas";
 import { ACESSO_LABEL, ACOES, DECISOES, ESTADOS, PAPEIS, acessoProposto, type Acao, type Acesso, type Papel } from "./matriz";
 
-// Auditoria de exceções da operação (15/12/2026). Só em desenvolvimento (/dev/excecoes), ao lado de /dev/fluxos.
+// Auditoria de exceções da operação (15/12/2026). Só em desenvolvimento (/dev/excecoes); os fluxos do sistema ficam em /plataforma/fluxos.
 // Documenta o que existe, as falhas e as propostas; NADA no sistema foi alterado por ela.
 const MATRIZ = "matriz";
 const LISTA = "falhas";

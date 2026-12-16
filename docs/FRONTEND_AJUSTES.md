@@ -14,7 +14,7 @@
 
 - **Módulos 1 a 12**, na ordem que o dono pediu. Cada um tem: resumo, telas e arquivos, "O que já existe (só conferir)", tarefas e dependências do backend.
 - **Cada tarefa** tem um ID (por exemplo `CANC-03`), o tipo, a prioridade, se já está publicada, onde mexer, o que fazer, como funciona, o que mostra, botões e avisos, estados visuais, tempo real, o que consome do backend, a fonte da regra e a lista "Pronto quando".
-- **A fonte** diz onde a regra foi definida: uma seção do `docs/PARA-O-FRONTEND.md`, uma proposta ou falha da auditoria de exceções, uma decisão do dono ou um achado de `/dev/fluxos`. Nada aqui é ideia nova: se não há fonte, o item está em "Dúvidas e inconsistências", no fim.
+- **A fonte** diz onde a regra foi definida: uma seção do `docs/PARA-O-FRONTEND.md`, uma proposta ou falha da auditoria de exceções, uma decisão do dono ou um achado de `/plataforma/fluxos`. Nada aqui é ideia nova: se não há fonte, o item está em "Dúvidas e inconsistências", no fim.
 
 ### Legenda
 
@@ -47,11 +47,25 @@
 
 ---
 
-## Antes de começar: o que depende de publicação
+## Atualização: publicado na main em 16/12/2026
 
-1. **O trabalho de 15/12/2026 ainda não está no GitHub.** Fases 1 e 2 das exceções, Modo garçom, Modo cozinha, aviso "Prato pronto", links da mesa (NFC), Reels na mesa, reserva pelo cliente e o programa da impressora para baixar estão só no ambiente local do dono (branch `teste/tudo-local`, sem commit). As tarefas marcadas "só local" só podem ser revisadas depois que o dono publicar.
-2. **Migrações do banco que precisam subir junto** (todas só locais hoje): `20261218120000_reserva_cliente_metricas_reels`, `20261219120000_pedido_cancelamento`, `20261220120000_alteracao_item_pedido`, `20261221120000_esgotado_pelo_estoque`, `20261222120000_estorno_recebimento_mesa`, `20261222130000_troca_de_mesa`, `20261222140000_refazer_prato`, `20261222150000_desperdicio_pedido_refeito` (pasta `packages/db/prisma/migrations`). Sem elas, as telas novas recebem erro do servidor.
-3. **Instalador da impressora:** os tíquetes novos (alteração do pedido, MESA ALTERADA e REFAZER, versão 6 do tíquete) exigem o programa novo. O instalador servido na página Impressoras ainda não foi refeito; as versões antigas imprimem só um resumo na observação do tíquete.
+1. **O trabalho de 15/12 e 16/12/2026 foi para a `main`** (fases 1 e 2 das exceções, Modo garçom, Modo cozinha, aviso "Prato pronto", links da mesa (NFC), Reels na mesa, reserva pelo cliente). Onde uma tarefa diz "publicado: só local", leia "na main desde 16/12/2026".
+2. **Migrações do banco** que subiram junto e rodam sozinhas no deploy (serviço `migrate`): `20261218120000_reserva_cliente_metricas_reels`, `20261219120000_pedido_cancelamento`, `20261220120000_alteracao_item_pedido`, `20261221120000_esgotado_pelo_estoque`, `20261222120000_estorno_recebimento_mesa`, `20261222130000_troca_de_mesa`, `20261222140000_refazer_prato`, `20261222150000_desperdicio_pedido_refeito`.
+3. **Já resolvidas pela PR #290** (achados de `/plataforma/fluxos`), escrita em paralelo a esta auditoria. Confira e marque como feitas:
+   - **CANC-08**: motivo "Agendamento não atendido" (A15).
+   - **CANC-09**: estorno encerrado não aparece em andamento (A12).
+   - **CARD-08**: erros do checkout lidos pelo código (A28).
+   - **MESA-05**: "Aceitar pedido" do QR na tela Mesas (A10).
+   - **PERM-05**: página só do dono barrada também pelo endereço (A8).
+   - **PERM-06**: Início chama só as rotas das áreas da pessoa (A9).
+4. **Juntado na junção com a main:**
+   - a conexão de tempo real ficou uma por aba (A17) e continua avisando a faixa de conexão (`watchConnection`);
+   - o pedido único pelo QR da mesa (P3 e A6) ficou com uma implementação só;
+   - o bloqueio de cancelar com mesa recebida ou caixa fechado (P5 e A11) ficou com uma regra só;
+   - a reserva pedida pelo cliente ("Aguardando confirmação") entrou nas regras novas da reserva (#302): a mesa reservada fica cinza até o gerente marcar Chegou ou Não veio.
+   - A dúvida "Tempo real em conflito na junção" está resolvida. A do "Aviso em dobro" (A16 e as faixas do quadro) continua aberta.
+5. **Instalador da impressora:** os tíquetes novos (ALTERAÇÃO, MESA ALTERADA e REFAZER, versão 6 do tíquete) exigem o programa novo. O instalador servido na página Impressoras ainda não foi refeito; as versões antigas imprimem só um resumo na observação do tíquete.
+6. A página dos achados mudou de `/dev/fluxos` para `/plataforma/fluxos` (só administrador da plataforma).
 
 ## Regras que valem para todas as tarefas
 
@@ -2257,7 +2271,7 @@ Pontos em que os documentos e o código não batem, ou em que a regra não foi d
 8. **Dados desatualizados em /dev/excecoes.** Em `matriz.ts`, "Desfazer" diz "Sem motivo" (a P2 pede motivo depois de 2 min, e a P10 pede na entrega). Em `ESTADOS`, Concluído diz "desfazer: Não" (a P10 permite em 15 min) e Cancelado fala em "pedido novo ligado ao antigo" (não existe). `cenarios.ts` e `docs/AUDITORIA-EXCECOES.md` ainda marcam "Falta" em itens já feitos: "Muda direto", "Tíquete de ALTERAÇÃO", "Pede o cancelamento" e "Mesa errada".
 9. **Itens sem regra nos cenários.** "Aviso de possível duplicado", "Painel de divergências" e "Pedido de alteração: a cozinha aceita ou recusa" estão como "Falta" em `cenarios.ts`, sem proposta P. A Auditoria mostra só as últimas 200 ações, sem regra para ver mais. Nada disso virou tarefa.
 10. **"Agendamento não atendido" (CANC-08).** Mostrar em todo pedido ou só no agendado? O pedido do quadro não traz marca de agendado; mostrar só no agendado exige um campo novo no backend.
-11. **Quem corrige A8, A9, A12 e A15.** São achados de `/dev/fluxos` em telas suas. Pela decisão do dono (nas suas telas, só comportamento), ficaram como tarefa sua. Confirmar se é você ou o lado backend.
+11. **Quem corrige A8, A9, A12 e A15.** Resolvido: a PR #290 corrigiu os quatro (ver "Atualização" no início). São achados de `/plataforma/fluxos` em telas suas. Pela decisão do dono (nas suas telas, só comportamento), ficaram como tarefa sua. Confirmar se é você ou o lado backend.
 12. **"Atendente".** Essa função não existe. Lido como Caixa no balcão (áreas Caixa, Pedidos e Mesas) ou Garçom no salão (Mesas e Pedidos). Confirmar com o dono.
 13. **Faixa de decisão do gerente.** A faixa "N pedidos de cancelamento esperando sua decisão" conta todo pedido com `canDecideCancelRequest`. O gerente também conta os pagos online, que ele só pode recusar. Confirmar se esses entram na conta dele.
 14. **Quem pediu não é avisado da recusa.** A recusa fica só na linha do tempo, e a faixa do cartão some. O campo diz "quem pediu vê", mas não há aviso a quem pediu.

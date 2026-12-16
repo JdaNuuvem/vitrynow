@@ -462,9 +462,9 @@ Propostas P1, P2, P3, P4, P5, P13, P14 e P15 da auditoria (`/dev/excecoes`, `doc
 
 ## Exceções da operação em /dev/excecoes — NOVA tela de documentação, 15/12/2026 (a pedido do dono)
 
-- Tela nova, só em desenvolvimento (`app/dev/excecoes`, ao lado de `/dev/fluxos`). Não muda nenhuma tela existente.
+- Tela nova, só em desenvolvimento (`app/dev/excecoes`; os fluxos do sistema ficam em `/plataforma/fluxos`). Não muda nenhuma tela existente.
 - É a auditoria de exceções que o dono pediu: **matriz central** de quem pode o quê (hoje e proposta), **estados do pedido × ações**, **15 cenários com fluxograma** (erro ao lançar, item errado, cancelar item, alterar na cozinha, cancelar em preparo, duplicado, transferir mesa, trocar garçom, reabrir mesa, dividir e juntar contas, produto indisponível, erro de entrega, falha de impressão, sem conexão, divergências), **25 falhas** e **18 propostas** em 3 fases. Resumo, mermaid de cada cenário e as 6 decisões do dono em `docs/AUDITORIA-EXCECOES.md`.
-- Nos fluxogramas a cor diz o que existe hoje (verde já existe, amarelo em parte, vermelho é proposta, neutro é decisão ou fora do sistema), como na aba "Restaurante" de `/dev/fluxos`.
+- Nos fluxogramas a cor diz o que existe hoje (verde já existe, amarelo em parte, vermelho é proposta, neutro é decisão ou fora do sistema), como na aba "Restaurante" de `/plataforma/fluxos`.
 - Reaproveita **sem alterar** o `FlowChart`/`LevelChip` da Saúde do sistema, as classes de `features/fluxos/fluxos.css` e `PageHeading`, `Panel`, `Tabs`, `DataTable`, `StatusBadge`, `StateMessage`. CSS novo (`features/excecoes/excecoes.css`) só com tokens.
 - Dados em `features/excecoes/` (`falhas.ts`, `matriz.ts`, `cenarios.ts`) com teste (`excecoes.test.ts`) que reprova id repetido, seta para caixa que não existe, falha sem proposta e arquivo citado que sumiu.
 - **Nada foi implementado nesta entrega.** A fase 1 veio depois, com autorização do dono: ver a seção "FASE 1" acima.
@@ -493,7 +493,7 @@ Propostas P1, P2, P3, P4, P5, P13, P14 e P15 da auditoria (`/dev/excecoes`, `doc
 
 ---
 
-## Aviso ao garçom ("Prato pronto") e o fluxo completo em /dev/fluxos — APLICADO em 15/12/2026 (a pedido do dono)
+## Aviso ao garçom ("Prato pronto") e o fluxo completo em /plataforma/fluxos — APLICADO em 15/12/2026 (a pedido do dono)
 
 **Aviso ao garçom:** quando a cozinha toca "Pronto" num pedido de MESA, aparece a faixa **"Prato pronto para servir"** no topo do **Salão 3D** e de **Mesas e QR** (as áreas da função Garçom). Sem prato pronto, a faixa não aparece.
 - Cada linha: mesa, número do pedido, "pronto há N min", de quem é a mesa ("Sua mesa" para o garçom responsável, que vem primeiro; senão "Garçom: nome"), nome do cliente e os itens.
@@ -509,7 +509,7 @@ Propostas P1, P2, P3, P4, P5, P13, P14 e P15 da auditoria (`/dev/excecoes`, `doc
 
 **API:** `GET /api/orders/ready-to-serve` → `ServeBoardView` (`@meucardapio/shared-types`): pedidos de MESA em Pronto, com mesa, itens, garçom responsável e `mine`; sem telefone, valores nem pagamento. Funcionário com área Pedidos ou Mesas acessa.
 
-**/dev/fluxos:** aba nova **"Restaurante: da chegada à entrega"** (logo depois de "Restaurante: mesa até a cozinha"): o caminho inteiro do pedido de mesa, em "S", da chegada até a mesa livre, com o aviso ao garçom e a entrega.
+**/plataforma/fluxos:** aba nova **"Restaurante: da chegada à entrega"** (logo depois de "Restaurante: mesa até a cozinha"): o caminho inteiro do pedido de mesa, em "S", da chegada até a mesa livre, com o aviso ao garçom e a entrega.
 
 ---
 
@@ -561,9 +561,9 @@ O dono pediu o roteiro do restaurante: NFC na mesa → links → cardápio ou Re
 
 **Cozinha (só sugestão, nada feito):** o dono decidiu que a tela da cozinha é a tela de Pedidos. Proposta para quando quiser: um "modo cozinha" dentro de Pedidos, com só Aceitos e Em preparo, cartões grandes, um botão "Pronto" e aviso sonoro. Seria uma variação da mesma tela, não uma tela nova.
 
-## Fluxos do sistema em /dev/fluxos — NOVA tela de documentação, 15/12/2026 (a pedido do dono)
+## Fluxos do sistema (hoje em /plataforma/fluxos) — NOVA tela de documentação, 15/12/2026 (a pedido do dono)
 
-- Tela nova, só em desenvolvimento (`app/dev/fluxos`, ao lado de `/dev/design-system`). Não muda nenhuma tela existente.
+- **Atualização (16/12/2026):** a tela foi para a plataforma, em `/plataforma/fluxos` (PR #286, só administrador da plataforma). A rota `/dev/fluxos` saiu na junção com a `main`; as abas "Restaurante: mesa até a cozinha" e "Restaurante: da chegada à entrega" entraram lá. Não muda nenhuma tela existente.
 - Reaproveita **sem alterar** o `FlowChart` da Saúde do sistema (`features/plataforma/saude`) e os componentes `PageHeading`, `Panel`, `Tabs`, `DataTable` e `StatusBadge`. O CSS novo (`features/fluxos/fluxos.css`) só usa tokens.
 - Conteúdo: 11 fluxogramas e 34 pontos de atenção da auditoria (`features/fluxos/achados.ts`). O resumo está em `docs/AUDITORIA-SISTEMA.md`.
 - Vários pontos são de telas do sócio, por exemplo a faixa do plano, o login e os nomes das faixas do quadro. Ficam só como proposta, nada foi corrigido.
