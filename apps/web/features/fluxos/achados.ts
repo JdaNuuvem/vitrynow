@@ -84,7 +84,7 @@ export const ACHADOS: readonly Achado[] = [
   { id: "A21", situacao: "corrigido", resolucao: "Corrigido em #292.", gravidade: "baixa", verificacao: "conferido", titulo: "Limite reserva do plano é 1 usuário e 1 impressora",
     efeito: "O banco e o site dizem \"sem limite\"; se o plano vier sem limites, a loja cai para 1/1.",
     onde: "apps/api/src/lib/entitlements.ts:21" },
-  { id: "A22", situacao: "parcial", resolucao: "Estorno da mensalidade devolve o período e cancela a comissão; contestação também cancela a comissão (#292). A taxa de implementação não terá estorno (decisão final do dono). Segue aberta só a pergunta: a contestação de cartão devolve o período pago?", gravidade: "media", verificacao: "leitura", titulo: "Estorno não desfaz período nem comissão de implementação",
+  { id: "A22", situacao: "corrigido", resolucao: "Estorno e contestação de cartão da mensalidade devolvem o período pago (a loja perde o mês) e cancelam a comissão (#292; contestação desde 16/12/2026). A taxa de implementação não terá estorno (decisão final do dono).", gravidade: "media", verificacao: "leitura", titulo: "Estorno não desfaz período nem comissão de implementação",
     efeito: "Mensalidade estornada mantém o período pago; pagamento manual e implementação não têm estorno.",
     onde: "apps/api/src/modules/payments/payments.service.ts:287; apps/api/src/lib/partnerCommission.ts:61" },
   { id: "A23", situacao: "corrigido", resolucao: "Corrigido em #291.", gravidade: "media", verificacao: "leitura", titulo: "Auditoria da loja tem lacunas",

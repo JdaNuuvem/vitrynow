@@ -289,10 +289,10 @@ export class PaymentService {
       } else if (mapped === "REEMBOLSADO" || mapped === "CONTESTADO") {
         // O dinheiro voltou para o cliente: a comissão do parceiro sobre ele é cancelada (ou estornada, se já foi paga).
         await reverseMonthlyCommission(tx, payment.id, mapped === "REEMBOLSADO" ? "Mensalidade devolvida ao cliente" : "Mensalidade contestada pelo cliente (chargeback)");
-        // A22: mensalidade ESTORNADA devolve o período que ela comprou (o mesmo tanto que activateSubscription somou). Só a data de fim volta:
-        // plano e status ficam, e a fase (carência, só leitura) sai da data como sempre. Contestação (chargeback) NÃO mexe no período: ela
-        // pode ser revertida a favor da plataforma (decisão de produto pendente, ver PR).
-        if (mapped === "REEMBOLSADO") {
+        // A22: mensalidade ESTORNADA ou CONTESTADA (chargeback) devolve o período que ela comprou (o mesmo tanto que activateSubscription
+        // somou): a loja perde o mês (decisão do dono, 16/12/2026). Só a data de fim volta: plano e status ficam, e a fase (carência, só
+        // leitura) sai da data como sempre. Os dois estados são finais e a troca acima só vale uma vez, então o período volta uma vez só.
+        {
           await tx.$queryRaw`SELECT "id" FROM "Subscription" WHERE "id" = ${payment.subscriptionId} FOR UPDATE`;
           const subscription = await tx.subscription.findUniqueOrThrow({ where: { id: payment.subscriptionId }, select: { currentPeriodEnd: true, storeId: true } });
           if (subscription.currentPeriodEnd) {
