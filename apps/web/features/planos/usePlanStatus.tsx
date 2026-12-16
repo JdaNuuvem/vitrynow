@@ -9,13 +9,19 @@ type PlanStatusApi = { status: PlanStatus | null; refresh: () => Promise<void> }
 const PlanStatusContext = createContext<PlanStatusApi>({ status: null, refresh: async () => {} });
 
 export function PlanStatusProvider({ children }: { children: ReactNode }) {
-  const { plan } = usePanelServices();
+  const { plan, subscription } = usePanelServices();
   const [status, setStatus] = useState<PlanStatus | null>(null);
 
+  // A20: junta o detalhe da assinatura (teste × pago, cancelada, só consulta × suspensa). Se a leitura falhar, fica só o resumo.
   const refresh = useCallback(async () => {
-    const result = await plan.getStatus();
-    if (result.ok) setStatus(result.data);
-  }, [plan]);
+    const [result, detail] = await Promise.all([
+      plan.getStatus(),
+      subscription?.getSubscription().catch(() => null) ?? Promise.resolve(null),
+    ]);
+    if (!result.ok) return;
+    const sub = detail?.ok ? detail.data.subscription : null;
+    setStatus(sub ? { ...result.data, subscription: { state: sub.state, currentPeriodEnd: sub.currentPeriodEnd, daysLeft: sub.daysLeft, phase: sub.phase } } : result.data);
+  }, [plan, subscription]);
 
   useEffect(() => {
     refresh();

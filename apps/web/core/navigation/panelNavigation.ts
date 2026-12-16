@@ -80,6 +80,21 @@ export function staffSeesRoute(route: Pick<PanelRoute, "area">, role: PanelRole 
   return areas.includes(route.area);
 }
 
+/**
+ * A8: o guarda de rota usa a MESMA regra do menu. Barra (para o funcionário) a página só do dono, as páginas que o menu só
+ * mostra ao dono (privacidade, campanha) e a página fora das áreas dele, também nas subpáginas (ex.: /dashboard/equipe/…).
+ * Papel ainda carregando (null) não barra nada: a API recusa sozinha.
+ */
+export type RouteBlock = "OWNER_ONLY" | "AREA" | null;
+
+export function panelRouteBlock(pathname: string, role: PanelRole | null, areas: readonly string[] | null): RouteBlock {
+  if (role !== "STAFF") return null;
+  const route = routeForPath(pathname, [...PANEL_ROUTES, PRIVACY_ROUTE, CAMPAIGN_ROUTE]);
+  if (!route) return null;
+  if (route.ownerOnly || route === PRIVACY_ROUTE || route === CAMPAIGN_ROUTE) return "OWNER_ONLY";
+  return staffSeesRoute(route, role, areas) ? null : "AREA";
+}
+
 export function availablePanelRoutes(role: PanelRole | null, privacyAvailable: boolean, campaignAvailable: boolean, areas: readonly string[] | null = null) {
   const routes = PANEL_ROUTES.filter((route) => (!route.ownerOnly || role === "OWNER") && staffSeesRoute(route, role, areas));
   if (role === "OWNER" && privacyAvailable) routes.push(PRIVACY_ROUTE);

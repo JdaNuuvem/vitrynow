@@ -1,5 +1,16 @@
 export type Unsubscribe = () => void;
-export type RealtimeEvent = { type: string; tableId?: string; ingredientId?: string; kind?: string };
+export type RealtimeEvent = {
+  type: string;
+  tableId?: string;
+  ingredientId?: string;
+  kind?: string;
+  // A16: campos dos avisos (wsServerMessageSchema): falha de impressão, tíquetes parados, estorno, conciliação, caixa.
+  orderId?: string;
+  jobId?: string;
+  sessionId?: string;
+  code?: string;
+  count?: number;
+};
 
 export interface RealtimeGateway {
   subscribe(onEvent: (event?: RealtimeEvent) => void): Unsubscribe;

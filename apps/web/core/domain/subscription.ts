@@ -8,6 +8,8 @@ export type Subscription = {
   trialEndsAt: string;
   currentPeriodEnd: string | null;
   daysLeft: number;
+  /** Fase de acesso (entitlements.ts): só consulta e suspensa vêm depois do vencimento. */
+  phase?: "TRIAL" | "ACTIVE" | "READ_ONLY" | "SUSPENDED";
 };
 
 export type PlanOffer = {

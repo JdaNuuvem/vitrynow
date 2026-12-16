@@ -14,8 +14,41 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
   return Math.round(ceiling / 2 + random() * (ceiling / 2));
 }
 
+type Listener = (event?: RealtimeEvent) => void;
+
+// A17: UMA conexão por aba (por instância do gateway; o painel cria uma só em createHttpPanelServices). Cada tela que assina entra
+// na lista de quem ouve (fan-out); a conexão abre com o primeiro e fecha quando o último sai. A interface não mudou.
 export class WebSocketRealtimeGateway implements RealtimeGateway {
-  subscribe(onEvent: (event?: RealtimeEvent) => void): Unsubscribe {
+  private readonly listeners = new Set<Listener>();
+  private stopConnection: (() => void) | null = null;
+
+  subscribe(onEvent: Listener): Unsubscribe {
+    // Cada assinatura é uma entrada própria (a mesma função assinada duas vezes recebe duas vezes, como antes).
+    const entry: Listener = (event) => onEvent(event);
+    this.listeners.add(entry);
+    if (!this.stopConnection) this.stopConnection = this.connectShared();
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      this.listeners.delete(entry);
+      if (this.listeners.size === 0 && this.stopConnection) {
+        const stop = this.stopConnection;
+        this.stopConnection = null;
+        stop();
+      }
+    };
+  }
+
+  // Uma tela com erro ao tratar o evento não pode calar as outras.
+  private emit(event?: RealtimeEvent) {
+    for (const listener of [...this.listeners]) {
+      try { listener(event); } catch { /* falha de uma tela não para o repasse */ }
+    }
+  }
+
+  private connectShared(): () => void {
+    const onEvent = (event?: RealtimeEvent) => this.emit(event);
     const url = `${API_URL.replace(/^http/, "ws")}/ws/panel`;
     let socket: WebSocket | null = null; // conectado ou conectando; null = esperando a próxima tentativa
     let stopped = false;

@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { availablePanelRoutes } from "./panelNavigation";
+import { availablePanelRoutes, panelRouteBlock } from "./panelNavigation";
 
 function staticPages(folder: string, href: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
@@ -31,5 +31,23 @@ describe("menu por área da equipe (EQUIPE-FUNCOES)", () => {
     expect(garcom).not.toContain("catalogo");
     expect(availablePanelRoutes("OWNER", false, false, []).map((route) => route.id)).toContain("caixa");
     expect(availablePanelRoutes("STAFF", false, false, null)).toEqual(availablePanelRoutes("STAFF", false, false));
+  });
+});
+
+describe("panelRouteBlock (A8: o endereço segue a regra do menu)", () => {
+  it("funcionário que digita uma página só do dono (e subpágina) fica barrado", () => {
+    expect(panelRouteBlock("/dashboard/equipe", "STAFF", ["PEDIDOS"])).toBe("OWNER_ONLY");
+    expect(panelRouteBlock("/dashboard/auditoria", "STAFF", null)).toBe("OWNER_ONLY");
+    expect(panelRouteBlock("/dashboard/privacidade", "STAFF", null)).toBe("OWNER_ONLY");
+    expect(panelRouteBlock("/dashboard/lucro/detalhe", "STAFF", null)).toBe("OWNER_ONLY");
+  });
+  it("área fora do acesso barra; área liberada e páginas comuns passam", () => {
+    expect(panelRouteBlock("/dashboard/caixa", "STAFF", ["PEDIDOS"])).toBe("AREA");
+    expect(panelRouteBlock("/dashboard/pedidos", "STAFF", ["PEDIDOS"])).toBeNull();
+    expect(panelRouteBlock("/dashboard/conta", "STAFF", ["PEDIDOS"])).toBeNull();
+  });
+  it("dono e papel ainda carregando não são barrados", () => {
+    expect(panelRouteBlock("/dashboard/equipe", "OWNER", null)).toBeNull();
+    expect(panelRouteBlock("/dashboard/equipe", null, null)).toBeNull();
   });
 });
