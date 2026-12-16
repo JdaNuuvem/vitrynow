@@ -8,6 +8,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "auth.logout_all": "saiu de todos os aparelhos",
   "user.invite": "convidou alguém para a equipe",
   "user.password_changed": "trocou a senha",
+  "subscription.period_reverted": "teve o período da assinatura desfeito por estorno",
   "cashier.open": "abriu o caixa",
   "cashier.close": "fechou o caixa",
   "cashier.movement": "tirou ou colocou dinheiro na gaveta",

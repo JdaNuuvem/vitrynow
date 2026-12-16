@@ -172,6 +172,22 @@ describe("gateway por loja", () => {
     expect(seen[0].accessToken).not.toContain("PLATAFORMA");
     expect(seen[0].owner).toBe("vendedor-1");
   });
+
+  it("A3: a cobrança da loja sai com a notification_url do webhook e a dica ?store= DESTA loja", async () => {
+    await connected(storeA, "vendedor-1");
+    const inputs: Array<{ notificationUrl?: string }> = [];
+    setGatewayMaker((input) => {
+      const real = new FakePixGateway(input.owner);
+      return Object.assign(Object.create(real), { createPixPayment: (charge: typeof inputs[number] & Parameters<FakePixGateway["createPixPayment"]>[0]) => (inputs.push(charge), real.createPixPayment(charge)) });
+    });
+    process.env.PUBLIC_API_URL = "https://api.vitry.app";
+    try {
+      await (await gatewayForStore(storeA)).createPixPayment({ ...charge, idempotencyKey: "a3" });
+    } finally {
+      delete process.env.PUBLIC_API_URL;
+    }
+    expect(inputs[0].notificationUrl).toBe(`https://api.vitry.app/api/payments/webhook?store=${storeA}`);
+  });
 });
 
 describe("job mp.token.refresh e aviso ao dono", () => {
