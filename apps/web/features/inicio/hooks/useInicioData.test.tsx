@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { PanelServicesProvider, type PanelServices } from "@/core/services/PanelServices";
-import { useInicioData } from "./useInicioData";
+import { inicioOrderAccess, useInicioData } from "./useInicioData";
 
 describe("filas da visão geral", () => {
   it("limpa o faturamento quando o relatório excede o limite e orienta escolher um período menor", async () => {
@@ -98,5 +98,30 @@ describe("filas da visão geral", () => {
     await waitFor(() => expect(result.current.waiting.data).toBeNull());
     expect(result.current.waiting.updatedAt).toBeNull();
     expect(result.current.open.data?.total).toBe(7);
+  });
+});
+
+describe("A9: o Início só chama o que a pessoa pode ver", () => {
+  it("funcionário só com Relatórios não pede Pix pendentes e vê o aviso de acesso", async () => {
+    const awaitingPayments = vi.fn().mockResolvedValue({ ok: true, data: { count: 0, orders: [] } });
+    const history = vi.fn().mockResolvedValue({ ok: true, data: { total: 1, rows: [] } });
+    const services = {
+      orders: { history, awaitingPayments },
+      reports: { getSummary: vi.fn().mockResolvedValue({ ok: true, data: { openCount: 0 } }) },
+    } as unknown as PanelServices;
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <PanelServicesProvider services={services}>{children}</PanelServicesProvider>
+    );
+    const access = { userId: "u1", role: "STAFF" as const, areas: ["RELATORIOS"] };
+    const { result } = renderHook(() => useInicioData("week", access), { wrapper });
+    await waitFor(() => expect(history).toHaveBeenCalled());
+    expect(awaitingPayments).not.toHaveBeenCalled();
+    expect(result.current.waiting.error).toMatch(/acesso indisponível/i);
+  });
+
+  it("enquanto o acesso carrega, não chama as filas", () => {
+    expect(inicioOrderAccess({ userId: null, role: null, areas: null })).toEqual({ ready: false, pix: false, kanban: false });
+    expect(inicioOrderAccess({ userId: "u", role: "STAFF", areas: ["MESAS"] })).toEqual({ ready: true, pix: false, kanban: true });
+    expect(inicioOrderAccess({ userId: "u", role: "OWNER", areas: null })).toEqual({ ready: true, pix: true, kanban: true });
   });
 });

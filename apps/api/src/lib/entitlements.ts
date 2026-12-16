@@ -16,9 +16,10 @@ export type Phase = "TRIAL" | "ACTIVE" | "READ_ONLY" | "SUSPENDED";
 export type PlanLimits = { maxUsers: number | null; maxPrinters: number | null };
 export type LimitKey = keyof PlanLimits;
 
-// O que o BASICO permite (D2). É também o que vale no teste (CA-B10-03) e o fallback quando a
-// linha do plano no banco não traz o limite.
-export const BASICO_LIMITS: PlanLimits = { maxUsers: 1, maxPrinters: 1 };
+// A21: reserva quando a linha do plano no banco não traz o limite (ou traz valor inválido). Os planos à venda (Básico e Premium,
+// migration 20261210220000) são "sem limite" de usuários e impressoras, e o site diz o mesmo: a reserva acompanha. Limite de verdade
+// é o número gravado no plano (ex.: RESTRITO), nunca um padrão escondido aqui.
+export const FALLBACK_LIMITS: PlanLimits = { maxUsers: null, maxPrinters: null };
 
 export type StoreFace = "full" | "notice" | "unavailable";
 
@@ -75,12 +76,12 @@ function limitValue(raw: unknown, fallback: number | null): number | null {
   return fallback;
 }
 
-/** Limites do plano; ausente ou inválido cai no padrão do BASICO (o mais restritivo). */
+/** Limites do plano; ausente ou inválido cai na reserva "sem limite" (A21: a mesma promessa dos planos à venda). */
 export function planLimits(plan: PlanLike | null): PlanLimits {
   const raw = plan?.limits && typeof plan.limits === "object" && !Array.isArray(plan.limits) ? (plan.limits as Record<string, unknown>) : {};
   return {
-    maxUsers: "maxUsers" in raw ? limitValue(raw.maxUsers, BASICO_LIMITS.maxUsers) : BASICO_LIMITS.maxUsers,
-    maxPrinters: "maxPrinters" in raw ? limitValue(raw.maxPrinters, BASICO_LIMITS.maxPrinters) : BASICO_LIMITS.maxPrinters,
+    maxUsers: "maxUsers" in raw ? limitValue(raw.maxUsers, FALLBACK_LIMITS.maxUsers) : FALLBACK_LIMITS.maxUsers,
+    maxPrinters: "maxPrinters" in raw ? limitValue(raw.maxPrinters, FALLBACK_LIMITS.maxPrinters) : FALLBACK_LIMITS.maxPrinters,
   };
 }
 

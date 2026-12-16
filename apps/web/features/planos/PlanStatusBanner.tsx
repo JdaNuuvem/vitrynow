@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { Icon } from "@/shared/icons/Icon";
-import { describePlanBanner } from "./planBanner";
+import { describePlanBanner, shouldShowPlanBanner } from "./planBanner";
 import { usePlanStatus } from "./usePlanStatus";
 import "./planos.css";
 
 export function PlanStatusBanner({ variant, plansHref }: { variant: "desktop" | "mobile"; plansHref: string }) {
   const plan = usePlanStatus();
-  if (!plan || plan.state === "active") return null;
+  if (!shouldShowPlanBanner(plan)) return null;
 
   const { tone, message } = describePlanBanner(plan);
   return (

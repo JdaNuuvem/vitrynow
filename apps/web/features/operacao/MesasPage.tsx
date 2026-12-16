@@ -16,6 +16,7 @@ import { operationRequest } from "./storeOperations";
 import type { ReceiveBody } from "./tableClose";
 import { TableCloseForm, type CloseAccount } from "./TableCloseForm";
 import { TableQr } from "./TableQr";
+import { acceptTableOrder, canAcceptFromTable } from "./tableAccept";
 import "./operacao.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
@@ -53,7 +54,7 @@ function TableState({ table }: { table: Table }) {
 
 export function MesasPage() {
   const owner = useCurrentRole() === "OWNER";
-  const { realtime } = usePanelServices();
+  const { realtime, orders } = usePanelServices();
   const [data, setData] = useState<Tables | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -149,6 +150,20 @@ export function MesasPage() {
     }
     setBusy(false);
     return result.ok;
+  }
+
+  // A10: aceitar o pedido do QR aqui mesmo (garçom só com Mesas não abre Pedidos).
+  async function accept(order: { id: string; code: string }) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const result = await acceptTableOrder(orders, order);
+    if (result.ok) setNotice(result.message);
+    else setError(result.error);
+    await reload();
+    await loadAccount();
+    setBusy(false);
   }
 
   function confirm(action: Confirmation | null) {
@@ -342,6 +357,7 @@ export function MesasPage() {
                   <span className="operacao__muted">{statusLabel(order.status)}{order.createdAt ? ` · ${new Date(order.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
                   <strong className="mesas-pedidos__total">{formatCents(order.totalCents)}</strong>
                 </div>
+                {canAcceptFromTable(order) && <button className="ds-button ds-button--primary" type="button" disabled={busy} onClick={() => void accept(order)}>Aceitar pedido</button>}
                 {order.items?.length ? <ul className="mesas-pedidos__itens">
                   {order.items.map((item, i) => <li key={i}><span>{item.quantity}× {item.productName}{item.additionals?.length ? ` (+ ${item.additionals.join(", ")})` : ""}</span><span>{formatCents(item.lineTotalCents ?? item.unitPriceCents * item.quantity)}</span></li>)}
                 </ul> : null}

@@ -50,6 +50,15 @@ export function customerMessageFor(reasonCode: string | null | undefined, actor:
   return table[reasonCode] ?? FALLBACK;
 }
 
+/**
+ * A27: o motivo que o CLIENTE vê. Pix cancelado/expirado por falta de pagamento que o provedor aprova DEPOIS vira estorno automático: o motivo
+ * gravado ("não foi aprovado") passa a contradizer a linha de dinheiro ("estorno em andamento"), então vale o de pagamento tardio.
+ */
+export function customerReasonCode(reasonCode: string | null | undefined, payment: { status: PaymentStatus } | null | undefined): string | null {
+  if (reasonCode === "PAGAMENTO_NAO_APROVADO" && (payment?.status === "ESTORNO_PENDENTE" || payment?.status === "REEMBOLSADO")) return "PAGAMENTO_APOS_CANCELAMENTO";
+  return reasonCode ?? null;
+}
+
 export function formatBRL(cents: number): string {
   return formatCents(cents);
 }

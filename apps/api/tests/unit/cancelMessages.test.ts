@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { PaymentStatus } from "@meucardapio/db";
 import { HUMAN_REASON_CODES, SYSTEM_REASON_CODES } from "../../src/lib/orderStateMachine";
-import { ALL_CUSTOMER_MESSAGES, customerMessageFor, formatBRL, messageActorFor, moneyLineFor } from "../../src/lib/cancelMessages";
+import { ALL_CUSTOMER_MESSAGES, customerMessageFor, customerReasonCode, formatBRL, messageActorFor, moneyLineFor } from "../../src/lib/cancelMessages";
 
 const allPhrases = () => [
   ...Object.values(ALL_CUSTOMER_MESSAGES.STORE_MESSAGES),
@@ -114,5 +114,15 @@ describe("linha de dinheiro (CA-MC-04/05/06/13)", () => {
         if (line) expect(line.toLowerCase(), line).not.toMatch(/na hora|em minutos|em até|\d+\s*(dias|horas|minutos)/);
       }
     }
+  });
+});
+
+describe("A27 — motivo visto pelo cliente quando o pagamento chega depois", () => {
+  it("'não aprovado' com dinheiro em estorno vira 'pagamento chegou depois'; o resto fica igual", () => {
+    expect(customerReasonCode("PAGAMENTO_NAO_APROVADO", { status: "ESTORNO_PENDENTE" })).toBe("PAGAMENTO_APOS_CANCELAMENTO");
+    expect(customerReasonCode("PAGAMENTO_NAO_APROVADO", { status: "REEMBOLSADO" })).toBe("PAGAMENTO_APOS_CANCELAMENTO");
+    expect(customerReasonCode("PAGAMENTO_NAO_APROVADO", { status: "EXPIRADO" })).toBe("PAGAMENTO_NAO_APROVADO");
+    expect(customerReasonCode("ITEM_EM_FALTA", { status: "REEMBOLSADO" })).toBe("ITEM_EM_FALTA");
+    expect(customerReasonCode(null, null)).toBeNull();
   });
 });

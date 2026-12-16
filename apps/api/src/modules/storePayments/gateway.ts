@@ -1,4 +1,4 @@
-import { PIX_EXPIRATION_MINUTES, PaymentNotFoundError, cancelPayment as platformCancel, getPayment as platformGet, mercadoPagoGateway, refundPayment as platformRefund, type PixCharge, type PixChargeInput, type PixGateway, type ProviderPayment } from "../../lib/mercadopago";
+import { PIX_EXPIRATION_MINUTES, PaymentNotFoundError, cancelPayment as platformCancel, getPayment as platformGet, mercadoPagoGateway, paymentNotificationUrl, refundPayment as platformRefund, type PixCharge, type PixChargeInput, type PixGateway, type ProviderPayment } from "../../lib/mercadopago";
 import { oauthProvider } from "./oauth";
 import { AccountChangedError, NeedsReconnectError, PixUnavailableError } from "./storePayments.service";
 import { storePaymentsService } from "./storePayments.module";
@@ -121,7 +121,8 @@ function wrap(gateway: PixGateway, accountId: string, storeId: string): StoreGat
   return {
     accountId,
     storeId,
-    createPixPayment: (input) => gateway.createPixPayment(input),
+    // A3: a cobrança da loja leva a notification_url com a dica `?store=` que o webhook usa para achar o token certo.
+    createPixPayment: (input) => gateway.createPixPayment({ ...input, notificationUrl: input.notificationUrl ?? paymentNotificationUrl(storeId) }),
     getPayment: (id) => gateway.getPayment(id),
     findByExternalReference: (ref) => gateway.findByExternalReference(ref),
     cancelPayment: (id) => gateway.cancelPayment(id),

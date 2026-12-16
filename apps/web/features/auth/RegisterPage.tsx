@@ -9,7 +9,7 @@ import { Icon } from "@/shared/icons/Icon";
 import { isPasswordLongEnough, PASSWORD_HELP, PASSWORD_TOO_SHORT_MESSAGE } from "@/shared/auth/passwordPolicy";
 import { PasswordField } from "@/shared/ui/PasswordField";
 import { AuthCard } from "./components/AuthCard";
-import { usePartnerReferral } from "./partnerReferral";
+import { clearPartnerReferral, usePartnerReferral } from "./partnerReferral";
 
 const http = new FetchHttpClient();
 
@@ -55,6 +55,7 @@ export function RegisterPage() {
     });
     setPending(false);
     if (result.ok) {
+      clearPartnerReferral(); // A25: a indicação vale para UM cadastro
       // Dono novo vai direto ao assistente "Começar" (o SetupWizardGate o levaria para lá de qualquer jeito, depois de mostrar outra tela).
       router.replace(SETUP_WIZARD_HREF);
     } else {

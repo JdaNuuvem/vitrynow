@@ -8,6 +8,13 @@ import { checkScheduledFor, releaseAtFor, SCHEDULE_MAX_DAYS, SCHEDULE_MIN_LEAD_M
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
+// A4: o "recebemos seu pedido" do agendado sai na liberação (uma vez), nunca na criação.
+const notified = vi.hoisted(() => [] as Array<{ orderId: string; status: string }>);
+vi.mock("../src/modules/whatsapp/notifications", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/modules/whatsapp/notifications")>()),
+  notifyOrderStatus: async (input: { orderId: string; status: string }) => void notified.push({ orderId: input.orderId, status: input.status }),
+}));
+
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 const inMin = (n: number, from = new Date()) => new Date(from.getTime() + n * 60_000);
 
@@ -81,6 +88,28 @@ describe("API-40 — pedido agendado (integração)", () => {
     expect(await kanbanIds(l)).toContain(id);
     expect(await agenda(l)).toEqual([]);
     expect((await soltar(inMin(102))).processed).toBe(0); // idempotente
+  });
+
+  it("A4: o aviso 'recebemos' do agendado em dinheiro só sai quando o job solta, uma vez; o pedido imediato avisa na hora", async () => {
+    const l = await loja();
+    notified.length = 0;
+    const agendado = json(await pedir(l, { scheduledFor: inMin(120).toISOString() })).orderId as string;
+    const imediato = json(await pedir(l)).orderId as string;
+    expect(notified).toEqual([{ orderId: imediato, status: "PENDENTE" }]);
+    await soltar(inMin(101));
+    await soltar(inMin(102));
+    expect(notified.filter((n) => n.orderId === agendado)).toEqual([{ orderId: agendado, status: "PENDENTE" }]);
+  });
+
+  it("A4: agendado pago (Pix aprovado/comprovante) avisa na liberação", async () => {
+    const l = await loja();
+    const pix = json(await pedir(l, { scheduledFor: inMin(60).toISOString() })).orderId as string;
+    await prisma.order.update({ where: { id: pix }, data: { awaitingPayment: true, paymentMethod: "PIX" } });
+    notified.length = 0;
+    await prisma.order.update({ where: { id: pix }, data: { awaitingPayment: false, paidAt: new Date() } });
+    expect(notified).toEqual([]);
+    await soltar(inMin(200));
+    expect(notified).toEqual([{ orderId: pix, status: "PENDENTE" }]);
   });
 
   it("concorrência: duas execuções ao mesmo tempo soltam o pedido UMA vez", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AllowedTransition, BlockedReasonCode, Order } from "@/core/domain/orders";
-import { BLOCK_REASON_TEXT, blockReasonText, confirmCancelLabel, deriveCardActions, kitchenNotWarned } from "./orderActions";
+import { BLOCK_REASON_TEXT, blockReasonText, confirmCancelLabel, deriveCardActions, isRefundPending, kitchenNotWarned } from "./orderActions";
 
 const brl = (cents: number) => `R$ ${(cents / 100).toFixed(2).replace(".", ",")}`;
 
@@ -125,5 +125,17 @@ describe("kitchenNotWarned (API-67)", () => {
     expect(kitchenNotWarned({ ...base, printMode: "LEGACY" })).toBe(false);
     expect(kitchenNotWarned({ ...base, printMode: "QUEUE", printedAt: "2026-11-17T12:00:00Z" })).toBe(false);
     expect(kitchenNotWarned(base)).toBe(false);
+  });
+});
+
+describe("isRefundPending (A12: estorno encerrado não fica em andamento)", () => {
+  it("estorno encerrado pelo dono não está em andamento, mesmo com status ESTORNO_PENDENTE", () => {
+    expect(isRefundPending(order({ payment: { status: "ESTORNO_PENDENTE", refundPending: false, refundAbandoned: true } }))).toBe(false);
+    expect(isRefundPending(order({ payment: { status: "ESTORNO_PENDENTE", refundAbandoned: true } }))).toBe(false);
+  });
+  it("estorno em andamento continua em andamento; API antiga (sem os campos) usa o status", () => {
+    expect(isRefundPending(order({ payment: { status: "ESTORNO_PENDENTE", refundPending: true, refundAbandoned: false } }))).toBe(true);
+    expect(isRefundPending(order({ payment: { status: "ESTORNO_PENDENTE" } }))).toBe(true);
+    expect(isRefundPending(order({ payment: { status: "APROVADO" } }))).toBe(false);
   });
 });
