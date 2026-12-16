@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlanStatus } from "@/core/domain/store";
-import { describePlanBanner, shouldShowPlanBanner } from "./planBanner";
+import { PLATFORM_SUSPENDED_MESSAGE, describePlanBanner, shouldShowPlanBanner } from "./planBanner";
 
 const base: PlanStatus = { trialEndsAt: "2026-01-01T00:00:00Z", daysLeft: 0, state: "expired" };
 
@@ -24,5 +24,21 @@ describe("faixa do plano (A20)", () => {
     expect(shouldShowPlanBanner({ ...base, state: "active", subscription: { state: "active", currentPeriodEnd: null, daysLeft: 20 } })).toBe(false);
     expect(shouldShowPlanBanner(null)).toBe(false);
     expect(describePlanBanner(base).message).toBe("Seu plano venceu");
+  });
+});
+
+describe("faixa da loja suspensa pela plataforma (A33)", () => {
+  it("aparece mesmo com o plano em dia e diz o que ainda dá para fazer", () => {
+    const plan: PlanStatus = { ...base, state: "active", daysLeft: 20, subscription: { state: "active", currentPeriodEnd: null, daysLeft: 20, platformSuspended: true } };
+    expect(shouldShowPlanBanner(plan)).toBe(true);
+    expect(describePlanBanner(plan)).toEqual({ tone: "error", message: PLATFORM_SUSPENDED_MESSAGE });
+    expect(PLATFORM_SUSPENDED_MESSAGE).toContain("pagar o plano, trocar a senha e sair de todos os aparelhos");
+  });
+  it("vem antes da frase do plano vencido", () => {
+    const plan: PlanStatus = { ...base, subscription: { state: "past_due", currentPeriodEnd: "2026-11-01T00:00:00Z", daysLeft: 0, phase: "SUSPENDED", platformSuspended: true } };
+    expect(describePlanBanner(plan).message).toBe(PLATFORM_SUSPENDED_MESSAGE);
+  });
+  it("sem a suspensão, nada muda", () => {
+    expect(shouldShowPlanBanner({ ...base, state: "active", subscription: { state: "active", currentPeriodEnd: null, daysLeft: 20, platformSuspended: false } })).toBe(false);
   });
 });
