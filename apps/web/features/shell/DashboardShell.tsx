@@ -10,6 +10,7 @@ import { FeatureUpgradeProvider } from "@/features/planos/FeatureUpgradeContext"
 import { SuspendedStoreBanner } from "@/features/planos/SuspendedStoreBanner";
 import { PlanStatusProvider } from "@/features/planos/usePlanStatus";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
+import { StaffFunctionProvider } from "@/core/session/staffFunction";
 import { useCurrentAccess } from "@/core/session/useCurrentAccess";
 import { StaffAreaGuard } from "./StaffAreaGuard";
 import { RealtimeNotices } from "./realtimeNotices/RealtimeNotices";
@@ -70,7 +71,7 @@ function ShellLayout({ children, routes, role }: { children: ReactNode; routes: 
 }
 
 function PanelNavigation({ children }: { children: ReactNode }) {
-  const { role, areas } = useCurrentAccess();
+  const { role, areas, staffFunction } = useCurrentAccess();
   const [privacyAvailable, setPrivacyAvailable] = useState(false);
   useEffect(() => {
     if (role !== "OWNER") return;
@@ -80,6 +81,7 @@ function PanelNavigation({ children }: { children: ReactNode }) {
   }, [role]);
   const routes = useMemo(() => availablePanelRoutes(role, privacyAvailable, campaignEnabled, areas), [role, privacyAvailable, areas]);
   return (
+    <StaffFunctionProvider value={staffFunction ?? null}>
     <SearchProvider routes={routes}>
       <HelpProvider>
         <SecurityConfirmProvider>
@@ -90,6 +92,7 @@ function PanelNavigation({ children }: { children: ReactNode }) {
         </SecurityConfirmProvider>
       </HelpProvider>
     </SearchProvider>
+    </StaffFunctionProvider>
   );
 }
 

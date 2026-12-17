@@ -80,7 +80,8 @@ export function OnboardingPage() {
       {!data && (error ? <button className="setup__button" type="button" onClick={() => { setError(null); void load(); }}>Tentar novamente</button> : <p role="status">Carregando configuração…</p>)}
       {data && (
         <>
-          {!data.emailVerified && (
+          {/* A assinatura é do dono: o funcionário não tem o que confirmar aqui. */}
+          {owner && !data.emailVerified && (
             <section className="setup__mail">
               <div>
                 <h2>Confirme seu e-mail</h2>

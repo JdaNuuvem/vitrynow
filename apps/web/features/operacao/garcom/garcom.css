@@ -23,7 +23,14 @@
 .garcom__call[data-mine] { border-inline-start: 4px solid var(--warn); }
 .garcom__call .garcom__what { color: var(--ink); }
 
+.garcom__tables-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 8px; }
+.garcom__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.garcom__waiter { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); font-size: .875rem; }
+.garcom__waiter select { min-height: 44px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--ds-radius-sm); background: var(--surface); color: var(--ink); font: inherit; }
+
 @media (max-width: 480px) {
+  .garcom__actions { width: 100%; }
+  .garcom__actions .ds-button { flex: 1 1 0; width: auto; }
   .garcom__filter .ds-button { flex: 1 1 0; }
   .garcom .ds-heading__actions { width: 100%; }
 }

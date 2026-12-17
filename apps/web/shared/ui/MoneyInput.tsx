@@ -13,6 +13,8 @@ type MoneyInputProps = {
 // Teto de dígitos do campo: 10 dígitos = até R$ 99.999.999,99. Acima disso o servidor recusa qualquer valor de dinheiro,
 // então o campo para de aceitar dígitos em vez de deixar a pessoa digitar um número sem fim.
 export const MONEY_INPUT_MAX_DIGITS = 10;
+/** O que o campo de dinheiro mostra enquanto a pessoa digita: os dígitos entram pelos centavos ("1000" = "10,00"), com o teto. */
+export const moneyFieldValue = (raw: string) => maskMoneyInput(capDigits(raw));
 const capDigits = (raw: string) => raw.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, MONEY_INPUT_MAX_DIGITS);
 
 export function MoneyInput({ value, onChange, name, id, autoFocus }: MoneyInputProps) {
@@ -27,7 +29,7 @@ export function MoneyInput({ value, onChange, name, id, autoFocus }: MoneyInputP
         placeholder="00,00"
         autoFocus={autoFocus}
         value={value}
-        onChange={(event) => onChange(maskMoneyInput(capDigits(event.target.value)))}
+        onChange={(event) => onChange(moneyFieldValue(event.target.value))}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { Prisma, type prisma as prismaClient } from "@meucardapio/db";
 import { HISTORY_PERIODS, HISTORY_STATUS_FILTERS, OPEN_ORDER_STATUSES } from "@meucardapio/shared-types";
 import { CodedError } from "../../shared/errors";
 import { parseLocalDate, safeTimeZone, startOfStoreDay } from "../../lib/storeTime";
+import { tableLabelOf } from "../../lib/printable";
 import { MAX_REFUND_AUTO_ATTEMPTS } from "../../lib/refundPolicy";
 import { maskPhone, recentWindowCutoff } from "./orders.view";
 import { utc } from "../../lib/sqlTime";
@@ -122,6 +123,8 @@ export type HistoryRow = {
   /** LGPD: o dado pessoal deste pedido foi removido a pedido do titular. */
   anonymized: boolean;
   type: string;
+  /** "Mesa 12" no pedido de mesa; null nos demais. */
+  tableLabel: string | null;
   totalCents: number;
   status: string;
   /** Rótulo para a tela: o PIX que ninguém pagou aparece como aguardando/expirado (RN-HP-05). */
@@ -205,7 +208,7 @@ export async function searchOrderHistory(
     where: { id: { in: pageIds }, storeId },
     select: {
       id: true, code: true, createdAt: true, customerName: true, customerPhone: true, type: true, totalCents: true, status: true,
-      awaitingPayment: true, paymentMethod: true, printedAt: true, anonymizedAt: true, payment: { select: { status: true, refundAbandonedAt: true, refundAttempts: true } },
+      awaitingPayment: true, paymentMethod: true, printedAt: true, anonymizedAt: true, table: { select: { label: true } }, payment: { select: { status: true, refundAbandonedAt: true, refundAttempts: true } },
     },
   });
   const byId = new Map(found.map((o) => [o.id, o]));
@@ -226,6 +229,7 @@ export async function searchOrderHistory(
       hasPhone: !!o.customerPhone,
       anonymized: o.anonymizedAt !== null,
       type: o.type,
+      tableLabel: o.table ? tableLabelOf(o.table.label) : null,
       totalCents: o.totalCents,
       status: o.status,
       display,

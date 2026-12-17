@@ -343,9 +343,27 @@ describe("API-54 / API-62 — kanban, histórico e observação interna", () => 
         const [row] = json(res).rows;
         expect(row.customerPhone).toBe("*******4321");
         expect(Object.keys(row).sort()).toEqual(
-          ["anonymized", "code", "createdAt", "customerName", "customerPhone", "display", "hasPhone", "id", "notPrinted", "paymentMethod", "paymentStatus", "refundAbandoned", "refundPending", "refundStuck", "status", "totalCents", "type"].sort(),
+          ["anonymized", "code", "createdAt", "customerName", "customerPhone", "display", "hasPhone", "id", "notPrinted", "paymentMethod", "paymentStatus", "refundAbandoned", "refundPending", "refundStuck", "status", "tableLabel", "totalCents", "type"].sort(),
         );
       }
+    });
+
+    // BUG-061: o cartão e a linha do histórico diziam só "Mesa".
+    it("pedido de mesa traz o nome da mesa no quadro, no detalhe e no histórico, sem repetir \"Mesa\"", async () => {
+      const ctx = await setup();
+      const numero = await prisma.table.create({ data: { storeId: ctx.storeId, label: "12", qrToken: `qr-${seq++}-a` } });
+      const nome = await prisma.table.create({ data: { storeId: ctx.storeId, label: "Mesa QA 1", qrToken: `qr-${seq++}-b` } });
+      const a = await mk(ctx);
+      const b = await mk(ctx);
+      const entrega = await mk(ctx);
+      await prisma.order.update({ where: { id: a }, data: { type: "MESA", tableId: numero.id } });
+      await prisma.order.update({ where: { id: b }, data: { type: "MESA", tableId: nome.id } });
+      const esperado = { [a]: "Mesa 12", [b]: "Mesa QA 1", [entrega]: null };
+      const porId = (rows: { id: string; tableLabel: string | null }[]) => Object.fromEntries(rows.map((r) => [r.id, r.tableLabel]));
+      expect(porId((await kanban(ctx.staff)).orders)).toEqual(esperado);
+      expect(porId(json(await hist(ctx.staff)).rows)).toEqual(esperado);
+      const detalhe = json(await app.inject({ method: "GET", url: `/api/orders/${b}`, headers: { cookie: ctx.staff } }));
+      expect((detalhe.order ?? detalhe).tableLabel).toBe("Mesa QA 1");
     });
 
     it("busca única por código, nome (sem acento/caixa) e telefone (4+ dígitos); o endereço NÃO é pesquisável", async () => {

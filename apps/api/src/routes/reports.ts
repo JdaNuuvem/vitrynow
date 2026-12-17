@@ -7,6 +7,7 @@ import { CSV_TABLES, MAX_REPORT_DAYS, buildReport, reportRows, resolveRange, toC
 import { REPORT_RULE_CHANGED_AT } from "../lib/saleLines";
 import { buildAdvancedReport } from "../lib/advancedReports";
 import { buildVitrySavings } from "../lib/vitrySavings";
+import { buildWaiterFees } from "../lib/waiterFees";
 import { requireFeature } from "../lib/subscription";
 
 // SEC-16 — janela máxima e teto de pedidos por consulta; passou disso, 400/422 com a instrução de reduzir o período (nunca resposta parcial silenciosa).
@@ -91,6 +92,14 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/reports/savings", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request) => {
     const { storeId } = request.user;
     return buildVitrySavings(storeId, await storeTimeZone(storeId));
+  });
+
+  // 10% DO GARÇOM: taxa de serviço de cada pessoa no período e as contas de mesa, para o dono acertar e corrigir. É dinheiro: só o dono.
+  app.get("/api/reports/waiter-fees", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
+    const { storeId } = request.user;
+    const range = await periodOrReply(storeId, request.query as { from?: unknown; to?: unknown }, reply);
+    if (!range) return reply;
+    return buildWaiterFees(storeId, range);
   });
 
   // CSV de cada tabela e do resumo (B14.2). Só o dono baixa (dado financeiro completo; SEC-16); toda exportação fica na auditoria.

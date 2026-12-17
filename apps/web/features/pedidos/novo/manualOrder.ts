@@ -11,10 +11,11 @@ export type ManualFields = {
   customerName: string; customerPhone: string; address: string; notes: string;
   couponCode: string; forceCoupon: boolean; percent: string; reason: DiscountReason;
   method: OrderPaymentMethod | ""; paid: boolean; change: string; tip: string;
+  tableId: string;
 };
 export const initialFields: ManualFields = {
   type: "BALCAO", channel: "BALCAO", customerName: "", customerPhone: "", address: "", notes: "",
-  couponCode: "", forceCoupon: false, percent: "", reason: "CORTESIA", method: "", paid: false, change: "", tip: "",
+  couponCode: "", forceCoupon: false, percent: "", reason: "CORTESIA", method: "", paid: false, change: "", tip: "", tableId: "",
 };
 
 export function lineCents(line: DraftLine) {
@@ -41,6 +42,11 @@ export function addSimpleLine(lines: DraftLine[], product: Product): DraftLine[]
 
 export function toManualInput(lines: DraftLine[], fields: ManualFields, owner: boolean): ManualOrderInput {
   const optional = (s: string) => s.trim() || undefined;
+  if (fields.type === "MESA") {
+    // Sem cliente, entrega nem pagamento: a conta da mesa é paga no fechamento (a API recusa esses campos aqui).
+    const { items, notes, couponCode, forceCoupon, discount } = toManualInput(lines, { ...fields, type: "BALCAO" }, owner);
+    return { type: "MESA", tableId: fields.tableId, items, notes, couponCode, forceCoupon, discount };
+  }
   return {
     type: fields.type, channel: fields.channel,
     customerName: optional(fields.customerName), customerPhone: optional(fields.customerPhone),

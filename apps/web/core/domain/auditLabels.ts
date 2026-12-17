@@ -109,6 +109,7 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   "table.receive_reverse": "estornou o recebimento e reabriu a conta de mesa",
   "table.guests": "mudou o número de pessoas na mesa",
   "table.waiter": "mudou o garçom da mesa",
+  "receipt.waiter": "mudou de quem é a taxa de serviço da conta",
   "table.alert_clear": "atendeu chamado de mesa",
   "table.join": "juntou mesas",
   "table.separate": "separou mesas juntas",

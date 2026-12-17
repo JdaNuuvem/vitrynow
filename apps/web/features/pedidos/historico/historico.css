@@ -97,6 +97,7 @@
 }
 .historico__type {
   grid-area: type;
+  overflow-wrap: anywhere;
   color: var(--ink-soft);
   font-size: 14px;
 }

@@ -80,3 +80,9 @@ fieldset.manual-fields, .manual-options fieldset { border: 0; margin: 0; padding
 @media (max-width: 800px) {
   .manual-page { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* Pedido na mesa: escolher a mesa vem antes do cardápio. */
+.manual-table { display: grid; gap: 6px; margin: 0 0 16px; padding: 14px 18px; border: 1px solid var(--manual-brand); border-radius: 14px; background: var(--manual-soft); }
+.manual-table label { display: grid; gap: 6px; font-weight: 650; }
+.manual-table select { max-width: 420px; min-height: 48px; font-size: 16px; }
+.manual-table p { margin: 0; font-size: 13px; color: var(--manual-muted); }

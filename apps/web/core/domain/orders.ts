@@ -53,6 +53,8 @@ export type Order = {
   id: string;
   code: string;
   type: OrderType;
+  /** "Mesa 12" no pedido de mesa (a API antiga não manda: aparece só "Mesa"). */
+  tableLabel?: string | null;
   status: OrderStatus;
   customerName: string | null;
   totalCents: number;

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Category, ProductAvailability, ProductInput } from "@/core/domain/catalog";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { usePanelServices } from "@/core/services/PanelServices";
+import { refreshSetupCheck } from "@/features/onboarding/setupCheck";
 import { useStoreActions } from "@/features/shell/StoreProvider";
 
 // Cada ação devolve a mensagem de erro, ou null se deu certo (e a lista já foi recarregada).
@@ -55,6 +56,7 @@ export function useCatalogo() {
         if (result.status === 401) router.push("/login");
         return result.error;
       }
+      refreshSetupCheck(); // "Você ainda não criou nenhuma categoria" some assim que ela existe
       await reload();
       return null;
     },

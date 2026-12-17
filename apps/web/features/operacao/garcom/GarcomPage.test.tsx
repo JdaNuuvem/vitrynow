@@ -18,6 +18,9 @@ let listener: ((event?: { type: string }) => void) | null = null;
 const services = { orders: { transition }, realtime: { subscribe: (fn: (event?: { type: string }) => void) => ((listener = fn), () => (listener = null)) } };
 vi.mock("@/core/services/PanelServices", () => ({ usePanelServices: () => services }));
 
+// A lista de mesas tem os próprios testes (GarcomTables.test.tsx).
+vi.mock("./GarcomTables", () => ({ GarcomTables: () => null }));
+
 const clearAlert = vi.fn();
 vi.mock("@/features/salao/useSalao", () => ({ clearAlert: (...args: unknown[]) => clearAlert(...args) }));
 

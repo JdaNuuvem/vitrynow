@@ -1,5 +1,6 @@
 import type { Order, OrderItem, OrderItemAdditional, OrderItemOption, Payment, Deliverer, OrderCancelRequest } from "@meucardapio/db";
 import { CANCEL_REQUEST_KITCHEN_ANSWERS, panelRoleSchema, type CancelRequestKitchenAnswer, type OrderCancelRequestView, type PanelRole } from "@meucardapio/shared-types";
+import { tableLabelOf } from "../../lib/printable";
 import { MAX_REFUND_AUTO_ATTEMPTS } from "../../lib/refundPolicy";
 
 // Visão do pedido para o PAINEL (PRD-15, Nightingale API-54a). Regra geral: resposta de pedido SEMPRE por allowlist —
@@ -43,6 +44,7 @@ export type PanelOrderSource = Order & {
   items: (OrderItem & { additionals?: OrderItemAdditional[]; options?: OrderItemOption[] })[];
   deliverer: Deliverer | null;
   payment: Payment | null;
+  table?: { label: string } | null;
 };
 
 // P7: pedido de cancelamento em aberto, por allowlist. `names` = nome de exibição por usuário (nunca o e-mail).
@@ -103,6 +105,7 @@ export function toPanelOrder(
       ? { external: { provider: "IFOOD" as const, displayId: order.externalDisplayId, ...(opts.detail ? { data: order.externalData ?? null } : {}) } }
       : {}),
     tableId: order.tableId,
+    tableLabel: order.table ? tableLabelOf(order.table.label) : null, // "Mesa 12": o cartão e o detalhe dizem qual é a mesa
     status: order.status,
     awaitingPayment: order.awaitingPayment,
     // Pix pela chave fixa: o cliente envia o comprovante (o painel mostra o selo e abre o arquivo em GET /api/orders/:id/payment-proof).

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
 import { SETUP_CHECKS, setupCheckTitle, type SetupScreen } from "@meucardapio/shared-types";
 import { Icon } from "@/shared/icons/Icon";
-import { issuesFor, loadSetupCheck, type SetupIssue } from "./setupCheck";
+import { issuesFor, loadSetupCheck, onSetupCheckChange, type SetupIssue } from "./setupCheck";
 import "./onboarding.css";
 
 const SEVERITY_LABEL = { BLOCK: "Importante", WARN: "Atenção", INFO: "Dica" } as const;
@@ -57,14 +57,20 @@ function SetupSummary({ screen }: { screen: SetupScreen }) {
   useEffect(() => {
     let alive = true;
     setPathname(window.location.pathname); // tela atual: não mostra o botão que leva para ela mesma
-    void loadSetupCheck().then((result) => {
-      if (!alive || !result) return;
-      setIssues(issuesFor(result).filter(({ id }) => {
-        const scopes: readonly SetupScreen[] = SETUP_CHECKS[id].screens;
-        return scopes.includes(screen) || scopes.includes("global");
-      }));
-    });
-    return () => { alive = false; };
+    let latest = 0;
+    const load = () => {
+      const request = ++latest; // duas mudanças seguidas: só a última resposta vale
+      void loadSetupCheck().then((result) => {
+        if (!alive || request !== latest || !result) return;
+        setIssues(issuesFor(result).filter(({ id }) => {
+          const scopes: readonly SetupScreen[] = SETUP_CHECKS[id].screens;
+          return scopes.includes(screen) || scopes.includes("global");
+        }));
+      });
+    };
+    load();
+    const stop = onSetupCheckChange(load);
+    return () => { alive = false; stop(); };
   }, [screen]);
   if (issues.length === 0) return null;
   // Os bloqueios ficam sempre visíveis, com a ação ao lado. Sem bloqueios, destaca o primeiro aviso.

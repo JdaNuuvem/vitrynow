@@ -18,6 +18,11 @@ describe("Novo pedido do balcão (FACIL)", () => {
     expect(lines.map((line) => line.quantity)).toEqual([2, 1]);
   });
 
+  it("na mesa: vai a mesa e os itens, sem cliente, canal nem pagamento (a conta é paga no fechamento)", () => {
+    const input = toManualInput(addSimpleLine([], refri), { ...initialFields, type: "MESA", tableId: "m5", customerName: "Bia", method: "PIX", paid: true, tip: "5,00", notes: "sem pressa" }, false);
+    expect(JSON.parse(JSON.stringify(input))).toEqual({ type: "MESA", tableId: "m5", notes: "sem pressa", items: [{ productId: "r", quantity: 1, expectedUnitPriceCents: 600 }] });
+  });
+
   it("troco e gorjeta vêm do campo de R$ (\"50,00\"); vazio ou zero não vai", () => {
     const input = toManualInput(addSimpleLine([], refri), { ...initialFields, method: "DINHEIRO", change: "50,00", tip: "0,00" }, false);
     expect(input.changeForCents).toBe(5000);

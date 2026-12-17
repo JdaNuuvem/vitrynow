@@ -97,7 +97,7 @@ export function OrderCard({ order, deliverers, nowMs, busy = false, readOnly = f
       <div className="pedidos-card__context">
         <span className="pedidos-card__channel">
           <Icon name={channelIcon[order.type] ?? "orders"} size={16} />
-          <span>{TYPE_LABELS[order.type] ?? order.type}</span>
+          <span>{order.tableLabel ?? TYPE_LABELS[order.type] ?? order.type}</span>
         </span>
         <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
         {order.paymentProof?.sentAt && <span className="pedidos-card__proof" title="O cliente enviou o comprovante do Pix">Comprovante</span>}

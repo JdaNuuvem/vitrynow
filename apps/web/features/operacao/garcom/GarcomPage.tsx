@@ -11,6 +11,7 @@ import { useArrivalChime } from "@/features/pedidos/cozinha/useArrivalChime";
 import { useWakeLock } from "@/features/pedidos/cozinha/useWakeLock";
 import { SERVE_CHIME_PREF_KEY } from "../servir/ServeAlert";
 import { showWaiterNotifications, vibrate } from "./notify";
+import { GarcomTables } from "./GarcomTables";
 import { useGarcom } from "./useGarcom";
 import { arrivalKeys, arrivalMessages, CALL_TEXT, callKey } from "./waiter";
 import "../servir/servir.css";
@@ -149,6 +150,8 @@ export function GarcomPage() {
           </ul>
         </section>
       )}
+
+      <GarcomTables onlyMine={g.filter === "mine"} />
     </main>
   );
 }

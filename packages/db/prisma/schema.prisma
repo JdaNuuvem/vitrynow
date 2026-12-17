@@ -1624,6 +1624,10 @@ model Receipt {
   totalCents      Int
   receivedAt      DateTime    @default(now())
   receivedByUserId String
+  // 10% DO GARÇOM: quem atendia a mesa quando a conta fechou (a taxa de serviço é dessa pessoa). O nome fica gravado junto para o
+  // histórico não se perder se a pessoa sair da equipe. Nulo = ninguém (contas antigas ou mesa sem garçom); o dono corrige depois.
+  waiterUserId    String?
+  waiterName      String?
   cashSessionId   String?
   // P8 (auditoria de exceções): estorno do recebimento (só o dono, com o código de segurança e motivo). Nunca apagado: os pedidos
   // voltam para a conta aberta (`reversedOrderIds` guarda quais eram), o dinheiro sai do caixa aberto (`reversalCashMovementId`)

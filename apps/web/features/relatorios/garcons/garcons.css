@@ -1,0 +1,11 @@
+/* Taxa dos garçons (tela nova): usa o período e os painéis de Relatórios; aqui só o que é da tela. */
+.garcons > .ds-panel + .ds-panel { margin-block-start: 16px; }
+.garcons__money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.garcons__none th, .garcons__none td { color: var(--warn); }
+.garcons__total th, .garcons__total td { font-weight: 750; border-block-start: 2px solid var(--line-strong); }
+/* Celular: sai o consumo para o campo do garçom caber sem rolar para o lado. */
+@media (max-width: 480px) {
+  .garcons__accounts :is(th, td):nth-child(3) { display: none; }
+  .garcons__accounts :is(th, td) { padding-inline: 6px; }
+  .garcons__accounts select { max-inline-size: 118px; }
+}

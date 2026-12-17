@@ -24,7 +24,7 @@ import "./operacao.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 
-type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; openedAt?: string | null; joinedToId?: string | null; pendingOrders: number; accountOrders: number; paidAwaitingOrders?: number; accountCents: number };
+type Table = { id: string; label: string; active: boolean; position: number; qrPath: string; free: boolean; status?: TableStatus; layout?: { area?: string | null }; openedAt?: string | null; joinedToId?: string | null; waiter?: { id: string; name: string } | null; pendingOrders: number; accountOrders: number; paidAwaitingOrders?: number; accountCents: number };
 type Settings = { qrOrderingEnabled: boolean; qrOrdersNeedApproval: boolean; serviceFeePercent?: number };
 type Confirmation = { kind: "approval" } | { kind: "rotate"; table: Table };
 type Tables = { tables: Table[]; settings: Settings };
@@ -74,6 +74,7 @@ export function MesasPage() {
   const [busy, setBusy] = useState(false);
   const [receipts, setReceipts] = useState(0); // recomeça o formulário de fechamento depois de receber
   const [closeNotice, setCloseNotice] = useState("");
+  const [closeError, setCloseError] = useState(""); // recusa do servidor ao receber: junto do botão, não no topo
   const [printedQr, setPrintedQr] = useState<{ label: string; href: string } | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [confirmationError, setConfirmationError] = useState<string | null>(null);
@@ -192,6 +193,7 @@ export function MesasPage() {
       setTableId(table.id);
       setRename(null);
       setCloseNotice("");
+      setCloseError("");
       setError("");
       setNotice("");
     }
@@ -225,6 +227,7 @@ export function MesasPage() {
     if (!accountPath || busy) return;
     setBusy(true);
     setCloseNotice("");
+    setCloseError("");
     const result = await operationRequest<{ receipt?: { totalCents?: number; changeDueCents?: number | null; payments?: { changeDueCents: number | null }[] } }>(`${accountPath}/receive`, "POST", body);
     if (result.ok) {
       const receipt = result.data?.receipt;
@@ -232,7 +235,7 @@ export function MesasPage() {
       setCloseNotice(`Pagamento registrado${receipt?.totalCents !== undefined ? `: ${formatCents(receipt.totalCents)}` : ""}.${due > 0 ? ` Troco de ${formatCents(due)}.` : ""}`);
       setReceipts(n => n + 1);
       setError("");
-    } else setError(result.error);
+    } else setCloseError(result.error);
     await Promise.all([reload(), loadAccount()]);
     setBusy(false);
   }
@@ -249,6 +252,11 @@ export function MesasPage() {
   const freeTables = tables.filter((table) => statusOf(table) === "FREE");
   const visibleTables = filter === "open" ? openTables : filter === "free" ? freeTables : tables;
   const viewing = showDetail && Boolean(selected);
+  const canClose = account?.table.id === tableId && account.totalCents > 0;
+  // Quem fica com a taxa (a mesma regra do servidor: a mesa principal; em mesas juntas sem garçom nela, a primeira que tiver).
+  const closingGroup = tables.filter((table) => (table.joinedToId ?? table.id) === (selected?.joinedToId ?? selected?.id));
+  const closingWaiter = selected?.waiter === undefined ? undefined
+    : (closingGroup.find((table) => !table.joinedToId)?.waiter ?? closingGroup.find((table) => table.waiter)?.waiter)?.name ?? null;
   const newName = rename?.trim() ?? "";
   return <main className="operacao mesas">
     <div className="mesas__top">
@@ -350,6 +358,8 @@ export function MesasPage() {
             {selected.joinedToId && <p className="operacao__muted">Junta com a mesa {labelOf(selected.joinedToId)}: a conta é uma só.</p>}
           </div>
           {closeNotice && <p className="operacao__message" role="status">{closeNotice}</p>}
+          {/* A conta zerou enquanto esta tela recebia (outro aparelho): sem o formulário, a recusa aparece aqui. */}
+          {closeError && !canClose && <p className="operacao__message" role="alert">{closeError}</p>}
           {accountError && <p className="operacao__message" role="alert">{accountError}</p>}
           <div className="mesas__conta">
           <div className="mesas__conta-pedidos">
@@ -406,9 +416,9 @@ export function MesasPage() {
             </div>
           </details>
           </div>
-          {account?.table.id === tableId && account.totalCents > 0 && <div className="mesas__conta-fechar">
+          {account && canClose && <div className="mesas__conta-fechar">
             <h3 className="mesas-conta__secao">Fechar a conta</h3>
-            <TableCloseForm key={`${account.table.id}:${receipts}`} account={account} feePercent={feePercent} busy={busy} onReceive={body => void receive(body)} />
+            <TableCloseForm key={`${account.table.id}:${receipts}`} account={account} feePercent={feePercent} busy={busy} serverError={closeError} waiterName={closingWaiter} onReceive={body => void receive(body)} />
           </div>}
           </div>
         </section>}

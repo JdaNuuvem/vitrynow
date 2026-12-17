@@ -50,6 +50,7 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   { id: "garcom", area: "MESAS", group: "Mesas", label: "Modo garçom", tooltip: "Tela do garçom no celular: pratos prontos e mesas chamando", href: "/dashboard/mesas/garcom", icon: "bell", keywords: ["garçom", "prato pronto", "chamado", "celular", "servir"] },
   // Dinheiro
   { id: "caixa", area: "CAIXA", group: "Dinheiro", label: "Caixa", tooltip: "Controle de caixa", href: "/dashboard/caixa", icon: "wallet", keywords: ["abrir caixa", "fechar caixa", "sangria", "suprimento"] },
+  { id: "garcons", group: "Dinheiro", ownerOnly: true, label: "Taxa dos garçons", tooltip: "Os 10% das mesas: quanto é de cada garçom", href: "/dashboard/garcons", icon: "team", keywords: ["10%", "dez por cento", "taxa de serviço", "gorjeta", "garçom", "comissão"] },
   { id: "relatorios", area: "RELATORIOS", group: "Dinheiro", label: "Relatórios", tooltip: "Relatórios", href: "/dashboard/relatorios", icon: "reports", keywords: ["vendas", "faturamento", "ticket médio", "mais vendidos"] },
   { id: "lucro", group: "Dinheiro", ownerOnly: true, label: "Lucro e margens", tooltip: "Lucro real, custo e margem de cada prato", href: "/dashboard/lucro", icon: "profit", keywords: ["lucro", "cmv", "margem", "custo", "dre", "prejuízo"] },
   { id: "pagamentos", group: "Dinheiro", ownerOnly: true, label: "Pagamentos", tooltip: "Configurar os pagamentos da loja", href: "/dashboard/pagamentos", icon: "payments", keywords: ["pix", "mercado pago", "cobrança"] },
@@ -117,7 +118,7 @@ export const PANEL_TAB_GROUPS: readonly PanelTabGroup[] = [
   { id: "entregas", label: "Entregas", tooltip: "Entregadores e áreas de entrega", icon: "delivery", members: ["entregadores", "zonas"] },
   { id: "produtos", label: "Produtos", tooltip: "Produtos, opções e importação", icon: "products", members: ["catalogo", "opcoes", "importar"] },
   { id: "aparencia", label: "Aparência do cardápio", tooltip: "Cores, banner e campanha do cardápio", icon: "settings", members: ["aparencia", "campanha"] },
-  { id: "relatorios", label: "Relatórios", tooltip: "Relatórios de vendas, lucro e margens", icon: "reports", members: ["relatorios", "lucro"] },
+  { id: "relatorios", label: "Relatórios", tooltip: "Relatórios de vendas, lucro, margens e taxa dos garçons", icon: "reports", members: ["relatorios", "lucro", "garcons"] },
   { id: "configurar", label: "Configurar a loja", tooltip: "Cadastro da loja, primeiros passos e o que impede o cliente de pedir", icon: "check", members: ["comecar", "primeiros-passos", "por-que-nao-aparece"] },
   { id: "dados-loja", label: "Dados da loja", tooltip: "Dados e domínios da loja", icon: "store", members: ["conta", "dominios"] },
   { id: "seguranca", label: "Equipe", tooltip: "Equipe, auditoria e privacidade", icon: "team", members: ["equipe", "auditoria", "privacidade"] },

@@ -12,6 +12,8 @@ export type HistoryRow = {
   customerPhone: string | null;
   hasPhone: boolean;
   type: string;
+  /** "Mesa 12" no pedido de mesa (a API antiga não manda). */
+  tableLabel?: string | null;
   totalCents: number;
   status: string;
   display: HistoryDisplay | string;

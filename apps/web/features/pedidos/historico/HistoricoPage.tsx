@@ -202,7 +202,7 @@ export function HistoricoPage() {
                         <span className="historico__code">#{code}</span>
                         <span className="historico__when">{formatWhen(row.createdAt, h.timezone)}</span>
                         <span className="historico__customer">{customerText(row)}</span>
-                        <span className="historico__type">{typeLabel(row.type)}</span>
+                        <span className="historico__type">{row.tableLabel ?? typeLabel(row.type)}</span>
                         <span className="historico__total">{formatCents(row.totalCents)}</span>
                         <span className="historico__status">
                           <span className={`historico__chip historico__chip--${chip.tone}`}>
