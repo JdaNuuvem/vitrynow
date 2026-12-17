@@ -157,6 +157,22 @@ describe("privacidade × trava do estorno (refundLockedAt)", { timeout: 60_000 }
     await anonimizado(ctx, pix.orderId);
   });
 
+  it("estorno ENCERRADO pelo dono (\"Encerrar sem estorno\"): bloqueia até encerrar; depois não está mais em curso e o titular é anonimizado", async () => {
+    const ctx = await setup();
+    const pix = await pixOrder(ctx);
+    await aprovar(pix);
+    refundPayment.mockRejectedValue(new Error("recusado"));
+    expect((await cancelar(ctx, pix.orderId)).statusCode).toBe(202);
+    await prisma.payment.update({ where: { orderId: pix.orderId }, data: { refundAttempts: 99 } }); // passou do teto automático: "estorno preso"
+    expect(await preview(ctx)).toMatchObject({ blocked: true, blockers: [{ reason: "REFUND_PENDING" }] });
+
+    const encerrar = await app.inject({ method: "POST", url: `/api/orders/${pix.orderId}/refund/abandon`, headers: ctx.headers, payload: { code: "ACERTADO_COM_CLIENTE" } });
+    expect(encerrar.statusCode, encerrar.body).toBe(200);
+    expect(await estado(pix.orderId)).toBe("CANCELADO/ESTORNO_PENDENTE"); // encerrar não finge que o dinheiro voltou
+    await anonimizado(ctx, pix.orderId);
+    expect((await pedido(pix.orderId)).payment).toMatchObject({ status: "ESTORNO_PENDENTE", refundAbandonCode: "ACERTADO_COM_CLIENTE" }); // o registro financeiro fica
+  });
+
   it("pedido estornado ANTES da correção (trava que sobrou no banco) não prende o titular", async () => {
     const ctx = await setup();
     const pix = await pixOrder(ctx);
