@@ -218,7 +218,8 @@ export class PaymentService {
         const current = await this.db.order.findUniqueOrThrow({ where: { id: order.id }, select: { status: true } });
         if (current.status === "CANCELADO") {
           // Pagou depois de cancelado (RN-B3-04): estorna e NÃO anuncia o pedido.
-          await this.orders.refundAfterCancel(payment.id);
+          // Entregas simultâneas: só a que começou o estorno segue; as outras não chamam o provedor nem repetem o aviso.
+          if (!(await this.orders.refundAfterCancel(payment.id))) return "NOOP";
           // A27: o cliente viu "expirado/cancelado" e pagou: avisa que o valor volta (o polling dele já tinha parado).
           void notifyLateRefund({ storeId: order.storeId, orderId: order.id }).catch(() => {});
           return { applied: mapped, refunded: true };

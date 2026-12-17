@@ -1163,15 +1163,14 @@ export class OrderService {
 
     // Tx 1: trava o PEDIDO (na própria linha) + APROVADO → ESTORNO_PENDENTE, na mesma transação.
     // O guard vale para TODOS os atores (C5): se o pedido já é final, nada é tocado (409). Cliente: só PENDENTE.
-    // A única exceção é o estorno de pagamento tardio de pedido já CANCELADO (nada a proteger no pedido).
+    // O pagamento tardio de pedido já CANCELADO não passa por aqui: tem a sua própria Tx 1 (`refundAfterCancel`).
     const context = JSON.parse(JSON.stringify(origin)) as Prisma.InputJsonValue;
-    const lateRefund = origin.reason.code === "PAGAMENTO_APOS_CANCELAMENTO";
     await this.runTx(async (tx) => {
       const guard = await tx.order.updateMany({
         where: {
           id: order.id,
           storeId: order.storeId,
-          ...(origin.actor === "CUSTOMER" ? { status: "PENDENTE" } : lateRefund ? {} : { status: { notIn: [...FINAL_STATUSES] } }),
+          ...(origin.actor === "CUSTOMER" ? { status: "PENDENTE" } : { status: { notIn: [...FINAL_STATUSES] } }),
         },
         data: { refundLockedAt: this.now() },
       });
@@ -1313,17 +1312,32 @@ export class OrderService {
   }
 
   // Pagamento aprovado DEPOIS de o pedido ter sido cancelado (RN-B3-04): estorno automático, sem anunciar
-  // o pedido e sem reabri-lo. Idempotente: só começa se o pagamento ainda está APROVADO.
-  async refundAfterCancel(paymentId: string): Promise<RefundOutcome> {
-    const payment = await this.db.payment.findUnique({ where: { id: paymentId }, include: { order: true } });
-    if (!payment || payment.status !== "APROVADO") return payment ? this.refundState(payment) : "NONE";
+  // o pedido e sem reabri-lo. Devolve `true` só para quem COMEÇOU o estorno (é quem avisa o cliente).
+  // Várias entregas do mesmo webhook chegam aqui juntas, todas tendo lido APROVADO: quem decide é o UPDATE condicional. Quem perde
+  // a troca sai sem falar com o provedor (não é "nova tentativa": o vencedor está com o estorno em andamento). Se o vencedor cair
+  // no meio, o pagamento fica ESTORNO_PENDENTE e quem retoma é o job `refund.retry` ou o "Tentar estorno" do dono.
+  async refundAfterCancel(paymentId: string): Promise<boolean> {
+    const payment = await this.db.payment.findUnique({ where: { id: paymentId }, select: { orderId: true, status: true, providerPaymentId: true } });
+    if (!payment || payment.status !== "APROVADO") return false;
+    if (!payment.providerPaymentId) throw err(409, "INVALID_TRANSITION", "Pagamento sem identificador no provedor; não é possível estornar.");
     const origin: CancelOrigin = {
       source: "WEBHOOK",
       userId: null,
       actor: "SYSTEM",
       reason: { code: "PAGAMENTO_APOS_CANCELAMENTO" },
     };
-    return this.refundSaga({ ...payment.order, payment }, origin);
+    const started = await this.runTx(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${payment.orderId} FOR UPDATE`; // ordem única de travas: pedido → pagamento
+      const flipped = await tx.payment.updateMany({
+        where: { id: paymentId, status: "APROVADO" },
+        data: { status: "ESTORNO_PENDENTE", refundRequestedAt: this.now(), refundContext: JSON.parse(JSON.stringify(origin)) as Prisma.InputJsonValue },
+      });
+      if (flipped.count !== 1) return false;
+      await tx.order.update({ where: { id: payment.orderId }, data: { refundLockedAt: this.now() } });
+      return true;
+    });
+    if (started) await this.attemptRefund(paymentId);
+    return started;
   }
 
   async retryRefund(actor: PanelActor, orderId: string) {
