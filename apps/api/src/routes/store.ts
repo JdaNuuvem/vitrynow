@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { isStoreTimezone, storeAvailabilitySchema, updateStoreSettingsSchema } from "@meucardapio/shared-types";
+import { isStoreTimezone, serviceModesOf, storeAvailabilitySchema, updateStoreSettingsSchema, type ServiceModeSwitches } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { storeHoursService } from "../modules/storeHours/storeHours.module";
 import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
@@ -8,9 +8,10 @@ import { bannerStateOf, getSubscriptionView } from "../lib/subscription";
 
 // Conta/personalização da loja (nome, logo, cor, domínio) — autenticado pelo painel.
 // Horário (SSOT D2): `Store.schedule` é a ÚNICA fonte; aqui o painel recebe os derivados e `openingHours` já como o texto gerado quando a loja tem grade.
-async function withDerivedHours<T extends { openingHours: string | null }>(storeId: string, store: T) {
+// MODALIDADES: `serviceModes` é a lista pronta (o painel não recalcula a partir das chaves).
+async function settingsView<T extends { openingHours: string | null } & ServiceModeSwitches>(storeId: string, store: T) {
   const derived = await storeHoursService.derivedFor(storeId);
-  return { ...store, openingHours: derived.openNow !== null ? derived.hoursText : store.openingHours, ...derived };
+  return { ...store, openingHours: derived.openNow !== null ? derived.hoursText : store.openingHours, ...derived, serviceModes: serviceModesOf(store) };
 }
 
 const storeRoutes: FastifyPluginAsync = async (app) => {
@@ -37,6 +38,7 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
         minOrderCents: true,
         deliveryEnabled: true,
         pickupEnabled: true,
+        tableEnabled: true,
         acceptingOrders: true,
         hideSoldOutProducts: true,
         menuLayout: true,
@@ -45,7 +47,7 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
       },
     });
     if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
-    return { store: await withDerivedHours(storeId, store) };
+    return { store: await settingsView(storeId, store) };
   });
 
   // Estado do período de teste/assinatura no formato do banner do painel; o detalhe completo
@@ -125,6 +127,7 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
         minOrderCents: true,
         deliveryEnabled: true,
         pickupEnabled: true,
+        tableEnabled: true,
         acceptingOrders: true,
         hideSoldOutProducts: true,
         menuLayout: true,
@@ -140,7 +143,7 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
     if (!store) return reply.code(409).send({ error: "Este domínio já está ligado a outra loja.", code: "CUSTOM_DOMAIN_TAKEN" });
     logAudit({ storeId, userId: request.user.userId, action: "store.settings_update", targetType: "Store", targetId: storeId, metadata: { fields: Object.keys(parsed.data).filter((key) => !(hasGrid && key === "openingHours")), ...(parsed.data.timezone && timezoneBefore !== parsed.data.timezone ? { timezone: { from: timezoneBefore ?? null, to: parsed.data.timezone } } : {}) } }); // só QUAIS campos mudaram, nunca os valores (endereço, telefone, textos; ADR-0014 §3.4)
     return {
-      store: await withDerivedHours(storeId, store),
+      store: await settingsView(storeId, store),
       ...(ignoredHours ? { warnings: [{ code: "OPENING_HOURS_DERIVED", message: "O horário vem da grade de funcionamento; o texto livre foi ignorado. Edite em Horário de funcionamento." }] } : {}),
     };
   });

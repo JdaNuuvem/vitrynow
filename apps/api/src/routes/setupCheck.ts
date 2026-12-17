@@ -12,11 +12,11 @@ export type SetupIssue = { id: SetupCheckId; count: number };
 export type HiddenProduct = { id: string; name: string; categoryName: string | null; reasons: HiddenProductReason[] };
 
 export async function runSetupCheck(storeId: string, userId: string | null = null, now: Date = new Date()) {
-  const [store, categories, products, requiredGroups, unlinkedGroups, ingredients, ingredientsNoCost, productsNoRecipe, account, zones, activeZones, tables, deviceSeen, dish3dNoSize, domainsPending, cashTotal, cashOpen, printerRegistered] =
+  const [store, categories, products, requiredGroups, unlinkedGroups, ingredients, ingredientsNoCost, productsNoRecipe, account, zones, activeZones, tables, activeTables, deviceSeen, dish3dNoSize, domainsPending, cashTotal, cashOpen, printerRegistered] =
     await Promise.all([
       prisma.store.findUniqueOrThrow({
         where: { id: storeId },
-        select: { acceptingOrders: true, deliveryEnabled: true, pickupEnabled: true, hideSoldOutProducts: true, deliveryOutsideMode: true, qrOrderingEnabled: true, printMode: true, prepMinutesDelivery: true, prepMinutesPickup: true, taxId: true, addressCep: true, pixKey: true },
+        select: { acceptingOrders: true, deliveryEnabled: true, pickupEnabled: true, tableEnabled: true, hideSoldOutProducts: true, deliveryOutsideMode: true, qrOrderingEnabled: true, printMode: true, prepMinutesDelivery: true, prepMinutesPickup: true, taxId: true, addressCep: true, pixKey: true },
       }),
       prisma.category.findMany({ where: { storeId }, select: { id: true, name: true } }),
       prisma.product.findMany({
@@ -36,6 +36,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
       prisma.deliveryZone.count({ where: { storeId } }),
       prisma.deliveryZone.count({ where: { storeId, active: true } }),
       prisma.table.count({ where: { storeId } }),
+      prisma.table.count({ where: { storeId, active: true } }),
       prisma.deviceToken.findFirst({ where: { storeId, revokedAt: null, lastSeenAt: { not: null } }, select: { id: true } }),
       prisma.product.count({ where: { storeId, model3dUrl: { not: null }, model3dPublished: false, model3dWidthMm: null } }),
       prisma.storeDomain.count({ where: { storeId, status: "PENDING" } }),
@@ -85,7 +86,8 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   // assistente da 1a entrada: o essencial para vender (documento, endereço e como recebe o Pix). Só o dono consegue resolver.
   add("STORE_PROFILE_INCOMPLETE", user?.role === panelRoleSchema.enum.OWNER && !(store.taxId && store.addressCep && (store.pixKey || account?.status === "CONNECTED")));
   add("NOT_ACCEPTING_ORDERS", !store.acceptingOrders);
-  add("NO_ORDER_TYPE", !store.deliveryEnabled && !store.pickupEnabled);
+  // loja só de salão é válida: conta a Mesa ligada que tem ao menos uma mesa ativa para atender
+  add("NO_ORDER_TYPE", !store.deliveryEnabled && !store.pickupEnabled && !(store.tableEnabled && activeTables > 0));
   add("NO_CATEGORY", categories.length === 0);
   add("NO_VISIBLE_PRODUCTS", categories.length > 0 && visible === 0);
   add("REQUIRED_GROUP_EMPTY", unorderable > 0, unorderable);
@@ -104,7 +106,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   const refusesOutside = store.deliveryOutsideMode === "REFUSE";
   add("DELIVERY_ZONES_ALL_OFF", store.deliveryEnabled && zones > 0 && activeZones === 0 && refusesOutside);
   add("DELIVERY_ONLY_LISTED", store.deliveryEnabled && activeZones > 0 && refusesOutside, activeZones);
-  add("QR_ORDERING_OFF", tables > 0 && !store.qrOrderingEnabled);
+  add("QR_ORDERING_OFF", store.tableEnabled && tables > 0 && !store.qrOrderingEnabled);
   // D3: loja nova já nasce na fila. Sem impressora cadastrada a loja usa só a tela (não é defeito); o aviso é para a
   // impressora cadastrada que nunca conectou (mesma regra do alerta de fila parada em jobs/queueWatch.ts).
   add("PRINT_QUEUE_NO_PRINTER", store.printMode === "QUEUE" && Boolean(printerRegistered) && !deviceSeen);

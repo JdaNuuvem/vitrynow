@@ -45,7 +45,7 @@ export async function buildMenuView(store: Store) {
   const hasReels = reelsEnabled() && features.includes("reels") && (await prisma.reel.count({ where: { storeId: store.id, status: "PUBLISHED", takedownAt: null } })) > 0;
   return {
     // SALÃO 3D: `reservations` = o cliente pode PEDIR reserva pelo link (chave do dono + recurso do plano); nunca cita plano.
-    store: { ...publicStore(store), campaign: await publicCampaign(store.id), scheduling: features.includes("scheduled_orders"), hasReels, reservations: store.reservationsOnline && features.includes("floor_3d") },
+    store: { ...publicStore(store), campaign: await publicCampaign(store.id), scheduling: features.includes("scheduled_orders"), hasReels, reservations: store.tableEnabled && store.reservationsOnline && features.includes("floor_3d") },
     categories: visibleCategories.map(publicCategory),
   };
 }
