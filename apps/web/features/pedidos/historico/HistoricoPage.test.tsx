@@ -125,6 +125,13 @@ describe("HistoricoPage: consulta e cabeçalho", () => {
 });
 
 describe("HistoricoPage: a lista", () => {
+  it("pedido de mesa mostra o nome da mesa no lugar de \"Mesa\"", () => {
+    list.rows = [row("42", { type: "MESA", tableLabel: "Mesa 12" })];
+    list.total = 1;
+    render(<HistoricoPage />);
+    expect(screen.getByText("Mesa 12")).toBeInTheDocument();
+  });
+
   it("cada linha mostra código, data e hora NO FUSO DA LOJA, cliente, tipo, total e situação", () => {
     list.rows = [row("42", { type: "BALCAO", status: "EM_PREPARO", totalCents: 5800 })];
     list.total = 1;

@@ -166,7 +166,7 @@ export class OrderService {
     const timezone = safeTimeZone(store?.timezone);
     const now = this.now();
     const todayStart = startOfStoreDay(now, timezone, 0);
-    const include = { items: ACTIVE_ITEMS, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" as const }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST };
+    const include = { items: ACTIVE_ITEMS, deliverer: true, table: { select: { label: true } }, payment: true, statusHistory: { orderBy: { seq: "desc" as const }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST };
     const openWhere = { storeId: actor.storeId, awaitingPayment: false, held: false, status: { in: OPEN_STATUSES } }; // agendado retido fica fora até a liberação (API-40)
 
     const [older, today] = await Promise.all([
@@ -419,7 +419,7 @@ export class OrderService {
   async get(actor: PanelActor, orderId: string) {
     const order = await this.db.order.findFirst({
       where: { id: orderId, storeId: actor.storeId },
-      include: { items: ACTIVE_ITEMS, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST },
+      include: { items: ACTIVE_ITEMS, deliverer: true, table: { select: { label: true } }, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST },
     });
     if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
     const { statusHistory, ...rest } = order;
@@ -437,7 +437,7 @@ export class OrderService {
   async detail(actor: PanelActor, orderId: string) {
     const order = await this.db.order.findFirst({
       where: { id: orderId, storeId: actor.storeId },
-      include: { items: { include: { additionals: true, options: true } }, deliverer: true, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST },
+      include: { items: { include: { additionals: true, options: true } }, deliverer: true, table: { select: { label: true } }, payment: true, statusHistory: { orderBy: { seq: "desc" }, take: 3 }, cancelRequests: PENDING_CANCEL_REQUEST },
     });
     if (!order) throw err(404, "ORDER_NOT_FOUND", "Pedido não encontrado.");
     const { statusHistory, ...rest } = order;

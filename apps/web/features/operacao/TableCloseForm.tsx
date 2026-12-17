@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { DISCOUNT_REASON_LABELS, type DiscountReason } from "@/core/domain/manualOrder";
 import type { PaymentMethod } from "@/core/domain/storefront";
 import { formatCents } from "@/shared/format/money";
+import { moneyFieldValue } from "@/shared/ui/MoneyInput";
 import { buildReceiveBody, closeTotals, DISCOUNT_REASON_MISSING, parseMoney, undeliveredText, type PaymentPart, type ReceiveBody } from "./tableClose";
 import { centsToInput, lastPaysRest, splitEqual } from "./splitBill";
 import type { RecentReceipt } from "./RecentReceipts";
@@ -42,10 +43,14 @@ export const PAYMENT_METHODS: { label: string; value: PaymentMethod }[] = [
 ];
 const MAX_PEOPLE = 10; // limite da API (2 a 10 formas)
 
-export function TableCloseForm({ account, feePercent, busy, onReceive }: {
+export function TableCloseForm({ account, feePercent, busy, serverError, waiterName, onReceive }: {
   account: CloseAccount;
   feePercent: number;
   busy: boolean;
+  /** Recusa do servidor (caixa fechado, desconto acima do limite…): aparece junto do botão Receber. */
+  serverError?: string;
+  /** Garçom da mesa: a taxa de serviço é dele. `null` = mesa sem garçom; ausente = a tela não sabe. */
+  waiterName?: string | null;
   onReceive: (body: ReceiveBody) => void;
 }) {
   const seq = useRef(0);
@@ -115,8 +120,11 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
           <dt><label className="operacao__check"><input type="checkbox" checked={includeFee} disabled={busy} onChange={(e) => setIncludeFee(e.target.checked)} /> Taxa de serviço ({feePercent}%)</label></dt>
           <dd>{feeOn ? formatCents(totals.serviceFeeCents) : "—"}</dd>
         </div>}
+        {feeOn && waiterName !== undefined && <div>
+          <dt className="operacao__muted">{waiterName ? `A taxa fica com ${waiterName}` : "Mesa sem garçom: a taxa fica sem dono"}</dt><dd />
+        </div>}
         <div>
-          <dt><label>Desconto (R$)<input inputMode="decimal" placeholder="0,00" value={discount} disabled={busy} onChange={(e) => setDiscount(e.target.value)} /></label></dt>
+          <dt><label>Desconto (R$)<input inputMode="numeric" placeholder="0,00" value={discount} disabled={busy} onChange={(e) => setDiscount(moneyFieldValue(e.target.value))} /></label></dt>
           <dd>{discountCents ? `− ${formatCents(discountCents)}` : "—"}</dd>
         </div>
         {/* P2 (auditoria de exceções): desconto pede o motivo, na mesma lista fechada do pedido manual. */}
@@ -150,7 +158,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
       {mode === "ONE" ? (
         <div className="operacao__row">
           <MethodSelect value={single.method} disabled={busy} onChange={(method) => setSingle({ ...single, method, changeFor: "" })} />
-          {single.method === "DINHEIRO" && <label>Troco para (opcional)<input inputMode="decimal" placeholder="0,00" value={single.changeFor} disabled={busy} onChange={(e) => setSingle({ ...single, changeFor: e.target.value })} /></label>}
+          {single.method === "DINHEIRO" && <label>Troco para (opcional)<input inputMode="numeric" placeholder="0,00" value={single.changeFor} disabled={busy} onChange={(e) => setSingle({ ...single, changeFor: moneyFieldValue(e.target.value) })} /></label>}
         </div>
       ) : (
         <>
@@ -172,7 +180,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
                 <li key={p.key}>
                   <span className="conta-fechar__pessoa">Pessoa {i + 1}</span>
                   {typed ? (
-                    <label className="conta-fechar__valor">Valor (R$)<input inputMode="decimal" placeholder="0,00" value={p.amount} disabled={busy} onChange={(e) => setPerson(p.key, { amount: e.target.value })} /></label>
+                    <label className="conta-fechar__valor">Valor (R$)<input inputMode="numeric" placeholder="0,00" value={p.amount} disabled={busy} onChange={(e) => setPerson(p.key, { amount: moneyFieldValue(e.target.value) })} /></label>
                   ) : (
                     <span className="conta-fechar__valor conta-fechar__valor--auto">
                       <strong>{split.invalid ? "—" : formatCents(Math.max(0, share))}</strong>
@@ -180,7 +188,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
                     </span>
                   )}
                   <MethodSelect value={p.method} disabled={busy} onChange={(method) => setPerson(p.key, { method, changeFor: "" })} />
-                  {p.method === "DINHEIRO" && <label>Troco para<input inputMode="decimal" placeholder="0,00" value={p.changeFor} disabled={busy} onChange={(e) => setPerson(p.key, { changeFor: e.target.value })} /></label>}
+                  {p.method === "DINHEIRO" && <label>Troco para<input inputMode="numeric" placeholder="0,00" value={p.changeFor} disabled={busy} onChange={(e) => setPerson(p.key, { changeFor: moneyFieldValue(e.target.value) })} /></label>}
                 </li>
               );
             })}
@@ -197,7 +205,7 @@ export function TableCloseForm({ account, feePercent, busy, onReceive }: {
       {account.pendingOrders > 0 ? <p className="operacao__warning">Aceite ou recuse os {account.pendingOrders} pedido(s) pendente(s) antes de receber.</p> : null}
       {/* P15: receber com prato a caminho é permitido; o aviso evita a surpresa (e a mesa fica marcada até a entrega). */}
       {account.undeliveredOrders ? <p className="operacao__warning" role="status">{undeliveredText(account.undeliveredOrders)}</p> : null}
-      {error ? <p className="operacao__message" role="alert">{error}</p> : null}
+      {error || serverError ? <p className="operacao__message" role="alert">{error || serverError}</p> : null}
       <button className="ds-button ds-button--primary conta-fechar__receber" type="submit" disabled={busy || !ready}>Receber {formatCents(Math.max(0, total))}</button>
     </form>
   );

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useMayPauseStore } from "@/core/session/staffFunction";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { Button, PageHeading, StateMessage, StatusBadge } from "@/shared/design/components";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -48,6 +49,7 @@ function Intervals({ intervals, label, change }: { intervals: Interval[]; label:
 
 export function HorariosPage() {
   const role = useCurrentRole();
+  const mayPause = useMayPauseStore(); // BUG-060
   const [hours, setHours] = useState<Hours | null>(null);
   const [schedule, setSchedule] = useState<StoreScheduleInput>(EMPTY_SCHEDULE);
   const [scheduled, setScheduled] = useState(false);
@@ -207,11 +209,11 @@ export function HorariosPage() {
             </StatusBadge>
           </div>
           <p role="status">{hours.status.message}</p>
-          <div className="operacao__row">
+          {mayPause ? <div className="operacao__row">
             {([15, 30, 60] as const).map(minutes => <button className="ds-button" type="button" key={minutes} disabled={busy} onClick={() => saveStatus({ action: "PAUSE", minutes })}>Pausar {minutes} min</button>)}
             <button className="ds-button" type="button" disabled={busy || !!hours.closedUntil} onClick={() => { setCloseError(null); setConfirmingClose(true); }}>Fechar por hoje</button>
             {(hours.pausedUntil || hours.closedUntil) && <button type="button" className="ds-button ds-button--primary" disabled={busy} onClick={() => saveStatus({ action: "RESUME" })}>Encerrar pausa</button>}
-          </div>
+          </div> : <p className="operacao__muted">O garçom não pode pausar nem reabrir a loja. Peça ao dono ou ao gerente.</p>}
           <h3>Modo ocupado</h3>
           {busyActive && hours.busyUntil ? <div className="operacao__row operacao__row--spread">
             <span role="status"><StatusBadge tone="warning">Ocupado até {clock(hours.busyUntil, hours.timezone)}</StatusBadge>{hours.busyExtraMinutes ? ` · o cliente vê +${hours.busyExtraMinutes} min no preparo` : ""}</span>

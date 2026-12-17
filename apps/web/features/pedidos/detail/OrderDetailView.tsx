@@ -88,7 +88,7 @@ export function OrderDetailView({ order, deliverers, nowMs, busy, canRetryRefund
     <div className="pedido-detalhe">
       <div className="pedido-detalhe__chips">
         <span className="pedidos-card__chip">{statusLabel(order.status)}</span>
-        <span>{TYPE_LABELS[order.type] ?? order.type}</span>
+        <span>{order.tableLabel ?? TYPE_LABELS[order.type] ?? order.type}</span>
         {age && <span>{age}</span>}
         {badges.map((badge) => (
           <span key={badge.text} className={`pedidos-card__badge pedidos-card__badge--${badge.tone}`}>

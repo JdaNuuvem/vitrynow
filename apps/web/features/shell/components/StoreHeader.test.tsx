@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StaffFunctionProvider } from "@/core/session/staffFunction";
 import type { StoreSettings } from "@/core/domain/store";
 
 const setAcceptingOrders = vi.fn();
@@ -43,6 +44,12 @@ describe("StoreHeader (Início): link do cardápio e parar pedidos (FACIL)", () 
     await userEvent.click(screen.getByRole("switch", { name: "Receber pedidos" }));
     await userEvent.click(screen.getByRole("button", { name: "Parar pedidos" }));
     expect(setAcceptingOrders).toHaveBeenCalledWith(false);
+  });
+
+  it("BUG-060: o garçom vê o estado da loja, mas não tem o botão de parar os pedidos", () => {
+    render(<StaffFunctionProvider value="GARCOM"><StoreHeader store={store} collapsed={false} /></StaffFunctionProvider>);
+    expect(screen.getByText("Recebendo pedidos")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Receber pedidos" })).toBeNull();
   });
 
   it("religar não pergunta nada", async () => {

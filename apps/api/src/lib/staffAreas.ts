@@ -127,7 +127,7 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   "POST /api/print-jobs/:id/print-now": P,
   "PUT /api/store/print-mode": P,
   // Abrir/fechar/pausar a loja durante o movimento.
-  "POST /api/store/status": P,
+  "POST /api/store/status": P, // menos o garçom: STORE_PAUSE_ROUTES (idem availability)
   "POST /api/store/availability": P,
   "POST /api/store/busy": P,
   "DELETE /api/store/busy": P,
@@ -179,6 +179,9 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   // Relatórios (o Início mostra o faturamento).
   "GET /api/reports/summary": R,
 };
+
+/** Rotas que pausam, fecham ou reabrem a loja: além da área, a função precisa poder (shared-types mayPauseStore). */
+export const STORE_PAUSE_ROUTES: ReadonlySet<string> = new Set(["POST /api/store/status", "POST /api/store/availability"]);
 
 export const staffAreaKey = (method: string, url: string) => `${method.toUpperCase()} ${url}`;
 

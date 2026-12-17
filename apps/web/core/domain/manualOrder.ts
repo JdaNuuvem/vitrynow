@@ -8,7 +8,8 @@ export const DISCOUNT_REASON_LABELS: Record<DiscountReason, string> = {
   PROMOCAO_DO_DIA: "Promoção do dia", OUTRO: "Outro",
 };
 export type ManualOrderInput = {
-  type: "BALCAO" | "DELIVERY";
+  type: "BALCAO" | "DELIVERY" | "MESA"; // MESA: entra na conta da mesa e é paga no fechamento
+  tableId?: string;
   customerName?: string;
   customerPhone?: string;
   address?: string;

@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SetupHints, SetupHintsProvider } from "./SetupHints";
-import { loadSetupCheck } from "./setupCheck";
+import { loadSetupCheck, refreshSetupCheck } from "./setupCheck";
 
 vi.mock("./setupCheck", async (importOriginal) => ({
   ...await importOriginal<typeof import("./setupCheck")>(),
@@ -32,6 +32,15 @@ describe("Avisos da loja", () => {
     expect(region.getByRole("link", { name: "Ver diagnóstico da loja" })).toHaveAttribute("href", "/dashboard/por-que-nao-aparece");
     fireEvent.click(toggle);
     expect(region.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("o aviso de categoria some assim que a primeira é criada, sem sair da tela", async () => {
+    vi.mocked(loadSetupCheck).mockResolvedValue({ hiddenProducts: [], visibleProducts: 0, issues: [{ id: "NO_CATEGORY", count: 1 }] });
+    render(<SetupHints screen="catalogo" />);
+    expect(await screen.findByText("Você ainda não criou nenhuma categoria")).toBeInTheDocument();
+    vi.mocked(loadSetupCheck).mockResolvedValue({ hiddenProducts: [], visibleProducts: 0, issues: [] });
+    act(() => refreshSetupCheck());
+    await waitFor(() => expect(screen.queryByText("Você ainda não criou nenhuma categoria")).not.toBeInTheDocument());
   });
 
   it("restaura o aviso global ao sair de uma página com avisos próprios", async () => {

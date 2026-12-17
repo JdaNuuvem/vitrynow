@@ -48,6 +48,13 @@ describe("OrderCard: o que o card mostra", () => {
     expect(screen.queryByText(/BALCAO/)).not.toBeInTheDocument();
   });
 
+  it("pedido de mesa diz QUAL mesa; a API antiga, sem o nome, mostra só \"Mesa\"", () => {
+    setup({ type: "MESA", tableLabel: "Mesa 12" });
+    expect(screen.getByText("Mesa 12")).toBeInTheDocument();
+    setup({ id: "o2", code: "0043", type: "MESA" });
+    expect(screen.getByText("Mesa")).toBeInTheDocument();
+  });
+
   it("sem nome do cliente usa o texto padrão", () => {
     setup({ customerName: null });
     expect(screen.getByText(/Cliente não informado/)).toBeInTheDocument();

@@ -169,6 +169,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/store/qr-settings": "blocked",
   "POST /api/tables/:id/receive": "finish", // API-24: receber a mesa encerra o que JA foi servido (RN-A-01)
   "POST /api/receipts/:id/reverse": "finish", // P8: estornar o recebimento da mesa (dono + código de segurança) corrige o que já foi recebido
+  "PATCH /api/receipts/:id/waiter": "finish", // 10% DO GARÇOM: corrigir de quem é a taxa de uma conta já recebida
   "POST /api/catalog/categories/reorder": "blocked", // API-56
   "POST /api/catalog/categories/:id/move-products": "blocked",
   "POST /api/catalog/products/reorder": "blocked",

@@ -1,7 +1,7 @@
 import fp from "fastify-plugin";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { panelRoleSchema } from "@meucardapio/shared-types";
-import { STAFF_ROUTE_AREAS, staffAreaKey, staffMayUse, type AreaRule } from "../lib/staffAreas";
+import { mayPauseStore, panelRoleSchema } from "@meucardapio/shared-types";
+import { STAFF_ROUTE_AREAS, STORE_PAUSE_ROUTES, staffAreaKey, staffMayUse, type AreaRule } from "../lib/staffAreas";
 
 // EQUIPE-FUNCOES: portão das ÁREAS do funcionário, igual ao portão da assinatura (onRoute, sem `if` espalhado). Toda rota com
 // requirePanelAuth e SEM requireOwner ganha, logo depois da autenticação, a checagem da área da tabela lib/staffAreas.ts.
@@ -18,9 +18,13 @@ declare module "fastify" {
 
 const asArray = <T>(value: T | T[] | undefined): T[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
-function areaGate(rule: AreaRule | undefined) {
+function areaGate(rule: AreaRule | undefined, pausesStore: boolean) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     if (request.user.role === panelRoleSchema.enum.OWNER) return;
+    // BUG-060: o garçom não pausa, fecha nem reabre a loja, mesmo com a área Pedidos.
+    if (pausesStore && !mayPauseStore(request.user.staffFunction)) {
+      return reply.code(403).send({ error: "O garçom não pode pausar nem reabrir a loja. Peça ao dono ou ao gerente.", code: "STORE_PAUSE_FORBIDDEN" });
+    }
     if (staffMayUse(rule, request.user.areas ?? [])) return;
     return reply.code(403).send({ error: "Seu acesso não inclui esta parte do painel. Peça ao dono da loja.", code: "STAFF_AREA_FORBIDDEN" });
   };
@@ -42,7 +46,7 @@ const staffAreaGate: FastifyPluginAsync = async (app) => {
     // Depois do portão da assinatura (registrado antes, também logo após a autenticação): loja suspensa responde
     // "suspensa" antes de "fora do seu acesso".
     const at = Math.min(panelAt + 2, hooks.length);
-    route.preHandler = [...hooks.slice(0, at), areaGate(rule) as never, ...hooks.slice(at)] as never;
+    route.preHandler = [...hooks.slice(0, at), areaGate(rule, methods.some((method) => STORE_PAUSE_ROUTES.has(staffAreaKey(method, route.url)))) as never, ...hooks.slice(at)] as never;
   });
 };
 

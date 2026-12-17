@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **414 códigos: 268 aprovados, 67 com o texto da API (decidido), 79 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **416 códigos: 268 aprovados, 67 com o texto da API (decidido), 81 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -22,6 +22,8 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `IFOOD_UPSTREAM_ERROR` | painel | Não foi possível falar com o iFood agora. Tente de novo em instantes. | |
 | `IFOOD_NOT_LINKED` | painel | A loja não está ligada ao iFood. | |
 | `CUSTOM_DOMAIN_INVALID` | painel | Use só o nome do domínio, como cardapio.minhaloja.com.br, sem http://, porta ou caminho. | |
+| `STORE_PAUSE_FORBIDDEN` | painel | O garçom não pode pausar nem reabrir a loja. Peça ao dono ou ao gerente. | |
+| `TABLE_HAS_WAITER` | painel | Esta mesa já está com outro garçom e tem conta aberta. Peça ao dono para trocar. | |
 | `ZONE_MIN_ORDER` | loja | O pedido não alcançou o mínimo para entrega neste bairro. | |
 | `PLATFORM_TOTP_INVALID` | painel | Código do app incorreto. Confira no app autenticador e tente de novo. | |
 | `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |

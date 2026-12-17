@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { DISCOUNT_REASON_LABELS, type ManualOrderInput, type ManualOrderResult } from "@/core/domain/manualOrder";
+import { useStaffFunction } from "@/core/session/staffFunction";
 import { useCurrentRole } from "@/core/session/useCurrentRole";
 import { usePanelServices } from "@/core/services/PanelServices";
 import { useStore, useStoreActions, useStoreCatalog } from "@/features/shell/StoreProvider";
@@ -13,6 +14,8 @@ import { Icon } from "@/shared/icons/Icon";
 import { choiceLabels, lineChoicesValid, orderNeedsUpdatedCatalog } from "@/features/loja/productOptions";
 import { ManualCatalog, ManualItemDialog } from "./ManualCatalog";
 import { addSimpleLine, clearOpening, initialFields, isSimpleProduct, lineCents, openingKey, toManualInput, type DraftLine, type ManualFields } from "./manualOrder";
+import { tableDisplayName } from "@/features/loja/publicPaths";
+import { useOrderTables, type OrderTable } from "./useOrderTables";
 import { isDeviceOffline, OFFLINE_SEND_MESSAGE } from "@/shared/net/deviceOnline";
 import { orderHash } from "@/shared/format/orderCode";
 import "./manual-order.css";
@@ -27,6 +30,7 @@ const unknownResult = "Ainda não foi possível confirmar o lançamento. Tente n
 const orderHref = (id: string) => "/dashboard/pedidos?pedido=" + encodeURIComponent(id);
 // P6: no modo "acrescentar" não há chave de repetição; resposta perdida pede para conferir o pedido antes de tentar de novo.
 const unknownAddResult = "Não deu para confirmar se os itens entraram. Abra o pedido e confira antes de tentar de novo.";
+const WAITER_HREF = "/dashboard/mesas/garcom";
 type AddTarget = { id: string; code: string };
 // P12 (D4): o servidor recusa produto esgotado (manual ou pelo estoque) até o funcionário confirmar; os nomes vêm em `details.items`.
 const soldOutNames = (details: unknown): string[] => {
@@ -34,23 +38,38 @@ const soldOutNames = (details: unknown): string[] => {
   return Array.isArray(items) ? items.map((item) => (typeof item?.name === "string" ? item.name : "")).filter(Boolean) : [];
 };
 
-function OrderFields({ fields, set, owner }: {
-  fields: ManualFields; owner: boolean;
+// Escolher a mesa: no alto da página, antes do cardápio (o garçom anda com o celular na mão e escolhe a mesa primeiro).
+function TablePicker({ tables, loading, error, value, disabled, onChange }: { tables: OrderTable[]; loading: boolean; error: string; value: string; disabled: boolean; onChange: (id: string) => void }) {
+  const chosen = tables.find((table) => table.id === value);
+  return <div className="manual-table">
+    <label>Mesa que você está atendendo<select value={chosen ? value : ""} disabled={disabled || loading || !tables.length} onChange={e => onChange(e.target.value)}>
+      <option value="">{loading ? "Carregando mesas…" : "Escolha a mesa"}</option>
+      {tables.map((table) => <option key={table.id} value={table.id}>{tableDisplayName(table.label)}{table.waiter ? ` (garçom: ${table.waiter.name})` : ""}</option>)}
+    </select></label>
+    <p>{error || (!loading && !tables.length ? "Nenhuma mesa disponível." : "O pedido entra na conta da mesa e é pago no fechamento.")}</p>
+  </div>;
+}
+
+function OrderFields({ fields, set, owner, hasTables, fixedType }: {
+  fields: ManualFields; owner: boolean; hasTables: boolean;
+  /** Modo garçom: o pedido é sempre da mesa. */
+  fixedType: boolean;
   set: <K extends keyof ManualFields>(key: K, value: ManualFields[K]) => void;
 }) {
   const delivery = fields.type === "DELIVERY";
+  const atTable = fields.type === "MESA";
   return <>
-    <div className="manual-pair">
+    {!fixedType && <div className="manual-pair">
       <label>Como o cliente vai receber?<select value={fields.type} onChange={e => set("type", e.target.value as ManualFields["type"])}>
-        <option value="BALCAO">Retira no balcão</option><option value="DELIVERY">Entrega</option>
+        <option value="BALCAO">Retira no balcão</option><option value="DELIVERY">Entrega</option>{(hasTables || atTable) && <option value="MESA">Na mesa</option>}
       </select></label>
-      <label>Por onde o cliente pediu?<select value={fields.channel} onChange={e => set("channel", e.target.value as ManualFields["channel"])}>
+      {!atTable && <label>Por onde o cliente pediu?<select value={fields.channel} onChange={e => set("channel", e.target.value as ManualFields["channel"])}>
         <option value="BALCAO">Na loja (balcão)</option><option value="TELEFONE">Telefone</option><option value="WHATSAPP">WhatsApp</option><option value="OUTRO">Outro</option>
-      </select></label>
-    </div>
-    <label>Nome do cliente<input autoComplete="off" maxLength={150} value={fields.customerName} onChange={e => set("customerName", e.target.value)} placeholder="Opcional" /></label>
+      </select></label>}
+    </div>}
+    {!atTable && <><label>Nome do cliente<input autoComplete="off" maxLength={150} value={fields.customerName} onChange={e => set("customerName", e.target.value)} placeholder="Opcional" /></label>
     <label>Telefone{delivery && " (obrigatório)"}<input {...PHONE_INPUT_PROPS} autoComplete="off"
-      required={delivery} value={fields.customerPhone} onChange={e => set("customerPhone", maskPhoneInput(e.target.value))} /></label>
+      required={delivery} value={fields.customerPhone} onChange={e => set("customerPhone", maskPhoneInput(e.target.value))} /></label></>}
     {delivery && <label>Endereço de entrega<textarea required maxLength={500} value={fields.address} onChange={e => set("address", e.target.value)} /></label>}
     <details><summary>Observações e descontos</summary>
       <div className="manual-fields">
@@ -63,7 +82,7 @@ function OrderFields({ fields, set, owner }: {
         </select></label>}
       </div>
     </details>
-    <details open><summary>Pagamento e gorjeta</summary>
+    {!atTable && <details open><summary>Pagamento e gorjeta</summary>
       <div className="manual-fields">
         <label>Forma de pagamento<select required={fields.paid} value={fields.method} onChange={e => set("method", e.target.value as ManualFields["method"])}>
           <option value="">A definir</option>{Object.entries(paymentLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
@@ -72,13 +91,16 @@ function OrderFields({ fields, set, owner }: {
         <label className="manual-check"><input type="checkbox" checked={fields.paid} onChange={e => set("paid", e.target.checked)} />Pagamento já recebido</label>
         <label>Gorjeta (opcional)<MoneyInput name="manual-tip" value={fields.tip} onChange={value => set("tip", value)} /></label>
       </div>
-    </details>
+    </details>}
   </>;
 }
 
 // `addTo` (P6, auditoria de exceções): ACRESCENTAR itens a um pedido já feito. Mesmo cardápio e mesma lista; sem dados do cliente,
 // pagamento nem desconto (o pedido já tem). O servidor recalcula o total e avisa a cozinha (tíquete de alteração).
-export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
+// `table` (Modo garçom): pedido sempre na mesa; o valor é a mesa já escolhida ("" = escolher aqui).
+export function ManualOrderPage({ addTo, table }: { addTo?: string; table?: string } = {}) {
+  const tableMode = table !== undefined;
+  const staffFunction = useStaffFunction();
   const store = useStore();
   const { categories, error: catalogError } = useStoreCatalog();
   const { refreshCatalog } = useStoreActions();
@@ -86,7 +108,11 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
   const owner = useCurrentRole() === "OWNER";
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [itemDialog, setItemDialog] = useState<{ line: DraftLine; index: number | null } | null>(null);
-  const [fields, setFields] = useState<ManualFields>(initialFields);
+  const [fields, setFields] = useState<ManualFields>(() => (tableMode ? { ...initialFields, type: "MESA", tableId: table } : initialFields));
+  const tableList = useOrderTables(!addTo);
+  const typeTouched = useRef(tableMode);
+  const chosenTable = tableList.tables.find((item) => item.id === fields.tableId);
+  const atTable = !addTo && fields.type === "MESA";
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState<Attempt | null>(null);
   const [error, setError] = useState("");
@@ -133,14 +159,23 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
     return () => { current = false; };
   }, [created, orders]);
 
+  // O garçom quase sempre lança pedido de mesa: já abre em "Na mesa" (ele pode trocar).
+  useEffect(() => {
+    if (addTo || typeTouched.current || staffFunction !== "GARCOM" || !tableList.tables.length) return;
+    typeTouched.current = true;
+    setFields(old => ({ ...old, type: "MESA" }));
+  }, [addTo, staffFunction, tableList.tables.length]);
+
   function set<K extends keyof ManualFields>(field: K, value: ManualFields[K]) {
+    if (field === "type") typeTouched.current = true;
     setFields(old => ({ ...old, [field]: value }));
   }
   function reset() {
     if (store && key.current) clearOpening(store.id, key.current);
     key.current = null;
     setRetry(null); setConflict(null); setError(""); setCreated(null); setConfirmedTotal(null);
-    setFields(initialFields); setLines([]); setNeedsNewPrice(false); setSoldOut(null); setConfirmSoldOut(false);
+    setFields(old => (old.type === "MESA" ? { ...initialFields, type: "MESA", tableId: old.tableId } : initialFields)); setLines([]); // pedido novo na mesma mesa
+    setNeedsNewPrice(false); setSoldOut(null); setConfirmSoldOut(false);
   }
   async function submitAdd() {
     if (!target || !lines.length || sending.current || checkingCatalog || hasReview || added) return;
@@ -172,6 +207,7 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
     if (!retry && fields.type === "DELIVERY" && !fields.address.trim()) {
       setError("Informe o endereço de entrega."); return;
     }
+    if (!retry && atTable && !chosenTable) { setError("Escolha a mesa."); return; }
     if (isDeviceOffline()) { setError(OFFLINE_SEND_MESSAGE); return; } // P14: sem rede o envio falharia de certeza
     const attempt = retry ?? { key: key.current ?? openingKey(store.id), input: { ...toManualInput(pricedLines, fields, owner), ...(confirmSoldOut ? { confirmSoldOut: true } : {}) } };
     key.current = attempt.key;
@@ -208,8 +244,9 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
   }
 
   return <main className="manual-page">
-    <Link href={addTo ? orderHref(addTo) : "/dashboard/pedidos"} className="manual-back">{addTo ? "← Voltar ao pedido" : "← Pedidos"}</Link>
-    <h1>{addTo ? (target ? `Acrescentar ao pedido ${orderHash(target.code)}` : "Acrescentar ao pedido") : "Novo pedido"}</h1>
+    <Link href={addTo ? orderHref(addTo) : tableMode ? WAITER_HREF : "/dashboard/pedidos"} className="manual-back">{addTo ? "← Voltar ao pedido" : tableMode ? "← Modo garçom" : "← Pedidos"}</Link>
+    <h1>{addTo ? (target ? `Acrescentar ao pedido ${orderHash(target.code)}` : "Acrescentar ao pedido") : tableMode ? "Novo pedido na mesa" : "Novo pedido"}</h1>
+    {atTable && !created && <TablePicker tables={tableList.tables} loading={tableList.loading} error={tableList.error} value={fields.tableId} disabled={locked} onChange={id => { set("tableId", id); setError(""); }} />}
     {addTo && targetError && <p className="manual-error" role="alert">{targetError}</p>}
     {addTo && added && target ? <section className="manual-success" aria-live="polite">
       <span className="manual-success__icon"><Icon name="orders" size={30} /></span>
@@ -219,9 +256,9 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
         <button type="button" className="manual-primary" onClick={() => setAdded(false)}>Acrescentar mais</button></div>
     </section> : created ? <section className="manual-success" aria-live="polite">
       <span className="manual-success__icon"><Icon name="orders" size={30} /></span>
-      <h2>Pedido {created.code} confirmado</h2>
+      <h2>Pedido {created.code} {atTable && chosenTable ? `lançado na ${tableDisplayName(chosenTable.label)}` : "confirmado"}</h2>
       {confirmedTotal !== null && <p>Total do pedido <strong>{formatCents(confirmedTotal)}</strong></p>}
-      <div className="manual-actions"><Link href={orderHref(created.orderId)}>Abrir pedido</Link>
+      <div className="manual-actions">{tableMode ? <Link href={WAITER_HREF}>Voltar ao Modo garçom</Link> : <Link href={orderHref(created.orderId)}>Abrir pedido</Link>}
         <button type="button" className="manual-primary" onClick={reset}>Novo pedido</button></div>
     </section> : <div className="manual-layout">
       {categories ? <ManualCatalog categories={categories} disabled={locked || lines.length >= 100} configure={(product) => {
@@ -248,7 +285,7 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
           <span>{formatCents(lineCents(line))}</span>
         </li>)}</ul> : <div className="manual-empty"><Icon name="orders" size={28} /><p>Escolha um produto no cardápio para começar.</p></div>}
         {!addTo && <fieldset className="manual-fields" disabled={locked}><legend>Dados do pedido</legend>
-          <OrderFields fields={fields} set={set} owner={owner} />
+          <OrderFields fields={fields} set={set} owner={owner} hasTables={tableList.tables.length > 0} fixedType={tableMode} />
         </fieldset>}
         <div className="manual-subtotal"><span>{addTo ? "Valor dos itens acrescentados" : "Subtotal dos itens"}</span><strong>{formatCents(subtotal)}</strong></div>
         {!addTo && fields.type === "DELIVERY" && store && <div className="manual-fee"><span>Taxa de entrega</span><span>{formatCents(store.deliveryFeeCents)}</span></div>}
@@ -258,7 +295,7 @@ export function ManualOrderPage({ addTo }: { addTo?: string } = {}) {
         {conflict ? <div className="manual-actions">{conflict.orderId && <Link href={orderHref(conflict.orderId)}>Ver pedido {conflict.code}</Link>}
           <button type="button" onClick={reset}>Começar outro pedido</button></div>
           : <button className="manual-primary manual-submit" type="submit" disabled={!store || busy || checkingCatalog || (!retry && hasReview) || !lines.length || (!!addTo && !target)}>
-            {checkingCatalog ? "Atualizando cardápio…" : busy ? "Enviando…" : retry ? "Tentar novamente" : needsNewPrice ? "Confirmar novo valor" : addTo ? "Acrescentar ao pedido" : "Confirmar pedido"}</button>}
+            {checkingCatalog ? "Atualizando cardápio…" : busy ? "Enviando…" : retry ? "Tentar novamente" : needsNewPrice ? "Confirmar novo valor" : addTo ? "Acrescentar ao pedido" : atTable ? (chosenTable ? `Enviar para a cozinha · ${tableDisplayName(chosenTable.label)}` : "Enviar para a cozinha") : "Confirmar pedido"}</button>}
       </form>
       {itemDialog && <ManualItemDialog
         initialLine={itemDialog.line}

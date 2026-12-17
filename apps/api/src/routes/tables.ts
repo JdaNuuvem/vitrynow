@@ -20,6 +20,7 @@ import { qrOrderingActive, serviceModeRefusal } from "../lib/serviceModes";
 import { limited, tooMany } from "../lib/slidingLimit";
 import { soldOutNow } from "../lib/stockOut";
 import { hashToken } from "../lib/tokenHash";
+import { TABLE_WAITER_FEE_SELECT, waiterOfTables } from "../lib/waiterFees";
 import { mfaProofAccepted } from "../lib/mfaGate";
 import { orderService } from "../modules/orders/orders.module";
 import { publishToStore } from "../realtime/hub";
@@ -389,6 +390,8 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         cashSessionId = open[0].id;
       }
       const receivedAt = new Date();
+      // 10% DO GARÇOM: a taxa desta conta é de quem atende a mesa agora (lido dentro da transação).
+      const waiter = waiterOfTables(leaderId, await tx.table.findMany({ where: { id: { in: groupIds }, storeId }, orderBy: [{ position: "asc" }, { label: "asc" }], select: TABLE_WAITER_FEE_SELECT }));
       const created = await tx.receipt.create({
         data: {
           storeId,
@@ -400,6 +403,8 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           totalCents,
           receivedAt,
           receivedByUserId: userId,
+          waiterUserId: waiter?.id ?? null,
+          waiterName: waiter?.name ?? null,
           cashSessionId,
           payments: { create: parts.map((p) => ({ method: p.method, amountCents: p.amountCents!, changeForCents: p.changeForCents ?? null })) },
         },
@@ -415,6 +420,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           storeId, userId, action: "table.receive", targetType: "Receipt", targetId: created.id,
           metadata: {
             tableId: leaderId, tableIds: groupIds, method, methods: parts.map((p) => p.method), subtotalCents, serviceFeeCents, discountCents, totalCents, orders: orders.length,
+            waiterUserId: waiter?.id ?? null,
             ...(discountCents > 0 ? { discountReason: input.discountReason } : {}),
           },
         }),
@@ -433,6 +439,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         totalCents: receipt.totalCents,
         receivedAt: receipt.receivedAt,
         method,
+        waiter: receipt.waiterUserId ? { id: receipt.waiterUserId, name: receipt.waiterName ?? "" } : null, // de quem é a taxa
         changeForCents: single?.changeForCents ?? null,
         changeDueCents: single?.changeForCents !== undefined ? single.changeForCents - receipt.totalCents : null,
         payments: receipt.payments.map((p) => ({ method: p.method, amountCents: p.amountCents, changeForCents: p.changeForCents, changeDueCents: p.changeForCents !== null ? p.changeForCents - p.amountCents : null })),
@@ -498,6 +505,27 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     return { reversed: { id, orderIds: result.orderIds, cashCents: result.cashCents, toReturn: result.toReturn } };
   });
 
+  // 10% DO GARÇOM: o dono corrige de quem é a taxa de uma conta já recebida (mesa sem garçom ou com a pessoa errada). Só muda a pessoa,
+  // nunca o dinheiro; fica na auditoria com quem era antes.
+  app.patch("/api/receipts/:id/waiter", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
+    const { storeId, userId } = request.user;
+    const { id } = request.params as { id: string };
+    const parsed = tableWaiterSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    const target = parsed.data.userId;
+    const receipt = await prisma.receipt.findFirst({ where: { id, storeId }, select: { reversedAt: true, waiterUserId: true } });
+    if (!receipt) return reply.code(404).send({ error: "Recebimento não encontrado.", code: "RECEIPT_NOT_FOUND" });
+    if (receipt.reversedAt) return reply.code(409).send({ error: "Este recebimento já foi estornado.", code: "RECEIPT_ALREADY_REVERSED" });
+    const person = target ? await prisma.user.findFirst({ where: { id: target, storeId }, select: { id: true, email: true, displayName: true } }) : null;
+    if (target && !person) throw new CodedError(404, "USER_NOT_FOUND", "Pessoa da equipe não encontrada.");
+    const waiter = person ? { id: person.id, name: memberName(person) } : null;
+    await prisma.$transaction([
+      prisma.receipt.updateMany({ where: { id, storeId, reversedAt: null }, data: { waiterUserId: waiter?.id ?? null, waiterName: waiter?.name ?? null } }),
+      prisma.auditLog.create({ data: toRow({ storeId, userId, action: "receipt.waiter", targetType: "Receipt", targetId: id, metadata: { waiterUserId: target, previousWaiterUserId: receipt.waiterUserId } }) }),
+    ]);
+    return { receipt: { id, waiter } };
+  });
+
   // ---------- SALÃO 3D ----------
   // Aviso do QR atendido (qualquer pessoa da equipe): some do mapa e da lista.
   app.post("/api/tables/:id/alerts/clear", { preHandler: app.requirePanelAuth }, async (request, reply) => {
@@ -526,6 +554,12 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     if (role !== panelRoleSchema.enum.OWNER) {
       const allowed = target === userId || (target === null && table.waiterUserId === userId);
       if (!allowed) throw new CodedError(403, "FORBIDDEN_ROLE", "Você só pode assumir a mesa para você. Peça ao dono para trocar o garçom.");
+      // A taxa da conta vai para o garçom da mesa: com conta aberta, só o dono passa a mesa de uma pessoa para outra.
+      if (target && table.waiterUserId && table.waiterUserId !== userId) {
+        const group = await tableGroupOf(prisma, storeId, id);
+        const open = await prisma.order.count({ where: accountWhere(storeId, group?.ids ?? [id]) });
+        if (open > 0) throw new CodedError(409, "TABLE_HAS_WAITER", "Esta mesa já está com outro garçom e tem conta aberta. Peça ao dono para trocar.");
+      }
     }
     if (target && !(await prisma.user.findFirst({ where: { id: target, storeId }, select: { id: true } }))) {
       throw new CodedError(404, "USER_NOT_FOUND", "Pessoa da equipe não encontrada.");

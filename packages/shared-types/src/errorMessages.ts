@@ -129,6 +129,8 @@ export const errorMessages = {
   FILE_TOO_LARGE: ok("O arquivo é grande demais. Envie um arquivo menor.", "painel"),
   FILTER_INVALID: api("Filtro inválido.", "painel"),
   FORBIDDEN_ROLE: api("Você não tem permissão para esta ação.", "painel"),
+  STORE_PAUSE_FORBIDDEN: e("O garçom não pode pausar nem reabrir a loja. Peça ao dono ou ao gerente.", "painel"),
+  TABLE_HAS_WAITER: e("Esta mesa já está com outro garçom e tem conta aberta. Peça ao dono para trocar.", "painel"),
   STAFF_AREA_FORBIDDEN: api("Seu acesso não inclui esta parte do painel. Peça ao dono da loja.", "painel"),
   IDEMPOTENCY_KEY_INVALID: ok("Não foi possível enviar. Atualize a página e tente de novo.", "loja", "painel"),
   IDEMPOTENCY_KEY_REUSED: api("Esta requisição já foi usada com outros dados.", "loja", "painel"),

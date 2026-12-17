@@ -9,6 +9,7 @@ import { newOrderToken } from "../lib/orderToken";
 import { orderService } from "../modules/orders/orders.module";
 import { IDEMPOTENCY_KEY, orderBodyHash } from "../lib/orderIdempotency";
 import { logAudit } from "../lib/audit";
+import { publishToStore } from "../realtime/hub";
 import { limited, tooMany } from "../lib/slidingLimit";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { assertOrderMoneyFits } from "../lib/orderItems";
@@ -35,7 +36,7 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
   useDomainErrors(app);
 
   app.post("/api/orders", { preHandler: app.requirePanelAuth }, async (request, reply) => {
-    const { storeId, userId, role } = request.user;
+    const { storeId, userId, role, staffFunction } = request.user;
     if (limited(`manual-order:${userId}`, MANUAL_ORDERS_PER_MINUTE)) return tooMany(reply);
     const parsed = createManualOrderSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
@@ -204,6 +205,15 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
         if (existing) return replayOrConflict(reply, existing, fingerprint);
       }
       throw error;
+    }
+
+    // 10% DO GARÇOM: quem lança o pedido numa mesa SEM garçom passa a atendê-la (só a função garçom; mesa com dono nunca muda aqui).
+    if (input.type === "MESA" && input.tableId && staffFunction === "GARCOM") {
+      const taken = await prisma.table.updateMany({ where: { id: input.tableId, storeId, waiterUserId: null }, data: { waiterUserId: userId } });
+      if (taken.count > 0) {
+        logAudit({ storeId, userId, action: "table.waiter", targetType: "Table", targetId: input.tableId, metadata: { waiterUserId: userId, previousWaiterUserId: null, byOrder: order.id } });
+        publishToStore(storeId, { type: "table.updated", tableId: input.tableId });
+      }
     }
 
     return reply.code(201).send({ orderId: order.id, code: order.code, token: accessToken.token });

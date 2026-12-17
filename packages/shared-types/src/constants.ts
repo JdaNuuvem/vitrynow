@@ -100,6 +100,12 @@ export const STAFF_FUNCTION_PRESETS: Record<StaffFunction, { label: string; area
   GERENTE: { label: "Gerente", areas: STAFF_AREAS },
 };
 
+/**
+ * Quem pode pausar, fechar por hoje, parar os pedidos e reabrir a loja (BUG-060, decisão do dono em 17/12/2026): o garçom não pode,
+ * mesmo com a área Pedidos. Vale para a função GARCOM; as outras funções com a área Pedidos seguem podendo.
+ */
+export const mayPauseStore = (staffFunction: string | null | undefined): boolean => staffFunction !== "GARCOM";
+
 /** Áreas na ordem canônica e sem repetição (o que o banco guarda). */
 export const normalizeStaffAreas = (areas: readonly string[]): StaffArea[] => STAFF_AREAS.filter((area) => areas.includes(area));
 

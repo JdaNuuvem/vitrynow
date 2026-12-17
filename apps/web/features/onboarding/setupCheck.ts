@@ -18,6 +18,20 @@ export function loadSetupCheck(force = false): Promise<SetupCheckResult | null> 
   return promise;
 }
 
+// Quem está com os avisos na tela: relê quando algo que eles conferem muda (categoria, produto).
+const listeners = new Set<() => void>();
+
+export function onSetupCheckChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+/** A resposta guardada ficou velha: joga fora e avisa a tela (ex.: depois de criar a primeira categoria). */
+export function refreshSetupCheck(): void {
+  cache = null;
+  listeners.forEach((listener) => listener());
+}
+
 const ORDER: Record<SetupSeverity, number> = { BLOCK: 0, WARN: 1, INFO: 2 };
 
 /** Avisos da tela, do mais grave para o mais leve. */

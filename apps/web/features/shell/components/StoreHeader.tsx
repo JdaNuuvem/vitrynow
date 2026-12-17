@@ -5,6 +5,7 @@ import type { StoreSettings } from "@/core/domain/store";
 import { Icon } from "@/shared/icons/Icon";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { Switch } from "@/shared/ui/Switch";
+import { useMayPauseStore } from "@/core/session/staffFunction";
 import { useStoreActions } from "../StoreProvider";
 import "./store-share.css";
 import { storeMenuPath } from "@meucardapio/shared-types";
@@ -36,6 +37,7 @@ export function StoreHeader({ store, collapsed }: { store: StoreSettings; collap
   const [confirmPause, setConfirmPause] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const mayPause = useMayPauseStore(); // BUG-060: o garçom vê se a loja recebe pedidos, mas não liga nem desliga
   const { setAcceptingOrders } = useStoreActions();
   const [origin, setOrigin] = useState(""); // lido depois de montar: o servidor não sabe o endereço (evita diferença na hidratação)
   useEffect(() => setOrigin(window.location.origin), []);
@@ -87,7 +89,7 @@ export function StoreHeader({ store, collapsed }: { store: StoreSettings; collap
           {copied === "failed" && <p className="shell-store__hint" role="alert">Selecione o link acima e escolha “Copiar”.</p>}
           <div className="shell-store__availability">
             <p>{store.acceptingOrders ? "Recebendo pedidos" : "Pedidos parados"}</p>
-            <Switch checked={store.acceptingOrders} onChange={toggleAvailability} label="Receber pedidos" />
+            {mayPause && <Switch checked={store.acceptingOrders} onChange={toggleAvailability} label="Receber pedidos" />}
           </div>
           {availabilityError && <p className="shell-store__hint" role="alert">{availabilityError}</p>}
         </div>

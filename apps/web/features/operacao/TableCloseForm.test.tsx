@@ -64,6 +64,16 @@ describe("fechar a conta da mesa", () => {
     expect(onReceive).toHaveBeenCalledWith({ paymentMethod: "DINHEIRO", includeServiceFee: true, discountCents: 500, discountReason: "CORTESIA", expectedTotalCents: 12870 });
   });
 
+  // BUG-063: os dígitos entram pelos centavos, como no preço do produto ("1000" era R$ 1.000,00 só aqui).
+  it("desconto e valores usam a mesma digitação do preço do produto", () => {
+    setup();
+    fireEvent.change(screen.getByLabelText(/Desconto/), { target: { value: "1000" } });
+    expect(screen.getByLabelText(/Desconto/)).toHaveValue("10,00");
+    expect(screen.getByText("− R$ 10,00")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Troco para/), { target: { value: "20000" } });
+    expect(screen.getByLabelText(/Troco para/)).toHaveValue("200,00");
+  });
+
   // P15: receber com prato a caminho é permitido, mas a tela avisa.
   it("pedidos ainda não entregues: aviso sem travar o recebimento", () => {
     const onReceive = vi.fn();
