@@ -33,7 +33,7 @@ export function CurrentOrdersCard(props: QueueProps) {
   })) : data?.rows.map((row) => ({
     ...row,
     href: `/dashboard/pedidos?pedido=${encodeURIComponent(row.id)}`,
-    typeLabel: typeLabel(row.type),
+    typeLabel: row.tableLabel || typeLabel(row.type),
     icon: typeIcons[row.type] ?? "orders",
     when: formatWhen(row.createdAt, data.timezone),
     status: statusChip(row).text,
