@@ -134,6 +134,7 @@ export const STAFF_ROUTE_AREAS: Record<string, AreaRule> = {
   // Mesas e salão.
   "GET /api/floor": M,
   "GET /api/tables": M,
+  "GET /api/tables/service-time": M, // SALÃO 3D: tempo médio no HUD
   "GET /api/tables/:id/account": M,
   "POST /api/tables/:id/alerts/clear": M,
   "POST /api/tables/:id/guests": M,

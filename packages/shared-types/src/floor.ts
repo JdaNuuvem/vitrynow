@@ -6,17 +6,30 @@ import { PHONE_INVALID_MESSAGE, PHONE_MAX_INPUT, isValidBrPhone } from "./phone"
 // o status com `tableStatusOf` e a tela só desenha; ninguém repete a regra.
 
 export const TABLE_SHAPES = ["SQUARE", "ROUND", "RECT"] as const;
-export const FLOOR_ELEMENT_KINDS = ["WALL", "COUNTER", "PLANT", "DOOR"] as const;
+export const FLOOR_ELEMENT_KINDS = ["WALL", "COUNTER", "PLANT", "DOOR", "STAIRS"] as const;
 // Formato do salão (as paredes em volta das mesas): retangular (segue as mesas), quadrado ou em U (vão na frente).
 export const ROOM_SHAPES = ["RECT", "SQUARE", "U"] as const;
 export type RoomShape = (typeof ROOM_SHAPES)[number];
 export const ROOM_SHAPE_LABEL: Record<RoomShape, string> = { RECT: "Retangular", SQUARE: "Quadrado", U: "Em U" };
 export const FLOOR_MAX_ELEMENTS = 200;
 export const FLOOR_LIMIT_METERS = 200;
+// Tamanho do salão (metros). Sem tamanho = automático: as paredes seguem as mesas. Com tamanho, as paredes ficam fixas,
+// centradas na origem da planta (x = 0, z = 0).
+export const ROOM_SIZE_MIN_METERS = 4;
+export const ROOM_SIZE_MAX_METERS = 100;
+// Andares: o salão tem um ou dois. Cada mesa e cada elemento fica num andar (1 = térreo).
+export const FLOOR_LEVELS = [1, 2] as const;
+export type FloorLevel = (typeof FLOOR_LEVELS)[number];
+export const FLOOR_LEVEL_LABEL: Record<FloorLevel, string> = { 1: "Térreo", 2: "Andar de cima" };
+export const FLOOR_UPSTAIRS_IN_USE_MESSAGE = "Há mesas ou elementos no andar de cima: leve-os para o térreo antes de deixar o salão com um andar só.";
 
 const coord = z.number().finite().min(-FLOOR_LIMIT_METERS).max(FLOOR_LIMIT_METERS);
 const rotation = z.number().int().min(0).max(359);
 const area = textField({ max: 40, min: 1 }).nullable().optional();
+const level = z.union([z.literal(1), z.literal(2)]);
+const roomSide = z.number().finite().min(ROOM_SIZE_MIN_METERS).max(ROOM_SIZE_MAX_METERS);
+export const roomSizeSchema = z.object({ width: roomSide, depth: roomSide }).strict();
+export type RoomSize = z.infer<typeof roomSizeSchema>;
 
 export const tableLayoutSchema = z.object({
   posX: coord.optional(),
@@ -25,6 +38,7 @@ export const tableLayoutSchema = z.object({
   shape: z.enum(TABLE_SHAPES).optional(),
   seats: z.number().int().min(1).max(20).optional(),
   area,
+  floor: level.optional(),
 }).strict();
 
 export const floorElementSchema = z.object({
@@ -35,6 +49,7 @@ export const floorElementSchema = z.object({
   depth: z.number().finite().positive().max(100),
   rotation,
   area,
+  floor: level.optional(),
 }).strict();
 export type FloorElementInput = z.infer<typeof floorElementSchema>;
 
@@ -43,7 +58,12 @@ export const floorLayoutSchema = z.object({
   tables: z.array(tableLayoutSchema.extend({ id: z.string().min(1).max(50) })).max(500),
   elements: z.array(floorElementSchema).max(FLOOR_MAX_ELEMENTS),
   roomShape: z.enum(ROOM_SHAPES).optional(),
-}).strict().refine((v) => new Set(v.tables.map((t) => t.id)).size === v.tables.length, "mesa repetida");
+  // null = automático (paredes seguem as mesas); ausente = não muda
+  roomSize: roomSizeSchema.nullable().optional(),
+  floorCount: level.optional(),
+}).strict()
+  .refine((v) => new Set(v.tables.map((t) => t.id)).size === v.tables.length, "mesa repetida")
+  .refine((v) => v.floorCount !== 1 || [...v.tables, ...v.elements].every((x) => (x.floor ?? 1) === 1), FLOOR_UPSTAIRS_IN_USE_MESSAGE);
 export type FloorLayoutInput = z.infer<typeof floorLayoutSchema>;
 
 // Avisos do QR que a equipe marca como atendidos.
@@ -82,6 +102,39 @@ export const TABLE_UNDELIVERED_STATUSES = ["CONFIRMADO", "EM_PREPARO", "PRONTO"]
 /** Por quantas horas depois de receber a mesa ainda avisa "aguardando pratos" (pedido esquecido sem baixa não marca a mesa para sempre). */
 export const TABLE_PAID_AWAITING_HOURS = 6;
 export const TABLE_PAID_AWAITING_LABEL = "Paga, aguardando pratos";
+
+// SALÃO 3D — etapa da cozinha na mesa: quantos pedidos da conta (ainda não recebida) estão em cada etapa.
+// Vem de GET /api/tables (`kitchen`); muda pelo tempo real `order.updated`. Não muda o status da mesa (continua "Ocupada").
+export type TableKitchenStage = (typeof TABLE_UNDELIVERED_STATUSES)[number];
+export type TableKitchen = Record<TableKitchenStage, number>;
+export const TABLE_KITCHEN_LABEL: Record<TableKitchenStage, string> = {
+  CONFIRMADO: "Na cozinha",
+  EM_PREPARO: "Em preparo",
+  PRONTO: "Pronto para servir",
+};
+export const emptyTableKitchen = (): TableKitchen =>
+  Object.fromEntries(TABLE_UNDELIVERED_STATUSES.map((s) => [s, 0])) as TableKitchen;
+// SALÃO 3D — tempo médio de atendimento (HUD), pedidos de MESA do dia (fuso da loja), pelo histórico de status:
+// preparo = aceito → pronto; atendimento = pedido feito → entregue na mesa. Cancelado não entra.
+export const SERVICE_TIME_MARKS = { accepted: "CONFIRMADO", ready: "PRONTO", served: "CONCLUIDO" } as const;
+export type ServiceTimeSummary = {
+  /** Início do dia da loja (ISO) — a janela vai daí até agora. */
+  since: string;
+  prepAvgSeconds: number | null;
+  prepCount: number;
+  serveAvgSeconds: number | null;
+  serveCount: number;
+};
+
+/** Etapa que a mesa mostra: a mais adiantada com pedido (pronto pede o garçom; depois em preparo; depois na cozinha). */
+export function tableKitchenStage(kitchen: Partial<TableKitchen> | null | undefined): TableKitchenStage | null {
+  if (!kitchen) return null;
+  for (let i = TABLE_UNDELIVERED_STATUSES.length - 1; i >= 0; i -= 1) {
+    const stage = TABLE_UNDELIVERED_STATUSES[i];
+    if ((kitchen[stage] ?? 0) > 0) return stage;
+  }
+  return null;
+}
 export const tableJoinSchema = z.object({ tableIds: z.array(z.string().min(1).max(50)).min(1).max(TABLE_JOIN_MAX - 1) }).strict()
   .refine((v) => new Set(v.tableIds).size === v.tableIds.length, "mesa repetida");
 

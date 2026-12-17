@@ -69,6 +69,41 @@ Tela tocada: `features/operacao/MesaCardapioPage.tsx`, folha "Revisar pedido da 
 **API:** `createTableOrderSchema` aceita `customerPhone` (mesma regra do checkout). O pedido grava o telefone e `promoOptInAt` (data do consentimento; mandar o telefone é autorizar). O telefone **não** vai para o tíquete da cozinha, e o robô de WhatsApp continua sem avisar pedido de mesa. Anonimizar o cliente apaga o telefone e o consentimento juntos.
 
 **Ainda não existe** uma lista de contatos para mandar as promoções: os telefones ficam gravados nos pedidos da mesa, com a data do consentimento. Se o dono quiser a lista, é tela NOVA.
+## Salão 3D, etapa 3 (modo construção) — APLICADO em 16/12/2026 (a pedido do dono)
+Tudo isto vale só dentro de **"Organizar salão"**: fora dele nada muda (arrastar a cena continua girando a câmera, clicar na mesa abre a mesa). Nada é gravado até **Salvar**; **Cancelar** volta ao que estava salvo.
+- **Colisão** (`features/salao/construcao/collision.ts`, NOVO, funções puras): cada peça vira um retângulo girado (mesa com a área das cadeiras; parede, balcão, planta, porta) e a sobreposição é testada pelo método dos eixos separadores. A porta pode ficar na parede. A área das cadeiras de uma mesa não pode invadir a de outra mesa, exceto quando as duas estão juntas no mesmo grupo. Quando o lugar escolhido não serve, `freeSpot` procura o lugar livre mais perto, em anéis de 25 cm, até 8 m.
+- **Arrastar:** enquanto arrasta, uma sombra no piso mostra a marca da peça: verde se cabe, vermelha com "Sem espaço aqui" se bate em algo, na cor da marca com "Solte para juntar" quando vai juntar mesas (CSS `.salao-ghost`, cores de `statusColor`, nada novo na paleta). Ao soltar onde não cabe, a peça vai para o lugar livre mais perto e aparece um aviso ("Perto demais da mesa X…", "Em cima do balcão não dá…").
+- **Girar, duplicar, remover:** os botões que já existiam no painel lateral, mais **Duplicar** e **Remover** no painel do elemento. A cópia de um elemento cai ao lado, em lugar livre, e respeita o limite de elementos. Mesas não se duplicam nem se removem aqui: o aviso manda para a tela Mesas, que é onde elas são criadas.
+- **Atalhos** (`construcao/shortcuts.ts`, NOVO): R gira (Shift+R para o outro lado), Delete/Backspace remove, Ctrl+D duplica, setas movem 25 cm (com Shift, 1 m), Ctrl+Z desfaz, Ctrl+Y ou Ctrl+Shift+Z refaz, Esc solta a seleção. As setas seguem a tela, não o mapa: a seta para cima afasta a peça da câmera, seja qual for o ângulo (vem de `CameraApi.azimuth()`, novo em `scene/CameraRig.tsx`). Os atalhos são ignorados enquanto se digita num campo ou com um diálogo aberto (`[role="dialog"][aria-modal="true"]`). Mover pelas setas não atravessa móvel: se bater, a peça fica e aparece o motivo. A dica dos atalhos aparece embaixo da barra de elementos e some em tela de toque.
+- **Desfazer / Refazer** (`construcao/history.ts`, NOVO): botões no cabeçalho do modo organizar, até 60 passos. Toques seguidos no mesmo controle (girar várias vezes, digitar os lugares) contam como um passo só. Juntar ou separar mesas grava na hora na API, então isso **zera o histórico** (não dá para desfazer o que já foi salvo). Salvar e Cancelar também zeram. Depois de desfazer, a mesa continua selecionada.
+- **Operação continua visível:** no modo organizar o aviso de mesa chamando e o HUD agora ficam na tela (antes o HUD sumia). As figuras continuam escondidas enquanto se organiza.
+- Mudanças em `scene/SalaoCanvas.tsx` (props novas `onDragStart`, `onDropElement`, `cameraRef`; componente `DragGhost`), `SalaoPage.tsx` e `salao.css` (`.salao-ghost`, `.salao__hint`). Nenhuma rota nova na API.
+- Testes: `construcao/construcao.test.ts` (colisão, lugar livre, mesas do mesmo grupo, histórico com agrupamento de passos e atalhos pela direção da câmera).
+
+---
+
+## Salão 3D, etapa 2 (figuras, HUD e tempo médio) — APLICADO em 16/12/2026 (a pedido do dono)
+Decisões do dono: figuras feitas em código (estilizadas, sem modelo baixado) e **animação só de evento real**; incluir o tempo médio de atendimento.
+- **Figuras** (`features/salao/scene/People.tsx`, NOVO): clientes e garçons desenhados com `InstancedMesh` (uma chamada de desenho por parte do corpo para todas as figuras). Cores de roupa, pele e cabelo geradas em HSL no código (nenhuma cor nova na paleta). Somem no modo "Organizar salão".
+- **O que aparece** (`sim/crowd.ts`, NOVO, função pura): clientes só em mesa ocupada, aguardando, chamando ou pedindo a conta. A quantidade é a de pessoas informadas (sem número, 1). Comem quando a conta já tem prato entregue; quem chamou o garçom acena; quem pediu a conta levanta a mão. Garçom: uma figura por tarefa real (chamou, pediu a conta, prato pronto); os garçons atribuídos às mesas esperam no balcão. Pratos prontos aparecem no balcão. **Sem fila na entrada** (a chegada não é registrada no sistema).
+- **Movimento** (`sim/agents.ts` + `sim/navGrid.ts`, NOVOS): na primeira carga todos já aparecem no lugar (nada de chegada inventada). Depois: cliente novo entra pela porta e senta; mesa recebida, o cliente levanta, sai e some; prato pronto, o garçom passa no balcão, pega o prato e leva à mesa, e volta quando o pedido é entregue. O caminho é calculado em grade com A* e desvia de mesas, cadeiras, balcões, plantas, paredes e do vão do U: **ninguém atravessa móvel**. O tempo de cada quadro (delta-time) entra no cálculo. Parada, a cena não redesenha; gestos contínuos (comer, acenar) redesenham a ~8 quadros/s. Com `prefers-reduced-motion`, tudo aparece direto no lugar, sem gesto.
+- **HUD** (`features/salao/SalaoHud.tsx`, NOVO; CSS `.salao-hud*`): indicadores em cima da cena: quem está chamando (primeiro), ocupação (mesas e %), pessoas, na cozinha, prontos, preparo médio e serviço médio de hoje. Some no modo organizar. No celular vira uma linha que rola de lado.
+- **API nova:** `GET /api/tables/service-time` (painel; área Mesas da equipe) devolve `{ since, prepAvgSeconds, prepCount, serveAvgSeconds, serveCount }` de HOJE no fuso da loja. Considera pedidos de mesa não cancelados. Preparo = do aceite até ficar pronto; serviço = do pedido até a entrega. Marcos e tipo em `shared-types` (`SERVICE_TIME_MARKS`, `ServiceTimeSummary`). O HUD recarrega no máximo a cada 20 s.
+- Testes: `sim/sim.test.ts` (caminho sem atravessar móvel, quem aparece, primeira carga sem caminhada, entrar/sentar/sair, ciclo do prato pronto), `SalaoHud.test.ts`, `apps/api/tests/service-time.test.ts`.
+
+---
+
+## Salão 3D, etapa 1 (câmera, seleção, status) — APLICADO em 16/12/2026 (a pedido do dono: "evolução do Salão 3D")
+O Salão 3D é tela criada pelo lado backend; o dono pediu que ela evolua para uma visão de gestão "tipo jogo". Esta é a 1ª etapa (cena, câmera, seleção e interação com mesas). Personagens, modo construção e HUD de gestão vêm nas próximas etapas.
+- **Câmera** (`features/salao/scene/CameraRig.tsx`, NOVO): troca o `OrbitControls` por `CameraControls` do drei (já instalado; sem dependência nova). Abre em visão isométrica, com transição suave; limites de inclinação, distância e área (o alvo não sai do salão). Tocar numa mesa leva a câmera até ela. Botões no canto da cena: girar ±45°, visão geral, aproximar e afastar. Respeita `prefers-reduced-motion` (sem animação).
+- **Seleção**: passar o mouse destaca a mesa (contorno de luz quente, cursor de mão); a selecionada ganha contorno na cor da marca (`Outlines` do drei, espessura em pixels).
+- **Status sem depender de cor** (`scene/statusIcons.tsx`, NOVO): a etiqueta da mesa tem ícone por status. Ficou **compacta** (ícone + número + tempo) e mostra o texto completo ao passar o mouse ou selecionar.
+- **Etapa da cozinha na mesa** (dado real): `GET /api/tables` agora manda `kitchen: { CONFIRMADO, EM_PREPARO, PRONTO }` por mesa (pedidos da conta ainda não recebida). A mesa ocupada mostra "Na cozinha" ou "Em preparo"; prato pronto sem entregar ganha a plaquinha verde "Pronto". Regra e textos em `shared-types` (`tableKitchenStage`, `TABLE_KITCHEN_LABEL`). O status da mesa não mudou.
+- **Painel da mesa**: cada pedido da conta mostra a etapa (mesmo texto do 3D; os outros status com `statusLabel`).
+- **Correção**: com "Organizar salão" aberto, um pedido de reserva do cliente ou a volta da conexão recarregavam a planta e **apagavam paredes, balcões e formato ainda não salvos**. Agora a recarga respeita a edição (teste `useSalaoFloor.test.tsx`).
+- CSS novo em `salao.css`: `.salao-view`, `.salao-camera`, `.salao-ready`, `.salao-tag__icon`, `.salao-tag--hover`, `.salao-tag__soft` (o antigo `.salao-tag__dot` virou `.salao-tag__icon`).
+
+---
 
 ## iFood desligado no produto — 3 toques no existente (16/12/2026, a pedido do dono)
 
@@ -1447,6 +1482,30 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Novo `features/salao/scene/roomPlan.ts`** (função pura, com teste): piso e paredes de cada formato. Quadrado estica o lado menor; o U tem um vão no meio da frente (34 % da largura × 45 % da profundidade), 8 paredes e 3 pisos.
 - **`scene/Room.tsx`** desenha a partir do `RoomPlan` (antes, só a caixa); **`SalaoCanvas.tsx`** recebe `roomShape`; **`useSalao.ts`** lê e salva o formato.
 - **`SalaoPage.tsx`:** em "Organizar salão", linha "Formato do salão" com 3 opções (Retangular · Quadrado · Em U), salva junto com "Salvar salão"; "Cancelar" volta ao formato salvo. CSS `.salao__shape*` em `salao.css`.
+## Salão 3D: largura da página, tamanho do salão e andares (17/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Largura:** `.salao` ganhou `min-width: 0` e coluna `minmax(0, 1fr)`. Antes, o aviso de pratos prontos e a faixa do 3D alargavam a página além da área do painel (rolagem para o lado).
+- **API:** `Store.roomWidth`/`roomDepth` (metros, nulos = automático) e `Store.floorCount` (1 padrão · 2); `Table.floor` e `FloorElement.floor` (1 = térreo · 2 = andar de cima). Migration `20261223120000_salao_tamanho_andares`.
+  - `GET /api/floor` devolve também `roomSize: { width, depth } | null` e `floorCount`.
+  - `PUT /api/floor` aceita `roomSize` (objeto, `null` = automático; sem o campo, mantém), `floorCount` e `floor` em cada mesa e elemento. Os lados vão de 4 a 100 m.
+  - Algo no andar de cima com o salão em um andar só: 400 (`floorCount: 1` no mesmo corpo) ou 409 `FLOOR_UPSTAIRS_IN_USE`, e nada é salvo.
+  - `GET /api/tables` devolve `layout.floor`.
+  - Constantes em `shared-types/floor.ts`: `ROOM_SIZE_MIN_METERS`, `ROOM_SIZE_MAX_METERS`, `FLOOR_LEVELS`, `FLOOR_LEVEL_LABEL`, `FLOOR_UPSTAIRS_IN_USE_MESSAGE`, `roomSizeSchema`.
+- **`scene/roomPlan.ts`** (funções puras, com teste):
+  - `autoRoomBox`: a regra das paredes automáticas, que antes ficava dentro do `SalaoCanvas`.
+  - `sizedRoomBox`: paredes fixas centradas na origem; o formato quadrado usa a largura nos dois lados.
+  - `fitRoomSize`: ao passar de automático para metros, começa do tamanho atual e leva a planta para o centro.
+  - `roomSide`: lê o campo em metros (aceita vírgula, arredonda ao meio metro).
+- **Novo `features/salao/RoomSettings.tsx`:**
+  - `RoomSettingsBar` aparece em "Organizar salão": Tamanho (Automático · Em metros, com Largura e Profundidade, ou só Lado no formato quadrado; mostra quantos itens ficaram fora das paredes) e Andares (1 andar · 2 andares; "1 andar" fica travado enquanto houver algo em cima).
+  - `FloorSwitch` (Térreo · Andar de cima) aparece na faixa de resumo quando o salão tem 2 andares. O andar que não está na tela mostra quantas mesas dele chamaram o garçom ou pediram a conta.
+- **`SalaoPage.tsx`:**
+  - Mostra um andar por vez; o resumo e o HUD contam o andar mostrado.
+  - O campo "Andar" aparece no painel da mesa e no painel do elemento.
+  - Elemento novo nasce no andar mostrado.
+  - Desfazer e refazer guardam também o tamanho e os andares.
+  - As paredes automáticas são as mesmas nos dois andares.
+- **CSS:** `.salao__group`, `.salao__size`, `.salao__editbar-sep` em `salao.css`. Até 800 px, "Andares" começa outra linha.
+- **Escada:** elemento novo `STAIRS` (enum `FloorElementKind`, migration `20261223130000_salao_escada`). Nasce com 1,2 m de largura e 3,6 m de comprimento e sobe do pé (+z) para o topo (−z) antes de girar. Fica no andar de onde sobe, colide como balcão (mesa não fica em cima) e é obstáculo para as figuras. No painel do elemento, os campos viram "Largura" e "Comprimento".
 ## Catálogo: modo lista e "Opções de produtos" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`catalogo/CatalogoPage.tsx` + `catalogo.css`:** botões Grade | Lista ao lado da busca; a escolha fica salva no navegador (`localStorage` "vitry-catalogo-vista"). Lista = uma linha por produto (foto 72 px, nome, descrição em 1 linha, etiquetas, preço, disponibilidade, editar, •••). Até 800 px a disponibilidade e as ações descem para uma linha própria.
 - **Nome "Grupos de opções" → "Opções de produtos"** no menu, no botão do Catálogo, no título da página, na etiqueta do card ("1 opção de produto"), no título do formulário e na Auditoria. Textos internos da página ("Nome do grupo", "Novo grupo"…) ficaram como estavam.

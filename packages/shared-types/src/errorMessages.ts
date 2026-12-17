@@ -1,3 +1,5 @@
+import { FLOOR_UPSTAIRS_IN_USE_MESSAGE } from "./floor";
+
 // D6 - Catálogo de mensagens por código de erro. Revisado em 27/11/2026: ok(...) = texto aprovado; api(...) = fica o texto da API.
 // Superfícies: painel | loja | email | whatsapp | impressao.
 export type ErrorSurface = "painel" | "loja" | "email" | "whatsapp" | "impressao";
@@ -379,6 +381,7 @@ export const errorMessages = {
   TABLE_MOVE_SAME: e("O pedido já está nesta mesa.", "painel"),
   TABLE_MOVE_INACTIVE: e("A mesa escolhida está desativada.", "painel"),
   TABLE_MOVE_TEXT_REQUIRED: e("Escreva o motivo da troca de mesa.", "painel"),
+  FLOOR_UPSTAIRS_IN_USE: e(FLOOR_UPSTAIRS_IN_USE_MESSAGE, "painel"),
   DELIVERY_UNDO_EXPIRED: e("O prazo para desfazer a entrega (15 min) acabou.", "painel"),
   REMAKE_FORBIDDEN: e("Só o dono ou o gerente manda refazer.", "painel"),
   REMAKE_INVALID: e("Só prato pronto ou entregue, de mesa ainda não recebida, volta para refazer.", "painel"),

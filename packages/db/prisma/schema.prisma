@@ -138,6 +138,10 @@ enum SubscriptionStatus {
 model Store {
   id           String   @id @default(cuid())
   roomShape    RoomShape @default(RECT)
+  // SALÃO 3D: tamanho do salão em metros (nulo = automático, as paredes seguem as mesas) e quantos andares (1 ou 2).
+  roomWidth    Float?
+  roomDepth    Float?
+  floorCount   Int       @default(1)
   name         String
   slug         String   @unique
   code         String   @unique
@@ -285,9 +289,10 @@ enum FloorElementKind {
   COUNTER
   PLANT
   DOOR
+  STAIRS
 }
 
-// SALÃO 3D: elementos fixos do salão (parede, balcão, planta, porta). A disposição é dado da loja, nunca código.
+// SALÃO 3D: elementos fixos do salão (parede, balcão, planta, porta, escada). A disposição é dado da loja, nunca código.
 model FloorElement {
   id       String           @id @default(cuid())
   storeId  String
@@ -299,6 +304,7 @@ model FloorElement {
   depth    Float            @default(0.15)
   rotation Int              @default(0)
   area     String?
+  floor    Int              @default(1) // andar (1 = térreo, 2 = andar de cima)
 
   @@index([storeId])
 }
@@ -350,6 +356,7 @@ model Table {
   shape     TableShape @default(SQUARE)
   seats     Int        @default(4)
   area      String?
+  floor     Int        @default(1) // andar (1 = térreo, 2 = andar de cima)
   // Avisos do QR guardados até a equipe marcar como atendido (ou a mesa ser recebida).
   callWaiterAt DateTime?
   askBillAt    DateTime?
