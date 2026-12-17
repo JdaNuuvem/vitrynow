@@ -20,6 +20,9 @@ export function shouldShowPlanBanner(plan: PlanStatus | null): plan is PlanStatu
 export const PLATFORM_SUSPENDED_MESSAGE =
   "A loja foi suspensa pela plataforma e está só para consulta. Fale com o suporte. Você ainda pode pagar o plano, trocar a senha e sair de todos os aparelhos";
 
+// BUG-051: o funcionário não paga o plano nem fala com o suporte em nome da loja; quem resolve é o dono.
+export const STAFF_SUSPENDED_MESSAGE = "A loja foi suspensa pela plataforma e está só para consulta. Avise o dono da loja";
+
 function phaseNote(plan: PlanStatus): string {
   const phase = plan.subscription?.phase;
   if (phase === "READ_ONLY") return ". A loja está só para consulta";

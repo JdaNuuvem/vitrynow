@@ -32,7 +32,7 @@ export function PlatformCredits({ storeId, storeName }: { storeId: string; store
         </DataTable>
       </>}
     </>}
-    {adjusting && <PlatformCreditAdjustment storeId={storeId} storeName={storeName} onClose={() => setAdjusting(false)} onDone={() => {
+    {adjusting && <PlatformCreditAdjustment storeId={storeId} storeName={storeName} maxPerOperation={data?.maxPerOperation} onClose={() => setAdjusting(false)} onDone={() => {
       setAdjusting(false); setSuccess(true); reload();
     }} />}
   </Panel>;

@@ -19,7 +19,8 @@
 .salao__area select { width: auto; }
 .salao__editbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: var(--ds-space-2) var(--ds-space-3); border: 1px dashed var(--line-strong); border-radius: var(--ds-radius-md); }
 
-.salao__stage { position: relative; height: min(74vh, 780px); min-height: 460px; }
+/* isolation: os botões e indicadores sobre a cena só competem entre si; sem isso, no celular, a barra da câmera cobria o menu de baixo */
+.salao__stage { position: relative; isolation: isolate; height: min(74vh, 780px); min-height: 460px; }
 .salao-canvas { display: block; width: 100%; height: 100%; border-radius: var(--ds-radius-lg); background: var(--surface-soft); overflow: hidden; touch-action: none; }
 .salao-canvas--loading { display: grid; place-items: center; color: var(--ink-soft); }
 /* cena + botões de câmera no canto; o cursor diz o que o toque faz (abrir a mesa, arrastar no modo organizar) */

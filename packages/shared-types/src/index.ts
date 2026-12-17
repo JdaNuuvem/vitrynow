@@ -940,10 +940,12 @@ export const platformExtendTrialSchema = z.object({ days: z.number().int().min(1
 
 export const platformCreateNoticeSchema = createNoticeSchema;
 
+/** Teto de um lançamento de créditos. O servidor pode baixar com CREDIT_GRANT_MAX, nunca passar daqui. */
+export const CREDIT_GRANT_HARD_MAX = 1000;
 export const platformCreditGrantSchema = z
   .object({
     reason: z.enum(["PURCHASE", "GRANT", "ADJUST"]),
-    credits: z.number().int().min(-1000).max(1000).refine((value) => value !== 0, "a quantidade não pode ser zero"),
+    credits: z.number().int().min(-CREDIT_GRANT_HARD_MAX).max(CREDIT_GRANT_HARD_MAX).refine((value) => value !== 0, "a quantidade não pode ser zero"),
     note: platformReason,
     externalRef: z.string().trim().min(3).max(120).regex(/^[\w .\-/#:]+$/, "referência com caracteres inválidos").optional(),
     priceCents: z.number().int().min(0).max(100_000_000).optional(),

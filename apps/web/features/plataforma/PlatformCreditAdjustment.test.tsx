@@ -8,6 +8,21 @@ vi.mock("./platformApi", () => ({ platformApi: api }));
 vi.mock("./PlatformShell", () => ({ usePlatform: () => ({ request: (action: () => unknown) => action() }) }));
 
 describe("confirmação de créditos da plataforma", () => {
+  it("BUG-057: acima do limite não chega a pedir código nem senha; o valor de um prato 3D passa", async () => {
+    const user = userEvent.setup();
+    render(<PlatformCreditAdjustment storeId="loja-teste" storeName="Loja de teste" maxPerOperation={500} onDone={vi.fn()} onClose={vi.fn()} />);
+    const amount = screen.getByLabelText("Quantidade");
+    expect(amount).toHaveAttribute("max", "500");
+    await user.type(amount, "501");
+    await user.type(screen.getByLabelText("Observação"), "Prato 3D de teste");
+    await user.click(screen.getByRole("button", { name: "Revisar lançamento" }));
+    expect(screen.queryByRole("button", { name: "Enviar código de segurança" })).not.toBeInTheDocument();
+    await user.clear(amount);
+    await user.type(amount, "300");
+    await user.click(screen.getByRole("button", { name: "Revisar lançamento" }));
+    expect(screen.getByRole("button", { name: "Enviar código de segurança" })).toBeInTheDocument();
+  });
+
   it("reutiliza a chave e o comprovante ao confirmar após resultado incerto", async () => {
     api.creditChallenge.mockResolvedValue({ ok: true, data: { challengeId: "qa-credit", maskedEmail: "qa***@example.test" } });
     api.verifyCreditChallenge.mockResolvedValue({ ok: true });

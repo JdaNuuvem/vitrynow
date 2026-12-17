@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Menu, Product } from "@/core/domain/storefront";
 import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { formatCents } from "@/shared/format/money";
@@ -8,7 +8,7 @@ import { BottomNav, type NavTab } from "./components/BottomNav";
 import { CartDrawer } from "./components/CartDrawer";
 import { CategoriesScreen } from "./components/CategoriesScreen";
 import { CategoryChips, CategorySectionHeading, StickyBar } from "./components/CategoryNav";
-import { CheckoutDrawer } from "./components/CheckoutDrawer";
+import { CheckoutDrawer, type CheckoutDraft } from "./components/CheckoutDrawer";
 import { OrderResultScreen } from "./components/OrderResultScreen";
 import { OrdersScreen } from "./components/OrdersScreen";
 import { ProductDetailScreen } from "./components/ProductDetailScreen";
@@ -73,6 +73,9 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
   const [editingLine, setEditingLine] = useState<number | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // Só na memória da página: fechar o checkout para somar itens não apaga os dados. Some ao concluir o pedido ou sair.
+  const checkoutDraft = useRef<CheckoutDraft | null>(null);
+  const keepCheckoutDraft = useCallback((draft: CheckoutDraft) => { checkoutDraft.current = draft; }, []);
   // De onde o detalhe abriu: ao fechar, a rolagem e o foco voltam para lá (WEB-22, F2).
   const returnPoint = useRef<ReturnPoint | null>(null);
 
@@ -244,6 +247,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     if (!placed) return;
     cart.clear();
     setCheckoutOpen(false);
+    checkoutDraft.current = null;
   }
 
   function renderScreen() {
@@ -567,6 +571,8 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
             error={order.error}
             errorCode={order.errorCode}
             errorDetails={order.errorDetails}
+            draft={checkoutDraft.current}
+            onDraftChange={keepCheckoutDraft}
             onClose={() => setCheckoutOpen(false)}
             onSubmit={submitOrder}
           />

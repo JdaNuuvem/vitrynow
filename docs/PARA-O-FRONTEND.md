@@ -52,6 +52,13 @@ Os números BUG-0xx são os da auditoria. **Já aplicado neste PR** (só no que 
 22. **BUG-044** (`FlowChart.tsx`): abrir com zoom mínimo legível (perto de 80%) e rolagem, em vez de caber tudo em 42%.
 23. **BUG-046** (`StorePartnerPanel.tsx`): sem parceiros, dizer isso e apontar para a tela Parceiros.
 24. **BUG-047** (`ManualPaymentDialog.tsx`): mostrar na revisão a observação e o novo vencimento.
+25. **BUG-055** (`CheckoutDrawer.tsx`, `LojaPage.tsx`): **APLICADO a pedido do dono (17/12/2026).** A página guarda nome, telefone, bairro, endereço e horário enquanto estiver aberta; some ao concluir o pedido.
+26. **BUG-052** (`mesa-cardapio.css`): **APLICADO a pedido do dono (17/12/2026).** O vídeo da mesa começa abaixo da faixa fixa (`--loja-ribbon-height`).
+27. **BUG-053** (`EstoquePage.tsx`): **APLICADO a pedido do dono (17/12/2026).** `RecipesTab` recebe `version` e recarrega ao fechar a receita.
+28. **BUG-051** (`SuspendedStoreBanner.tsx`, novo, montado no `DashboardShell.tsx`): **APLICADO a pedido do dono (17/12/2026).** A suspensão pela plataforma aparece em todas as telas; o Início segue com a `PlanStatusBanner`.
+29. **BUG-049**: esconder do funcionário os atalhos e avisos de áreas que ele não tem (Cardápio na barra de baixo, Conectar Mercado Pago, Abrir o caixa, Mandar o link do cardápio).
+30. **BUG-050**: a ajuda da Equipe diz que o funcionário usa caixa e produtos e que só o dono faz mesas, estoque e entregas. O acesso é por área de cada função; reescrever.
+31. **BUG-054** (`Pratos3dPage.tsx`): sem `dish_3d` no plano, mostrar o painel "faz parte do plano Premium" (como no Salão 3D) no lugar do guia e da falha de carregamento.
 25. **Só visual:** BUG-007 (Agendados colado nas abas), BUG-008 (barra do pé cobre o botão do produto no computador), BUG-009 (contorno duplo na busca), BUG-016 (número do pedido quebra), BUG-022 (menu "…" espreme o botão principal), BUG-026 (faixa Prato pronto desalinhada).
 
 **Aguarda decisão do dono:** BUG-035. `HorariosPage.tsx:220` diz "Continue recebendo pedidos", mas a regra atual do modo ocupado fecha a loja.

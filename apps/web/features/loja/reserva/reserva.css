@@ -6,6 +6,8 @@
   --loja-field-line: var(--lt-muted);
   color-scheme: light;
 }
+/* No celular o cartão não tem fundo próprio: o fundo escuro da loja apareceria por trás do texto escuro. */
+.loja.linktree { background: var(--lt-bg); color: var(--lt-ink); color-scheme: light; }
 .reserva .loja__warning { color: var(--lt-ink); }
 .reserva .linktree__bio { margin-bottom: 20px; }
 .reserva__body { display: grid; gap: 24px; width: 100%; }
