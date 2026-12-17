@@ -12,7 +12,7 @@
 .salao__chip-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--chip); }
 .salao__chip--money { margin-inline-start: auto; }
 .salao__area { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ds-text-sm); font-weight: 650; }
-.salao select, .salao input[type="text"], .salao input[type="number"] {
+.salao select, .salao input[type="text"], .salao input[type="number"], .salao input[type="tel"], .salao input[type="datetime-local"] {
   box-sizing: border-box; min-height: 40px; width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--ds-radius-sm);
   background: var(--surface); color: var(--ink); font: inherit;
 }
@@ -144,6 +144,9 @@
 .salao-panel__inline input { width: 90px; }
 .salao-panel__inline--block { display: grid; }
 .salao-panel__inline--block input { width: 100%; }
+.salao-dialog__addons { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.salao-dialog__addons legend { margin-bottom: 4px; font-weight: 700; }
+.salao-dialog__addons label { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .salao-overlay { position: fixed; inset: 0; z-index: var(--z-overlay); background: var(--ds-scrim); display: grid; place-items: center; padding: var(--ds-space-4); }
 .salao-dialog { width: min(100%, 640px); max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: var(--ds-space-3); padding: clamp(16px, 3vw, 24px); border-radius: var(--ds-radius-lg); background: var(--surface); box-shadow: var(--shadow-float); }
 .salao-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); }

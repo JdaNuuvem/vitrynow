@@ -322,7 +322,7 @@ export function buildAlerts(input: AlertInput): HealthAlert[] {
     alerts.push({ id: "waiting-acceptance", level: "warn", title: `${business.pending_acceptance} pedido(s) esperando aceite há mais de ${THRESHOLDS.acceptanceWaitMin} min`, detail: lojas ? `Lojas: ${lojas}.` : "", action: "Avise a loja: o painel pode estar fechado ou sem som." });
   }
   if (business.print_pending > 0) {
-    alerts.push({ id: "print-stuck", level: "warn", title: `${business.print_pending} tíquete(s) parado(s) na fila de impressão`, detail: `Na fila há mais de ${THRESHOLDS.printStuckMin} min.`, action: "A impressora da loja pode estar desligada: veja a coluna Impressora na lista de lojas." });
+    alerts.push({ id: "print-stuck", level: "warn", title: `${business.print_pending} tíquete(s) parado(s) na fila de impressão`, detail: `Na fila há mais de ${THRESHOLDS.printStuckMin} min.`, action: "A impressora da loja pode estar desligada: veja a coluna Integrações na lista de lojas." });
   }
   if (business.refund_stuck > 0) {
     alerts.push({ id: "refund-stuck", level: "warn", title: `${business.refund_stuck} estorno(s) preso(s)`, detail: `Passaram de ${MAX_REFUND_AUTO_ATTEMPTS} tentativas automáticas.`, action: "O dono da loja precisa resolver em Conta (estorno manual ou encerrar sem estorno)." });

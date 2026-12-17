@@ -98,7 +98,10 @@ describe("domínios e subdomínios da loja (verificação TXT no DNS)", () => {
   it("formato inválido segue o customDomainSchema ⇒ 400 e nada é gravado", async () => {
     const { cookie } = await registerStore(app);
     for (const bad of ["http://x.com", "localhost", "10.0.0.1", undefined]) {
-      expect((await add(cookie!, bad)).statusCode, String(bad)).toBe(400);
+      const refused = await add(cookie!, bad);
+      expect(refused.statusCode, String(bad)).toBe(400);
+      // BUG-038: erro em TEXTO com código (antes ia um objeto e a tela dizia que o servidor falhou)
+      expect(JSON.parse(refused.body), String(bad)).toEqual({ code: "CUSTOM_DOMAIN_INVALID", error: expect.stringContaining("cardapio.minhaloja.com.br") });
     }
     expect(await prisma.storeDomain.count()).toBe(0);
   });

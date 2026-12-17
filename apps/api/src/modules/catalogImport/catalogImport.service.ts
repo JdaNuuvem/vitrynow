@@ -158,7 +158,7 @@ export class CatalogImportService {
       status: batch.status,
       rows,
       warnings: batch.draft.warnings.map((w) => ({ code: w.code, line: w.line, ...(w.field ? { field: w.field } : {}) })),
-      totals: { rows: rows.length, ok: count("OK"), review: count("REVIEW"), ignored: count("IGNORED"), newCategories },
+      totals: { rows: rows.length, ok: count("OK"), review: count("REVIEW"), ignored: count("IGNORED"), existing: rows.filter((r) => r.status === "OK" && r.issues.includes("ALREADY_EXISTS")).length, newCategories },
     };
   }
 }

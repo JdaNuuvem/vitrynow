@@ -34,13 +34,15 @@ describe("cardápio na raiz do site", () => {
     expect([...routeFolders, ...publicFolders].filter((name) => !isReservedSlug(name))).toEqual([]);
   });
 
-  it("a reescrita e o redirecionamento aceitam exatamente os slugs que o cadastro aceita", async () => {
+  it("a reescrita e o redirecionamento aceitam todo slug que o cadastro aceita (e os antigos com hífen na ponta)", async () => {
     expect(await nextConfig.rewrites!()).toEqual([{ source: STORE_ROOT_SOURCE, destination: "/loja/:slug" }]);
     expect(await nextConfig.redirects!()).toEqual([{ source: STORE_LEGACY_SOURCE, destination: "/:slug", permanent: true }]);
     const routeSlug = new RegExp(`^${/\((.+)\)$/.exec(STORE_ROOT_SOURCE)![1]}$`);
-    for (const slug of ["pizzaria", "a", "loja-123", "-x", "Pizzaria", "a_b", "a.b", "pizza/menu"]) {
+    for (const slug of ["pizzaria", "a", "loja-123", "Pizzaria", "a_b", "a.b", "pizza/menu"]) {
       expect(routeSlug.test(slug), slug).toBe(registerStoreSchema.shape.slug.safeParse(slug).success);
     }
+    // BUG-002: o cadastro não aceita mais hífen na ponta, mas loja criada antes disso continua no ar
+    expect([routeSlug.test("-x"), registerStoreSchema.shape.slug.safeParse("-x").success]).toEqual([true, false]);
   });
 
   it("o limite do cardápio na borda (Caddy) cobre o slug e deixa de fora as páginas de topo do web", () => {

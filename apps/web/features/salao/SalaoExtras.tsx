@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { useStore } from "@/features/shell/StoreProvider";
 import { ProductOptionFields } from "@/features/loja/components/ProductOptionFields";
 import { choiceLabels, editableSelections, optionChoicesValid, startingPrice, unitPriceWithChoices } from "@/features/loja/productOptions";
+import { tableDisplayName } from "@/features/loja/publicPaths";
 import { Button, StateMessage, StatusBadge } from "@/shared/design/components";
 import { Switch } from "@/shared/ui/Switch";
 import { formatCents } from "@/shared/format/money";
@@ -71,13 +72,14 @@ export function TableCrew({ table, owner, me, team, onChanged }: { table: SalaoT
 /** Lança itens na conta da mesa: usa o MESMO pedido do painel (POST /api/orders, tipo MESA); preço e regras ficam no servidor.
  *  Produtos e opções vêm do cardápio público da loja (o mesmo que o cliente vê); opções são escolhidas com o componente da vitrine. */
 type MenuProduct = Product & { category: string };
-type Line = { key: number; product: MenuProduct; quantity: number; optionSelections: OptionSelection[] };
+type Line = { key: number; product: MenuProduct; quantity: number; additionalIds: string[]; optionSelections: OptionSelection[] };
+const MAX_ADDITIONALS = 50; // mesmo teto do Novo pedido
 
 export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; onClose: () => void; onDone: () => void }) {
   const store = useStore();
   const [products, setProducts] = useState<MenuProduct[] | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
-  const [choosing, setChoosing] = useState<{ product: MenuProduct; selections: OptionSelection[]; quantity: number } | null>(null);
+  const [choosing, setChoosing] = useState<{ product: MenuProduct; selections: OptionSelection[]; additionalIds: string[]; quantity: number } | null>(null);
   const [notes, setNotes] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -97,26 +99,27 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
     const term = search.trim().toLocaleLowerCase("pt-BR");
     return (products ?? []).filter((p) => !term || p.name.toLocaleLowerCase("pt-BR").includes(term));
   }, [products, search]);
-  const hasGroups = (p: MenuProduct) => (p.optionGroups ?? []).length > 0;
+  const addonsOf = (p: MenuProduct) => p.additionals.filter((a) => a.id);
+  const hasChoices = (p: MenuProduct) => (p.optionGroups ?? []).length > 0 || addonsOf(p).length > 0;
   // venda por peso: a API manda `saleUnit` (o tipo da vitrine ainda não o declara); o peso se lança pela tela de Pedidos
   const byWeight = (p: MenuProduct) => ((p as { saleUnit?: string }).saleUnit ?? "UN") !== "UN";
   const blocked = (p: MenuProduct) => p.soldOut || p.unavailableByOptions || byWeight(p);
-  const lineTotal = (l: Line) => unitPriceWithChoices(l.product, { additionalIds: [], optionSelections: l.optionSelections }) * l.quantity;
+  const lineTotal = (l: Line) => unitPriceWithChoices(l.product, { additionalIds: l.additionalIds, optionSelections: l.optionSelections }) * l.quantity;
   const total = lines.reduce((sum, l) => sum + lineTotal(l), 0);
   const countOf = (id: string) => lines.filter((l) => l.product.id === id).reduce((s, l) => s + l.quantity, 0);
 
   function pick(product: MenuProduct) {
-    if (hasGroups(product)) return setChoosing({ product, selections: editableSelections(product.optionGroups ?? [], []), quantity: 1 });
+    if (hasChoices(product)) return setChoosing({ product, selections: editableSelections(product.optionGroups ?? [], []), additionalIds: [], quantity: 1 });
     setLines((all) => {
       const same = all.find((l) => l.product.id === product.id && l.optionSelections.length === 0);
-      return same ? all.map((l) => (l === same ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l)) : [...all, { key: ++seq.current, product, quantity: 1, optionSelections: [] }];
+      return same ? all.map((l) => (l === same ? { ...l, quantity: Math.min(99, l.quantity + 1) } : l)) : [...all, { key: ++seq.current, product, quantity: 1, additionalIds: [], optionSelections: [] }];
     });
   }
 
   async function send() {
     setSending(true);
     setError(null);
-    const items = lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, ...(l.optionSelections.length ? { optionSelections: l.optionSelections } : {}) }));
+    const items = lines.map((l) => ({ productId: l.product.id, quantity: l.quantity, ...(l.additionalIds.length ? { additionalIds: l.additionalIds } : {}), ...(l.optionSelections.length ? { optionSelections: l.optionSelections } : {}) }));
     const r = await operationRequest<{ orderId: string; code: string }>("/api/orders", "POST", { type: "MESA", tableId: table.id, items, ...(notes.trim() ? { notes: notes.trim() } : {}) }, { "Idempotency-Key": key.current });
     setSending(false);
     if (!r.ok) return setError(r.error);
@@ -127,10 +130,10 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
   const choiceOk = choosing ? optionChoicesValid(groups, choosing.selections) : false;
 
   return (
-    <div className="salao-overlay" role="dialog" aria-modal="true" aria-label={`Adicionar pedido na mesa ${table.label}`}>
+    <div className="salao-overlay" role="dialog" aria-modal="true" aria-label={`Adicionar pedido · ${tableDisplayName(table.label)}`}>
       <div className="salao-dialog">
         <div className="salao-dialog__head">
-          <h2>{choosing ? choosing.product.name : `Adicionar pedido · Mesa ${table.label}`}</h2>
+          <h2>{choosing ? choosing.product.name : `Adicionar pedido · ${tableDisplayName(table.label)}`}</h2>
           <Button variant="quiet" onClick={choosing ? () => setChoosing(null) : onClose} disabled={sending}>{choosing ? "Voltar" : "Fechar"}</Button>
         </div>
 
@@ -139,6 +142,21 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
             {groups.map((group) => (
               <ProductOptionFields key={group.id} group={group} selections={choosing.selections} onChange={(next) => setChoosing({ ...choosing, selections: next })} />
             ))}
+            {addonsOf(choosing.product).length ? (
+              <fieldset className="salao-dialog__addons">
+                <legend>Adicionais</legend>
+                {addonsOf(choosing.product).map((a) => {
+                  const checked = choosing.additionalIds.includes(a.id!);
+                  return (
+                    <label key={a.id}>
+                      <input type="checkbox" checked={checked} disabled={!checked && choosing.additionalIds.length >= MAX_ADDITIONALS}
+                        onChange={() => setChoosing({ ...choosing, additionalIds: checked ? choosing.additionalIds.filter((id) => id !== a.id) : [...choosing.additionalIds, a.id!] })} />
+                      {a.name} · {formatCents(a.priceCents)}
+                    </label>
+                  );
+                })}
+              </fieldset>
+            ) : null}
             <div className="salao-dialog__actions">
               <div className="salao-dialog__qty">
                 <Button variant="quiet" disabled={choosing.quantity <= 1} onClick={() => setChoosing({ ...choosing, quantity: choosing.quantity - 1 })} aria-label="Menos">−</Button>
@@ -146,10 +164,10 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
                 <Button variant="quiet" disabled={choosing.quantity >= 99} onClick={() => setChoosing({ ...choosing, quantity: choosing.quantity + 1 })} aria-label="Mais">+</Button>
               </div>
               <Button variant="primary" disabled={!choiceOk} onClick={() => {
-                setLines((all) => [...all, { key: ++seq.current, product: choosing.product, quantity: choosing.quantity, optionSelections: editableSelections(groups, choosing.selections) }]);
+                setLines((all) => [...all, { key: ++seq.current, product: choosing.product, quantity: choosing.quantity, additionalIds: choosing.additionalIds, optionSelections: editableSelections(groups, choosing.selections) }]);
                 setChoosing(null);
               }}>
-                Adicionar · {formatCents(unitPriceWithChoices(choosing.product, { additionalIds: [], optionSelections: choosing.selections }) * choosing.quantity)}
+                Adicionar · {formatCents(unitPriceWithChoices(choosing.product, { additionalIds: choosing.additionalIds, optionSelections: choosing.selections }) * choosing.quantity)}
               </Button>
             </div>
             {!choiceOk ? <p className="salao__muted">Escolha as opções obrigatórias.</p> : null}
@@ -164,7 +182,7 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
                   <div>
                     <strong>{p.name}</strong>
                     <span className="salao__muted">
-                      {p.category} · {startingPrice(p)}{hasGroups(p) ? " · com opções" : ""}
+                      {p.category} · {startingPrice(p)}{hasChoices(p) ? " · com opções" : ""}
                       {byWeight(p) ? " · por peso: lance pela tela de Pedidos" : p.soldOut ? " · esgotado" : ""}
                     </span>
                   </div>
@@ -181,7 +199,7 @@ export function AddOrderDialog({ table, onClose, onDone }: { table: SalaoTable; 
                   <li key={l.key}>
                     <span>
                       {l.quantity}× {l.product.name}
-                      {l.optionSelections.length ? <span className="salao__muted"> · {choiceLabels(l.product, { additionalIds: [], optionSelections: l.optionSelections }).join(", ")}</span> : null}
+                      {l.optionSelections.length || l.additionalIds.length ? <span className="salao__muted"> · {choiceLabels(l.product, { additionalIds: l.additionalIds, optionSelections: l.optionSelections }).join(", ")}</span> : null}
                     </span>
                     <span>{formatCents(lineTotal(l))}</span>
                     <Button variant="quiet" onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))} aria-label={`Tirar ${l.product.name}`}>✕</Button>
@@ -291,7 +309,7 @@ export function ReservationsDrawer({ tables, owner, requests = 0, onClose, onCha
         <label>Mesa
           <select value={form.tableId} onChange={(e) => setForm({ ...form, tableId: e.target.value })}>
             <option value="">Escolher na chegada</option>
-            {tables.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>Mesa {t.label} ({t.layout.seats} lugares)</option>)}
+            {tables.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{tableDisplayName(t.label)} ({t.layout.seats} lugares)</option>)}
           </select>
         </label>
         <label>Duração
@@ -308,7 +326,7 @@ export function ReservationsDrawer({ tables, owner, requests = 0, onClose, onCha
           {list.map((r) => (
             <li key={r.id}>
               <div>
-                <strong>{dayTime(r.startsAt)}</strong> · {r.customerName} · {r.partySize}p{r.tableLabel ? ` · Mesa ${r.tableLabel}` : ""}
+                <strong>{dayTime(r.startsAt)}</strong> · {r.customerName} · {r.partySize}p{r.tableLabel ? ` · ${tableDisplayName(r.tableLabel)}` : ""}
                 {r.notes ? <div className="salao__muted">{r.notes}</div> : null}
               </div>
               <StatusBadge tone={STATUS_TONE[r.status]}>{RESERVATION_STATUS_LABEL[r.status]}</StatusBadge>
@@ -317,7 +335,7 @@ export function ReservationsDrawer({ tables, owner, requests = 0, onClose, onCha
                   {r.customerPhone ? <span className="salao__muted">Tel. {r.customerPhone}</span> : null}
                   <select aria-label={`Mesa para ${r.customerName}`} value={tableFor[r.id] ?? ""} onChange={(e) => setTableFor({ ...tableFor, [r.id]: e.target.value })}>
                     <option value="">Escolher na chegada</option>
-                    {tables.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>Mesa {t.label} ({t.layout.seats} lugares)</option>)}
+                    {tables.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{tableDisplayName(t.label)} ({t.layout.seats} lugares)</option>)}
                   </select>
                   <Button variant="primary" onClick={() => void confirmRequest(r)}>Confirmar</Button>
                   <Button variant="quiet" onClick={() => void setStatus(r.id, "CANCELED")}>Recusar</Button>

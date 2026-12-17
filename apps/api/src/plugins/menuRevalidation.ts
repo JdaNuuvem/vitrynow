@@ -10,7 +10,7 @@ import { revalidateConfig, scheduleMenuRevalidation } from "../lib/menuRevalidat
 // Padrões de rota (como registrados no Fastify) que mudam o cardápio público.
 const MENU_AFFECTING: RegExp[] = [
   /^\/api\/catalog\//, // categorias, produtos, adicionais, grupos de opções, esgotado, ordem
-  /^\/api\/store\/(settings|availability|hours|status|prep-times)$/, // dados da loja, horário, pausa, prazo de preparo
+  /^\/api\/store\/(settings|availability|hours|status|prep-times|busy)$/, // dados da loja, horário, pausa, prazo de preparo, modo ocupado
   /^\/api\/store\/menu-campaign\/(publish|unpublish)$/, // campanha: só publicar/retirar muda o que o cliente vê (salvar rascunho não)
   /^\/api\/products\/:id\/3d\/(publish|unpublish|remove|size)$/, // PRATO 3D: o modelo entra/sai do produto público
   /^\/api\/reels\/:id\/(publish|unpublish|remove)$/, // REELS: muda o `hasReels` do cardápio e a faixa de vídeos
@@ -18,7 +18,7 @@ const MENU_AFFECTING: RegExp[] = [
 ];
 
 export const isMenuAffectingRoute = (method: string, url: string) =>
-  method === "POST" && MENU_AFFECTING.some((pattern) => pattern.test(url));
+  (method === "POST" && MENU_AFFECTING.some((pattern) => pattern.test(url))) || (method === "DELETE" && url === "/api/store/busy"); // encerrar o modo ocupado reabre o cardápio
 
 // Outro envio pode estar em andamento: tenta de novo por ~1,2 s antes de deixar para o intervalo de 3 s do job. Repete em DOIS casos:
 //  1) o job "skipped" (sobreposição local: outro envio do mesmo processo ainda em voo);

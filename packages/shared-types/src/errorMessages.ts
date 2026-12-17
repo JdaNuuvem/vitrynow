@@ -74,6 +74,7 @@ export const errorMessages = {
   TABLE_PAYS_AT_CLOSE: ok("O pedido da mesa é pago no fechamento da mesa.", "painel"),
   USER_NOT_FOUND: ok("Esta pessoa não está mais na equipe. Atualize a página.", "painel"),
   RESERVATION_OVERLAP: ok("Esta mesa já tem reserva nesse horário.", "painel"),
+  RESERVATION_IN_PAST: e("Esse horário já passou. Escolha um dia e uma hora a partir de agora.", "painel"),
   RESERVATION_NOT_FOUND: ok("Reserva não encontrada.", "painel", "loja"),
   RESERVATION_INVALID_TRANSITION: ok("Esta reserva já foi marcada e não pode mudar para essa situação. Atualize a lista para ver como ela está agora.", "painel"),
   // Reserva pedida pelo cliente no link da loja (15/12/2026)
@@ -111,6 +112,7 @@ export const errorMessages = {
   CREDIT_LIMIT_EXCEEDED: api("Limite de crédito excedido.", "painel"),
   CREDIT_NEGATIVE_BALANCE: ok("Não há créditos suficientes para isso.", "painel"),
   CUSTOM_DOMAIN_PLATFORM_ZONE: ok("Esse domínio fica dentro da zona da plataforma. Use um domínio seu, ex. cardapio.sualoja.com.br.", "painel"),
+  CUSTOM_DOMAIN_INVALID: e("Use só o nome do domínio, como cardapio.minhaloja.com.br, sem http://, porta ou caminho.", "painel"),
   CUSTOM_DOMAIN_TAKEN: ok("Este domínio já está ligado a outra loja.", "painel"),
   DELIVERY_DISABLED: ok("Esta loja não está fazendo entregas agora. Escolha retirada.", "loja"),
   DELIVERY_FEE_CHANGED: ok("A taxa de entrega mudou. Confira o novo total.", "loja"),

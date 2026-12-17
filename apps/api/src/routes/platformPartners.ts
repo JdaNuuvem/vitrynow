@@ -421,7 +421,7 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
       where: { id },
       select: { partnerLinkedAt: true, partnerSource: true, partner: { select: { id: true, name: true, code: true, disabledAt: true } } },
     });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     const [implementationPayments, commissions] = await Promise.all([
       prisma.implementationPayment.findMany({
         where: { storeId: id },
@@ -446,7 +446,7 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
     const { id: storeId } = request.params as { id: string };
     const { partnerId, reason, password } = parsed.data;
     const store = await prisma.store.findUnique({ where: { id: storeId }, select: { partnerId: true, partner: { select: { name: true } } } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     let toName: string | null = null;
     if (partnerId) {
       const partner = await prisma.partner.findUnique({ where: { id: partnerId }, select: { name: true, disabledAt: true } });
@@ -482,7 +482,7 @@ const platformPartnersRoutes: FastifyPluginAsync = async (app) => {
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { id: storeId } = request.params as { id: string };
     const input = parsed.data;
-    if (!(await prisma.store.findUnique({ where: { id: storeId }, select: { id: true } }))) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!(await prisma.store.findUnique({ where: { id: storeId }, select: { id: true } }))) return reply.code(404).send({ error: "Loja não encontrada." });
     const key = { storeId_idempotencyKey: { storeId, idempotencyKey: input.idempotencyKey } };
     const include = { recordedBy: { select: { email: true } }, partnerCommission: { select: { amountCents: true } } } as const;
     const already = await prisma.implementationPayment.findUnique({ where: key, include });

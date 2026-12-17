@@ -411,8 +411,8 @@ const stockRoutes: FastifyPluginAsync = async (app) => {
         const marginCents = p.priceCents - costCents;
         return {
           id: p.id, name: p.name, priceCents: p.priceCents, perKilo: p.saleUnit !== "UN", hasRecipe: p.recipeItems.length > 0, costCents, marginCents,
-          marginPercent: p.priceCents > 0 ? Math.round((marginCents * 1000) / p.priceCents) / 10 : null,
-          costPercent: p.priceCents > 0 ? Math.round((costCents * 1000) / p.priceCents) / 10 : null, // "CMV %" do prato
+          marginPercent: p.recipeItems.length > 0 && p.priceCents > 0 ? Math.round((marginCents * 1000) / p.priceCents) / 10 : null,
+          costPercent: p.recipeItems.length > 0 && p.priceCents > 0 ? Math.round((costCents * 1000) / p.priceCents) / 10 : null, // "CMV %" do prato
         };
       }),
     };
@@ -604,10 +604,11 @@ async function buildProfit(storeId: string, range: ReportRange) {
       products: products.map((r) => {
         const revenue = Number(r.revenue);
         const cost = Number(r.cost);
+        const hasCost = Number(r.costed) > 0 && cost > 0;
         return {
           productName: r.name, quantity: Number(r.quantity), revenueCents: revenue, cogsCents: cost, profitCents: revenue - cost,
-          marginPercent: revenue > 0 ? Math.round(((revenue - cost) * 1000) / revenue) / 10 : null,
-          hasCost: Number(r.costed) > 0 && cost > 0,
+          marginPercent: hasCost && revenue > 0 ? Math.round(((revenue - cost) * 1000) / revenue) / 10 : null, // sem custo conhecido não há margem (seria 100%)
+          hasCost,
         };
       }),
   };

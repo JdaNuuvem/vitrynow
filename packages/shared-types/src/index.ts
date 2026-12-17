@@ -202,13 +202,17 @@ export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export const inspectResetTokenSchema = z.object({ token: z.string().min(1).max(512) });
 export type InspectResetTokenInput = z.infer<typeof inspectResetTokenSchema>;
 
+/** Endereço da loja: letras minúsculas, números e hífen; começa e termina com letra ou número (vira também o subdomínio). */
+export const STORE_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/;
+export const STORE_SLUG_MESSAGE = "Use só letras minúsculas, números e hífen no endereço da loja, sem hífen no começo ou no fim.";
+
 export const registerStoreSchema = z.object({
   storeName: textField({ max: 150, min: 1 }),
   slug: z
     .string()
     .min(1)
     .max(80)
-    .regex(/^[a-z0-9-]+$/, "Use só letras minúsculas, números e hífen no endereço da loja."),
+    .regex(STORE_SLUG_PATTERN, STORE_SLUG_MESSAGE),
   code: z.string().min(1).max(30).optional(), // RN-ONB-01: não é pedido ao usuário; o servidor gera quando ausente
   email: emailField,
   password: newPasswordField,

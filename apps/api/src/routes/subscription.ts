@@ -63,7 +63,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (app) => {
       if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
 
       const plan = await prisma.plan.findFirst({ where: { code: parsed.data.planCode, active: true } });
-      if (!plan) return reply.code(404).send({ error: "plano não encontrado" });
+      if (!plan) return reply.code(404).send({ error: "Plano não encontrado." });
 
       const [subscription, store, user] = await Promise.all([
         getStoreSubscription(storeId),
@@ -114,7 +114,7 @@ const subscriptionRoutes: FastifyPluginAsync = async (app) => {
     const { id } = request.params as { id: string };
     const subscription = await getStoreSubscription(request.user.storeId);
     const payment = await prisma.subscriptionPayment.findFirst({ where: { id, subscriptionId: subscription.id } });
-    if (!payment) return reply.code(404).send({ error: "pagamento não encontrado" });
+    if (!payment) return reply.code(404).send({ error: "Pagamento não encontrado." });
     return { status: payment.status, subscription: await getSubscriptionView(request.user.storeId) };
   });
 
