@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { prisma } from "@meucardapio/db";
 import { mapMpStatus } from "../src/lib/mercadopago";
 import { PAYMENT_STATUSES, canMovePayment, isFinalPayment, originsFor } from "../src/lib/paymentStateMachine";
+import { refundRetryJob } from "../src/jobs/refundRetry";
 import { subscribe } from "../src/realtime/hub";
 import { makeApp, registerStore, resetDb, orderTokenHeader, useMockedProvider } from "./helpers";
 
@@ -260,6 +261,62 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(refundPayment).toHaveBeenCalledWith(providerPaymentId, `refund-${o!.payment!.id}`);
     expect(ws.count("order.created")).toBe(0);
     expect(await prisma.orderStatusHistory.count({ where: { orderId, kind: "CANCEL" } })).toBe(1); // sem segundo cancelamento
+  });
+
+  // A corrida acima, sem depender da sorte: com a linha do pedido presa, todas as entregas leem APROVADO e param na mesma trava;
+  // ao soltar, disputam a troca APROVADO → ESTORNO_PENDENTE. Só a vencedora fala com o provedor e avisa o cliente.
+  it("aprovado DEPOIS do cancelamento, 4 entregas presas na mesma trava: UMA chamada de estorno, UM aviso e todas respondem 200", async () => {
+    const ctx = await setup();
+    const { orderId, providerPaymentId } = await pixOrder(ctx);
+    await app.inject({ method: "POST", url: `/stores/${ctx.slug}/orders/${orderId}/cancel`, headers: orderTokenHeader(orderId) });
+    lateRefundNotices.length = 0;
+    await provider(providerPaymentId, "approved");
+
+    let deliveries: Promise<{ statusCode: number }[]> = Promise.resolve([]);
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
+        const first = webhook(providerPaymentId);
+        await vi.waitFor(async () => expect((await orderOf(orderId))?.payment?.status).toBe("APROVADO"), { timeout: 10_000, interval: 25 });
+        // As seguintes encontram APROVADO e entram pela retomada de efeitos (S-01), que também leva ao estorno.
+        deliveries = Promise.all([first, webhook(providerPaymentId), webhook(providerPaymentId), webhook(providerPaymentId)]);
+        await vi.waitFor(
+          async () => {
+            const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+              SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+            expect(waiting).toBe(4);
+          },
+          { timeout: 10_000, interval: 25 },
+        );
+      },
+      { timeout: 25_000, maxWait: 10_000 },
+    );
+
+    expect((await deliveries).map((r) => r.statusCode)).toEqual([200, 200, 200, 200]);
+    const o = await orderOf(orderId);
+    expect({ status: o?.status, payment: o?.payment?.status, attempts: o?.payment?.refundAttempts }).toEqual({ status: "CANCELADO", payment: "REEMBOLSADO", attempts: 0 });
+    expect(refundPayment).toHaveBeenCalledTimes(1);
+    expect(lateRefundNotices).toEqual([orderId]);
+  });
+
+  it("estorno tardio que parou no meio (processo caiu antes de chamar o provedor): reentrega do webhook não mexe, e a retentativa conclui", async () => {
+    const ctx = await setup();
+    const { orderId, providerPaymentId } = await pixOrder(ctx);
+    await app.inject({ method: "POST", url: `/stores/${ctx.slug}/orders/${orderId}/cancel`, headers: orderTokenHeader(orderId) });
+    // Como a Tx 1 deixa o pagamento se o processo cair logo depois dela.
+    await prisma.payment.update({
+      where: { orderId },
+      data: { status: "ESTORNO_PENDENTE", refundRequestedAt: new Date(), refundContext: { source: "WEBHOOK", userId: null, actor: "SYSTEM", reason: { code: "PAGAMENTO_APOS_CANCELAMENTO" } } },
+    });
+    await provider(providerPaymentId, "approved");
+    expect((await webhook(providerPaymentId)).statusCode).toBe(200);
+    expect(refundPayment).not.toHaveBeenCalled();
+
+    await refundRetryJob.runOnce({ now: new Date(), db: prisma, log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never, limit: 50 });
+    const o = await orderOf(orderId);
+    expect({ status: o?.status, payment: o?.payment?.status }).toEqual({ status: "CANCELADO", payment: "REEMBOLSADO" });
+    expect(refundPayment).toHaveBeenCalledTimes(1);
+    expect(refundPayment).toHaveBeenCalledWith(providerPaymentId, `refund-${o!.payment!.id}`);
   });
 
   it("A27: PIX EXPIRADO que o provedor aprova depois vira estorno, avisa o cliente UMA vez e o status consultável fala de estorno (não de 'não aprovado')", async () => {
