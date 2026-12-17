@@ -1277,6 +1277,7 @@ export * from "./stock";
 export * from "./deliveries";
 export * from "./dish3d";
 export * from "./floor";
+export * from "./savings"; // "quanto você economizou ao usar a Vitry"
 export * from "./platformBusiness"; // gestão da plataforma (/plataforma/gestao)
 export * from "./platformAudit"; // auditoria da equipe da plataforma (/plataforma/auditoria)
 export * from "./onboardingGuide"; // guia de uso do painel (trilhas, textos e telas)

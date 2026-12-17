@@ -6,6 +6,7 @@ import { storeTimeZone } from "../lib/storeTz";
 import { CSV_TABLES, MAX_REPORT_DAYS, buildReport, reportRows, resolveRange, toCsv, type CsvTable } from "../lib/reports";
 import { REPORT_RULE_CHANGED_AT } from "../lib/saleLines";
 import { buildAdvancedReport } from "../lib/advancedReports";
+import { buildVitrySavings } from "../lib/vitrySavings";
 import { requireFeature } from "../lib/subscription";
 
 // SEC-16 — janela máxima e teto de pedidos por consulta; passou disso, 400/422 com a instrução de reduzir o período (nunca resposta parcial silenciosa).
@@ -83,6 +84,13 @@ const reportRoutes: FastifyPluginAsync = async (app) => {
     const range = await periodOrReply(storeId, request.query as { from?: unknown; to?: unknown }, reply);
     if (!range) return reply;
     return buildAdvancedReport(storeId, range);
+  });
+
+  // "Quanto você economizou ao usar a Vitry" (painel inicial): 25% do faturamento das vendas de entrega e retirada fora do iFood,
+  // desde sempre e no mês corrente (regra em shared-types/savings.ts). É dinheiro: só o dono (RN-R-06); o STAFF recebe 403.
+  app.get("/api/reports/savings", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request) => {
+    const { storeId } = request.user;
+    return buildVitrySavings(storeId, await storeTimeZone(storeId));
   });
 
   // CSV de cada tabela e do resumo (B14.2). Só o dono baixa (dado financeiro completo; SEC-16); toda exportação fica na auditoria.
