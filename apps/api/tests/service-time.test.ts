@@ -1,5 +1,5 @@
 // SALÃO 3D (HUD): tempo médio de preparo e de atendimento do dia, a partir do histórico real de status dos pedidos de mesa.
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { summarizeServiceTimes } from "../src/lib/serviceTime";
 import { resetLimits } from "../src/lib/slidingLimit";
@@ -34,13 +34,16 @@ describe("tempo médio — regra pura", () => {
 describe("GET /api/tables/service-time", () => {
   let app: ReturnType<typeof makeApp>;
   beforeEach(async () => {
-    await resetDb();
     resetLimits();
     app = makeApp();
     await app.ready();
   });
+  // limpa DEPOIS (como os outros arquivos): o próximo arquivo parte do banco vazio
+  afterEach(async () => {
+    await app.close();
+    await resetDb();
+  });
   afterAll(async () => {
-    await app?.close();
     await prisma.$disconnect();
   });
 
