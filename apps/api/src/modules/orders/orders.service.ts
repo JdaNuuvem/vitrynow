@@ -1247,6 +1247,10 @@ export class OrderService {
           });
         }
       }
+      // Estorno concluído: a trava (`refundLockedAt` = estorno EM CURSO) sai junto, na linha do pedido já travada acima. Só com o pedido
+      // CANCELADO: na conciliação ela FICA, porque sem ela um pedido com o dinheiro devolvido poderia voltar a andar (desfazer a entrega
+      // da mesa, avançar, refazer). Quem precisa saber se há estorno em curso nesse caso olha o pagamento (ver `blockers` da privacidade).
+      if (!reconcile) await tx.order.update({ where: { id: order.id }, data: { refundLockedAt: null } });
       return { orderCancelled, reconcile };
       });
     } catch (error) {

@@ -61,11 +61,14 @@ export class PrivacyService {
    * `awaitingPayment` NÃO entra: ele só vira falso quando o pagamento é aprovado, então o PIX que expirou ou foi cancelado continua
    * `awaitingPayment = true` com o pedido CANCELADO, e bloquearia para sempre o direito do titular por um PIX que ninguém pagou. O pedido
    * de PIX ainda aguardando pagamento tem status aberto (PENDENTE) e já é barrado por `!FINAL`.
+   * A trava `refundLockedAt` só conta enquanto o dinheiro NÃO voltou. Com o pagamento REEMBOLSADO (estado final) ela pode ter sobrado:
+   * nos pedidos estornados antes de a saga passar a limpá-la, e na conciliação manual, em que fica de propósito (ver `attemptRefund`).
    */
   private blockers(matches: Match[]) {
+    const refunding = (m: Match) => m.paymentStatus === "ESTORNO_PENDENTE" || (m.refundLockedAt !== null && m.paymentStatus !== "REEMBOLSADO");
     return matches
-      .filter((m) => !FINAL.has(m.status) || m.refundLockedAt !== null || m.paymentStatus === "ESTORNO_PENDENTE")
-      .map((m) => ({ code: m.code, status: m.status, reason: m.paymentStatus === "ESTORNO_PENDENTE" || m.refundLockedAt ? "REFUND_PENDING" : "OPEN" }));
+      .filter((m) => !FINAL.has(m.status) || refunding(m))
+      .map((m) => ({ code: m.code, status: m.status, reason: refunding(m) ? "REFUND_PENDING" : "OPEN" }));
   }
 
   /** Prévia (RN-PV-02): quantos pedidos, o período e o que bloqueia. Não devolve nome, telefone nem endereço. */
