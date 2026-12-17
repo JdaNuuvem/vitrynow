@@ -4,7 +4,7 @@ import { Environment, Html, Lightformer, Outlines } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DoubleSide, Plane, Raycaster, Vector2, Vector3, type Mesh, type Texture } from "three";
-import { FLOOR_LIMIT_METERS, TABLE_KITCHEN_LABEL, TABLE_STATUS_LABEL, emptyTableKitchen, tableKitchenStage, type RoomShape, type TableKitchen } from "@meucardapio/shared-types";
+import { FLOOR_LIMIT_METERS, TABLE_KITCHEN_LABEL, TABLE_STATUS_LABEL, emptyTableKitchen, tableKitchenStage, type RoomShape, type RoomSize, type TableKitchen } from "@meucardapio/shared-types";
 import { Button } from "@/shared/design/components";
 import type { FloorElement, SalaoTable, Selection } from "../types";
 import { groupTables, heldReservation, type TableGroup } from "../groups";
@@ -12,8 +12,8 @@ import { timeOf } from "../SalaoExtras";
 import { joinedFootprint, joinedTableGeometries, plantGeometries, tableGeometries, tableSize } from "./geometry";
 import { MATERIALS, statusColor, themeColor } from "./palette";
 import { softDiscTexture } from "./textures";
-import Room, { type RoomBox } from "./Room";
-import { roomPlan } from "./roomPlan";
+import Room from "./Room";
+import { autoRoomBox, roomPlan, sizedRoomBox } from "./roomPlan";
 import { CameraRig, type CameraApi } from "./CameraRig";
 import { KitchenIcon, StatusIcon } from "./statusIcons";
 import People from "./People";
@@ -55,6 +55,15 @@ type Props = {
   onMoveElement: (index: number, posX: number, posZ: number) => void;
   /** Formato das paredes em volta (retangular, quadrado ou em U). */
   roomShape?: RoomShape;
+  /** Tamanho do salão em metros (paredes fixas na origem). Sem tamanho: as paredes seguem as mesas. */
+  roomSize?: RoomSize | null;
+  /**
+   * O que define as paredes automáticas (mesas e elementos de TODOS os andares): os dois andares têm a mesma planta,
+   * como num prédio. Sem isso, usa o que está na tela.
+   */
+  footprint?: { x: number; z: number }[];
+  /** Muda quando troca o andar ou o setor mostrado (as paredes automáticas são recalculadas). */
+  viewKey?: string;
   /** Começou a arrastar (o histórico de desfazer guarda a planta de antes). */
   onDragStart?: () => void;
   /** Soltou um elemento arrastado: a página tira de cima de outra coisa, se for o caso. */
@@ -322,6 +331,50 @@ function Door({ width, depth }: { width: number; depth: number }) {
   );
 }
 
+const STAIR_HEIGHT = 2.4; // sobe a altura da parede (é onde começa o andar de cima)
+const STAIR_RUN = 0.28; // piso de cada degrau
+
+/** Escada reta: começa na frente (+z) e sobe para o fundo (-z), com corrimão dos dois lados. */
+function Stairs({ width, depth }: { width: number; depth: number }) {
+  const steps = Math.max(4, Math.round(depth / STAIR_RUN));
+  const run = depth / steps;
+  const rise = STAIR_HEIGHT / steps;
+  const tilt = Math.atan2(STAIR_HEIGHT, depth);
+  const rail = Math.hypot(STAIR_HEIGHT, depth);
+  return (
+    <>
+      {Array.from({ length: steps }, (_, i) => {
+        const h = (i + 1) * rise;
+        const z = depth / 2 - (i + 0.5) * run;
+        return (
+          <group key={i}>
+            <mesh position={[0, (h - 0.03) / 2, z]} castShadow receiveShadow>
+              <boxGeometry args={[width - 0.06, h - 0.03, run]} />
+              <meshStandardMaterial color={MATERIALS.counterBody} roughness={0.6} />
+            </mesh>
+            <mesh position={[0, h - 0.015, z - 0.01]} castShadow receiveShadow>
+              <boxGeometry args={[width, 0.03, run + 0.02]} />
+              <meshStandardMaterial color={MATERIALS.wood} roughness={0.5} />
+            </mesh>
+          </group>
+        );
+      })}
+      {[-1, 1].map((side) => (
+        <group key={side} position={[(side * width) / 2, 0, 0]}>
+          <mesh position={[0, 0.9 + STAIR_HEIGHT / 2, 0]} rotation={[tilt, 0, 0]} castShadow>
+            <boxGeometry args={[0.04, 0.04, rail]} />
+            <meshStandardMaterial color={MATERIALS.brass} metalness={0.8} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.45 + rise, depth / 2 - run / 2]}>
+            <cylinderGeometry args={[0.02, 0.02, 0.9, 10]} />
+            <meshStandardMaterial color={MATERIALS.brass} metalness={0.8} roughness={0.35} />
+          </mesh>
+        </group>
+      ))}
+    </>
+  );
+}
+
 function Wall({ width, depth }: { width: number; depth: number }) {
   return (
     <>
@@ -349,6 +402,7 @@ const ElementObject = memo(function ElementObject({ el, index, selected, editing
       {el.kind === "PLANT" ? <Plant size={el.width} />
         : el.kind === "COUNTER" ? <Counter width={el.width} depth={el.depth} />
         : el.kind === "DOOR" ? <Door width={el.width} depth={el.depth} />
+        : el.kind === "STAIRS" ? <Stairs width={el.width} depth={el.depth} />
         : <Wall width={el.width} depth={el.depth} />}
       {selected ? (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
@@ -436,28 +490,25 @@ function DragGhost({ drag, tables, elements, accent }: { drag: { kind: "table"; 
   );
 }
 
-function bounds(tables: SalaoTable[], elements: FloorElement[]) {
-  const xs = [...tables.map((t) => t.layout.posX), ...elements.map((e) => e.posX)];
-  const zs = [...tables.map((t) => t.layout.posZ), ...elements.map((e) => e.posZ)];
-  if (!xs.length) return { cx: 0, cz: 0, size: 8, room: { x0: -4, x1: 4, z0: -4, z1: 4 } };
-  const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  const cx = (minX + maxX) / 2;
-  const cz = (minZ + maxZ) / 2;
-  // paredes do ambiente: o que está ocupado + 2,2 m de cada lado (mínimo 8 m), arredondado ao meio metro
-  const half = (span: number) => Math.ceil(Math.max(8, span + 4.4) / 2 / 0.5) * 0.5;
-  const room: RoomBox = { x0: cx - half(maxX - minX), x1: cx + half(maxX - minX), z0: cz - half(maxZ - minZ), z1: cz + half(maxZ - minZ) };
-  // tamanho do salão = o que está ocupado + 2 m de cada lado (mínimo 8 m)
-  return { cx, cz, size: Math.max(8, maxX - minX + 4, maxZ - minZ + 4), room };
+/** Enquadramento e paredes: tamanho fixo (centrado na origem) ou automático (o que está ocupado + folga, em roomPlan.ts). */
+function bounds(points: { x: number; z: number }[], size: RoomSize | null, shape: RoomShape) {
+  if (size) {
+    const room = sizedRoomBox(size, shape);
+    return { cx: 0, cz: 0, size: Math.max(8, room.x1 - room.x0, room.z1 - room.z0), room };
+  }
+  const auto = autoRoomBox(points);
+  return { cx: auto.cx, cz: auto.cz, size: auto.span, room: auto.box };
 }
 
-export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement, roomShape = "RECT", onDragStart, onDropElement, cameraRef }: Props) {
+export default function SalaoCanvas({ tables, elements, selection, editing, onSelect, onMoveTable, onDropTable, onMoveElement, roomShape = "RECT", roomSize = null, footprint, viewKey = "", onDragStart, onDropElement, cameraRef }: Props) {
   const [drag, setDrag] = useState<{ kind: "table"; id: string } | { kind: "element"; index: number } | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const onHover = useCallback((id: string | null) => setHovered(id), []);
   const ownCamera = useRef<CameraApi>(null);
   const camera = cameraRef ?? ownCamera;
-  // enquadramento calculado UMA vez por carga (mexer numa mesa não pula a câmera)
-  const frame = useMemo(() => bounds(tables, elements), [tables.length, elements.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // enquadramento calculado UMA vez por carga (mexer numa mesa não pula a câmera); muda com o tamanho do salão e o andar
+  const points = footprint ?? [...tables.map((t) => ({ x: t.layout.posX, z: t.layout.posZ })), ...elements.map((e) => ({ x: e.posX, z: e.posZ }))];
+  const frame = useMemo(() => bounds(points, roomSize, roomShape), [points.length, roomSize?.width, roomSize?.depth, roomSize ? roomShape : null, viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => roomPlan(frame.room, roomShape), [frame.room, roomShape]);
   const mobile = typeof window !== "undefined" && window.matchMedia("(max-width: 720px)").matches;
   const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;

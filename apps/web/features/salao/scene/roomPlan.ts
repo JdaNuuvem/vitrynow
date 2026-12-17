@@ -1,4 +1,4 @@
-import type { RoomShape } from "@meucardapio/shared-types";
+import { ROOM_SIZE_MAX_METERS, ROOM_SIZE_MIN_METERS, type RoomShape, type RoomSize } from "@meucardapio/shared-types";
 
 // Planta do AMBIENTE em volta das mesas, por formato. Função pura (testável sem 3D): devolve os retângulos de piso e as
 // paredes com a normal virada para DENTRO do salão (o Room usa a normal para girar a parede "casa de bonecas").
@@ -54,6 +54,53 @@ export function roomPlan(input: RoomBox, shape: RoomShape): RoomPlan {
       wall(nx0, nz, nx1, nz, 0, -1), // fundo do vão
     ],
   };
+}
+
+/**
+ * Caixa AUTOMÁTICA (salão sem tamanho): o que está ocupado + 2,2 m de cada lado (mínimo 8 m), arredondado ao meio metro.
+ * `cx`/`cz` = centro do que está ocupado; `span` = maior lado ocupado + 4 m (distância da câmera).
+ */
+export function autoRoomBox(points: readonly { x: number; z: number }[]): { box: RoomBox; cx: number; cz: number; span: number } {
+  if (!points.length) return { box: { x0: -4, x1: 4, z0: -4, z1: 4 }, cx: 0, cz: 0, span: 8 };
+  const xs = points.map((p) => p.x);
+  const zs = points.map((p) => p.z);
+  const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const cx = (minX + maxX) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const half = (span: number) => Math.ceil(Math.max(8, span + 4.4) / 2 / 0.5) * 0.5;
+  return {
+    box: { x0: cx - half(maxX - minX), x1: cx + half(maxX - minX), z0: cz - half(maxZ - minZ), z1: cz + half(maxZ - minZ) },
+    cx, cz, span: Math.max(8, maxX - minX + 4, maxZ - minZ + 4),
+  };
+}
+
+/** Salão COM TAMANHO: paredes fixas centradas na origem da planta. Quadrado usa a largura nos dois lados. */
+export function sizedRoomBox(size: RoomSize, shape: RoomShape): RoomBox {
+  const w = size.width;
+  const d = shape === "SQUARE" ? size.width : size.depth;
+  return { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 };
+}
+
+const side = (v: number) => Math.min(ROOM_SIZE_MAX_METERS, Math.max(ROOM_SIZE_MIN_METERS, Math.round(v * 2) / 2));
+
+/**
+ * Passar de automático para um tamanho: o salão começa do tamanho das paredes automáticas de agora e a planta é
+ * deslocada (`dx`, `dz`, no passo da grade) para o centro dela cair na origem, onde as paredes fixas ficam.
+ */
+export function fitRoomSize(points: readonly { x: number; z: number }[]): { size: RoomSize; dx: number; dz: number } {
+  const { box } = autoRoomBox(points);
+  const step = (v: number) => Math.round(v / 0.25) * 0.25;
+  return {
+    size: { width: side(box.x1 - box.x0), depth: side(box.z1 - box.z0) },
+    dx: -step((box.x0 + box.x1) / 2),
+    dz: -step((box.z0 + box.z1) / 2),
+  };
+}
+
+/** Lado digitado no campo do tamanho (aceita vírgula), dentro dos limites. */
+export function roomSide(input: string, fallback: number): number {
+  const v = Number(input.replace(",", "."));
+  return Number.isFinite(v) && v > 0 ? side(v) : fallback;
 }
 
 /** Ponto está no piso do salão? (no U, o vão é fora) */

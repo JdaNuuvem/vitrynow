@@ -1,11 +1,11 @@
-import type { RoomShape } from "@meucardapio/shared-types";
+import type { FloorLevel, RoomShape, RoomSize } from "@meucardapio/shared-types";
 import type { FloorElement, SalaoTable } from "../types";
 
-// ORGANIZAR SALÃO — desfazer/refazer. Guarda "fotos" da planta (posição/formato de cada mesa, elementos e formato do
-// salão) ANTES de cada mudança. Digitar num campo ou ajustar a mesma coisa várias vezes seguidas vira um passo só.
+// ORGANIZAR SALÃO — desfazer/refazer. Guarda "fotos" da planta (posição/formato de cada mesa, elementos, formato,
+// tamanho e andares do salão) ANTES de cada mudança. Digitar num campo ou ajustar a mesma coisa várias vezes seguidas vira um passo só.
 // Juntar mesas é ação no servidor (na hora): o histórico recomeça depois dela. Lógica pura, testada em build.test.ts.
 
-export type FloorSnapshot = { layouts: Record<string, SalaoTable["layout"]>; elements: FloorElement[]; roomShape: RoomShape };
+export type FloorSnapshot = { layouts: Record<string, SalaoTable["layout"]>; elements: FloorElement[]; roomShape: RoomShape; roomSize: RoomSize | null; floorCount: FloorLevel };
 export type History = { past: FloorSnapshot[]; future: FloorSnapshot[]; lastKey: string | null; lastAt: number };
 
 export const HISTORY_LIMIT = 60;
@@ -13,8 +13,8 @@ const COALESCE_MS = 900;
 
 export const emptyHistory = (): History => ({ past: [], future: [], lastKey: null, lastAt: 0 });
 
-export function snapshotOf(tables: readonly SalaoTable[], elements: readonly FloorElement[], roomShape: RoomShape): FloorSnapshot {
-  return { layouts: Object.fromEntries(tables.map((t) => [t.id, t.layout])), elements: elements.map((e) => ({ ...e })), roomShape };
+export function snapshotOf(tables: readonly SalaoTable[], elements: readonly FloorElement[], roomShape: RoomShape, roomSize: RoomSize | null = null, floorCount: FloorLevel = 1): FloorSnapshot {
+  return { layouts: Object.fromEntries(tables.map((t) => [t.id, t.layout])), elements: elements.map((e) => ({ ...e })), roomShape, roomSize, floorCount };
 }
 
 const same = (a: FloorSnapshot, b: FloorSnapshot) => JSON.stringify(a) === JSON.stringify(b);

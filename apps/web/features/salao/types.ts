@@ -1,10 +1,11 @@
-import type { ReservationStatus, TableKitchen, TableStatus } from "@meucardapio/shared-types";
+import type { FloorLevel, ReservationStatus, TableKitchen, TableStatus } from "@meucardapio/shared-types";
 
 // SALÃO 3D: o que a tela recebe de GET /api/tables e GET /api/floor (a API calcula o status).
 export type TableShape = "SQUARE" | "ROUND" | "RECT";
-export type FloorElementKind = "WALL" | "COUNTER" | "PLANT" | "DOOR";
+export type FloorElementKind = "WALL" | "COUNTER" | "PLANT" | "DOOR" | "STAIRS";
 
-export type TableLayout = { posX: number; posZ: number; rotation: number; shape: TableShape; seats: number; area: string | null };
+/** `floor`: andar (1 = térreo). API antiga não manda: vale 1. */
+export type TableLayout = { posX: number; posZ: number; rotation: number; shape: TableShape; seats: number; area: string | null; floor?: FloorLevel };
 
 export type SalaoTable = {
   id: string;
@@ -37,7 +38,10 @@ export type Reservation = {
 
 export type TeamMember = { id: string; email: string; role: string };
 
-export type FloorElement = { id?: string; kind: FloorElementKind; posX: number; posZ: number; width: number; depth: number; rotation: number; area?: string | null };
+export type FloorElement = { id?: string; kind: FloorElementKind; posX: number; posZ: number; width: number; depth: number; rotation: number; area?: string | null; floor?: FloorLevel };
+
+/** Andar de uma mesa ou elemento (sem andar = térreo). */
+export const levelOf = (x: { floor?: FloorLevel } | { layout: { floor?: FloorLevel } }): FloorLevel => (("layout" in x ? x.layout.floor : x.floor) ?? 1);
 
 export type TableAccount = {
   /** Mesas juntas: a principal com o nome do grupo ("01 + 02"); `tables` lista cada mesa do grupo. */

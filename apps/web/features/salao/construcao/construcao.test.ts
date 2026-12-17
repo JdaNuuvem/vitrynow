@@ -32,6 +32,14 @@ describe("organizar salão: colisão", () => {
     expect(collision("PLANT", elementRect(el("PLANT", 0, -3, 0.8)), all, "novo")?.kind).toBe("WALL");
   });
 
+  it("escada ocupa o comprimento todo: mesa não fica em cima nem no pé dela; porta não entra na escada", () => {
+    const stairs = el("STAIRS", 0, 0, 1.2, 3.6);
+    const all = pieces([], [stairs]);
+    expect(collision("TABLE", tableRect(mesa("1", 0, 1.5)), all, tableKey("1"))?.kind).toBe("STAIRS");
+    expect(collision("TABLE", tableRect(mesa("1", 0, 3)), all, tableKey("1"))).toBeNull();
+    expect(collision("DOOR", elementRect(el("DOOR", 0, 0, 1, 0.12)), all, "novo")?.kind).toBe("STAIRS");
+  });
+
   it("cadeira não invade cadeira de outra mesa; mesas do mesmo grupo podem encostar", () => {
     const tables = [mesa("1"), mesa("2", 1.6), { ...mesa("3", -0.9), joinedToId: "1" }];
     expect(tableBlocker(tables, [], "2")?.key).toBe(tableKey("1"));
@@ -85,6 +93,16 @@ describe("organizar salão: desfazer/refazer", () => {
     expect(back[0]).toBe(t[0]);
     expect(s.roomShape).toBe("U");
     expect(s.elements[0]).not.toBe(undefined);
+  });
+
+  it("a foto guarda tamanho e andares: desfazer volta o salão a automático e a um andar", () => {
+    const before = snapshotOf(t, [], "RECT");
+    expect(before).toMatchObject({ roomSize: null, floorCount: 1 });
+    const h = record(emptyHistory(), before, "size", 1000);
+    const now = snapshotOf(t, [], "RECT", { width: 20, depth: 10 }, 2);
+    const back = undo(h, now)!;
+    expect(back.snapshot).toMatchObject({ roomSize: null, floorCount: 1 });
+    expect(redo(back.history, back.snapshot)!.snapshot).toMatchObject({ roomSize: { width: 20, depth: 10 }, floorCount: 2 });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insideRoom, roomPlan } from "./roomPlan";
+import { autoRoomBox, fitRoomSize, insideRoom, roomPlan, roomSide, sizedRoomBox } from "./roomPlan";
 
 const box = { x0: -6, x1: 6, z0: -4, z1: 4 };
 const area = (p: ReturnType<typeof roomPlan>) => p.floors.reduce((s, r) => s + (r.x1 - r.x0) * (r.z1 - r.z0), 0);
@@ -41,5 +41,37 @@ describe("formato do salão", () => {
         expect(insideRoom(p, mx, mz), `${shape} ${JSON.stringify(w)}`).toBe(true);
       }
     }
+  });
+});
+
+describe("tamanho do salão", () => {
+  it("automático: o ocupado + 2,2 m de cada lado, mínimo 8 m, ao meio metro", () => {
+    expect(autoRoomBox([])).toMatchObject({ box: { x0: -4, x1: 4, z0: -4, z1: 4 }, cx: 0, cz: 0 });
+    const r = autoRoomBox([{ x: 0, z: 0 }, { x: 12.5, z: 2.5 }]);
+    expect(r.box).toEqual({ x0: -2.25, x1: 14.75, z0: -2.75, z1: 5.25 }); // 12,5 + 4,4 = 16,9 → 17 m; 2,5 + 4,4 → mínimo 8 m
+    expect([r.cx, r.cz]).toEqual([6.25, 1.25]);
+  });
+
+  it("em metros: paredes fixas na origem; quadrado usa a largura nos dois lados", () => {
+    expect(sizedRoomBox({ width: 20, depth: 10 }, "RECT")).toEqual({ x0: -10, x1: 10, z0: -5, z1: 5 });
+    expect(sizedRoomBox({ width: 12, depth: 30 }, "SQUARE")).toEqual({ x0: -6, x1: 6, z0: -6, z1: 6 });
+  });
+
+  it("passar para metros: começa do tamanho automático e desloca a planta para o centro cair na origem", () => {
+    const pts = [{ x: 0, z: 0 }, { x: 12.5, z: 2.5 }];
+    const fit = fitRoomSize(pts);
+    expect(fit.size).toEqual({ width: 17, depth: 8 });
+    const box = sizedRoomBox(fit.size, "RECT");
+    const plan = roomPlan(box, "RECT");
+    for (const p of pts) expect(insideRoom(plan, p.x + fit.dx, p.z + fit.dz)).toBe(true);
+    expect(Math.abs(fit.dx * 4 - Math.round(fit.dx * 4))).toBe(0); // no passo da grade (0,25 m)
+  });
+
+  it("campo de metros: aceita vírgula, arredonda ao meio metro e respeita os limites", () => {
+    expect(roomSide("12,3", 10)).toBe(12.5);
+    expect(roomSide("2", 10)).toBe(4);
+    expect(roomSide("500", 10)).toBe(100);
+    expect(roomSide("abc", 10)).toBe(10);
+    expect(roomSide("", 10)).toBe(10);
   });
 });

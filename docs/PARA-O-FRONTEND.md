@@ -1461,6 +1461,30 @@ O backend entrega o domínio da loja: cada loja já tem o **subdomínio padrão*
 - **Novo `features/salao/scene/roomPlan.ts`** (função pura, com teste): piso e paredes de cada formato. Quadrado estica o lado menor; o U tem um vão no meio da frente (34 % da largura × 45 % da profundidade), 8 paredes e 3 pisos.
 - **`scene/Room.tsx`** desenha a partir do `RoomPlan` (antes, só a caixa); **`SalaoCanvas.tsx`** recebe `roomShape`; **`useSalao.ts`** lê e salva o formato.
 - **`SalaoPage.tsx`:** em "Organizar salão", linha "Formato do salão" com 3 opções (Retangular · Quadrado · Em U), salva junto com "Salvar salão"; "Cancelar" volta ao formato salvo. CSS `.salao__shape*` em `salao.css`.
+## Salão 3D: largura da página, tamanho do salão e andares (17/12/2026) — JÁ APLICADO no web, a pedido do dono
+- **Largura:** `.salao` ganhou `min-width: 0` e coluna `minmax(0, 1fr)`. Antes, o aviso de pratos prontos e a faixa do 3D alargavam a página além da área do painel (rolagem para o lado).
+- **API:** `Store.roomWidth`/`roomDepth` (metros, nulos = automático) e `Store.floorCount` (1 padrão · 2); `Table.floor` e `FloorElement.floor` (1 = térreo · 2 = andar de cima). Migration `20261223120000_salao_tamanho_andares`.
+  - `GET /api/floor` devolve também `roomSize: { width, depth } | null` e `floorCount`.
+  - `PUT /api/floor` aceita `roomSize` (objeto, `null` = automático; sem o campo, mantém), `floorCount` e `floor` em cada mesa e elemento. Os lados vão de 4 a 100 m.
+  - Algo no andar de cima com o salão em um andar só: 400 (`floorCount: 1` no mesmo corpo) ou 409 `FLOOR_UPSTAIRS_IN_USE`, e nada é salvo.
+  - `GET /api/tables` devolve `layout.floor`.
+  - Constantes em `shared-types/floor.ts`: `ROOM_SIZE_MIN_METERS`, `ROOM_SIZE_MAX_METERS`, `FLOOR_LEVELS`, `FLOOR_LEVEL_LABEL`, `FLOOR_UPSTAIRS_IN_USE_MESSAGE`, `roomSizeSchema`.
+- **`scene/roomPlan.ts`** (funções puras, com teste):
+  - `autoRoomBox`: a regra das paredes automáticas, que antes ficava dentro do `SalaoCanvas`.
+  - `sizedRoomBox`: paredes fixas centradas na origem; o formato quadrado usa a largura nos dois lados.
+  - `fitRoomSize`: ao passar de automático para metros, começa do tamanho atual e leva a planta para o centro.
+  - `roomSide`: lê o campo em metros (aceita vírgula, arredonda ao meio metro).
+- **Novo `features/salao/RoomSettings.tsx`:**
+  - `RoomSettingsBar` aparece em "Organizar salão": Tamanho (Automático · Em metros, com Largura e Profundidade, ou só Lado no formato quadrado; mostra quantos itens ficaram fora das paredes) e Andares (1 andar · 2 andares; "1 andar" fica travado enquanto houver algo em cima).
+  - `FloorSwitch` (Térreo · Andar de cima) aparece na faixa de resumo quando o salão tem 2 andares. O andar que não está na tela mostra quantas mesas dele chamaram o garçom ou pediram a conta.
+- **`SalaoPage.tsx`:**
+  - Mostra um andar por vez; o resumo e o HUD contam o andar mostrado.
+  - O campo "Andar" aparece no painel da mesa e no painel do elemento.
+  - Elemento novo nasce no andar mostrado.
+  - Desfazer e refazer guardam também o tamanho e os andares.
+  - As paredes automáticas são as mesmas nos dois andares.
+- **CSS:** `.salao__group`, `.salao__size`, `.salao__editbar-sep` em `salao.css`. Até 800 px, "Andares" começa outra linha.
+- **Escada:** elemento novo `STAIRS` (enum `FloorElementKind`, migration `20261223130000_salao_escada`). Nasce com 1,2 m de largura e 3,6 m de comprimento e sobe do pé (+z) para o topo (−z) antes de girar. Fica no andar de onde sobe, colide como balcão (mesa não fica em cima) e é obstáculo para as figuras. No painel do elemento, os campos viram "Largura" e "Comprimento".
 ## Catálogo: modo lista e "Opções de produtos" (09/12/2026) — JÁ APLICADO no web, a pedido do dono
 - **`catalogo/CatalogoPage.tsx` + `catalogo.css`:** botões Grade | Lista ao lado da busca; a escolha fica salva no navegador (`localStorage` "vitry-catalogo-vista"). Lista = uma linha por produto (foto 72 px, nome, descrição em 1 linha, etiquetas, preço, disponibilidade, editar, •••). Até 800 px a disponibilidade e as ações descem para uma linha própria.
 - **Nome "Grupos de opções" → "Opções de produtos"** no menu, no botão do Catálogo, no título da página, na etiqueta do card ("1 opção de produto"), no título do formulário e na Auditoria. Textos internos da página ("Nome do grupo", "Novo grupo"…) ficaram como estavam.
