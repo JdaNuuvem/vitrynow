@@ -65,6 +65,25 @@ it("P14: aparelho sem internet não tenta enviar o pedido da mesa e avisa", asyn
   expect(request).not.toHaveBeenCalledWith(path + "/orders", expect.anything(), expect.anything(), expect.anything());
 });
 
+it("telefone opcional para promoções: incompleto não envia; com DDD vai no pedido junto com o nome", async () => {
+  visit(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Adicionar Missô" }));
+  fireEvent.click(screen.getByRole("button", { name: /Ver carrinho/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+  const review = screen.getByRole("dialog", { name: "Revisar pedido da mesa" });
+  expect(review).toHaveTextContent("Para receber promoções e cupons da loja");
+  const phone = within(review).getByLabelText(/Seu telefone \(opcional\)/);
+  fireEvent.change(phone, { target: { value: "123" } });
+  fireEvent.click(within(review).getByRole("button", { name: /Enviar pedido/ }));
+  expect(request).not.toHaveBeenCalledWith(path + "/orders", expect.anything(), expect.anything(), expect.anything());
+  fireEvent.change(within(review).getByLabelText(/Seu nome \(opcional\)/), { target: { value: "Ana" } });
+  fireEvent.change(phone, { target: { value: "11987654321" } });
+  expect(phone).toHaveValue("(11) 98765-4321");
+  fireEvent.click(within(review).getByRole("button", { name: /Enviar pedido/ }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith(path + "/orders", "POST",
+    expect.objectContaining({ customerName: "Ana", customerPhone: "(11) 98765-4321" }), expect.anything()));
+});
+
 it("mantém os serviços na consulta sem habilitar a compra", async () => {
   visit(false);
   const services = await screen.findByRole("navigation", { name: "Serviços da mesa" });

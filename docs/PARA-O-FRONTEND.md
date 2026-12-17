@@ -36,6 +36,40 @@ O Salão 3D é tela criada pelo lado backend; o dono pediu que ela evolua para u
 - CSS novo em `salao.css`: `.salao-view`, `.salao-camera`, `.salao-ready`, `.salao-tag__icon`, `.salao-tag--hover`, `.salao-tag__soft` (o antigo `.salao-tag__dot` virou `.salao-tag__icon`).
 
 ---
+## "O quanto você economizou ao usar a Vitry" — backend PRONTO, falta o card no Início (16/12/2026, a pedido do dono)
+
+**Pedido do dono:** "colocar o quanto a pessoa economizou por utilizar o app fora do iFood: cada pedido feito, pegar o total do pedido, tirar 25%, somar o resultado de tudo e mostrar na dashboard como 'o quanto você economizou ao usar a Vitry'". **Nada foi mexido no `apps/web`:** a tela é sua.
+
+**Rota:** `GET /api/reports/savings`. Só o **dono** (dinheiro, RN-R-06): STAFF recebe 403 e sem sessão 401. Não tem parâmetros. Resposta (tipo `VitrySavings`, exportado de `@meucardapio/shared-types`):
+```json
+{
+  "commissionPercent": 25,
+  "allTime":   { "orderCount": 4, "revenueCents": 16000, "savedCents": 4000, "since": "2026-11-06T15:20:00.000Z" },
+  "thisMonth": { "orderCount": 3, "revenueCents": 15000, "savedCents": 3750, "from": "2026-12-01" }
+}
+```
+- `savedCents` é o número do card (centavos; formate com `formatCents`). Use `allTime` como número principal; `thisMonth` serve de linha de apoio ("R$ 37,50 só este mês").
+- `since` é a primeira venda que entrou na conta (null se a loja ainda não vendeu). `thisMonth.from` é o dia 1 do mês no fuso da loja.
+- `commissionPercent` serve para o texto de rodapé ("considerando 25% de comissão do iFood"), sem fixar 25 no web. A regra mora em `packages/shared-types/src/savings.ts` (`IFOOD_COMMISSION_PERCENT`, `savedCentsFor`).
+
+**Regra (igual à do relatório, API-21):** venda = pedido confirmado em diante, fora de "aguardando pagamento"; faturamento = total − gorjeta. Entram **entrega e retirada** (cardápio online, reels e pedido lançado no painel). Ficam de fora o pedido de **mesa** (o iFood não atende o salão) e o que **veio pelo iFood** (esse já pagou a comissão). Economia = 25% do faturamento somado.
+
+**Proposta para o front (NÃO aplicada):**
+1. `core/gateways/ReportsGateway.ts` + `HttpReportsGateway.ts`: `getSavings()` → `this.http.get<VitrySavings>("/api/reports/savings")`.
+2. `features/inicio`: um card no padrão do `StatCard`, título **"O quanto você economizou ao usar a Vitry"**, valor `allTime.savedCents`, apoio `thisMonth.savedCents` e rodapé com `commissionPercent`. Só para o dono: o STAFF nem chama a rota. Respeitar o "esconder valores" (`useHiddenValues`), como os outros cards de dinheiro.
+3. Loja sem vendas (`allTime.orderCount === 0`): mostrar R$ 0,00 ou esconder o card, à sua escolha.
+## Mesa (QR/NFC): telefone opcional para promoções — 1 campo novo no existente (16/12/2026, a pedido do dono)
+
+**Pedido do dono:** "ao colocar o nome, ele também pode colocar o número de telefone para receber promoções ou cupons; colocar o telefone é opcional."
+
+Tela tocada: `features/operacao/MesaCardapioPage.tsx`, folha "Revisar pedido da mesa" (o único lugar onde o cliente da mesa põe o nome; o QR e o NFC abrem a mesma página).
+1. Campo novo **"Seu telefone (opcional)"** logo abaixo de "Seu nome (opcional)", com os MESMOS componentes e classes do formulário (`loja__label`, `loja__field`), a máscara e os atributos do checkout (`maskPhoneInput` e `PHONE_INPUT_PROPS` de `shared/format/phone`) e a linha de ajuda `loja__hint` "Para receber promoções e cupons da loja. Deixe em branco se não quiser.". Nenhum CSS novo.
+2. Envio: `customerPhone` vai no corpo do pedido só quando preenchido. Telefone incompleto não envia e mostra "Confira o telefone com DDD ou deixe o campo em branco." no aviso que a folha já tem.
+3. Teste novo em `MesaCardapioPage.test.tsx`.
+
+**API:** `createTableOrderSchema` aceita `customerPhone` (mesma regra do checkout). O pedido grava o telefone e `promoOptInAt` (data do consentimento; mandar o telefone é autorizar). O telefone **não** vai para o tíquete da cozinha, e o robô de WhatsApp continua sem avisar pedido de mesa. Anonimizar o cliente apaga o telefone e o consentimento juntos.
+
+**Ainda não existe** uma lista de contatos para mandar as promoções: os telefones ficam gravados nos pedidos da mesa, com a data do consentimento. Se o dono quiser a lista, é tela NOVA.
 
 ## iFood desligado no produto — 3 toques no existente (16/12/2026, a pedido do dono)
 
@@ -65,7 +99,7 @@ Telas/arquivos do `apps/web` tocados (só uma condição pela chave; nenhum layo
    - `"user.password_changed": "trocou a senha"`
 2. **Faixa do plano (A20).** `GET /api/store/subscription` → `subscription` ganhou `reason` (`trial` | `trial_expired` | `active` | `canceled_until` | `paid_expired`) e `platformSuspended` (boolean). Proposta: "Seu teste grátis terminou" só com `reason === "trial_expired"`; `paid_expired` → "Sua assinatura venceu"; `canceled_until` → aviso "Assinatura cancelada: vale até `currentPeriodEnd`"; consulta x suspensão pelo `phase` (`READ_ONLY` x `SUSPENDED`); `platformSuspended` → faixa própria "Loja suspensa pela plataforma, fale com o suporte" (não é falta de pagamento). `state` continua igual (compatível).
 3. **Código por e-mail que não saiu (A34).** `POST /api/mfa/challenge`, `/api/platform/auth/login`, `/api/platform/mfa/challenge` e `/api/partner/auth/login` agora respondem **503 `EMAIL_NOT_SENT`** (já no catálogo) quando o e-mail não saiu, em vez de 201/202. Proposta: mostrar o texto do catálogo e não abrir a caixa de "digite o código".
-4. **Confirmação por código (A7).** Com o e-mail configurado (RESEND_API_KEY) a confirmação liga sozinha: estorno, troca de senha, remover usuário, cancelar assinatura e conectar pagamento passam a responder 403 `MFA_REQUIRED` sem o cabeçalho `x-mfa-challenge`. O web já trata `MFA_REQUIRED`? Conferir antes de ligar o e-mail em produção. Saúde da plataforma: alerta novo `mfa-off` (aparece na lista de alertas, sem mudança de tela).
+4. **Confirmação por código (A7).** Com o e-mail configurado (RESEND_API_KEY) a confirmação liga sozinha: estorno, troca de senha, remover usuário, cancelar assinatura e conectar pagamento passam a responder 403 `MFA_REQUIRED` sem o cabeçalho `x-mfa-challenge`. O web já trata `MFA_REQUIRED`? **Conferido em 16/12/2026: sim.** Todas as rotas com `requireMfa`/`mfaProofAccepted` passam por `runProtected` (SecurityConfirmProvider): troca de senha, remover usuário, cancelar assinatura, conectar/desconectar pagamento, criar/revogar token de impressora, estornos (pedido, mesa, recebimento), exportar/anonimizar cliente. `invite_owner` não tem tela (o web não convida dono). Ligar o e-mail não exige mudança no web. Saúde da plataforma: alerta novo `mfa-off` (aparece na lista de alertas, sem mudança de tela).
 5. **Loja suspensa (A33).** Com a loja suspensa pela plataforma, a API agora aceita: pagar o plano (`/api/store/subscription/checkout`), trocar a senha (com `/api/mfa/*`) e "sair de todos os aparelhos". Proposta: deixar esses 3 botões ativos na faixa de suspensão. **APLICADO em 16/12/2026 (só comportamento e texto):** o painel não tinha faixa nenhuma para essa suspensão (nem lia `platformSuspended`). Agora `usePlanStatus` leva `platformSuspended` de `GET /api/store/subscription` e a faixa do plano que já existe (`features/planos/planBanner.ts`, mesmo componente, mesmas cores de erro e o mesmo link "Ver planos") aparece com a frase `PLATFORM_SUSPENDED_MESSAGE`, antes das frases do plano. Os 3 botões não estavam desligados no web: era a API que recusava, e desde o PR 291 ela aceita. Sugestão para o sócio, se quiser: um atalho para Conta (senha e sessões) na faixa.
 6. **Domínio próprio (A1).** A API aceita no CORS o domínio próprio VERIFICADO (e `<slug>.PLATFORM_SUBDOMAIN_BASE`) nas rotas públicas `/stores/:slug/...` da MESMA loja. ~~Falta no web: traduzir o host do domínio próprio para o slug~~ **FEITO em 16/12/2026 (lado backend/infra, sem tela):** `apps/web/middleware.ts` (novo) + `core/routing/customDomain.ts` + `lib/storeHost.ts`. Só age quando o Caddy marca a requisição como domínio próprio (`x-vitry-site: dominio-proprio`); no site da plataforma e no dev nada muda. No domínio próprio a raiz é o cardápio, `/loja/<slug>/...` da mesma loja continua (pedido, mesa, links) e o resto (painel, login, plataforma, parceiro, outras lojas) é 404. Detalhes e o que configurar: `docs/RUNBOOK-infra.md` §8c. Também mudou, sem efeito visual: `lib/serverMenu.ts` passou a importar o acesso interno à API de `lib/internalApi.ts` (mesmas funções, reexportadas) e a CSP aceita a origem da API em `media-src` (vídeos no domínio próprio).
    - **PROPOSTA (não aplicada) para `features/conta/dominios/DomainsPage.tsx`:** o passo "crie um registro CNAME … apontando para …" (`PointingStep`) só aparece quando `payload.platform` vem preenchido, e em produção ele vem `null` (não há subdomínio por loja), então o dono não vê para onde apontar o domínio. A API agora devolve `dnsTarget` (host do app, ex. `app.vitryfood.com.br`) em `GET /api/store/domains`. Sugestão: `const platformHost = payload?.dnsTarget ?? (payload?.platform ? hostOf(payload.platform.url) : null);` (e `dnsTarget?: string | null` no tipo `DomainsPayload`). Opcional: para domínio raiz (sem subdomínio, ex. `sualoja.com.br`), dizer que o CNAME não vale e que é preciso um registro A para o IP do servidor. Com o domínio `VERIFIED`, mostrar o link `https://<host>/` ("Abrir pelo seu domínio").

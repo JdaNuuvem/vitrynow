@@ -127,7 +127,8 @@ export async function buildPrintableOrder(orderId: string, options: PrintableOpt
     type: order.type,
     storeName: clean(order.store.name) ?? "",
     customerName: clean(order.customerName),
-    customerPhone: order.customerPhone,
+    // Telefone do pedido pelo QR da mesa é só para promoções: não vai para o papel da cozinha (mínimo necessário, como o endereço).
+    customerPhone: order.source === "QR_MESA" ? null : order.customerPhone,
     // Endereço só quando o tipo pede (retirada/mesa não levam endereço — D4-2, mínimo necessário).
     address: order.type === "DELIVERY" ? clean(order.address, true) : null,
     // Alteração (P6): o `notes` leva o resumo (cliente antigo) e a observação original vai em `alteration.orderNotes` (cliente novo).

@@ -604,9 +604,9 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       await move(o.id, "EM_PREPARO");
       return `Pedido ${o.code}: lançado na mesa 5 → preparo.`;
     }, []);
-    await step("Cliente pede pelo QR da mesa 5 e a loja aceita", async () => {
+    await step("Cliente pede pelo QR da mesa 5 (deixando o telefone para promoções) e a loja aceita", async () => {
       const { qrToken } = await prisma.table.findUniqueOrThrow({ where: { id: tableId }, select: { qrToken: true } });
-      const r = await app.inject({ method: "POST", url: `/stores/${slug}/tables/${qrToken}/orders`, payload: { items: [{ productId, quantity: 1 }], customerName: "Maria" } });
+      const r = await app.inject({ method: "POST", url: `/stores/${slug}/tables/${qrToken}/orders`, payload: { items: [{ productId, quantity: 1 }], customerName: "Maria", customerPhone: "(21) 98888-7777" } });
       check(r.statusCode === 201, `pedido pelo QR (HTTP ${r.statusCode}: ${r.body.slice(0, 120)})`);
       const o = JSON.parse(r.body) as { orderId: string; code: string };
       await move(o.orderId, "CONFIRMADO");

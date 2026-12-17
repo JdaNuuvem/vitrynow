@@ -65,7 +65,7 @@ describe("privacidade: anonimizar cliente", { timeout: 60_000 }, () => {
         storeId, code: `V${String(seq).padStart(4, "0")}`, type: "DELIVERY", status: data.status ?? "CONCLUIDO",
         customerName: data.name === undefined ? NOME : data.name, customerPhone: data.phone === undefined ? PHONE : data.phone,
         address: RUA, notes: OBS, internalNote: NOTA, totalCents: data.total ?? 2500, subtotalCents: data.total ?? 2500, paymentMethod: data.payment ?? "DINHEIRO",
-        awaitingPayment: data.awaiting ?? false, createdAt, updatedAt: createdAt,
+        awaitingPayment: data.awaiting ?? false, createdAt, updatedAt: createdAt, promoOptInAt: createdAt, // consentimento de promoções (mesa) some junto com o telefone
         items: { create: [{ productName: "Pizza", quantity: 1, unitPriceCents: data.total ?? 2500, notes: "sem cebola para a Maria" }] },
       },
     });
@@ -147,6 +147,7 @@ describe("privacidade: anonimizar cliente", { timeout: 60_000 }, () => {
     const detalhe = (await app.inject({ method: "GET", url: `/api/orders/${id}`, headers: { cookie: ctx.owner } })).body;
     for (const dado of [PHONE, NOME, "Acácias", OBS, NOTA, "sem cebola"]) expect(detalhe, dado).not.toContain(dado);
     expect(json({ body: detalhe }).order).toMatchObject({ anonymized: true, customerName: null, customerPhone: null, address: null });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id }, select: { promoOptInAt: true } })).promoOptInAt).toBeNull();
   });
 
   it("CA-PV-04: STAFF recebe 403 FORBIDDEN_ROLE (prévia e execução); sem sessão, 401; OWNER sem MFA válida (ativa) recebe MFA_REQUIRED e nada muda", async () => {
