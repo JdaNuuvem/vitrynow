@@ -1,5 +1,6 @@
 import type { OrderSource, Prisma, prisma as prismaClient } from "@meucardapio/db";
 import type { WsServerMessage } from "@meucardapio/shared-types";
+import { assertServiceMode, SERVICE_MODE_SELECT, serviceModeOf } from "../../lib/serviceModes";
 import { nextOrderCode, ORDER_TX_OPTIONS } from "../../lib/order-code";
 import { optionCopiesCreate, orderItemExtras, type OrderLine } from "../../lib/orderItems";
 import { enqueueOrderTicket } from "../printJobs/printJobs.queue";
@@ -44,9 +45,13 @@ export async function createOrder(db: typeof prismaClient, publish: (storeId: st
       if (reserved === 0) throw coupon.exhaustedError();
     }
     const code = await nextOrderCode(tx, storeId);
+    const fields = command.fields(code);
+    // MODALIDADES: trava de TODO pedido novo, venha de onde vier. Recusa desfaz a transação inteira (cupom e número voltam).
+    const mode = serviceModeOf({ origin: command.origin, type: fields.type, channel: fields.channel });
+    if (mode) assertServiceMode(await tx.store.findUniqueOrThrow({ where: { id: storeId }, select: SERVICE_MODE_SELECT }), mode);
     const created = await tx.order.create({
       data: {
-        ...command.fields(code),
+        ...fields,
         storeId,
         code,
         source: SOURCE_BY_ORIGIN[command.origin],

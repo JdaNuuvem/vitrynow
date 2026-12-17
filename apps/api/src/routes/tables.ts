@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
 import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, reverseReceiptSchema, floorLayoutSchema, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_HOURS, TABLE_UNDELIVERED_STATUSES } from "@meucardapio/shared-types";
-import { getRequestEntitlements, requireFeature } from "../lib/subscription";
+import { getEntitlements, getRequestEntitlements, requireFeature } from "../lib/subscription";
 import { logAudit, toRow } from "../lib/audit";
 import { buildMenuView } from "../lib/menuView";
 import { clientKey } from "../lib/clientKey";
@@ -15,6 +15,7 @@ import { newOrderToken } from "../lib/orderToken";
 import { idempotencyKeyOf, orderBodyHash, tableOrderTokens } from "../lib/orderIdempotency";
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { SALE_STATUSES } from "../lib/saleLines";
+import { qrOrderingActive, serviceModeRefusal } from "../lib/serviceModes";
 import { limited, tooMany } from "../lib/slidingLimit";
 import { soldOutNow } from "../lib/stockOut";
 import { hashToken } from "../lib/tokenHash";
@@ -115,7 +116,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   app.get("/api/tables", { preHandler: app.requirePanelAuth }, async (request) => {
     const { storeId } = request.user;
     const [store, tables, pending, account, awaiting] = await Promise.all([
-      prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { slug: true, qrOrderingEnabled: true, qrOrdersNeedApproval: true, serviceFeePercent: true } }),
+      prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { slug: true, tableEnabled: true, qrOrderingEnabled: true, qrOrdersNeedApproval: true, serviceFeePercent: true } }),
       prisma.table.findMany({ where: { storeId }, orderBy: [{ position: "asc" }, { label: "asc" }], include: { waiter: { select: { id: true, email: true, displayName: true } } } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, status: "PENDENTE" }, _count: { _all: true }, _min: { createdAt: true } }),
       prisma.order.groupBy({ by: ["tableId"], where: { storeId, tableId: { not: null }, receiptId: null, paidAt: null, awaitingPayment: false, status: { in: [...SALE_STATUSES] } }, _count: { _all: true }, _sum: { totalCents: true }, _min: { createdAt: true } }),
@@ -160,7 +161,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       groupInput.set(leaderOf(t), g);
     }
     return {
-      settings: { qrOrderingEnabled: store.qrOrderingEnabled, qrOrdersNeedApproval: store.qrOrdersNeedApproval, serviceFeePercent: store.serviceFeePercent },
+      settings: { tableEnabled: store.tableEnabled, qrOrderingEnabled: store.qrOrderingEnabled, qrOrdersNeedApproval: store.qrOrdersNeedApproval, serviceFeePercent: store.serviceFeePercent },
       reservationRequests,
       tables: tables.map((t) => {
         const acc = accountBy.get(t.id);
@@ -627,8 +628,8 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const { slug, qrToken } = request.params as { slug: string; qrToken: string };
     const found = await resolveTable(slug, qrToken);
     if (!found) return notFound(reply);
-    const menu = await buildMenuView(found.store);
-    return { ...menu, table: { label: found.table.label }, qr: { orderingEnabled: found.store.qrOrderingEnabled, needsApproval: found.store.qrOrdersNeedApproval } };
+    const [menu, entitlements] = await Promise.all([buildMenuView(found.store), getEntitlements(found.store.id)]);
+    return { ...menu, table: { label: found.table.label }, qr: { orderingEnabled: qrOrderingActive(found.store, entitlements), needsApproval: found.store.qrOrdersNeedApproval } };
   });
 
   app.post("/stores/:slug/tables/:qrToken/orders", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
@@ -649,7 +650,9 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     // D2-2: limite duplo — rígido por (mesa, IP), generoso por mesa (não derruba a mesa inteira por um abusador).
     if (limited(`qr-order:${table.id}:${clientKey(clientIpOf(request))}`, 6) || limited(`qr-order-table:${table.id}`, 12)) return tooMany(reply);
 
-    if (!store.qrOrderingEnabled) return reply.code(409).send({ error: "Esta loja não recebe pedidos pelo QR. Chame o atendente.", code: "QR_ORDERING_DISABLED" });
+    const modeOff = serviceModeRefusal(store, "TABLE");
+    if (modeOff) return reply.code(409).send(modeOff);
+    if (!qrOrderingActive(store, await getEntitlements(store.id))) return reply.code(409).send({ error: "Esta loja não recebe pedidos pelo QR. Chame o atendente.", code: "QR_ORDERING_DISABLED" });
     if (!store.acceptingOrders) return reply.code(409).send({ error: "A loja não está aceitando pedidos no momento.", code: "STORE_CLOSED" });
 
     const parsed = createTableOrderSchema.safeParse(request.body);
@@ -771,6 +774,11 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       const { slug, qrToken } = request.params as { slug: string; qrToken: string };
       const found = await resolveTable(slug, qrToken);
       if (!found) return notFound(reply);
+      // MODALIDADES: com a Mesa desligada só chama quem ainda tem pedido em aberto na mesa (para terminar e pagar a conta).
+      const modeOff = serviceModeRefusal(found.store, "TABLE");
+      if (modeOff && (await prisma.order.count({ where: { storeId: found.store.id, tableId: found.table.id, receiptId: null, paidAt: null, status: { not: "CANCELADO" } } })) === 0) {
+        return reply.code(409).send(modeOff);
+      }
       if (limited(`qr-alert:${found.table.id}:${kind}`, 1)) return reply.code(200).send({ notified: false, throttled: true });
       // SALÃO 3D: o aviso fica guardado até a equipe marcar como atendido (só grava a 1ª vez: mantém a hora original)
       await prisma.table.updateMany({ where: { id: found.table.id, ...(kind === "ASK_BILL" ? { askBillAt: null } : { callWaiterAt: null }) }, data: kind === "ASK_BILL" ? { askBillAt: new Date() } : { callWaiterAt: new Date() } });

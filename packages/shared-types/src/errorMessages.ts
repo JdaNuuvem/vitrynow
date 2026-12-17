@@ -202,6 +202,7 @@ export const errorMessages = {
   STORE_UNAVAILABLE: ok("Esta loja não está disponível no momento.", "loja"),
   SUBSCRIPTION_INACTIVE: ok("Sua assinatura está inativa. Regularize em Planos.", "painel"),
   SUSPENDED: ok("Sua loja está suspensa porque o plano não foi pago. Pague o plano para voltar na hora.", "painel"),
+  TABLE_DISABLED: e("Esta loja não está atendendo nas mesas agora.", "loja", "painel"),
   TABLE_BUSY: ok("Esta mesa já está ocupada.", "loja", "painel"),
   TABLE_NOT_FOUND: ok("Mesa não encontrada.", "loja", "painel"),
   TABLE_REQUIRED: api("Informe a mesa.", "loja"),

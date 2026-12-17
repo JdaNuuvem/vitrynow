@@ -3,9 +3,10 @@
 // Adicionar um campo publico = editar esta lista de proposito (e o teste `public-dto.test.ts`, que trava o conjunto exato de chaves).
 import type { GroupRow } from "../modules/optionGroups/optionGroups.domain";
 import type { Category, Product, ProductAdditional, Store } from "@meucardapio/db";
+import { serviceModesOf } from "@meucardapio/shared-types";
 import { safeTimeZone } from "./storeTime";
 
-export const PUBLIC_STORE_KEYS = ["name", "slug", "logoUrl", "coverImageUrl", "primaryColor", "address", "whatsapp", "instagramUrl", "facebookUrl", "tiktokUrl", "websiteUrl", "openingHours", "minOrderCents", "deliveryEnabled", "pickupEnabled", "acceptingOrders", "deliveryFeeCents", "hideSoldOutProducts", "timezone", "menuLayout"] as const;
+export const PUBLIC_STORE_KEYS = ["name", "slug", "logoUrl", "coverImageUrl", "primaryColor", "address", "whatsapp", "instagramUrl", "facebookUrl", "tiktokUrl", "websiteUrl", "openingHours", "minOrderCents", "deliveryEnabled", "pickupEnabled", "serviceModes", "acceptingOrders", "deliveryFeeCents", "hideSoldOutProducts", "timezone", "menuLayout"] as const;
 // Campanha publicada (CONTRATO-CAMPANHA): `action` so existe quando o destino ainda existe.
 export const PUBLIC_CAMPAIGN_KEYS = ["id", "title", "description", "imageUrl", "imageLayout", "imagePosition"] as const;
 // Horário DERIVADO da grade (PR-01, SSOT D2): acrescentados pelo portão público do cardápio (subscriptionGate), não pelo `publicStore`.
@@ -35,6 +36,7 @@ export const publicStore = (s: Store) => ({
   minOrderCents: s.minOrderCents,
   deliveryEnabled: s.deliveryEnabled,
   pickupEnabled: s.pickupEnabled,
+  serviceModes: serviceModesOf(s), // modalidades ligadas (DELIVERY, PICKUP, TABLE): a tela lê daqui
   acceptingOrders: s.acceptingOrders && !s.platformSuspendedAt, // API-25: loja suspensa pela plataforma nao recebe pedido (cardapio publico)
   deliveryFeeCents: s.deliveryFeeCents,
   hideSoldOutProducts: s.hideSoldOutProducts, // API-17

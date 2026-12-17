@@ -51,6 +51,26 @@ export const IFOOD_ENABLED: boolean = false;
 export const PANEL_ROLES = ["OWNER", "STAFF"] as const;
 export type PanelRole = (typeof PANEL_ROLES)[number];
 
+// ---- Modalidades de atendimento (docs/ANALISE-MODALIDADES.md) ----
+// Cada loja liga as que quiser; a API resolve a lista (`serviceModes` em /api/store/settings e no cardápio público) e recusa pedido
+// novo de modalidade desligada. A tela só lê a lista. `orderType` é o tipo gravado no pedido.
+export const SERVICE_MODES = ["DELIVERY", "PICKUP", "TABLE"] as const;
+export type ServiceMode = (typeof SERVICE_MODES)[number];
+export const SERVICE_MODE_INFO = {
+  DELIVERY: { label: "Entrega", orderType: "DELIVERY" },
+  PICKUP: { label: "Retirada", orderType: "BALCAO" },
+  TABLE: { label: "Mesa", orderType: "MESA" },
+} as const satisfies Record<ServiceMode, { label: string; orderType: string }>;
+
+/** Chaves da loja que ligam cada modalidade. */
+export type ServiceModeSwitches = { deliveryEnabled: boolean; pickupEnabled: boolean; tableEnabled: boolean };
+
+/** Modalidades ligadas na loja, na ordem de exibição. */
+export const serviceModesOf = (store: ServiceModeSwitches): ServiceMode[] => {
+  const on: Record<ServiceMode, boolean> = { DELIVERY: store.deliveryEnabled, PICKUP: store.pickupEnabled, TABLE: store.tableEnabled };
+  return SERVICE_MODES.filter((mode) => on[mode]);
+};
+
 // ---- Funções e áreas da equipe (EQUIPE-FUNCOES) ----
 // O funcionário (STAFF) só usa as ÁREAS marcadas para ele. A FUNÇÃO é um ponto de partida que já marca as áreas; o dono pode
 // ajustar pessoa a pessoa. O dono (OWNER) usa tudo. O servidor bloqueia por área (plugins/staffAreaGate); o painel só esconde.

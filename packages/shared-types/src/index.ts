@@ -636,6 +636,7 @@ export const updateStoreSettingsSchema = z.object({
   minOrderCents: z.number().int().nonnegative().max(100_000_000).optional(),
   deliveryEnabled: z.boolean().optional(),
   pickupEnabled: z.boolean().optional(),
+  tableEnabled: z.boolean().optional(), // atendimento nas mesas (garçom ou QR)
   hideSoldOutProducts: z.boolean().optional(),
   menuLayout: z.enum(["CLASSIC", "REELS"]).optional(), // modelo do cardápio público
   deliveryFeeCents: z.number().int().nonnegative().max(10_000_000).optional(),

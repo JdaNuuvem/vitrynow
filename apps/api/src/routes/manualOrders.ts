@@ -13,11 +13,13 @@ import { limited, tooMany } from "../lib/slidingLimit";
 import { CodedError, useDomainErrors } from "../shared/errors";
 import { assertOrderMoneyFits } from "../lib/orderItems";
 import { quoteOrder } from "../lib/quoteOrder";
+import { SERVICE_MODE_SELECT, serviceModeOf, serviceModeRefusal } from "../lib/serviceModes";
 import { soldOutNow } from "../lib/stockOut";
 import { sealOrderToken } from "../lib/orderLink";
 
 // API-13 — pedido lançado no PAINEL (B2). O servidor decide TODO preço (RN-B2-01); o pedido nasce CONFIRMADO (o atendente já o aceitou), com tíquete na MESMA
-// transação (nunca pedido sem job) e `source = PAINEL`. Ignora "loja fechada", horário, pedido mínimo e modalidade desligada: a loja decide (RN-B2-04).
+// transação (nunca pedido sem job) e `source = PAINEL`. Ignora "loja fechada", horário e pedido mínimo: a loja decide (RN-B2-04).
+// MODALIDADE desligada na loja (entrega, mesa, retirada por telefone/WhatsApp) é recusada; venda no balcão sempre passa (lib/serviceModes).
 // Não cria cobrança no provedor: PIX aqui é "presencial", confirmado à mão (RN-B2-08).
 // Cada pedido imprime um tíquete (papel físico): limite por USUÁRIO, não só por IP.
 const MANUAL_ORDERS_PER_MINUTE = 60;
@@ -53,6 +55,10 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
       if (existing) return replayOrConflict(reply, existing, fingerprint);
     }
 
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { id: true, deliveryFeeCents: true, manualDiscountStaffLimitPercent: true, ...SERVICE_MODE_SELECT } });
+    const modeOff = serviceModeRefusal(store, serviceModeOf({ origin: "MANUAL", type: input.type, channel: input.channel }));
+    if (modeOff) return reply.code(409).send(modeOff);
+
     if (input.type === "DELIVERY") {
       if (!input.address?.trim()) return reply.code(400).send({ error: "Informe o endereço de entrega.", code: "ADDRESS_REQUIRED" });
       if (!input.customerPhone) return reply.code(400).send({ error: "Informe um telefone para contato da entrega.", code: "PHONE_REQUIRED" });
@@ -71,8 +77,6 @@ const manualOrderRoutes: FastifyPluginAsync = async (app) => {
     if (input.alreadyPaid && !input.paymentMethod) {
       return reply.code(400).send({ error: "Informe a forma de pagamento de um pedido já pago.", code: "PAYMENT_METHOD_REQUIRED" });
     }
-
-    const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { id: true, deliveryFeeCents: true, manualDiscountStaffLimitPercent: true } });
 
     // RN-B2-06: desconto manual do STAFF até o limite da loja; acima disso só o OWNER.
     if (input.discount && role !== panelRoleSchema.enum.OWNER && input.discount.percent > store.manualDiscountStaffLimitPercent) {

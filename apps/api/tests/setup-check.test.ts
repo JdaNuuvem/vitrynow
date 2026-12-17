@@ -89,11 +89,13 @@ describe("por que não aparece? (setup-check)", () => {
     expect(countOf(r, "DELIVERY_ONLY_LISTED")).toBe(1);
   });
 
-  it("loja indisponível, sem entrega nem retirada, e QR desligado com mesas", async () => {
+  it("loja indisponível e QR desligado com mesas; sem entrega nem retirada ainda é válida (só de salão)", async () => {
     const { cookie, storeId } = await setup("chk-loja");
     await prisma.store.update({ where: { id: storeId }, data: { acceptingOrders: false, deliveryEnabled: false, pickupEnabled: false, qrOrderingEnabled: false } });
     await prisma.table.create({ data: { storeId, label: "Mesa 1", qrToken: `qr-${storeId}` } });
-    expect(ids(await check(cookie))).toEqual(expect.arrayContaining(["NOT_ACCEPTING_ORDERS", "NO_ORDER_TYPE", "QR_ORDERING_OFF"]));
+    const r = ids(await check(cookie));
+    expect(r).toEqual(expect.arrayContaining(["NOT_ACCEPTING_ORDERS", "QR_ORDERING_OFF"]));
+    expect(r).not.toContain("NO_ORDER_TYPE"); // a mesa ativa atende; as outras combinações ficam em service-modes.test.ts
   });
 
   it("sem login ⇒ 401; cada loja vê só o seu diagnóstico", async () => {

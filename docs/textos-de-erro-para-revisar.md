@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **411 códigos: 268 aprovados, 67 com o texto da API (decidido), 76 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **412 códigos: 268 aprovados, 67 com o texto da API (decidido), 77 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -28,6 +28,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `TWO_FACTOR_EMAIL_WAIT` | painel | Espere um minuto para pedir outro código por e-mail. | |
 | `TWO_FACTOR_SETUP_MISSING` | painel | Comece de novo: peça um QR novo para ligar a verificação. | |
 | `TWO_FACTOR_OFF` | painel | A verificação em duas etapas não está ligada. | |
+| `TABLE_DISABLED` | loja, painel | Esta loja não está atendendo nas mesas agora. | |
 | `CANCELADO_NO_IFOOD` | painel | O pedido foi cancelado no iFood. | |
 | `ORDER_IN_PROGRESS` | loja | Seu pedido ainda está sendo registrado. Aguarde alguns segundos. | |
 | `UNDO_REASON_REQUIRED` | painel | Escolha o motivo para desfazer. | |

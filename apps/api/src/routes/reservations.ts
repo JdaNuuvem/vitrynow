@@ -28,11 +28,11 @@ function publicHeaders(reply: FastifyReply) {
   reply.header("Referrer-Policy", "no-referrer").header("X-Robots-Tag", "noindex, nofollow").header("Cache-Control", "no-store");
 }
 
-/** Loja do link público que aceita pedido de reserva agora (chave do dono + recurso do plano); null = não aceita. */
+/** Loja do link público que aceita pedido de reserva agora (Mesa ligada + chave do dono + recurso do plano); null = não aceita. */
 async function onlineStore(slug: string) {
-  const store = await prisma.store.findUnique({ where: { slug }, select: { id: true, platformSuspendedAt: true, reservationsOnline: true } });
+  const store = await prisma.store.findUnique({ where: { slug }, select: { id: true, platformSuspendedAt: true, reservationsOnline: true, tableEnabled: true } });
   if (!store || store.platformSuspendedAt) return { store: null, accepting: false };
-  const accepting = store.reservationsOnline && (await getEntitlements(store.id)).features.includes("floor_3d");
+  const accepting = store.tableEnabled && store.reservationsOnline && (await getEntitlements(store.id)).features.includes("floor_3d");
   return { store, accepting };
 }
 const view = (r: { id: string; tableId: string | null; customerName: string; customerPhone: string | null; partySize: number; startsAt: Date; durationMin: number; status: string; notes: string | null; table?: { label: string } | null }) => ({

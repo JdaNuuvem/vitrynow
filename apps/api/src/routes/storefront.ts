@@ -14,6 +14,7 @@ import { customerMessageFor, customerReasonCode, messageActorFor, moneyLineFor }
 import { DomainError, useDomainErrors } from "../shared/errors";
 import { toOrderPaymentMethod } from "../lib/paymentMethod";
 import { buildMenuView } from "../lib/menuView";
+import { serviceModeOf, serviceModeRefusal } from "../lib/serviceModes";
 import { limited, tooMany } from "../lib/slidingLimit";
 import { CAPTCHA_HEADER, captchaVerifier } from "../lib/captcha";
 import { clientIpOf } from "../lib/clientIp";
@@ -158,19 +159,15 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     }
 
     // Regras de modalidade no servidor (B09): a interface esconde, mas quem decide é a API.
+    const modeOff = serviceModeRefusal(store, serviceModeOf({ origin: "STOREFRONT", type: input.type }));
+    if (modeOff) return reply.code(409).send(modeOff);
     if (input.type === "DELIVERY") {
-      if (!store.deliveryEnabled) {
-        return reply.code(409).send({ error: "Esta loja não está fazendo entregas no momento.", code: "DELIVERY_DISABLED" });
-      }
       if (!input.address?.trim()) {
         return reply.code(400).send({ error: "Informe o endereço de entrega.", code: "ADDRESS_REQUIRED" });
       }
       if (!input.customerPhone) {
         return reply.code(400).send({ error: "Informe um telefone para contato da entrega.", code: "PHONE_REQUIRED" });
       }
-    }
-    if (input.type === "BALCAO" && !store.pickupEnabled) {
-      return reply.code(409).send({ error: "Esta loja não está aceitando retirada no momento.", code: "PICKUP_DISABLED" });
     }
 
     const products = await prisma.product.findMany({

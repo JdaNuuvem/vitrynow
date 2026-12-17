@@ -169,6 +169,7 @@ model Store {
   minOrderCents Int?    // pedido mínimo do storefront público; null = sem mínimo
   deliveryEnabled Boolean @default(true)
   pickupEnabled   Boolean @default(true)
+  tableEnabled    Boolean @default(true) // MODALIDADES: a loja atende nas mesas (garçom ou QR); pedir pelo QR tem chave própria (qrOrderingEnabled)
   acceptingOrders Boolean @default(true) // interruptor "Disponível" do painel: false = cardápio público recusa pedidos
   hideSoldOutProducts Boolean @default(false) // API-17 (RN-B11-03): esconde produtos esgotados no cardápio público
   deliveryZones   DeliveryZone[]

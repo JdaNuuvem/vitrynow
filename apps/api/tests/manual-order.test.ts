@@ -74,7 +74,7 @@ describe("API-13 — pedido manual", () => {
     expect((await orders(l))[0].totalCents).toBe(4500);
   });
 
-  it("RN-B2-04: loja FECHADA ao público, modalidade desligada e pedido mínimo NÃO barram o lançamento do painel", async () => {
+  it("RN-B2-04: loja FECHADA ao público e pedido mínimo NÃO barram o lançamento do painel; venda no balcão passa mesmo com a retirada desligada", async () => {
     const l = await loja();
     await prisma.store.update({ where: { id: l.store.id }, data: { acceptingOrders: false, pickupEnabled: false, minOrderCents: 999999 } });
     expect((await novo(l)).statusCode).toBe(201);

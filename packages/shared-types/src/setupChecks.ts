@@ -49,8 +49,8 @@ export const SETUP_CHECKS = {
   },
   NO_ORDER_TYPE: {
     severity: "BLOCK",
-    title: "Entrega e retirada estão desligadas",
-    detail: "O cliente precisa escolher entre receber em casa ou buscar na loja. Em Minha loja, ligue \"Aceita entrega\" ou \"Aceita retirada\".",
+    title: "Nenhuma forma de atendimento está ligada",
+    detail: "Entrega e retirada estão desligadas e a loja não tem mesa ativa para atender. Em Minha loja, ligue \"Aceita entrega\" ou \"Aceita retirada\", ou cadastre as mesas.",
     fixLabel: "Abrir Minha loja",
     fixHref: "/dashboard/conta",
     screens: ["inicio", "entrega", "pedidos"],

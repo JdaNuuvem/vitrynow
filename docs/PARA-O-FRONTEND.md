@@ -14,6 +14,27 @@
 
 ---
 
+## Modalidades por loja (Entrega, Retirada, Mesa) — backend PRONTO, faltam as telas (17/12/2026, a pedido do dono)
+
+**Pedido do dono:** cada loja usa só o que oferece (só entrega, só mesa, só retirada, duas ou as três), na mesma plataforma. Diagnóstico completo: `docs/ANALISE-MODALIDADES.md`. **Nada foi mexido no `apps/web`.**
+
+**O que a API passou a entregar e a recusar:**
+- `GET`/`POST /api/store/settings`: campo novo `tableEnabled` (a loja atende nas mesas) e `serviceModes`, a lista pronta (`["DELIVERY", "PICKUP", "TABLE"]`, só as ligadas). O `POST` aceita `tableEnabled`.
+- Cardápio público (`store.serviceModes`) e `GET /api/tables` (`settings.tableEnabled`).
+- Pedido novo de modalidade desligada: 409 `DELIVERY_DISABLED`, `PICKUP_DISABLED` ou `TABLE_DISABLED`. **Agora também no Novo pedido do painel e no Salão.** Exceção: venda no balcão (canal Balcão, Outro ou sem canal) sempre passa; telefone e WhatsApp contam como retirada.
+- Mesa desligada: o QR abre o cardápio com `qr.orderingEnabled: false`, e "Chamar atendente"/"Pedir a conta" só funcionam enquanto a mesa tiver pedido em aberto. O pedido de reserva pelo link também desliga.
+- Nomes e tipos: `SERVICE_MODES`, `SERVICE_MODE_INFO`, `serviceModesOf` em `@meucardapio/shared-types/constants`. Leia `serviceModes`; não recalcule a partir das chaves.
+
+**Todas as lojas começam com Mesa ligada**, e hoje só a API desliga: sem a chave do item 1 o dono não tem como mudar.
+
+**Proposta para o front (NÃO aplicada), na ordem de valor:**
+1. `features/conta/components/StoreSettingsCard.tsx` + `contaForm.ts` + `core/domain/store.ts`: terceira chave, **"Atende nas mesas"** (`tableEnabled`), ao lado de "Aceita entrega" e "Aceita retirada".
+2. `features/onboarding/comecar/steps.tsx` (passo "Como o pedido chega"): terceira opção "Mesa" e trocar a trava `!delivery && !pickup` por "nenhuma das três". Hoje a loja só de mesa não passa deste passo.
+3. `features/loja/LojaPage.tsx`: sem `DELIVERY` nem `PICKUP` em `serviceModes`, mostrar o cardápio só para consulta ("Peça na mesa, pelo QR"), sem carrinho. Hoje o cliente monta o carrinho e só descobre no fechamento.
+4. `core/navigation/panelNavigation.ts`: campo opcional `mode` na rota, filtrado em `availablePanelRoutes` como o `area`. `TABLE`: Mesas e QR, Salão 3D, Modo garçom. `DELIVERY`: Entregadores e Áreas de entrega. Com mesa aberta ou entrega em andamento, mantenha a página até terminar.
+5. `features/pedidos/novo/ManualOrderPage.tsx`: "Entrega" só com `DELIVERY`; telefone e WhatsApp com "Retira no balcão" só com `PICKUP`.
+6. `features/operacao/MesaCardapioPage.tsx`: tratar `TABLE_DISABLED` igual a `QR_ORDERING_DISABLED` (recarregar o cardápio).
+
 ## "O quanto você economizou ao usar a Vitry" — backend PRONTO, falta o card no Início (16/12/2026, a pedido do dono)
 
 **Pedido do dono:** "colocar o quanto a pessoa economizou por utilizar o app fora do iFood: cada pedido feito, pegar o total do pedido, tirar 25%, somar o resultado de tudo e mostrar na dashboard como 'o quanto você economizou ao usar a Vitry'". **Nada foi mexido no `apps/web`:** a tela é sua.
