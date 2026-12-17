@@ -54,6 +54,16 @@ describe("API-14b — tíquete com opções do item", () => {
   const linha = (item: { quantity: number; unitPriceCents: number; additionals: { priceCents: number }[] }) =>
     (item.unitPriceCents + item.additionals.reduce((s, a) => s + a.priceCents, 0)) * item.quantity;
 
+  it("os itens saem na ordem do pedido (id), não na ordem em que o banco guarda as linhas", async () => {
+    const storeId = await loja();
+    const id = await pedido(storeId, []);
+    // Gravados ao contrário de propósito: sem ORDER BY o Postgres devolve na ordem física e o tíquete sai trocado.
+    for (const [n, productName] of [[3, "Suco"], [2, "Coca"], [1, "Pizza"]] as const) {
+      await prisma.orderItem.create({ data: { id: `item-${n}-${id}`, orderId: id, storeId, productName, quantity: 1, unitPriceCents: 1000 } });
+    }
+    expect((await buildPrintableOrder(id))!.items.map((i) => i.productName)).toEqual(["Pizza", "Coca", "Suco"]);
+  });
+
   it("a cozinha vê grupo e escolha de cada opção; BASE sai a R$ 0 (já é a base) e SOMA sai com o extra (preço × quantidade da opção)", async () => {
     const storeId = await loja();
     // Pizza Grande (BASE R$ 40,00) + Borda Catupiry (+R$ 8,00) + Molho Barbecue x3 (+R$ 2,00 cada): unitário do item = 40 + 8 + 6 = R$ 54,00; 2 pizzas

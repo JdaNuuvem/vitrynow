@@ -86,7 +86,7 @@ export async function buildPrintableOrder(orderId: string, options: PrintableOpt
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     // Só os itens ATIVOS: o item cancelado (P6) sai do papel; o tíquete de alteração diz o que saiu.
-    include: { store: true, payment: true, coupon: true, table: { select: { label: true } }, items: { where: { canceledAt: null }, include: { additionals: true, options: { orderBy: { id: "asc" } } } } },
+    include: { store: true, payment: true, coupon: true, table: { select: { label: true } }, items: { where: { canceledAt: null }, orderBy: { id: "asc" }, include: { additionals: true, options: { orderBy: { id: "asc" } } } } },
   });
   if (!order) return null;
 

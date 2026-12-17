@@ -41,6 +41,7 @@ describe("GET /api/tables/service-time", () => {
   });
   afterAll(async () => {
     await app?.close();
+    await resetDb(); // não deixa lojas para o próximo arquivo: ele recomeça em dono1@teste.com e o cadastro daria 409
     await prisma.$disconnect();
   });
 
