@@ -1,7 +1,7 @@
 // SALÃO 3D: planta (posição/formato/lugares/setor das mesas + elementos do salão), status calculado na API e avisos do QR guardados.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@meucardapio/db";
-import { RESERVATION_HOLD_MAX_LATE_MIN, RESERVATION_SOON_BEFORE_MIN, reservationHoldsTable, tableStatusOf } from "@meucardapio/shared-types";
+import { RESERVATION_HOLD_MAX_LATE_MIN, RESERVATION_SOON_BEFORE_MIN, emptyTableKitchen, reservationHoldsTable, tableKitchenStage, tableStatusOf } from "@meucardapio/shared-types";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
@@ -30,6 +30,13 @@ describe("salão 3D — regra pura do status", () => {
     for (const status of ["SEATED", "NO_SHOW", "CANCELED"]) expect(reservationHoldsTable({ ...booked(0), status }, now)).toBe(false);
     expect(reservationHoldsTable({ ...booked(0), tableId: null }, now)).toBe(false); // sem mesa não prende nenhuma
     expect(reservationHoldsTable({ ...booked(0), startsAt: at(0).toISOString() }, now)).toBe(true); // aceita ISO
+  });
+  it("etapa da cozinha na mesa: a mais adiantada com pedido (pronto > em preparo > na cozinha); sem pedido = nenhuma", () => {
+    expect(tableKitchenStage(null)).toBeNull();
+    expect(tableKitchenStage(emptyTableKitchen())).toBeNull();
+    expect(tableKitchenStage({ ...emptyTableKitchen(), CONFIRMADO: 2 })).toBe("CONFIRMADO");
+    expect(tableKitchenStage({ CONFIRMADO: 2, EM_PREPARO: 1, PRONTO: 0 })).toBe("EM_PREPARO");
+    expect(tableKitchenStage({ CONFIRMADO: 1, EM_PREPARO: 1, PRONTO: 1 })).toBe("PRONTO");
   });
 });
 
@@ -68,7 +75,7 @@ describe("salão 3D — integração", () => {
     const a = await mesa(l, "01");
     const b = await mesa(l, "02");
     let tables = await lista(l);
-    expect(tables.find((t) => t.id === a.id)!.layout).toEqual({ posX: 0, posZ: 0, rotation: 0, shape: "SQUARE", seats: 4, area: null });
+    expect(tables.find((t) => t.id === a.id)!.layout).toEqual({ posX: 0, posZ: 0, rotation: 0, shape: "SQUARE", seats: 4, area: null, floor: 1 });
     expect(tables.find((t) => t.id === b.id)!.layout.posX).toBe(2.5);
 
     const patch = await app.inject({ method: "PATCH", url: `/api/tables/${a.id}`, headers: { cookie: l.owner }, payload: { shape: "ROUND", seats: 2, area: "Varanda" } });
@@ -112,6 +119,56 @@ describe("salão 3D — integração", () => {
     expect((await put({ tables: [], elements: [], roomShape: "SQUARE" })).statusCode).toBe(200);
     expect((await get()).roomShape).toBe("SQUARE");
     expect((await put({ tables: [], elements: [], roomShape: "OVAL" })).statusCode).toBe(400);
+  });
+
+  it("tamanho do salão: começa automático; o dono põe em metros (com limites) e volta a automático; sem campo mantém", async () => {
+    const l = await loja();
+    const get = async () => json(await app.inject({ method: "GET", url: "/api/floor", headers: { cookie: l.owner } }));
+    const put = (payload: object) => app.inject({ method: "PUT", url: "/api/floor", headers: { cookie: l.owner }, payload: { tables: [], elements: [], ...payload } });
+    expect(await get()).toMatchObject({ roomSize: null, floorCount: 1 });
+    expect((await put({ roomSize: { width: 18, depth: 9.5 } })).statusCode).toBe(200);
+    expect((await get()).roomSize).toEqual({ width: 18, depth: 9.5 });
+    expect((await put({})).statusCode).toBe(200);
+    expect((await get()).roomSize).toEqual({ width: 18, depth: 9.5 }); // sem campo: mantém
+    for (const roomSize of [{ width: 3, depth: 10 }, { width: 10, depth: 101 }, { width: 10 }]) expect((await put({ roomSize })).statusCode).toBe(400);
+    expect((await put({ roomSize: null })).statusCode).toBe(200);
+    expect((await get()).roomSize).toBeNull(); // automático de novo
+  });
+
+  it("andares: mesa e elemento no andar de cima só com 2 andares; voltar a 1 andar com algo em cima = recusado e nada muda", async () => {
+    const l = await loja();
+    const a = await mesa(l, "01");
+    const get = async () => json(await app.inject({ method: "GET", url: "/api/floor", headers: { cookie: l.owner } }));
+    const put = (payload: object) => app.inject({ method: "PUT", url: "/api/floor", headers: { cookie: l.owner }, payload: { tables: [], elements: [], ...payload } });
+    const plant = { kind: "PLANT", posX: 1, posZ: 1, width: 0.8, depth: 0.8, rotation: 0 };
+
+    // um andar só: nada pode ir para o andar de cima (nem mesa nem elemento)
+    const upTable = await put({ tables: [{ id: a.id, posX: 0, posZ: 0, floor: 2 }] });
+    expect(upTable.statusCode).toBe(409);
+    expect(json(upTable).code).toBe("FLOOR_UPSTAIRS_IN_USE");
+    expect((await lista(l))[0].layout).toMatchObject({ floor: 1 }); // transação desfeita
+    expect((await put({ elements: [{ ...plant, floor: 2 }] })).statusCode).toBe(409);
+    expect((await put({ floorCount: 1, elements: [{ ...plant, floor: 2 }] })).statusCode).toBe(400);
+
+    // dois andares: mesa e planta sobem
+    expect((await put({ floorCount: 2, tables: [{ id: a.id, posX: 0, posZ: 0, floor: 2 }], elements: [{ ...plant, floor: 2 }] })).statusCode).toBe(200);
+    expect((await lista(l))[0].layout).toMatchObject({ floor: 2 });
+    expect(await get()).toMatchObject({ floorCount: 2, elements: [{ kind: "PLANT", floor: 2 }] });
+
+    // voltar a um andar com a mesa lá em cima (mesmo sem mandar a mesa): recusado, continua com 2
+    const back = await put({ floorCount: 1 });
+    expect(back.statusCode).toBe(409);
+    expect((await get()).floorCount).toBe(2);
+    expect((await put({ floorCount: 3 })).statusCode).toBe(400);
+
+    // escada: elemento como os outros (fica no andar de onde sobe)
+    const stairs = { kind: "STAIRS", posX: -3, posZ: 0, width: 1.2, depth: 3.6, rotation: 90, floor: 1 };
+    expect((await put({ floorCount: 2, tables: [{ id: a.id, posX: 0, posZ: 0, floor: 2 }], elements: [{ ...plant, floor: 2 }, stairs] })).statusCode).toBe(200);
+    expect((await get()).elements).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "STAIRS", width: 1.2, depth: 3.6, rotation: 90, floor: 1 })]));
+
+    // desce a mesa e o elemento: aí volta a um andar
+    expect((await put({ floorCount: 1, tables: [{ id: a.id, posX: 0, posZ: 0, floor: 1 }], elements: [plant] })).statusCode).toBe(200);
+    expect(await get()).toMatchObject({ floorCount: 1, elements: [{ floor: 1 }] });
   });
 
   it("validação e isolamento: rotação/lugares fora do limite = 400; mesa de outra loja = 404; BASICO não tem o salão (402)", async () => {
