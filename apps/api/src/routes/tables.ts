@@ -8,6 +8,7 @@ import { Prisma, prisma } from "@meucardapio/db";
 import { createTableOrderSchema, createTableSchema, panelRoleSchema, qrSettingsSchema, receiveTableSchema, reverseReceiptSchema, floorLayoutSchema, FLOOR_UPSTAIRS_IN_USE_MESSAGE, reservationHoldsTable, reservationHoldWindow, tableAlertClearSchema, tableGuestsSchema, tableJoinSchema, tableStatusOf, tableWaiterSchema, updateTableSchema, memberName, TABLE_JOIN_MAX, TABLE_PAID_AWAITING_HOURS, TABLE_UNDELIVERED_STATUSES, emptyTableKitchen, type TableKitchen, type TableKitchenStage } from "@meucardapio/shared-types";
 import { getEntitlements, getRequestEntitlements, requireFeature } from "../lib/subscription";
 import { logAudit, toRow } from "../lib/audit";
+import { customerMessageFor, messageActorFor } from "../lib/cancelMessages";
 import { buildMenuView } from "../lib/menuView";
 import { clientKey } from "../lib/clientKey";
 import { ORDER_TX_OPTIONS } from "../lib/order-code";
@@ -784,6 +785,7 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
             status: true,
             totalCents: true,
             createdAt: true,
+            statusHistory: { where: { kind: "CANCEL" }, orderBy: { seq: "desc" }, take: 1, select: { reasonCode: true, source: true } },
             items: { where: { canceledAt: null }, select: {
               productName: true,
               quantity: true,
@@ -795,7 +797,14 @@ const tableRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           },
         })
       : [];
-    return { table: { label: found.table.label }, orders };
+    return {
+      table: { label: found.table.label },
+      // pedido recusado: a frase fixa do motivo (a mesma do acompanhamento), nunca o texto livre da loja
+      orders: orders.map(({ statusHistory: [cancel], ...order }) => ({
+        ...order,
+        cancelReason: order.status === "CANCELADO" && cancel ? { customerMessage: customerMessageFor(cancel.reasonCode, messageActorFor(cancel.source)) } : null,
+      })),
+    };
   });
 
   // "Chamar atendente" e "Pedir a conta" (RN-MB-09): só avisam a equipe; no máximo 1 por minuto por mesa e tipo.

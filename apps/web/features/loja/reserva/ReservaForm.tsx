@@ -28,10 +28,20 @@ function writeTokens(slug: string, tokens: string[]) {
   try { localStorage.setItem(storageKey(slug), JSON.stringify(tokens.slice(-MAX_TRACKED))); } catch { /* sem armazenamento: vale esta aba */ }
 }
 
+/** Dia e hora que abrem no formulário: hoje às 20:00 enquanto ainda dá tempo de pedir; depois disso, amanhã às 20:00. */
+const DEFAULT_TIME = "20:00";
+export function firstReservationDay(now: Date, timeZone: string | null): string {
+  const today = storeDateInput(now, timeZone);
+  const [y, m, d] = today.split("-").map(Number);
+  const dinner = zonedToUtc(y!, m!, d!, 20, 0, timeZone);
+  if (dinner.getTime() >= now.getTime() + RESERVATION_ONLINE_MIN_LEAD_MIN * 60_000) return today;
+  return storeDateInput(new Date(dinner.getTime() + 24 * 3600_000), timeZone);
+}
+
 export function ReservaForm({ slug, timeZone, accepting, whatsapp }: { slug: string; timeZone: string | null; accepting: boolean; whatsapp: string | null }) {
   const today = storeDateInput(new Date(), timeZone);
   const lastDay = storeDateInput(new Date(Date.now() + RESERVATION_ONLINE_MAX_DAYS * 24 * 3600_000), timeZone);
-  const [form, setForm] = useState({ name: "", phone: "", party: "2", date: today, time: "20:00", notes: "" });
+  const [form, setForm] = useState({ name: "", phone: "", party: "2", date: firstReservationDay(new Date(), timeZone), time: DEFAULT_TIME, notes: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tracked, setTracked] = useState<Tracked[]>([]);

@@ -15,6 +15,7 @@ import { levelOf, type FloorElement, type FloorElementKind, type SalaoTable, typ
 import { autoRoomBox, fitRoomSize, insideRoom, roomPlan, sizedRoomBox } from "./scene/roomPlan";
 import { FloorSwitch, RoomSettingsBar } from "./RoomSettings";
 import { resolveDrop } from "./dropTable";
+import { tableDisplayName } from "@/features/loja/publicPaths";
 import { collision, elementKey, elementRect, freeSpot, pieces, tableBlocker, tableKey, tableRect, type Piece } from "./construcao/collision";
 import { applyLayouts, emptyHistory, record, redo, snapshotOf, undo, type History } from "./construcao/history";
 import { buildCommand, SHORTCUTS_HINT, typingTarget, type BuildCommand } from "./construcao/shortcuts";
@@ -582,7 +583,7 @@ function TablePanel({ group, candidates, owner, me, team, onClose, onChanged }: 
 
   const opened = group.tables.map((t) => t.openedAt).filter((v): v is string => !!v).sort()[0] ?? null;
   const time = since(opened);
-  const title = joined ? `Mesas ${group.label}` : `Mesa ${table.label}`;
+  const title = joined ? `Mesas ${group.label}` : tableDisplayName(table.label);
   return (
     <aside className="salao-panel" aria-label={title}>
       <header className="salao-panel__head">
@@ -782,7 +783,7 @@ function TableEditor({ table, floorCount, onChange, onClose }: { table: SalaoTab
     <aside className="salao-panel" aria-label={`Organizar mesa ${table.label}`}>
       <header className="salao-panel__head">
         <span className="salao-panel__number">{table.label}</span>
-        <h2>Mesa {table.label}</h2>
+        <h2>{tableDisplayName(table.label)}</h2>
         <Button variant="quiet" onClick={onClose}>Fechar</Button>
       </header>
       <div className="salao-panel__form">

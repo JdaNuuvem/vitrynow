@@ -79,12 +79,28 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
   return { status: 200, body: base };
 }
 
+/** Etapas que VALEM para o cliente: o que a loja desfez sai, e etapa refeita aparece uma vez só, com o horário mais novo. */
+export function visibleTimeline<T extends { status: string; kind: string }>(history: T[]): T[] {
+  const steps: T[] = [];
+  for (const entry of history) {
+    if (entry.kind === "UNDO") {
+      const back = steps.findIndex((s) => s.status === entry.status);
+      steps.splice(back + 1); // volta para a etapa anterior (se ela não está na lista, era o pedido recém-chegado)
+      continue;
+    }
+    const repeated = steps.findIndex((s) => s.status === entry.status);
+    if (repeated >= 0) steps.splice(repeated);
+    steps.push(entry);
+  }
+  return steps;
+}
+
 const storefrontRoutes: FastifyPluginAsync = async (app) => {
   useDomainErrors(app);
   app.get("/stores/:slug/menu", async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const store = await prisma.store.findUnique({ where: { slug } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
 
     return buildMenuView(store);
   });
@@ -95,7 +111,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const store = await prisma.store.findUnique({ where: { slug } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     // S-05/C2: repetição do mesmo pedido ANTES dos tetos e do "loja fechada": reenviar depois de uma queda de rede não é um pedido novo.
     const idempotencyKey = idempotencyKeyOf(request.headers);
     if (idempotencyKey === null) return reply.code(400).send({ error: "Idempotency-Key inválida.", code: "IDEMPOTENCY_KEY_INVALID" });
@@ -392,7 +408,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
   app.get("/stores/:slug/orders/:orderId/payment-status", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
     const { slug, orderId } = request.params as { slug: string; orderId: string };
     const store = await prisma.store.findUnique({ where: { slug } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
 
     const order = await prisma.order.findFirst({
       where: { id: orderId, storeId: store.id },
@@ -438,21 +454,21 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const { slug, orderId } = request.params as { slug: string; orderId: string };
     const store = await prisma.store.findUnique({ where: { slug }, select: { id: true, name: true } });
     const order = store
-      ? await prisma.order.findFirst({ where: { id: orderId, storeId: store.id }, include: { payment: { select: { status: true, amountCents: true, refundAbandonedAt: true } } } })
+      ? await prisma.order.findFirst({ where: { id: orderId, storeId: store.id }, include: { payment: { select: { status: true, amountCents: true, refundAbandonedAt: true } }, items: { where: { canceledAt: null }, orderBy: { id: "asc" }, select: { productName: true, quantity: true } } } })
       : null;
     if (!store || !order || !orderTokenMatches(request.headers[ORDER_TOKEN_HEADER], order.publicTokenHash)) {
       return reply.code(404).send({ error: "Pedido não encontrado." });
     }
     const history = await prisma.orderStatusHistory.findMany({
-      where: { orderId: order.id, kind: { in: ["ADVANCE", "CANCEL"] } },
+      where: { orderId: order.id, kind: { in: ["ADVANCE", "UNDO", "CANCEL"] } },
       orderBy: { seq: "asc" },
       select: { status: true, createdAt: true, kind: true, reasonCode: true, source: true },
     });
     const cancelRow = order.status === "CANCELADO" ? [...history].reverse().find((h) => h.kind === "CANCEL") : undefined;
     return {
       store: { name: store.name },
-      order: { code: order.code, type: order.type, status: order.status, createdAt: order.createdAt.toISOString(), awaitingPayment: order.awaitingPayment },
-      timeline: history.map((h) => ({ status: h.status, at: h.createdAt.toISOString() })),
+      order: { code: order.code, type: order.type, status: order.status, createdAt: order.createdAt.toISOString(), awaitingPayment: order.awaitingPayment, totalCents: order.totalCents, items: order.items.map((i) => ({ name: i.productName, quantity: i.quantity })) },
+      timeline: visibleTimeline(history).map((h) => ({ status: h.status, at: h.createdAt.toISOString() })),
       cancelReason: cancelRow
         ? { customerMessage: customerMessageFor(customerReasonCode(cancelRow.reasonCode, order.payment), messageActorFor(cancelRow.source)), moneyLine: moneyLineFor(order.payment, customerReasonCode(cancelRow.reasonCode, order.payment)) }
         : null,
@@ -464,7 +480,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
   app.post("/stores/:slug/orders/:orderId/cancel", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
     const { slug, orderId } = request.params as { slug: string; orderId: string };
     const store = await prisma.store.findUnique({ where: { slug } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     // NG-16: o cliente só cancela o PRÓPRIO pedido (token do pedido); falha ⇒ mesmo 404 de pedido inexistente.
     const owned = await prisma.order.findFirst({ where: { id: orderId, storeId: store.id }, select: { publicTokenHash: true } });
     if (!owned || !orderTokenMatches(request.headers[ORDER_TOKEN_HEADER], owned.publicTokenHash)) {

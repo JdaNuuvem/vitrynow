@@ -29,6 +29,9 @@ describe("isMenuAffectingRoute", () => {
       expect(isMenuAffectingRoute("POST", url), url).toBe(true);
       expect(isMenuAffectingRoute("GET", url), `GET ${url}`).toBe(false);
     }
+    // BUG-036: ligar (POST) e encerrar (DELETE) o modo ocupado
+    expect([isMenuAffectingRoute("POST", "/api/store/busy"), isMenuAffectingRoute("DELETE", "/api/store/busy")]).toEqual([true, true]);
+    expect(isMenuAffectingRoute("DELETE", "/api/users/:id")).toBe(false);
     for (const url of ["/api/orders/:id/cancel", "/api/cashier/open", "/auth/login", "/api/users", "/stores/:slug/orders", "/api/store/subscription/checkout"]) {
       expect(isMenuAffectingRoute("POST", url), url).toBe(false);
     }

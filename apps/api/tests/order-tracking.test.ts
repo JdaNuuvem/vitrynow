@@ -98,7 +98,7 @@ describe("API-19 — aceitar e acompanhar o pedido", () => {
       expect(body, proibido).not.toContain(proibido);
     }
     const chaves = Object.keys(json({ body }).order).sort();
-    expect(chaves).toEqual(["awaitingPayment", "code", "createdAt", "status", "type"]);
+    expect(chaves).toEqual(["awaitingPayment", "code", "createdAt", "items", "status", "totalCents", "type"]);
   });
 
   it("CABEÇALHOS: não indexável, sem Referer e sem cache (também no 404)", async () => {
@@ -117,12 +117,29 @@ describe("API-19 — aceitar e acompanhar o pedido", () => {
     await transition(l.owner, p.orderId, "CONFIRMADO");
     const undo = await app.inject({ method: "POST", url: `/api/orders/${p.orderId}/undo`, headers: { cookie: l.owner } });
     expect(undo.statusCode, undo.body).toBe(200);
-    const visiveis = await prisma.orderStatusHistory.count({ where: { orderId: p.orderId, kind: { in: ["ADVANCE", "CANCEL"] } } });
     const internas = await prisma.orderStatusHistory.count({ where: { orderId: p.orderId, kind: { notIn: ["ADVANCE", "CANCEL"] } } });
     expect(internas).toBeGreaterThan(0);
     const r = json(await track(l.store.slug, p.orderId, p.headers));
-    expect(r.timeline).toHaveLength(visiveis);
+    expect(r.timeline.map((t: { status: string }) => t.status)).not.toContain("CONFIRMADO"); // o que foi desfeito sai da linha do tempo
     expect(r.order.status).toBe("PENDENTE");
+
+    // BUG-014: aceitar de novo mostra a etapa UMA vez
+    await transition(l.owner, p.orderId, "CONFIRMADO");
+    await transition(l.owner, p.orderId, "EM_PREPARO");
+    await app.inject({ method: "POST", url: `/api/orders/${p.orderId}/undo`, headers: { cookie: l.owner } });
+    await transition(l.owner, p.orderId, "EM_PREPARO");
+    const etapas = json(await track(l.store.slug, p.orderId, p.headers)).timeline.map((t: { status: string }) => t.status);
+    expect(etapas.slice(-2)).toEqual(["CONFIRMADO", "EM_PREPARO"]);
+    expect(new Set(etapas).size).toBe(etapas.length);
+  });
+
+  it("BUG-013: total e itens acompanham o pedido; item cancelado pela loja sai", async () => {
+    const l = await loja();
+    const p = await pedido(l);
+    expect(json(await track(l.store.slug, p.orderId, p.headers)).order).toMatchObject({ totalCents: 3000, items: [{ name: "Pizza", quantity: 1 }] });
+    await prisma.orderItem.updateMany({ where: { orderId: p.orderId }, data: { canceledAt: new Date() } });
+    await prisma.order.update({ where: { id: p.orderId }, data: { totalCents: 0 } });
+    expect(json(await track(l.store.slug, p.orderId, p.headers)).order).toMatchObject({ totalCents: 0, items: [] });
   });
 
   it("CANCELADO: o cliente vê a frase fixa do motivo (nunca o texto livre da loja) e a etapa final", async () => {

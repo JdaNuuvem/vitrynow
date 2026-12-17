@@ -83,7 +83,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
     const input = parsed.data;
     const { id: storeId } = request.params as { id: string };
     const admin = request.platformAdmin!;
-    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "Loja não encontrada." });
 
     const subscription = await getStoreSubscription(storeId); // loja sem linha de assinatura (teste "virtual") ganha a sua aqui
     const key = { subscriptionId_idempotencyKey: { subscriptionId: subscription.id, idempotencyKey: input.idempotencyKey } };
@@ -167,7 +167,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
     const parsed = platformChangePlanSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { id: storeId } = request.params as { id: string };
-    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "Loja não encontrada." });
     const plan = await prisma.plan.findUnique({ where: { code: parsed.data.planCode } });
     if (!plan || !plan.active) return fail(reply, 422, "PLAN_NOT_AVAILABLE");
 
@@ -195,7 +195,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
     const input = parsed.data;
     const { id: storeId } = request.params as { id: string };
     const admin = request.platformAdmin!;
-    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "Loja não encontrada." });
 
     const now = new Date();
     const until = new Date(input.until);
@@ -246,7 +246,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
     const parsed = platformReasonSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { id: storeId } = request.params as { id: string };
-    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "Loja não encontrada." });
 
     const done = await prisma.$transaction(async (tx) => {
       const subscription = await lockSubscription(tx, storeId);
@@ -264,7 +264,7 @@ const platformBillingRoutes: FastifyPluginAsync = async (app) => {
     const parsed = platformReasonSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { id: storeId } = request.params as { id: string };
-    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!(await storeExists(storeId))) return reply.code(404).send({ error: "Loja não encontrada." });
 
     const outcome = await prisma.$transaction(async (tx) => {
       const subscription = await lockSubscription(tx, storeId);

@@ -33,7 +33,8 @@ export const OPTION_NAME_MAX = 40;
 export const optionLine = (groupName: string, name: string, quantity: number) =>
   `${cutChars(clean(groupName) ?? "", OPTION_GROUP_MAX)}: ${cutChars(clean(name) ?? "", OPTION_NAME_MAX)}${quantity > 1 ? ` x${quantity}` : ""}`;
 
-export const tableLabelOf = (label: string) => `Mesa ${label}`;
+/** "12" vira "Mesa 12"; quem já chamou de "Mesa 12" fica como está (antes a cozinha lia "Mesa Mesa 12"). */
+export const tableLabelOf = (label: string) => (/^mesa\s/iu.test(label) ? label : `Mesa ${label}`);
 
 // API-23 — mesa, rodada e quem pediu. Rodada = posição do pedido entre os pedidos NÃO cancelados da mesa ainda NÃO recebidos (paidAt nulo): recomeça em 1 depois
 // que a mesa é recebida (API-24 grava paidAt). "Quem pediu" = nome informado, ou "Aparelho N" pela ordem de chegada dos aparelhos na mesa; nunca sai o token.
@@ -86,7 +87,7 @@ export async function buildPrintableOrder(orderId: string, options: PrintableOpt
   const order = await prisma.order.findUnique({
     where: { id: orderId },
     // Só os itens ATIVOS: o item cancelado (P6) sai do papel; o tíquete de alteração diz o que saiu.
-    include: { store: true, payment: true, coupon: true, table: { select: { label: true } }, items: { where: { canceledAt: null }, include: { additionals: true, options: { orderBy: { id: "asc" } } } } },
+    include: { store: true, payment: true, coupon: true, table: { select: { label: true } }, items: { where: { canceledAt: null }, orderBy: { id: "asc" }, include: { additionals: true, options: { orderBy: { id: "asc" } } } } },
   });
   if (!order) return null;
 

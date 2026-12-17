@@ -142,15 +142,22 @@ describe("salão 3D — opcionais", () => {
     const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
     const create = (startsAt: string) =>
       app.inject({ method: "POST", url: "/api/reservations", headers: { cookie: l.staff }, payload: { tableId: l.table.id, customerName: "Duda", partySize: 2, startsAt, durationMin: 60 } });
+    // a tela não cria reserva no passado: marca para daqui a pouco e o tempo "passa" no banco
+    const createLate = async (min: number) => {
+      const created = await create(new Date(Date.now() + 60 * 60_000).toISOString());
+      expect(created.statusCode, created.body).toBe(201);
+      const id = json(created).reservation.id as string;
+      await prisma.reservation.update({ where: { id }, data: { startsAt: new Date(ago(min)) } });
+      return id;
+    };
     const patch = (rid: string, status: string) => app.inject({ method: "PATCH", url: `/api/reservations/${rid}`, headers: { cookie: l.staff }, payload: { status } });
 
     // esquecida há 7 h: passou da trava de segurança, não prende a mesa e sai da lista padrão da gaveta (últimas 6 h)
-    const stale = await create(ago(7 * 60));
-    expect(stale.statusCode).toBe(201);
+    await createLate(7 * 60);
     expect(await row(l)).toMatchObject({ status: "FREE", nextReservation: null });
 
     // 2 h de atraso: antes sumia 15 min depois do horário; agora fica Reservada até alguém marcar
-    const late = json(await create(ago(120))).reservation.id as string;
+    const late = await createLate(120);
     expect(await row(l)).toMatchObject({ status: "RESERVED", nextReservation: { id: late, customerName: "Duda", holdsTable: true } });
     const drawer = json(await app.inject({ method: "GET", url: "/api/reservations", headers: { cookie: l.staff } }));
     expect(drawer.reservations.map((r: { id: string }) => r.id)).toEqual([late]); // a gaveta mostra a que prende a mesa

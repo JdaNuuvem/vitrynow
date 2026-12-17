@@ -42,6 +42,27 @@ describe("salão 3D — reserva pedida pelo cliente", () => {
   const lookup = (slug: string, token: unknown) => app.inject({ method: "POST", url: `/stores/${slug}/reservations/lookup`, payload: { token } });
   const valid = () => ({ customerName: "Bia", customerPhone: "11987654321", partySize: 4, startsAt: inHours(26), notes: "Aniversário" });
 
+  it("BUG-028/029: o painel diz qual campo está errado e não aceita reserva no passado (nem ao remarcar)", async () => {
+    const l = await loja();
+    const book = (extra: Record<string, unknown>) =>
+      app.inject({ method: "POST", url: "/api/reservations", headers: { cookie: l.staff }, payload: { customerName: "Caio", partySize: 2, startsAt: inHours(5), ...extra } });
+    const phone = await book({ customerPhone: "123" });
+    expect([phone.statusCode, json(phone).code]).toEqual([400, "VALIDATION_ERROR"]);
+    expect(json(phone).error).toMatch(/telefone|DDD/i);
+    expect(json(await book({ partySize: 0 })).error).toBe("Informe de 1 a 100 pessoas.");
+    const past = await book({ startsAt: inHours(-24) });
+    expect([past.statusCode, json(past).code]).toEqual([400, "RESERVATION_IN_PAST"]);
+    expect(await prisma.reservation.count()).toBe(0);
+
+    expect((await book({ startsAt: inHours(-0.1) })).statusCode).toBe(201); // quem acabou de chegar
+    const { id } = json(await book({})).reservation as { id: string };
+    const patch = (payload: Record<string, unknown>) => app.inject({ method: "PATCH", url: `/api/reservations/${id}`, headers: { cookie: l.staff }, payload });
+    expect(json(await patch({ startsAt: inHours(-24) })).code).toBe("RESERVATION_IN_PAST");
+    const old = new Date(Date.now() - 3 * 3600_000);
+    await prisma.reservation.update({ where: { id }, data: { startsAt: old } });
+    expect((await patch({ status: "CANCELED" })).statusCode).toBe(200); // reserva antiga continua podendo ser cancelada
+  });
+
   it("desligado por padrão; só o dono liga; o cardápio público passa a dizer que aceita reserva", async () => {
     const l = await loja();
     const off = await request(l.store.slug, valid());

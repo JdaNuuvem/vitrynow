@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **412 códigos: 268 aprovados, 67 com o texto da API (decidido), 77 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **414 códigos: 268 aprovados, 67 com o texto da API (decidido), 79 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -13,6 +13,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `GEO_ADDRESS_MISSING` | painel | Cadastre o endereço da loja primeiro: a busca de bairros parte dele. | |
 | `GEO_NOT_FOUND` | painel | Não achamos o endereço da loja no mapa. Confira rua, número e cidade no cadastro, ou adicione os bairros à mão. | |
 | `GEO_UNAVAILABLE` | painel | O mapa não respondeu agora. Tente de novo em alguns segundos. | |
+| `RESERVATION_IN_PAST` | painel | Esse horário já passou. Escolha um dia e uma hora a partir de agora. | |
 | `RESERVATIONS_OFFLINE` | loja | Este restaurante não recebe pedidos de reserva pelo link. Fale com ele pelo telefone ou WhatsApp. | |
 | `RESERVATION_REQUESTS_FULL` | loja | O restaurante já tem muitos pedidos de reserva aguardando resposta. Tente mais tarde ou fale com ele pelo telefone. | |
 | `IFOOD_UNAVAILABLE` | painel | A integração com o iFood ainda não está disponível. | |
@@ -20,6 +21,7 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
 | `IFOOD_UPSTREAM_ERROR` | painel | Não foi possível falar com o iFood agora. Tente de novo em instantes. | |
 | `IFOOD_NOT_LINKED` | painel | A loja não está ligada ao iFood. | |
+| `CUSTOM_DOMAIN_INVALID` | painel | Use só o nome do domínio, como cardapio.minhaloja.com.br, sem http://, porta ou caminho. | |
 | `ZONE_MIN_ORDER` | loja | O pedido não alcançou o mínimo para entrega neste bairro. | |
 | `PLATFORM_TOTP_INVALID` | painel | Código do app incorreto. Confira no app autenticador e tente de novo. | |
 | `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |

@@ -116,7 +116,7 @@ describe("gestão da plataforma: resumo", () => {
   });
 
   it("sem histórico: renovação conta 100% e conversão 0% (a estimativa não inventa cliente)", () => {
-    const empty = buildBusinessOverview(input({ approved: [], stores: STORES.filter((s) => ["A", "C"].includes(s.id)) }));
+    const empty = buildBusinessOverview(input({ approved: [pay("C", "2026-11-13T15:00:00Z")], stores: STORES.filter((s) => ["A", "C"].includes(s.id)) }));
     // nenhuma renovação nem perda em 90 dias: sem base para a taxa
     expect(empty.rates.renewal).toBeNull();
     expect(empty.forecast.renewalRateAssumed).toBe(1);

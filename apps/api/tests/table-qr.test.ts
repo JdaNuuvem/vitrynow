@@ -50,6 +50,23 @@ describe("API-22 — mesa e QR", () => {
     expect(lista.tables.map((x: { label: string }) => x.label)).toEqual(["12"]);
   });
 
+  it("BUG-025: pedido recusado aparece em Minha mesa com a frase fixa do motivo; os outros sem motivo", async () => {
+    const l = await loja();
+    const t = await mesa(l);
+    const device = { "x-device-token": "d".repeat(43) };
+    const first = await pedir(l, t, {}, device);
+    expect(first.statusCode, first.body).toBe(201);
+    const headers = { ...device, ...(json(first).deviceToken ? { "x-device-token": json(first).deviceToken as string } : {}) };
+    const before = json(await minhas(l, t, headers)).orders;
+    expect(before).toHaveLength(1);
+    expect(before[0].cancelReason).toBeNull();
+    expect((await app.inject({ method: "POST", url: `/api/orders/${before[0].id}/cancel`, headers: { cookie: l.owner }, payload: { reason: { code: "ITEM_EM_FALTA" } } })).statusCode).toBe(200);
+    const [after] = json(await minhas(l, t, headers)).orders;
+    expect(after.status).toBe("CANCELADO");
+    expect(after.cancelReason.customerMessage).toEqual(expect.any(String));
+    expect(after.statusHistory).toBeUndefined();
+  });
+
   it("PERMISSÃO: STAFF lista mas não cadastra, troca QR nem apaga; sem sessão 401", async () => {
     const l = await loja();
     const t = await mesa(l);

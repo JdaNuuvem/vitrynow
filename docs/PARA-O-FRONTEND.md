@@ -14,6 +14,50 @@
 
 ---
 
+## Auditoria das telas em produção: 47 achados (17/12/2026) — API pronta, PROPOSTAS para o web
+
+Os números BUG-0xx são os da auditoria. **Já aplicado neste PR** (só no que é do lado backend/infra): Salão 3D (adicionais no Adicionar pedido, "Mesa 1" sem repetir, campos da reserva com moldura), página `/loja/[slug]/reservar` (legível no tema escuro; abre no próximo dia possível) e a página nova `app/not-found.tsx` (404 em português, vale para o site todo).
+
+### Campos e códigos novos da API
+- `GET /stores/:slug/orders/:id/tracking` → `order` ganhou `totalCents` e `items: [{ name, quantity }]` (sem os cancelados). A `timeline` não traz mais etapa desfeita nem repetida.
+- `GET …/my-orders` da mesa → cada pedido tem `cancelReason: { customerMessage } | null`.
+- `POST /api/catalog/import/preview` → `totals.existing` = linhas que já existem no cardápio e não serão criadas.
+- Códigos novos no catálogo de erros: `RESERVATION_IN_PAST` e `CUSTOM_DOMAIN_INVALID` (os dois vêm com `error` em texto).
+
+### Propostas (NÃO aplicadas), por prioridade
+**Média**
+1. **BUG-004, carrinho some ao recarregar** (`features/loja/hooks/useCart.ts`): guardar `cart` em `sessionStorage` por loja; ao abrir, descartar linhas de produto que saiu do cardápio; limpar no `clear()`.
+2. **BUG-012, acompanhamento some ao recarregar** (`useOrderHistory.ts`, `OrdersScreen.tsx`): `PlacedOrder` guarda só `code`; guardar também o `orderId` e, ao abrir Meus pedidos, ler o acompanhamento com o token do aparelho que já existe.
+3. **BUG-013, total e itens antigos no cliente** (`OrderTrackingPanel.tsx`, `OrderResultScreen.tsx`): mostrar `order.totalCents` e `order.items` do acompanhamento em vez dos valores do envio.
+4. **BUG-011, erro do troco fora da tela** (`CheckoutDrawer.tsx`): ao recusar o envio, levar o foco e a rolagem ao primeiro campo com erro (`FIELD_ID`).
+5. **BUG-019, fechamento da mesa sem troco** (`TableCloseForm.tsx`): em Dinheiro, mostrar "Troco: R$ x" e avisar quando o valor recebido for menor que a conta.
+6. **BUG-023, pedido pendente sem botão na conta** (`MesasPage.tsx`, aviso `account.pendingOrders`): listar o pedido com Aceitar e Recusar, ou pôr um link para ele em Pedidos.
+7. **BUG-025, Meus pedidos da mesa parado** (`MesaCardapioPage.tsx`, leitura de `my-orders`): reler a cada 15 s com a aba visível e mostrar `cancelReason.customerMessage`.
+8. **BUG-021, Mudar de mesa** (`MoveOrderDialog.tsx`): os botões de escolha herdam a largura de campo de texto da página Mesas; limitar a regra a campos de texto. Com `tables` vazio, dizer "Não há outra mesa ativa".
+9. **BUG-041, passo 6 do cadastro**: mostra 18:00–23:00 como se estivesse salvo. Enquanto não houver grade, rotular como sugestão. (A API já não marca o passo como concluído só com o texto.)
+10. **BUG-032, Lucro** (`features/estoque/LucroPage.tsx`): o topo soma pedidos concluídos e a margem por prato soma pedidos aceitos. Dizer isso na tela: "Inclui pedidos aceitos e ainda não concluídos". (A API já devolve margem `null` sem receita.)
+11. **BUG-001, verificação do endereço lenta** (`/cadastro`): depois de 3 s, trocar o texto para "Ainda verificando…" e oferecer tentar de novo.
+
+**Baixa**
+12. **BUG-010**: `/login` com sessão ativa deve ir para `/dashboard`.
+13. **BUG-015** (`OrderResultScreen.tsx`): esconder Cancelar pedido quando o acompanhamento não estiver mais em `PENDENTE`.
+14. **BUG-017** (`ImportacaoPage.tsx:171`): mostrar `totals.existing` ("já existem") e tirar esse número das prontas.
+15. **BUG-018** (`TableCloseForm.tsx`): o texto de `problem` só aparece ao enviar, e o botão fica apagado; mostrar o texto junto do campo.
+16. **BUG-020** (`MesasPage.tsx:348`): depois de renomear, o título compara o nome velho da conta com o novo e vira "Mesas Mesa 1"; recarregar a conta ao renomear. Os avisos de sucesso aparecem fora da tela.
+17. **BUG-033** (`FetchHttpClient.ts:29`): a mensagem mostra o nome interno do campo ("name: Preencha este campo."); mostrar só a mensagem quando não houver rótulo em português.
+18. **BUG-034** (`ManualOrderPage.tsx`): com desconto, mostrar o total a pagar antes de confirmar.
+19. **BUG-039** (`panelNavigation.ts:42`): acrescentar `"cupom"` às palavras-chave de Cupons.
+20. **BUG-040** (`DeliveryZonesPage.tsx`): erro do bairro sem nome fica fora da vista; levar o foco ao campo.
+21. **BUG-043** (`HealthPanels.tsx:45`): usar vírgula em "21,2 ms" e completar a frase "95% responderam em até x".
+22. **BUG-044** (`FlowChart.tsx`): abrir com zoom mínimo legível (perto de 80%) e rolagem, em vez de caber tudo em 42%.
+23. **BUG-046** (`StorePartnerPanel.tsx`): sem parceiros, dizer isso e apontar para a tela Parceiros.
+24. **BUG-047** (`ManualPaymentDialog.tsx`): mostrar na revisão a observação e o novo vencimento.
+25. **Só visual:** BUG-007 (Agendados colado nas abas), BUG-008 (barra do pé cobre o botão do produto no computador), BUG-009 (contorno duplo na busca), BUG-016 (número do pedido quebra), BUG-022 (menu "…" espreme o botão principal), BUG-026 (faixa Prato pronto desalinhada).
+
+**Aguarda decisão do dono:** BUG-035. `HorariosPage.tsx:220` diz "Continue recebendo pedidos", mas a regra atual do modo ocupado fecha a loja.
+
+---
+
 ## Modalidades por loja (Entrega, Retirada, Mesa) — backend PRONTO, faltam as telas (17/12/2026, a pedido do dono)
 
 **Pedido do dono:** cada loja usa só o que oferece (só entrega, só mesa, só retirada, duas ou as três), na mesma plataforma. Diagnóstico completo: `docs/ANALISE-MODALIDADES.md`. **Nada foi mexido no `apps/web`.**

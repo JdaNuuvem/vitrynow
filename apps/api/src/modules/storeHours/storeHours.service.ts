@@ -137,7 +137,7 @@ export class StoreHoursService {
 
   private async load(storeId: string) {
     const row = await this.repo.find(storeId);
-    if (!row) throw new DomainError(404, "loja não encontrada", "STORE_NOT_FOUND");
+    if (!row) throw new DomainError(404, "Loja não encontrada.", "STORE_NOT_FOUND");
     return row;
   }
 
