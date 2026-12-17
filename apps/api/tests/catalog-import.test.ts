@@ -110,7 +110,7 @@ describe("importação — rotas (e1..e3)", () => {
     const res = await previewCsv(CSV);
     expect(res.statusCode).toBe(201);
     const p = json(res);
-    expect(p.totals).toEqual({ rows: 3, ok: 3, review: 0, ignored: 0, newCategories: 2 });
+    expect(p.totals).toEqual({ rows: 3, ok: 3, review: 0, ignored: 0, existing: 0, newCategories: 2 });
     expect(p.rows[0]).toMatchObject({ name: "Margherita", priceCents: 4250, status: "OK" });
     expect(await prisma.product.count()).toBe(0);
     expect(await prisma.category.count()).toBe(0);

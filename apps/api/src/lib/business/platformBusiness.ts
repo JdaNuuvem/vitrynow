@@ -188,7 +188,8 @@ export function buildBusinessOverview(input: BusinessInput): PlatformBusinessOve
   for (const row of rows) counts[row.situation] += 1;
   const priceOf = (situations: BusinessSituation[]) => sum(rows.filter((row) => situations.includes(row.situation)).map((row) => row.priceCents ?? 0));
 
-  const paying = rows.filter((row) => row.situation === "paying" || row.situation === "due_soon");
+  // Receita é de quem PAGOU: loja ativa por cortesia (nenhuma cobrança aprovada) aparece na situação dela, mas não soma aqui.
+  const paying = rows.filter((row) => (row.situation === "paying" || row.situation === "due_soon") && row.firstPaidAt !== null);
   const mrrCents = sum(paying.map((row) => row.priceCents ?? 0));
 
   // Série mensal
@@ -256,7 +257,7 @@ export function buildBusinessOverview(input: BusinessInput): PlatformBusinessOve
       receivedThisMonthCents: currentMonth.receivedCents,
       receivedLastMonthCents: previousMonth?.receivedCents ?? 0,
       received12mCents: sum(series.map((month) => month.receivedCents)),
-      dueSoonCents: priceOf(["due_soon"]),
+      dueSoonCents: sum(paying.filter((row) => row.situation === "due_soon").map((row) => row.priceCents ?? 0)),
       overdueCents: priceOf(["overdue"]),
       suspendedCents: priceOf(["suspended"]),
     },

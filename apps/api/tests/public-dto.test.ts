@@ -73,7 +73,8 @@ describe("SEC-18 - respostas das rotas publicas so com campos permitidos", { tim
 
     const tracking = await app.inject({ method: "GET", url: `/stores/${l.store.slug}/orders/${orderId}/tracking`, headers });
     expect(keys(json(tracking))).toEqual(["cancelReason", "order", "store", "timeline"]);
-    expect(keys(json(tracking).order)).toEqual(["awaitingPayment", "code", "createdAt", "status", "type"]);
+    expect(keys(json(tracking).order)).toEqual(["awaitingPayment", "code", "createdAt", "items", "status", "totalCents", "type"]);
+    expect(json(tracking).order.items.map(keys)).toEqual([["name", "quantity"]]); // BUG-013: so nome e quantidade, sem observacao nem id
     expect(keys(json(tracking).store)).toEqual(["name"]);
 
     const status = await app.inject({ method: "GET", url: `/stores/${l.store.slug}/orders/${orderId}/payment-status`, headers });

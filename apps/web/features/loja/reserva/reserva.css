@@ -1,4 +1,12 @@
 /* Reserva pelo link da loja: a mesma moldura do linktree com o formulário da loja (tokens da loja, sem cor fixa). */
+/* O cartão do linktree é claro nos dois temas: aqui os tons da loja seguem o cartão (no tema escuro o texto sumia). */
+.reserva {
+  --loja-ink: var(--lt-ink); --loja-ink-2: var(--lt-ink); --loja-ink-3: var(--lt-muted);
+  --loja-glass-solid: var(--lt-bg); --loja-line: color-mix(in srgb, var(--lt-ink) 24%, var(--lt-bg));
+  --loja-field-line: var(--lt-muted);
+  color-scheme: light;
+}
+.reserva .loja__warning { color: var(--lt-ink); }
 .reserva .linktree__bio { margin-bottom: 20px; }
 .reserva__body { display: grid; gap: 24px; width: 100%; }
 .reserva__form { display: grid; gap: 12px; }

@@ -322,7 +322,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
         paymentAccounts: { select: { status: true } },
       },
     });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     const payments = store.subscription?.payments ?? [];
     const planNames = new Map((await prisma.plan.findMany({
       where: { code: { in: [...new Set(payments.map((payment) => payment.planCode))] } }, select: { code: true, name: true },
@@ -362,7 +362,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     });
     if (changed === 1) return { ok: true };
     const exists = await prisma.store.findUnique({ where: { id }, select: { id: true } });
-    if (!exists) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!exists) return reply.code(404).send({ error: "Loja não encontrada." });
     return reply.code(409).send({ error: "A loja já está suspensa.", code: "ALREADY_SUSPENDED" });
   });
 
@@ -377,7 +377,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     });
     if (changed === 1) return { ok: true };
     const exists = await prisma.store.findUnique({ where: { id }, select: { id: true } });
-    if (!exists) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!exists) return reply.code(404).send({ error: "Loja não encontrada." });
     return reply.code(409).send({ error: "A loja não está suspensa.", code: "NOT_SUSPENDED" });
   });
 
@@ -399,7 +399,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     });
     if ("error" in outcome) {
       return outcome.error === 404
-        ? reply.code(404).send({ error: "assinatura não encontrada" })
+        ? reply.code(404).send({ error: "Assinatura não encontrada." })
         : reply.code(409).send({ error: "Só dá para estender o teste de uma loja que está em teste.", code: "NOT_IN_TRIAL" });
     }
     return { ok: true, trialEndsAt: outcome.trialEndsAt };
@@ -463,7 +463,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/platform/stores/:id/credits", guard, async (request, reply) => {
     const { id } = request.params as { id: string };
     const store = await prisma.store.findUnique({ where: { id }, select: { id: true } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     await platformAudit({ adminId: request.platformAdmin!.id, storeId: id, action: "credits.view" });
     const entries = await prisma.aiCreditLedger.findMany({ where: { storeId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 });
     return { balance: await balanceOf(id), entries: entries.map(ledgerView) };
@@ -483,7 +483,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
       where: { id: storeId },
       select: { id: true, name: true, users: { where: { role: panelRoleSchema.enum.OWNER }, select: { email: true }, orderBy: { createdAt: "asc" }, take: 1 } },
     });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
 
     // Repetição da MESMA chave: devolve o lançamento que já existe, sem novo comprovante e sem lançar de novo.
     const already = await prisma.aiCreditLedger.findUnique({ where: { storeId_idempotencyKey: { storeId, idempotencyKey: input.idempotencyKey } } });

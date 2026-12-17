@@ -1,12 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { ONBOARDING_GUIDE, ONBOARDING_GUIDE_STEP_IDS, ONBOARDING_STEPS, isReservedSlug, onboardingStepStatusSchema, verifyEmailSchema, type OnboardingStepId } from "@meucardapio/shared-types";
+import { ONBOARDING_GUIDE, ONBOARDING_GUIDE_STEP_IDS, ONBOARDING_STEPS, isReservedSlug, onboardingStepStatusSchema, verifyEmailSchema, type OnboardingStepId, STORE_SLUG_MESSAGE, STORE_SLUG_PATTERN } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
 import { getEntitlements } from "../lib/subscription";
 import { consumeVerificationToken, sendVerificationEmail } from "../lib/emailVerification";
 import { parseStoredSchedule } from "../modules/storeHours/storeHours.domain";
 
-const SLUG_PATTERN = /^[a-z0-9-]{1,80}$/;
 // Passos que o sistema enxerga sozinho nos dados da loja; os outros o dono marca (feito/pulado).
 const AUTOMATIC: ReadonlySet<OnboardingStepId> = new Set(["STORE_DATA", "HOURS", "FIRST_PRODUCT", "PRINTER"]);
 const ESSENTIAL: readonly OnboardingStepId[] = ["STORE_DATA", "HOURS", "FIRST_PRODUCT"]; // RN-ONB-05
@@ -19,7 +18,7 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
   // RN-ONB-02: disponibilidade do endereço na hora (público; limitado). Não diferencia "reservado" de "em uso" para quem só quer saber se serve.
   app.get("/auth/slug-availability", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (request, reply) => {
     const slug = String((request.query as { slug?: string }).slug ?? "").trim().toLowerCase();
-    if (!SLUG_PATTERN.test(slug)) return reply.code(400).send({ error: "Use só letras minúsculas, números e hífen no endereço da loja.", code: "SLUG_INVALID" });
+    if (!STORE_SLUG_PATTERN.test(slug)) return reply.code(400).send({ error: STORE_SLUG_MESSAGE, code: "SLUG_INVALID" });
     if (isReservedSlug(slug)) return { slug, available: false, reason: "RESERVED" };
     const taken = await prisma.store.findUnique({ where: { slug }, select: { id: true } });
     return { slug, available: !taken, reason: taken ? "IN_USE" : null };
@@ -52,7 +51,7 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/onboarding", { preHandler: app.requirePanelAuth }, async (request) => {
     const { storeId, userId } = request.user;
     const [store, user, productFirst, deviceSeen, orderFirst, marks] = await Promise.all([
-      prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { address: true, whatsapp: true, logoUrl: true, primaryColor: true, openingHours: true, schedule: true } }),
+      prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { address: true, whatsapp: true, logoUrl: true, primaryColor: true, schedule: true } }),
       prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } }),
       prisma.product.findFirst({ where: { storeId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }),
       prisma.deviceToken.findFirst({ where: { storeId, revokedAt: null, lastSeenAt: { not: null } }, orderBy: { lastSeenAt: "asc" }, select: { lastSeenAt: true } }),
@@ -62,7 +61,7 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
     const markOf = new Map(marks.map((m) => [m.step, m.status]));
     const autoDone: Record<string, boolean> = {
       STORE_DATA: Boolean(store.address || store.whatsapp || store.logoUrl || store.primaryColor),
-      HOURS: Boolean(parseStoredSchedule(store.schedule) || store.openingHours?.trim()),
+      HOURS: Boolean(parseStoredSchedule(store.schedule)), // só a grade semanal conta: o texto antigo não fecha a loja fora do horário
       FIRST_PRODUCT: productFirst !== null,
       PRINTER: deviceSeen !== null,
     };
@@ -146,7 +145,7 @@ const onboardingRoutes: FastifyPluginAsync = async (app) => {
   app.post("/api/onboarding/steps/:step", { preHandler: [app.requirePanelAuth, app.requireOwner] }, async (request, reply) => {
     const { storeId, userId } = request.user;
     const { step } = request.params as { step: string };
-    if (!ONBOARDING_GUIDE_STEP_IDS.includes(step)) return reply.code(404).send({ error: "passo não encontrado" });
+    if (!ONBOARDING_GUIDE_STEP_IDS.includes(step)) return reply.code(404).send({ error: "Passo não encontrado." });
     const parsed = onboardingStepStatusSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const { status } = parsed.data;

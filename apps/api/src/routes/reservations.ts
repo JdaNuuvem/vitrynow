@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
 import { prisma } from "@meucardapio/db";
 import {
-  brPhoneDigits, canChangeReservationStatus, createReservationSchema, errorMessages, publicReservationRequestSchema, RESERVATION_ONLINE_MAX_DAYS,
+  brPhoneDigits, canChangeReservationStatus, createReservationSchema, errorMessages, PHONE_INVALID_MESSAGE, publicReservationRequestSchema, RESERVATION_ONLINE_MAX_DAYS,
   RESERVATION_ONLINE_MIN_LEAD_MIN, reservationHoldWindow, reservationSettingsSchema, reservationsQuerySchema, updateReservationSchema,
 } from "@meucardapio/shared-types";
 import { logAudit } from "../lib/audit";
@@ -66,6 +66,23 @@ async function assertNoOverlap(storeId: string, tableId: string | null | undefin
   if (clash.length) throw new CodedError(409, "RESERVATION_OVERLAP", "Esta mesa já tem reserva nesse horário.");
 }
 
+/** Frase do primeiro campo com problema (antes o painel recebia só "Corpo inválido."). */
+const RESERVATION_FIELD_MESSAGES: Record<string, string> = {
+  customerName: "Informe o nome de quem reservou.",
+  customerPhone: PHONE_INVALID_MESSAGE,
+  partySize: "Informe de 1 a 100 pessoas.",
+  startsAt: "Confira o dia e a hora da reserva.",
+  durationMin: "A duração vai de 15 minutos a 12 horas.",
+  notes: "A observação passou de 300 caracteres.",
+};
+const reservationFieldMessage = (field: string | number | undefined) => RESERVATION_FIELD_MESSAGES[String(field)] ?? "Corpo inválido.";
+
+// A equipe pode anotar quem acabou de chegar; antes disso a reserva sumiria da lista sem ninguém poder cancelar.
+const PAST_TOLERANCE_MS = 15 * 60_000;
+function assertNotPast(startsAt: Date) {
+  if (startsAt.getTime() < Date.now() - PAST_TOLERANCE_MS) throw new CodedError(400, "RESERVATION_IN_PAST", errorMessages.RESERVATION_IN_PAST.message);
+}
+
 const reservationRoutes: FastifyPluginAsync = async (app) => {
   useDomainErrors(app);
   const panel = { preHandler: [app.requirePanelAuth, requireFeature("floor_3d")] };
@@ -109,10 +126,11 @@ const reservationRoutes: FastifyPluginAsync = async (app) => {
   app.post("/api/reservations", panel, async (request, reply) => {
     const { storeId, userId } = request.user;
     const parsed = createReservationSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    if (!parsed.success) return reply.code(400).send({ error: reservationFieldMessage(parsed.error.issues[0]?.path[0]), code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
     const input = parsed.data;
     const startsAt = new Date(input.startsAt);
     const durationMin = input.durationMin ?? 90;
+    assertNotPast(startsAt);
     await assertTable(storeId, input.tableId);
     await assertNoOverlap(storeId, input.tableId, startsAt, durationMin);
     const created = await prisma.reservation.create({
@@ -129,7 +147,7 @@ const reservationRoutes: FastifyPluginAsync = async (app) => {
     const { storeId, userId } = request.user;
     const { id } = request.params as { id: string };
     const parsed = updateReservationSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: "Corpo inválido.", code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
+    if (!parsed.success) return reply.code(400).send({ error: reservationFieldMessage(parsed.error.issues[0]?.path[0]), code: "VALIDATION_ERROR", fields: parsed.error.flatten().fieldErrors });
     const input = parsed.data;
     const current = await prisma.reservation.findFirst({ where: { id, storeId } });
     if (!current) throw new CodedError(404, "RESERVATION_NOT_FOUND", "Reserva não encontrada.");
@@ -139,6 +157,7 @@ const reservationRoutes: FastifyPluginAsync = async (app) => {
     const tableId = input.tableId !== undefined ? input.tableId : current.tableId;
     const startsAt = input.startsAt ? new Date(input.startsAt) : current.startsAt;
     const durationMin = input.durationMin ?? current.durationMin;
+    if (input.startsAt && startsAt.getTime() !== current.startsAt.getTime()) assertNotPast(startsAt); // mudar só a situação de uma reserva antiga continua valendo
     await assertTable(storeId, tableId);
     if ((input.status ?? current.status) === "BOOKED") await assertNoOverlap(storeId, tableId, startsAt, durationMin, id);
 

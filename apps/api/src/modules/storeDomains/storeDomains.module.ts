@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { resolveTxt as dnsResolveTxt } from "node:dns/promises";
 import { prisma } from "@meucardapio/db";
-import { customDomainSchema, type StoreDomainStatus, type StoreDomainView, storeMenuPath } from "@meucardapio/shared-types";
+import { customDomainSchema, errorMessages, type StoreDomainStatus, type StoreDomainView, storeMenuPath } from "@meucardapio/shared-types";
 import type { FastifyPluginAsync } from "fastify";
 import { logAudit } from "../../lib/audit";
 import { isInternalConnection, isInternalService } from "../../lib/clientIp";
@@ -89,7 +89,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
   app.get("/api/store/domains", { preHandler: app.requirePanelAuth }, async (request, reply) => {
     const { storeId } = request.user;
     const store = await prisma.store.findUnique({ where: { id: storeId }, select: { slug: true } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     const rows = await prisma.storeDomain.findMany({ where: { storeId }, orderBy: { createdAt: "asc" } });
     const base = platformBase();
     return {
@@ -103,7 +103,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
   app.post("/api/store/domains", { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (request, reply) => {
     const { storeId, userId } = request.user;
     const parsed = customDomainSchema.safeParse((request.body as { host?: unknown } | null)?.host ?? "");
-    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    if (!parsed.success) return reply.code(400).send({ error: errorMessages.CUSTOM_DOMAIN_INVALID.message, code: "CUSTOM_DOMAIN_INVALID" });
     const host = parsed.data;
     if (inPlatformZone(host, platformBase())) {
       // sem isso o cliente reivindicaria um subdomínio NOSSO (minhaloja.vitrynow.com.br) e o roteamento por host entraria em conflito com o padrão
@@ -127,7 +127,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     const { storeId, userId } = request.user;
     const { id } = request.params as { id: string };
     const row = await prisma.storeDomain.findFirst({ where: { id, storeId } });
-    if (!row) return reply.code(404).send({ error: "domínio não encontrado" });
+    if (!row) return reply.code(404).send({ error: "Domínio não encontrado." });
     if (row.status === "VERIFIED") return { domain: view(row), verified: true };
     const values = await dnsTextValues(`${VERIFY_LABEL}.${row.host}`);
     if (!values.includes(row.token)) return { domain: view(row), verified: false }; // TXT ainda não no lugar (ou outro valor)
@@ -140,7 +140,7 @@ const storeDomainRoutes: FastifyPluginAsync = async (app) => {
     const { storeId, userId } = request.user;
     const { id } = request.params as { id: string };
     const result = await prisma.storeDomain.deleteMany({ where: { id, storeId } });
-    if (result.count === 0) return reply.code(404).send({ error: "domínio não encontrado" });
+    if (result.count === 0) return reply.code(404).send({ error: "Domínio não encontrado." });
     logAudit({ storeId, userId, action: "store.domain_remove", targetType: "StoreDomain", targetId: id, metadata: {} });
     return { deleted: true };
   });

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ReservaForm } from "./ReservaForm";
+import { firstReservationDay, ReservaForm } from "./ReservaForm";
 
 // Reserva pedida pelo cliente: dia e hora no fuso do RESTAURANTE; o código fica só no aparelho e vai no corpo da consulta.
 const request = vi.hoisted(() => vi.fn());
@@ -58,4 +58,12 @@ it("restaurante sem reserva pelo link: mostra o aviso e o WhatsApp, sem formulá
   expect(screen.getByRole("status")).toHaveTextContent("não está recebendo pedidos de reserva");
   expect(screen.getByRole("link", { name: "Falar pelo WhatsApp" })).toHaveAttribute("href", expect.stringContaining("wa.me/5511987654321"));
   expect(screen.queryByRole("button", { name: "Pedir reserva" })).not.toBeInTheDocument();
+});
+
+it("BUG-030: abre hoje enquanto dá tempo de pedir para as 20:00 e, depois disso, amanhã (no fuso da loja)", () => {
+  expect(firstReservationDay(new Date("2026-12-16T15:00:00Z"), TZ)).toBe("2026-12-16"); // 11:00 em Manaus
+  expect(firstReservationDay(new Date("2026-12-16T23:30:00Z"), TZ)).toBe("2026-12-16"); // 19:30: ainda dá (30 min)
+  expect(firstReservationDay(new Date("2026-12-16T23:31:00Z"), TZ)).toBe("2026-12-17"); // 19:31: já não dá
+  expect(firstReservationDay(new Date("2026-12-17T02:00:00Z"), TZ)).toBe("2026-12-17"); // 22:00
+  expect(firstReservationDay(new Date("2027-01-01T01:00:00Z"), TZ)).toBe("2027-01-01"); // 31/12 à noite
 });

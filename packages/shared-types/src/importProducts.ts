@@ -64,7 +64,9 @@ export const importPreviewSchema = z.object({
   status: z.enum(["PREVIEW", "CONFIRMED", "DISCARDED"]),
   rows: z.array(importDraftRowSchema),
   warnings: z.array(importWarningSchema),
-  totals: z.object({ rows: z.number().int(), ok: z.number().int(), review: z.number().int(), ignored: z.number().int(), newCategories: z.number().int() }),
+  totals: z.object({ rows: z.number().int(), ok: z.number().int(), review: z.number().int(), ignored: z.number().int(), /** Linhas prontas que já existem no catálogo: com "pular repetidos" elas não são criadas. */
+    existing: z.number().int().default(0),
+    newCategories: z.number().int() }),
 });
 export type ImportPreview = z.infer<typeof importPreviewSchema>;
 

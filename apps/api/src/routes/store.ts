@@ -44,7 +44,7 @@ const storeRoutes: FastifyPluginAsync = async (app) => {
         timezone: true,
       },
     });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     return { store: await withDerivedHours(storeId, store) };
   });
 

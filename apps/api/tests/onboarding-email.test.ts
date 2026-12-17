@@ -170,6 +170,10 @@ describe("onboarding e verificação de e-mail", () => {
 
     await app.inject({ method: "POST", url: "/api/store/settings", headers: { cookie }, payload: { address: "Rua A, 1", openingHours: "Seg a sáb, 09:00 às 17:00" } });
     o = await onboarding(cookie);
+    expect(o.steps.find((s: { id: string }) => s.id === "HOURS").status).toBe("PENDING"); // BUG-041: só o texto não fecha a loja fora do horário
+    const grid = { week: Array.from({ length: 7 }, () => [{ start: "09:00", end: "17:00" }]), exceptions: [], cutoffMinutes: 0 };
+    await prisma.store.updateMany({ where: { slug: "chk-a" }, data: { schedule: grid } });
+    o = await onboarding(cookie);
     expect(o.progress.done).toBe(2);
     expect(o.readyToShare).toBe(false);
 

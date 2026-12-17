@@ -75,7 +75,7 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     const parsed = updateDeliveryZoneSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
     const current = await prisma.deliveryZone.findFirst({ where: { id, storeId } });
-    if (!current) return reply.code(404).send({ error: "bairro não encontrado" });
+    if (!current) return reply.code(404).send({ error: "Bairro não encontrado." });
     const min = parsed.data.etaMinMinutes === undefined ? current.etaMinMinutes : parsed.data.etaMinMinutes;
     const max = parsed.data.etaMaxMinutes === undefined ? current.etaMaxMinutes : parsed.data.etaMaxMinutes;
     if (min != null && max != null && min > max) return reply.code(400).send({ error: "o prazo mínimo não pode passar do máximo" });
@@ -97,7 +97,7 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
     const { storeId, userId } = request.user;
     const { id } = request.params as { id: string };
     const current = await prisma.deliveryZone.findFirst({ where: { id, storeId } });
-    if (!current) return reply.code(404).send({ error: "bairro não encontrado" });
+    if (!current) return reply.code(404).send({ error: "Bairro não encontrado." });
     await prisma.deliveryZone.delete({ where: { id } });
     logAudit({ storeId, userId, action: "delivery_zone.delete", targetType: "DeliveryZone", targetId: id, metadata: { name: current.name, feeCents: current.feeCents } });
     return { ok: true };
@@ -216,7 +216,7 @@ const deliveryZoneRoutes: FastifyPluginAsync = async (app) => {
   app.get("/stores/:slug/delivery-zones", async (request, reply) => {
     const { slug } = request.params as { slug: string };
     const store = await prisma.store.findUnique({ where: { slug }, select: { id: true, deliveryOutsideMode: true, freeShippingFromCents: true, deliveryFeeCents: true } });
-    if (!store) return reply.code(404).send({ error: "loja não encontrada" });
+    if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     const zones = await prisma.deliveryZone.findMany({ where: openZoneWhere(store.id), orderBy: [{ name: "asc" }, { city: "asc" }], select: publicZoneSelect });
     return { zones, outsideMode: store.deliveryOutsideMode, freeShippingFromCents: store.freeShippingFromCents, defaultFeeCents: store.deliveryFeeCents };
   });
