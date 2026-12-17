@@ -33,6 +33,9 @@ const FIELD_ID: Record<CheckoutField, string> = {
   changeFor: "loja-troco",
 };
 
+/** O que o cliente já preencheu. A página guarda enquanto estiver aberta, para ele voltar ao cardápio sem perder nada (BUG-055). */
+export type CheckoutDraft = { form: CheckoutForm; neighborhood: string; when: "now" | "later"; scheduleDay: string; scheduleTime: string };
+
 // Só coleta os dados do pedido e chama onSubmit — enviar pra API e tratar erro é com quem
 // usa o componente (a página), não com a gaveta. Spec 09 §10.2: rótulos visíveis, erros por
 // campo com resumo no topo e foco no primeiro inválido, pagamento e entrega em radiogroup.
@@ -46,6 +49,8 @@ export function CheckoutDrawer({
   errorDetails,
   gateway,
   pixAvailable = true,
+  draft,
+  onDraftChange,
   onClose,
   onSubmit,
 }: {
@@ -60,25 +65,24 @@ export function CheckoutDrawer({
   // PIX só deve aparecer com o Mercado Pago da loja conectado (B1/API-07). Até o backend
   // informar isso, a página mantém true (comportamento de hoje).
   pixAvailable?: boolean;
+  draft?: CheckoutDraft | null;
+  onDraftChange?: (draft: CheckoutDraft) => void;
   onClose: () => void;
   onSubmit: (form: CheckoutForm, totals: CheckoutTotals, captchaToken?: string) => void;
 }) {
-  const [form, setForm] = useState<CheckoutForm>({
-    deliveryType: store.deliveryEnabled ? "DELIVERY" : "BALCAO",
-    customerName: "",
-    customerPhone: "",
-    address: "",
-    couponCode: "",
-    paymentMethod: "DINHEIRO",
-    changeFor: "",
-    tipCents: 0,
+  const [form, setForm] = useState<CheckoutForm>(() => {
+    const deliveryType = store.deliveryEnabled ? "DELIVERY" : "BALCAO";
+    if (!draft) return { deliveryType, customerName: "", customerPhone: "", address: "", couponCode: "", paymentMethod: "DINHEIRO", changeFor: "", tipCents: 0 };
+    // A loja pode ter desligado a entrega ou a retirada enquanto o cliente olhava o cardápio.
+    const stillOffered = draft.form.deliveryType === "DELIVERY" ? store.deliveryEnabled : store.pickupEnabled;
+    return stillOffered ? draft.form : { ...draft.form, deliveryType };
   });
   // API-40: "Agora" ou "Agendar" (só quando a loja aceita agendamento). Loja FECHADA agora, mas que agenda: só "Agendar".
   const canSchedule = store.scheduling === true;
   const timeZone = safeTimeZone(store.timezone);
-  const [when, setWhen] = useState<"now" | "later">(closed && canSchedule ? "later" : "now");
-  const [scheduleDay, setScheduleDay] = useState("");
-  const [scheduleTime, setScheduleTime] = useState("");
+  const [when, setWhen] = useState<"now" | "later">(closed && canSchedule ? "later" : draft?.when ?? "now");
+  const [scheduleDay, setScheduleDay] = useState(draft?.scheduleDay ?? "");
+  const [scheduleTime, setScheduleTime] = useState(draft?.scheduleTime ?? "");
   const [scheduleError, setScheduleError] = useState(false);
   const later = canSchedule && (when === "later" || closed);
   const blocked = closed && !canSchedule; // fechada e sem agendamento: nada a fazer
@@ -88,12 +92,14 @@ export function CheckoutDrawer({
   const times = later && day ? scheduleTimes(day, now, timeZone) : [];
   const scheduledFor = later && times.some((t) => t.value === scheduleTime) ? scheduleTime : "";
   const [attempted, setAttempted] = useState(false);
-  const [neighborhood, setNeighborhood] = useState("");
+  const [neighborhood, setNeighborhood] = useState(draft?.neighborhood ?? "");
   const [requiresNeighborhood, setRequiresNeighborhood] = useState(false);
   const [rejectedPix, setRejectedPix] = useState(false);
   const [quote, setQuote] = useState<{ key: string; fee: number; total: number } | null>(null);
   const submittedKey = useRef("");
   const submittedCoupon = useRef("");
+  useEffect(() => { onDraftChange?.({ form, neighborhood, when, scheduleDay, scheduleTime }); },
+    [onDraftChange, form, neighborhood, when, scheduleDay, scheduleTime]);
   const coupon = form.couponCode.trim();
   const delivery = form.deliveryType === "DELIVERY";
   const { config, loading: zonesLoading, failed: zonesFailed, retry: reloadZones } = useDeliveryZones(gateway, store.slug, store.deliveryEnabled);

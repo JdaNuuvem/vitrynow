@@ -68,7 +68,7 @@ export type CreditEntry = {
   expiresAt: string | null;
   createdAt: string;
 };
-export type CreditLedger = { balance: number; entries: CreditEntry[] };
+export type CreditLedger = { balance: number; entries: CreditEntry[]; maxPerOperation?: number };
 export type StoreAction = "suspend" | "reactivate" | "extend-trial";
 
 const http = new FetchHttpClient();

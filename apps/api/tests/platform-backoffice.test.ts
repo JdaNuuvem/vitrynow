@@ -431,8 +431,14 @@ describe("back-office da plataforma", () => {
       expect((await bad({ reason: "GRANT", credits: -1, externalRef: undefined })).statusCode).toBe(400); // negativo fora de ADJUST
       expect((await bad({ credits: 0 })).statusCode).toBe(400);
       expect((await bad({ note: "ok" })).statusCode).toBe(400); // motivo obrigatório (mín. 5)
+      process.env.CREDIT_GRANT_MAX = "100";
       expect((await bad({ credits: 101 })).statusCode).toBe(422);
-      process.env.CREDIT_GRANT_MAX = "1000";
+      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(100);
+      delete process.env.CREDIT_GRANT_MAX;
+      expect((await bad({ credits: 300 })).statusCode).toBe(403); // BUG-057: um prato 3D cabe no limite padrão (só falta o comprovante)
+      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(1000);
+      process.env.CREDIT_GRANT_MAX = "5000"; // o ambiente não passa do teto da validação
+      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(1000);
       const large = await grant(s.storeId, cookie, await platformCreditProof(app, cookie), { credits: 60 });
       expect(large.statusCode).toBe(201);
       expect(json(large).large).toBe(true);

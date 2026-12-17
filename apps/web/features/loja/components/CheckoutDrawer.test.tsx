@@ -48,6 +48,36 @@ it("reconfirma uma taxa alterada pelo servidor sem reenviar o pedido automaticam
   expect(props.onSubmit.mock.calls[1][0].expectedDeliveryFeeCents).toBe(600);
 });
 
+it("BUG-055: reabrir com o rascunho devolve contato, endereço e bairro já preenchidos", async () => {
+  const getDeliveryZones = vi.fn().mockResolvedValue({ ok: true, data: {
+    zones: [{ id: "centro", name: "Centro", feeCents: 300, minOrderCents: 6000 }], outsideMode: "REFUSE",
+    defaultFeeCents: 500, freeShippingFromCents: null,
+  } });
+  const onDraftChange = vi.fn();
+  const props = { store, subtotalCents: 5000, closed: false, submitting: false, error: null, onClose: vi.fn(), onSubmit: vi.fn(), onDraftChange,
+    gateway: { getDeliveryZones } as unknown as StorefrontGateway };
+  const first = render(<CheckoutDrawer {...props} />);
+  await userEvent.selectOptions(await screen.findByRole("combobox", { name: "Bairro da entrega" }), "centro");
+  await fillValid();
+  expect(screen.getByRole("button", { name: /Finalizar pedido/ })).toBeDisabled(); // falta o mínimo do bairro: o cliente volta ao cardápio
+  const draft = onDraftChange.mock.lastCall![0];
+  first.unmount();
+
+  render(<CheckoutDrawer {...props} subtotalCents={7000} draft={draft} />);
+  expect(await screen.findByRole("combobox", { name: "Bairro da entrega" })).toHaveValue("centro");
+  expect(screen.getByLabelText(/^Nome/)).toHaveValue("Maria");
+  expect(screen.getByLabelText(/^Endereço de entrega/)).toHaveValue("Rua A, 1");
+  await userEvent.click(screen.getByRole("button", { name: /Finalizar pedido/ }));
+  expect(props.onSubmit.mock.calls[0][0]).toMatchObject({ customerName: "Maria", neighborhoodId: "centro" });
+});
+
+it("BUG-055: rascunho de entrega vira retirada se a loja desligou a entrega", () => {
+  const form = { deliveryType: "DELIVERY" as const, customerName: "Maria", customerPhone: "", address: "Rua A, 1", couponCode: "", paymentMethod: "DINHEIRO" as const, changeFor: "", tipCents: 0 };
+  setup({ store: { ...store, deliveryEnabled: false }, draft: { form, neighborhood: "", when: "now", scheduleDay: "", scheduleTime: "" } });
+  expect(screen.getByLabelText(/^Nome/)).toHaveValue("Maria");
+  expect(screen.queryByLabelText(/^Endereço de entrega/)).not.toBeInTheDocument();
+});
+
 describe("CheckoutDrawer: rótulos e campos (spec 09 §10.2)", () => {
   it("todo campo tem rótulo visível, com 'obrigatório' em texto", () => {
     setup();

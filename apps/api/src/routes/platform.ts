@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
 import {
+  CREDIT_GRANT_HARD_MAX,
   errorMessages,
   platformCreateNoticeSchema,
   platformCreditGrantSchema,
@@ -43,7 +44,8 @@ function envInt(name: string, fallback: number): number {
   return Number.isInteger(value) && value > 0 ? value : fallback;
 }
 // Limite por operação e patamar de "concessão grande" (ADR-0015 §3D). Configuráveis; o padrão só protege contra erro de digitação.
-const creditMaxPerOperation = () => envInt("CREDIT_GRANT_MAX", 100);
+// Um prato 3D custa 300 créditos (DISH3D_CREDITS): o padrão antigo, 100, não pagava nem um (BUG-057).
+const creditMaxPerOperation = () => Math.min(envInt("CREDIT_GRANT_MAX", CREDIT_GRANT_HARD_MAX), CREDIT_GRANT_HARD_MAX);
 const creditLargeAt = () => envInt("CREDIT_GRANT_ALERT_AT", 50);
 
 const PURPOSE_LABEL: Record<string, string> = {
@@ -466,7 +468,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
     await platformAudit({ adminId: request.platformAdmin!.id, storeId: id, action: "credits.view" });
     const entries = await prisma.aiCreditLedger.findMany({ where: { storeId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 100 });
-    return { balance: await balanceOf(id), entries: entries.map(ledgerView) };
+    return { balance: await balanceOf(id), entries: entries.map(ledgerView), maxPerOperation: creditMaxPerOperation() };
   });
 
   app.post("/api/platform/stores/:id/credits", { ...adminOnly, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request: FastifyRequest, reply: FastifyReply) => {
@@ -477,7 +479,7 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
     const admin = request.platformAdmin!;
 
     if (Math.abs(input.credits) > creditMaxPerOperation()) {
-      return reply.code(422).send({ error: `limite por operação: ${creditMaxPerOperation()} créditos`, code: "CREDIT_LIMIT_EXCEEDED" });
+      return reply.code(422).send({ error: `O limite por lançamento é de ${creditMaxPerOperation()} créditos.`, code: "CREDIT_LIMIT_EXCEEDED" });
     }
     const store = await prisma.store.findUnique({
       where: { id: storeId },

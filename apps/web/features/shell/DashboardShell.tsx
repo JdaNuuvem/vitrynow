@@ -7,6 +7,7 @@ import { createHttpPanelServices } from "@/core/services/createHttpPanelServices
 import { HelpProvider } from "@/features/ajuda/HelpWidget";
 import { SearchProvider } from "@/features/busca/SearchProvider";
 import { FeatureUpgradeProvider } from "@/features/planos/FeatureUpgradeContext";
+import { SuspendedStoreBanner } from "@/features/planos/SuspendedStoreBanner";
 import { PlanStatusProvider } from "@/features/planos/usePlanStatus";
 import { SecurityConfirmProvider } from "@/features/seguranca/SecurityConfirmProvider";
 import { useCurrentAccess } from "@/core/session/useCurrentAccess";
@@ -51,6 +52,7 @@ function ShellLayout({ children, routes, role }: { children: ReactNode; routes: 
       <div className="shell-content" ref={contentRef}>
         <Topbar onOpenMenu={openMenu} menuOpen={menuOpen} />
         <SetupHintsProvider>
+          <SuspendedStoreBanner pathname={pathname} role={role} plansHref={PLANS_HREF} />
           <div className="shell-global-hints">
             {pathname !== "/dashboard/por-que-nao-aparece" && <SetupHints key={pathname} screen="global" />}
             <StaffLimitNote pathname={pathname} role={role} />

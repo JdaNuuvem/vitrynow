@@ -111,7 +111,7 @@ export function EstoquePage() {
         onEdit={(i) => { setTemplate(null); setEditing(i); }} onDuplicate={(i) => { setTemplate(i); setEditing("new"); }}
         onToggleActive={(i) => runAndRefresh(() => gateway.update(i.id, { active: !i.active }))}
         onMove={(kind, ingredient) => setMoving({ kind, ingredient })} onNew={() => { setTemplate(null); setEditing("new"); }} />}
-      {tab === "fichas" && <RecipesTab owner={owner} onOpen={setRecipe} onlyMissing={onlyMissing} onOnlyMissing={setOnlyMissing} />}
+      {tab === "fichas" && <RecipesTab version={version} owner={owner} onOpen={setRecipe} onlyMissing={onlyMissing} onOnlyMissing={setOnlyMissing} />}
       {tab === "compras" && <Panel title="Compras" actions={hasIngredients ? <Button variant="primary" onClick={() => setPurchase([])}>Registrar compra</Button> : undefined}>
         <HistoryTab mode="purchases" ingredients={ingredients} owner={owner} onChanged={refresh} version={version} />
       </Panel>}
@@ -133,7 +133,7 @@ export function EstoquePage() {
   </main>;
 }
 
-function RecipesTab({ owner, onOpen, onlyMissing, onOnlyMissing }: { owner: boolean; onOpen: (target: RecipeTarget) => void; onlyMissing: boolean; onOnlyMissing: (value: boolean) => void }) {
+function RecipesTab({ version, owner, onOpen, onlyMissing, onOnlyMissing }: { version: number; owner: boolean; onOpen: (target: RecipeTarget) => void; onlyMissing: boolean; onOnlyMissing: (value: boolean) => void }) {
   const { catalog, stock } = usePanelServices();
   const { money } = useMoney();
   const [categories, setCategories] = useState<Category[] | null>(null);
@@ -144,11 +144,12 @@ function RecipesTab({ owner, onOpen, onlyMissing, onOnlyMissing }: { owner: bool
   const load = useCallback(async () => {
     const [cats, opt, marg] = await Promise.all([catalog.listCategories(), catalog.listOptionGroups(), owner ? stock.menuMargins() : Promise.resolve(null)]);
     if (!cats.ok) return setError(cats.error);
+    setError(null);
     setCategories(cats.data.categories);
     if (opt.ok) setGroups(opt.data.groups.filter((g) => g.source !== "LEGACY_ADDITIONALS"));
     if (marg?.ok) setMargins(new Map(marg.data.products.map((m) => [m.id, m])));
   }, [catalog, stock, owner]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, version]);
 
   if (error) return <StateMessage tone="danger" title="Cardápio indisponível">{error}</StateMessage>;
   if (!categories) return <StateMessage title="Carregando cardápio" busy />;

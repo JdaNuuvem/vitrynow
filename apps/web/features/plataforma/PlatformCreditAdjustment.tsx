@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CREDIT_GRANT_HARD_MAX } from "@meucardapio/shared-types";
 import { Button } from "@/shared/design/components";
 import { digitsToCents } from "@/shared/format/money";
 import { Modal } from "@/shared/ui/Modal";
@@ -16,8 +17,8 @@ export function creditReasonLabel(reason: string) {
   return ledgerReasons[reason] ?? reason;
 }
 
-export function PlatformCreditAdjustment({ storeId, storeName, onClose, onDone }: {
-  storeId: string; storeName: string; onClose: () => void; onDone: () => void;
+export function PlatformCreditAdjustment({ storeId, storeName, maxPerOperation = CREDIT_GRANT_HARD_MAX, onClose, onDone }: {
+  storeId: string; storeName: string; maxPerOperation?: number; onClose: () => void; onDone: () => void;
 }) {
   const { request } = usePlatform();
   const [reason, setReason] = useState<CreditReason>("GRANT");
@@ -49,6 +50,8 @@ export function PlatformCreditAdjustment({ storeId, storeName, onClose, onDone }
     const reference = String(fields.get("reference") ?? "").trim();
     const expiresAt = String(fields.get("expiry") ?? "");
     if (!Number.isInteger(delta) || delta === 0 || (delta < 0 && reason !== "ADJUST")) return setError("Informe uma quantidade válida de créditos.");
+    // Antes do código e da senha: o servidor recusaria no fim (BUG-057).
+    if (Math.abs(delta) > maxPerOperation) return setError(`O limite por lançamento é de ${maxPerOperation} créditos.`);
     if (note.length < 5) return setError("Informe uma observação com pelo menos cinco caracteres.");
     if ((reason === "PURCHASE" || reference) && !REFERENCE.test(reference)) return setError("Informe uma referência válida. Use letras, números, espaço e os sinais . - / # : ou _.");
     if (price && digitsToCents(price) > 100_000_000) return setError("O valor informado excede o limite.");
@@ -120,7 +123,7 @@ export function PlatformCreditAdjustment({ storeId, storeName, onClose, onDone }
           {Object.entries(creditReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <div className="platform-form__pair">
-          <label className="platform-field">Quantidade<input type="number" min={reason === "ADJUST" ? -1000 : 1} max={1000} step={1} required value={credits} onChange={(event) => setCredits(event.target.value)} /></label>
+          <label className="platform-field">Quantidade<input type="number" min={reason === "ADJUST" ? -maxPerOperation : 1} max={maxPerOperation} step={1} required value={credits} onChange={(event) => setCredits(event.target.value)} /></label>
           <label className="platform-field">Validade opcional<input type="datetime-local" name="expiry" /></label>
         </div>
         {!negative && <div className="platform-form__pair">
