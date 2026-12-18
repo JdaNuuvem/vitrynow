@@ -10,6 +10,7 @@ import { CategoriesScreen } from "./components/CategoriesScreen";
 import { CategoryChips, CategorySectionHeading, StickyBar } from "./components/CategoryNav";
 import { CheckoutDrawer, type CheckoutDraft } from "./components/CheckoutDrawer";
 import { OrderResultScreen } from "./components/OrderResultScreen";
+import { CardPaymentScreen } from "./components/CardPaymentScreen";
 import { OrdersScreen } from "./components/OrdersScreen";
 import { ProductDetailScreen } from "./components/ProductDetailScreen";
 import { ProductListItem } from "./components/ProductListItem";
@@ -282,6 +283,22 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
     const canSchedule = store.scheduling === true && store.acceptingOrders && store.accepting !== false;
     const closed = closedNow && !canSchedule;
 
+    // Cartão pelo site ainda não pago: o formulário do Mercado Pago (tela própria). Pago, falho ou cancelado: a tela de resultado de sempre.
+    const cardDue = order.placed?.card && !order.placed.paymentConfirmed && !order.placed.paymentFailedMessage && !order.placed.cancelled && !order.placed.trackingUnavailable;
+    if (order.placed && order.placed.card && cardDue) {
+      return (
+        <CardPaymentScreen
+          code={order.placed.code}
+          card={order.placed.card}
+          storeName={store.name}
+          processing={order.placed.cardProcessing === true}
+          cancelError={order.placed.cancelError}
+          onPay={order.payCard}
+          onCancel={order.cancel}
+        />
+      );
+    }
+
     if (order.placed) {
       const receipt = history.orders[0];
       const readTracking = order.placed.resume === "none" && receipt?.code === order.placed.code ? order.trackingFor(receipt) : undefined;
@@ -305,6 +322,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
           storeCoverUrl={store.coverImageUrl}
           totalCents={order.placed.totalCents}
           summary={order.placed.summary}
+          paidWithCard={Boolean(order.placed.card)}
           whatsapp={store.whatsapp}
           onCancel={order.cancel}
           onBack={order.back}
@@ -565,6 +583,7 @@ export function LojaPage({ slug, initialMenu }: { slug: string; initialMenu?: Me
             store={store}
             gateway={storefront}
             pixAvailable={store.payment?.pixAvailable}
+            cardAvailable={store.payment?.cardAvailable === true}
             subtotalCents={cart.totalCents}
             closed={closedNow}
             submitting={order.submitting || (order.errorCode === "ITEM_PRICE_CHANGED" && menuLoading)}

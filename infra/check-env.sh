@@ -114,6 +114,12 @@ if [ -n "$(get PAYMENT_ENC_KEY)" ]; then strong PAYMENT_ENC_KEY 32
 elif [ "$mode" != real ]; then warn "PAYMENT_ENC_KEY vazia: a equipe da plataforma NÃO entra no back-office (app autenticador obrigatório) e as lojas não ligam o app autenticador"
 fi
 
+# --- cobranças da PLATAFORMA (mensalidade e créditos 3D) pela AbacatePay: sem a chave a API sobe, mas a mensalidade responde 503 e a
+# compra de créditos some da tela. Sem o segredo do webhook os avisos são recusados (aprovação só pela conferência periódica).
+[ -n "$(get ABACATEPAY_API_KEY)" ] && ok "ABACATEPAY_API_KEY preenchida (Pix da mensalidade e dos créditos)" || warn "ABACATEPAY_API_KEY vazia: mensalidade pelo Pix fora do ar e compra de créditos 3D escondida"
+[ -n "$(get ABACATEPAY_WEBHOOK_SECRET)" ] && ok "ABACATEPAY_WEBHOOK_SECRET preenchido" || warn "ABACATEPAY_WEBHOOK_SECRET vazio: os avisos da AbacatePay são recusados; mensalidade e créditos só confirmam pela conferência periódica (com atraso)"
+[ "$(get MP_OAUTH_MODE)" = real ] && { [ -n "$(get MP_WEBHOOK_SECRET)" ] && ok "MP_WEBHOOK_SECRET preenchido" || warn "MP_WEBHOOK_SECRET vazio: os avisos do Mercado Pago (Pix e cartão das lojas) são recusados"; }
+
 # --- PIX por loja (API-07)
 case "$mode" in
   off)  ok "MP_OAUTH_MODE=off: PIX por loja desligado; nenhuma variável do PIX é exigida"

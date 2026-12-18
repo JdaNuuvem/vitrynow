@@ -1,4 +1,4 @@
-import { PIX_EXPIRATION_MINUTES, PaymentNotFoundError, cancelPayment as platformCancel, getPayment as platformGet, mercadoPagoGateway, paymentNotificationUrl, refundPayment as platformRefund, type PixCharge, type PixChargeInput, type PixGateway, type ProviderPayment } from "../../lib/mercadopago";
+import { CardRequestError, PIX_EXPIRATION_MINUTES, PaymentNotFoundError, cancelPayment as platformCancel, getPayment as platformGet, mercadoPagoGateway, paymentNotificationUrl, refundPayment as platformRefund, type CardCharge, type CardChargeInput, type PixCharge, type PixChargeInput, type PixGateway, type ProviderPayment } from "../../lib/mercadopago";
 import { oauthProvider } from "./oauth";
 import { AccountChangedError, NeedsReconnectError, PixUnavailableError } from "./storePayments.service";
 import { storePaymentsService } from "./storePayments.module";
@@ -78,6 +78,36 @@ export class FakePixGateway implements PixGateway {
     return { providerPaymentId: id, status: FakePixGateway.entry(id).status, pixQrCode: `000201fakepix${id}`, pixQrCodeBase64: "ZmFrZQ==", expiresAt: new Date(Date.now() + PIX_EXPIRATION_MINUTES * 60_000) };
   }
 
+  /**
+   * Cartão FAKE: o token decide o resultado, como os cartões de teste do provedor.
+   *  - `fake-card-approved` (ou qualquer outro) aprova; `fake-card-rejected:<detalhe>` recusa com esse detalhe (ex.: cc_rejected_insufficient_amount);
+   *  - `fake-card-invalid` = o provedor recusa o pedido (4xx, token vencido); `fake-card-in-process` fica em análise.
+   * Mesma chave de idempotência ⇒ o MESMO pagamento (sem segunda cobrança).
+   */
+  async createCardPayment(input: CardChargeInput): Promise<CardCharge> {
+    this.guard();
+    if (input.token === "fake-card-invalid") throw new CardRequestError(400);
+    const known = FakePixGateway.keys.get(`${this.owner}:${input.idempotencyKey}`);
+    const rejected = /^fake-card-rejected(?::([a-z_]+))?$/.exec(input.token);
+    let id = known;
+    if (!id) {
+      FakePixGateway.sequence += 1;
+      id = `fake-card-${FakePixGateway.sequence}`;
+      const status = rejected ? "rejected" : input.token === "fake-card-in-process" ? "in_process" : "approved";
+      FakePixGateway.ledger.set(id, { owner: this.owner, externalReference: input.orderId, amountCents: input.amountCents, status, refunds: 0 });
+      FakePixGateway.keys.set(`${this.owner}:${input.idempotencyKey}`, id);
+    }
+    const entry = FakePixGateway.entry(id);
+    return {
+      providerPaymentId: id,
+      status: entry.status,
+      statusDetail: entry.status === "rejected" ? (rejected?.[1] ?? "cc_rejected_other_reason") : entry.status === "approved" ? "accredited" : null,
+      lastFour: "4242",
+      brand: input.paymentMethodId,
+      installments: input.installments,
+    };
+  }
+
   async getPayment(providerPaymentId: string): Promise<ProviderPayment> {
     this.guard();
     const entry = this.own(providerPaymentId);
@@ -123,6 +153,7 @@ function wrap(gateway: PixGateway, accountId: string, storeId: string): StoreGat
     storeId,
     // A3: a cobrança da loja leva a notification_url com a dica `?store=` que o webhook usa para achar o token certo.
     createPixPayment: (input) => gateway.createPixPayment({ ...input, notificationUrl: input.notificationUrl ?? paymentNotificationUrl(storeId) }),
+    createCardPayment: (input) => gateway.createCardPayment({ ...input, notificationUrl: input.notificationUrl ?? paymentNotificationUrl(storeId) }),
     getPayment: (id) => gateway.getPayment(id),
     findByExternalReference: (ref) => gateway.findByExternalReference(ref),
     cancelPayment: (id) => gateway.cancelPayment(id),
@@ -146,7 +177,7 @@ export async function gatewayForStore(storeId: string): Promise<StoreGateway> {
  */
 export async function gatewayOfPayment(payment: { paymentAccountId: string | null }, storeId: string): Promise<PixGateway> {
   if (!payment.paymentAccountId) {
-    return { createPixPayment: () => Promise.reject(new Error("pagamento legado da plataforma não cria cobrança")), getPayment: platformGet, findByExternalReference: () => Promise.reject(new Error("pagamento legado da plataforma não reconcilia por referência")), cancelPayment: platformCancel, refundPayment: platformRefund };
+    return { createPixPayment: () => Promise.reject(new Error("pagamento legado da plataforma não cria cobrança")), createCardPayment: () => Promise.reject(new Error("pagamento legado da plataforma não cria cobrança")), getPayment: platformGet, findByExternalReference: () => Promise.reject(new Error("pagamento legado da plataforma não reconcilia por referência")), cancelPayment: platformCancel, refundPayment: platformRefund };
   }
   return gatewayForAccount(payment.paymentAccountId, storeId);
 }

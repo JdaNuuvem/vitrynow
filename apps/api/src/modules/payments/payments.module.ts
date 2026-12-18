@@ -79,10 +79,18 @@ const paymentRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(200).send({ ok: true });
     }
 
+    // A assinatura do provedor é calculada sobre o `data.id` do ENDEREÇO (query `?data.id=`), como manda a documentação do Mercado Pago
+    // ("id:[data.id_url]"). Sem ele na query (formato antigo), vale o do corpo. Os dois presentes e diferentes ⇒ recusa.
+    const query = (request.query ?? {}) as Record<string, unknown>;
+    const queryDataId = typeof query["data.id"] === "string" ? query["data.id"] : typeof (query.data as { id?: unknown } | undefined)?.id === "string" ? String((query.data as { id: string }).id) : undefined;
+    if (queryDataId !== undefined && queryDataId !== String(providerPaymentId)) {
+      app.log.warn("webhook do mercado pago rejeitado: data.id do endereço difere do corpo");
+      return reply.code(401).send({ error: "assinatura inválida" });
+    }
     const valid = verifyWebhookSignature({
       signatureHeader: request.headers["x-signature"] as string | undefined,
       requestId: request.headers["x-request-id"] as string | undefined,
-      dataId: String(providerPaymentId),
+      dataId: queryDataId ?? String(providerPaymentId),
     });
     if (!valid) {
       app.log.warn("webhook do mercado pago rejeitado: assinatura inválida, fora da janela ou MP_WEBHOOK_SECRET ausente");

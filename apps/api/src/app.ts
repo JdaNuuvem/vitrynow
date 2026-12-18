@@ -31,6 +31,7 @@ import reelsRoutes from "./modules/reels/reels.module";
 import cashierRoutes from "./routes/cashier";
 import couponRoutes from "./modules/coupons/coupons.module";
 import paymentRoutes from "./modules/payments/payments.module";
+import abacatePayWebhookRoutes from "./routes/abacatePayWebhook";
 import storeRoutes from "./routes/store";
 import storeProfileRoutes from "./routes/storeProfile";
 import menuCampaignRoutes from "./routes/menuCampaign";
@@ -225,6 +226,7 @@ export function buildApp(options: { logger?: FastifyServerOptions["logger"] } = 
   app.register(cashierRoutes);
   app.register(couponRoutes);
   app.register(paymentRoutes);
+  app.register(abacatePayWebhookRoutes); // encapsulado: JSON cru só nesta rota (assinatura HMAC)
   app.register(storeRoutes);
   app.register(storeProfileRoutes);
   app.register(menuCampaignRoutes);

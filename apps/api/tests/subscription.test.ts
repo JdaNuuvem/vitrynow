@@ -1,24 +1,21 @@
-import { createHmac } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { bannerStateOf, resolveSubscription } from "../src/lib/subscription";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
-vi.mock("../src/lib/mercadopago", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/lib/mercadopago")>()),
-  createPixPayment: vi.fn(async () => ({
-    providerPaymentId: "mp-sub-1",
-    status: "pending",
+// Mensalidade = cobrança da PLATAFORMA, feita pela AbacatePay (simulada aqui).
+vi.mock("../src/lib/abacatePay", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/abacatePay")>()),
+  createPlatformPix: vi.fn(async () => ({
+    providerPaymentId: "pix_char_sub1",
+    status: "PENDING",
     pixQrCode: "000201pix",
     pixQrCodeBase64: "base64",
     expiresAt: new Date(Date.now() + 3600_000),
   })),
-  getPayment: vi.fn(async (id: string) => {
-    const { prisma: db } = await import("@meucardapio/db");
-    const sub = await db.subscriptionPayment.findUnique({ where: { providerPaymentId: id } });
-    return { providerPaymentId: id, status: "approved", externalReference: sub?.id ?? null, amountCents: sub?.amountCents ?? null, currency: "BRL" };
-  }),
+  checkPlatformPix: vi.fn(async (id: string) => ({ id, status: "PAID" })),
 }));
+import { signAbacateBody } from "../src/lib/abacatePay";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-11-16T12:00:00Z");
@@ -99,15 +96,14 @@ describe("assinatura (integração)", () => {
 
   const staffPayload = { email: "staff@teste.com", password: "senha12345" };
 
+  // Aviso da AbacatePay: segredo na URL (como cadastrado) + corpo cru assinado.
   function signedWebhook(dataId: string) {
-    const ts = String(Date.now());
-    const requestId = "req-sub";
-    const v1 = createHmac("sha256", "test-webhook-secret").update(`id:${dataId};request-id:${requestId};ts:${ts};`).digest("hex");
+    const raw = JSON.stringify({ id: `log_${dataId}`, event: "transparent.completed", apiVersion: 2, devMode: true, data: { transparent: { id: dataId, status: "PAID" } } });
     return app.inject({
       method: "POST",
-      url: "/api/payments/webhook",
-      headers: { "x-signature": `ts=${ts},v1=${v1}`, "x-request-id": requestId },
-      payload: { type: "payment", data: { id: dataId } },
+      url: "/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret",
+      headers: { "content-type": "application/json", "x-webhook-signature": signAbacateBody(raw) },
+      payload: raw,
     });
   }
 
@@ -138,10 +134,10 @@ describe("assinatura (integração)", () => {
     expect(checkout.statusCode).toBe(201);
     expect(JSON.parse(checkout.body).payment.pixQrCode).toBe("000201pix");
 
-    expect((await signedWebhook("mp-sub-1")).statusCode).toBe(200);
-    // notificação repetida do MP não renova o período de novo
+    expect((await signedWebhook("pix_char_sub1")).statusCode).toBe(200);
+    // aviso repetido da AbacatePay não renova o período de novo
     const periodAfterFirst = (await prisma.subscription.findFirstOrThrow()).currentPeriodEnd!;
-    await signedWebhook("mp-sub-1");
+    await signedWebhook("pix_char_sub1");
     expect((await prisma.subscription.findFirstOrThrow()).currentPeriodEnd!.getTime()).toBe(periodAfterFirst.getTime());
 
     const subscription = JSON.parse((await app.inject({ method: "GET", url: "/api/store/subscription", headers: { cookie: cookie! } })).body).subscription;
@@ -150,6 +146,29 @@ describe("assinatura (integração)", () => {
 
     const allowed = await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: staffPayload });
     expect(allowed.statusCode).toBe(201);
+  });
+
+  it("sem a chave da AbacatePay, o checkout avisa (503) sem criar cobrança; com ela, a cobrança leva o id da linha como externalId", async () => {
+    const { cookie } = await registerStore(app, { plan: "BASICO" });
+    const token = process.env.ABACATEPAY_API_KEY;
+    delete process.env.ABACATEPAY_API_KEY;
+    onTestEnd(async () => {
+      process.env.ABACATEPAY_API_KEY = token;
+    });
+    const off = await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: cookie! }, payload: { planCode: "PRO" } });
+    expect(off.statusCode).toBe(503);
+    expect(JSON.parse(off.body).code).toBe("PLATFORM_PIX_UNAVAILABLE");
+    expect(await prisma.subscriptionPayment.count()).toBe(0);
+
+    process.env.ABACATEPAY_API_KEY = token;
+    const { createPlatformPix } = await import("../src/lib/abacatePay");
+    vi.mocked(createPlatformPix).mockClear();
+    const on = await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: cookie! }, payload: { planCode: "PRO" } });
+    expect(on.statusCode).toBe(201);
+    const row = await prisma.subscriptionPayment.findFirstOrThrow();
+    expect(vi.mocked(createPlatformPix)).toHaveBeenCalledWith(
+      expect.objectContaining({ externalId: row.id, amountCents: row.amountCents, metadata: expect.objectContaining({ kind: "subscription" }) }),
+    );
   });
 
   it("recusa o checkout de um plano inativo (404)", async () => {
@@ -163,7 +182,7 @@ describe("assinatura (integração)", () => {
   it("plano Básico inclui equipe, e cancelar mantém o acesso até o fim do período", async () => {
     const { cookie } = await registerStore(app, { plan: "BASICO" });
     await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: cookie! }, payload: { planCode: "BASICO" } });
-    await signedWebhook("mp-sub-1");
+    await signedWebhook("pix_char_sub1");
 
     const allowed = await app.inject({ method: "POST", url: "/api/users", headers: { cookie: cookie! }, payload: staffPayload });
     expect(allowed.statusCode).toBe(201);

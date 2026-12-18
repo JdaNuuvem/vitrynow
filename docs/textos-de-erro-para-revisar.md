@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **421 códigos: 268 aprovados, 68 com o texto da API (decidido), 85 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **429 códigos: 268 aprovados, 69 com o texto da API (decidido), 92 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -29,6 +29,13 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `STORE_PAUSE_FORBIDDEN` | painel | O garçom não pode pausar nem reabrir a loja. Peça ao dono ou ao gerente. | |
 | `TABLE_HAS_WAITER` | painel | Esta mesa já está com outro garçom e tem conta aberta. Peça ao dono para trocar. | |
 | `ZONE_MIN_ORDER` | loja | O pedido não alcançou o mínimo para entrega neste bairro. | |
+| `CARD_UNAVAILABLE` | loja | O pagamento com cartão pelo site está indisponível agora. Escolha outra forma de pagamento. | |
+| `CARD_DATA_INVALID` | loja | Não foi possível validar os dados do cartão. Confira e tente de novo. | |
+| `CARD_PAYMENT_FAILED` | loja | Não conseguimos falar com o Mercado Pago agora. Tente de novo em alguns segundos. | |
+| `CARD_PAYMENT_IN_PROGRESS` | loja | O pagamento anterior ainda está sendo processado. Aguarde alguns segundos. | |
+| `CARD_TOO_MANY_ATTEMPTS` | loja | Muitas tentativas neste pedido. Faça um novo pedido ou escolha Pix. | |
+| `ORDER_NOT_PAYABLE` | loja | Este pedido não está mais aguardando pagamento. | |
+| `PLATFORM_PIX_UNAVAILABLE` | painel | O pagamento por Pix da assinatura está indisponível no momento. Fale com o suporte. | |
 | `PLATFORM_TOTP_INVALID` | painel | Código do app incorreto. Confira no app autenticador e tente de novo. | |
 | `TWO_FACTOR_CODE_INVALID` | painel | Código incorreto. Confira no app (ou no e-mail) e tente de novo. | |
 | `TWO_FACTOR_TICKET_EXPIRED` | painel | O tempo para digitar o código acabou. Entre de novo com e-mail e senha. | |
@@ -132,6 +139,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `PAYMENT_PROOF_ORDER_CANCELED` | loja | Este pedido foi cancelado: não precisa mais do comprovante. |
 | `PAYMENT_PROOF_NOT_FOUND` | painel | Este pedido não tem comprovante. |
 | `PAYMENT_METHOD_REQUIRED` | loja | Escolha a forma de pagamento. |
+| `CARD_REJECTED` | loja | O cartão foi recusado. Tente outro cartão ou pague com Pix. |
 | `RATE_LIMITED` | loja, painel | Muitas tentativas. Aguarde um pouco. |
 | `REPORT_RANGE_INVALID` | painel | Período do relatório inválido. |
 | `REPORT_WINDOW_TOO_LARGE` | painel | Período do relatório muito longo. |

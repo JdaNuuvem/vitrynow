@@ -73,8 +73,26 @@ export const createOrderSchema = z.object({
   neighborhoodId: z.string().min(1).max(50).optional(), // API-16: bairro escolhido (só entrega)
   expectedDeliveryFeeCents: z.number().int().nonnegative().max(10_000_000).optional(), // taxa que o cliente viu (RN-B9-03)
   scheduledFor: z.string().datetime({ offset: true }).optional(), // API-40 (PRO): pedido agendado, instante ISO com fuso; 30 min a 7 dias à frente
+  // Cartão de crédito PAGO AGORA pelo site (Mercado Pago da loja). Só com paymentMethod CREDITO (ou o legado CARTAO); sem isto, crédito = na entrega.
+  payOnline: z.literal(true).optional(),
 });
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+// Cartão online: o que o formulário do Mercado Pago (Card Payment Brick) devolve no navegador. Número e CVV NUNCA chegam aqui: só o token.
+export const CARD_MAX_INSTALLMENTS = 12;
+export const CARD_MAX_ATTEMPTS = 5; // tentativas por pedido (recusa conta); depois, novo pedido ou Pix
+export const cardPaymentSchema = z.object({
+  attemptId: z.string().uuid(), // gerado no navegador a cada envio; repetir o mesmo envio não cobra duas vezes
+  token: z.string().min(8).max(200),
+  paymentMethodId: z.string().regex(/^[a-z0-9_]{2,30}$/),
+  issuerId: z.union([z.string().regex(/^\d{1,12}$/), z.number().int().positive()]).optional().nullable(),
+  installments: z.number().int().min(1).max(CARD_MAX_INSTALLMENTS),
+  payer: z.object({
+    email: z.string().trim().email().max(120),
+    identification: z.object({ type: z.enum(["CPF", "CNPJ"]), number: z.string().regex(/^\d{11,14}$/) }).optional(),
+  }),
+});
+export type CardPaymentInput = z.infer<typeof cardPaymentSchema>;
 
 // API-22 — mesa e pedido pelo QR (ADR-0002 nível 1). O cliente não manda preço nem forma de pagamento: paga ao receber a mesa (API-24).
 // Telefone (16/12/2026): OPCIONAL e só para receber promoções e cupons da loja; quem manda autoriza (fica a data do consentimento no pedido).

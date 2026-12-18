@@ -502,3 +502,77 @@ describe("useOrderFlow: voltar ao QR depois de recarregar (WEB-33b)", () => {
     expect(JSON.stringify(t.result.current.placed)).not.toContain(TOKEN);
   });
 });
+
+describe("useOrderFlow: cartão de crédito pelo site", () => {
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.useRealTimers();
+  });
+  const cardForm: CheckoutForm = { ...form, paymentMethod: "CREDITO", payOnline: true };
+  const cardPlaced = ok({ orderId: "o9", code: "0099", token: TOKEN, totalCents: 4590, payment: { kind: "CARD" as const, publicKey: "TEST-pk", amountCents: 4590, expiresAt: null } });
+  const cardInput = { token: "tok_1", paymentMethodId: "visa", issuerId: "25", installments: 1, payer: { email: "a@b.co" } };
+
+  function cardSetup(pay: HttpResult<{ result: "APPROVED" | "PENDING" }>, statuses: Array<HttpResult<PaymentStatusResponse>> = [ok({ awaitingPayment: true, paymentStatus: "PENDENTE" })]) {
+    const result = setup(statuses, cardPlaced);
+    const payOrderWithCard = vi.fn().mockResolvedValue(pay);
+    (result.storefront as unknown as { payOrderWithCard: typeof payOrderWithCard }).payOrderWithCard = payOrderWithCard;
+    return { ...result, payOrderWithCard };
+  }
+
+  it("pedido de cartão guarda a chave pública e não vira PIX; aprovado confirma o pagamento", async () => {
+    const result = cardSetup(ok({ result: "APPROVED" }));
+    await act(async () => {
+      await result.result.current.submit(cardForm, cart, 4590);
+    });
+    expect(result.storefront.placeOrder).toHaveBeenCalledWith("loja", expect.objectContaining({ paymentMethod: "CREDITO", payOnline: true }), expect.anything());
+    expect(result.result.current.placed).toMatchObject({ card: { publicKey: "TEST-pk", amountCents: 4590 }, pixData: null, paymentConfirmed: false });
+    let outcome;
+    await act(async () => {
+      outcome = await result.result.current.payCard(cardInput);
+    });
+    expect(outcome).toEqual({ error: null });
+    expect(result.payOrderWithCard).toHaveBeenCalledWith("loja", "o9", TOKEN, expect.objectContaining({ ...cardInput, attemptId: expect.stringMatching(/^[0-9a-f-]{36}$/) }));
+    expect(result.result.current.placed?.paymentConfirmed).toBe(true);
+  });
+
+  it("recusado: devolve a frase e as tentativas restantes, o pedido continua aguardando", async () => {
+    const result = cardSetup({ ok: false, status: 402, code: "CARD_REJECTED", error: "O banco recusou o pagamento.", details: { attemptsLeft: 3 } });
+    await act(async () => {
+      await result.result.current.submit(cardForm, cart, 4590);
+    });
+    let outcome;
+    await act(async () => {
+      outcome = await result.result.current.payCard(cardInput);
+    });
+    expect(outcome).toEqual({ error: "O banco recusou o pagamento.", attemptsLeft: 3 });
+    expect(result.result.current.placed).toMatchObject({ paymentConfirmed: false, paymentFailedMessage: null, cardProcessing: false });
+  });
+
+  it("em análise: acompanha o status até aprovar", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const result = cardSetup(ok({ result: "PENDING" }), [ok({ awaitingPayment: false, paymentStatus: "APROVADO", paymentKind: "CARD" })]);
+    await act(async () => {
+      await result.result.current.submit(cardForm, cart, 4590);
+    });
+    expect(result.getPaymentStatus).not.toHaveBeenCalled(); // antes de pagar não há o que consultar
+    await act(async () => {
+      await result.result.current.payCard(cardInput);
+    });
+    expect(result.result.current.placed?.cardProcessing).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS + 10);
+    });
+    expect(result.result.current.placed?.paymentConfirmed).toBe(true);
+  });
+
+  it("pedido que não aceita mais pagamento vira falha na tela", async () => {
+    const result = cardSetup({ ok: false, status: 409, code: "ORDER_NOT_PAYABLE", error: "Este pedido não está mais aguardando pagamento." });
+    await act(async () => {
+      await result.result.current.submit(cardForm, cart, 4590);
+    });
+    await act(async () => {
+      await result.result.current.payCard(cardInput);
+    });
+    expect(result.result.current.placed?.paymentFailedMessage).toBe("Este pedido não está mais aguardando pagamento.");
+  });
+});

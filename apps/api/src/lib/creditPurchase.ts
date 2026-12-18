@@ -3,11 +3,12 @@ import { AI_CREDIT_BALANCE_MAX, type CreditPackage } from "@meucardapio/shared-t
 import { CodedError } from "../shared/errors";
 import { logAudit } from "./audit";
 import { creditBalance } from "./dish3d";
-import { createPixPayment, PIX_EXPIRATION_MINUTES } from "./mercadopago";
+import { abacatePayConfigured, createPlatformPix } from "./abacatePay";
+import { PIX_EXPIRATION_MINUTES } from "./mercadopago";
 import { originsFor } from "./paymentStateMachine";
 
-// COMPRA DE CRÉDITOS pelo painel (18/12/2026). O dono escolhe um pacote e paga por Pix na conta Mercado Pago da PLATAFORMA
-// (como a assinatura). A confirmação vem do webhook (modules/payments), que lança PURCHASE no livro-razão uma vez só.
+// COMPRA DE CRÉDITOS pelo painel (18/12/2026). O dono escolhe um pacote e paga por Pix na AbacatePay (conta da PLATAFORMA, como a
+// assinatura). A confirmação vem do aviso da AbacatePay (routes/abacatePayWebhook) ou do payment.verify, que lança PURCHASE uma vez só.
 // Teto: saldo + compras Pix ainda em aberto não passam de AI_CREDIT_BALANCE_MAX. Pix pago depois do teto entra mesmo assim (o dinheiro entrou).
 
 type Tx = Prisma.TransactionClient | PrismaClient;
@@ -37,7 +38,8 @@ export function parseCreditPackages(raw: string | undefined): { packages: Credit
   return { packages: packages.sort((a, b) => a.credits - b.credits), invalid };
 }
 
-export const creditPackages = (env: NodeJS.ProcessEnv = process.env) => parseCreditPackages(env.CREDIT_PACKAGES).packages;
+// Sem a chave da AbacatePay (ABACATEPAY_API_KEY) não há como gerar o Pix: a compra fica escondida, como sem pacotes (nunca um botão que falha).
+export const creditPackages = (env: NodeJS.ProcessEnv = process.env) => (abacatePayConfigured(env) ? parseCreditPackages(env.CREDIT_PACKAGES).packages : []);
 
 const openPurchaseWhere = (storeId: string, now: Date): Prisma.AiCreditPurchaseWhereInput => ({
   storeId,
@@ -101,17 +103,14 @@ export async function startCreditPurchase(actor: { storeId: string; userId: stri
     throw error;
   }
 
-  const [store, user] = await Promise.all([
-    prisma.store.findUniqueOrThrow({ where: { id: actor.storeId }, select: { name: true } }),
-    prisma.user.findUniqueOrThrow({ where: { id: actor.userId }, select: { email: true } }),
-  ]);
+  const store = await prisma.store.findUniqueOrThrow({ where: { id: actor.storeId }, select: { name: true } });
   try {
-    const pix = await createPixPayment({
-      orderId: purchase.id,
+    const pix = await createPlatformPix({
+      externalId: purchase.id,
       amountCents: purchase.amountCents,
-      description: `${purchase.credits} créditos de prato 3D — ${store.name}`,
-      payerEmail: user.email,
-      idempotencyKey: `credit-purchase-${purchase.id}`,
+      description: `${purchase.credits} créditos de prato 3D - ${store.name}`,
+      expiresInSeconds: PIX_EXPIRATION_MINUTES * 60,
+      metadata: { kind: "credits", storeId: actor.storeId },
     });
     purchase = await prisma.aiCreditPurchase.update({
       where: { id: purchase.id },
@@ -134,7 +133,7 @@ export async function getCreditPurchase(storeId: string, id: string) {
 }
 
 /**
- * Webhook: aplica o estado do Mercado Pago à compra. A troca de estado é um UPDATE condicional na MESMA transação do lançamento:
+ * Aplica o estado da AbacatePay à compra. A troca de estado é um UPDATE condicional na MESMA transação do lançamento:
  * duas entregas simultâneas lançam uma vez só, e uma queda no meio não deixa "pago sem crédito".
  * APROVADO lança PURCHASE (+créditos). REEMBOLSADO/CONTESTADO tira os créditos de volta (ADJUST negativo), mesmo que o saldo fique negativo:
  * a loja já pode ter usado os créditos, e o saldo negativo só impede gerar outro prato até comprar de novo.
@@ -147,7 +146,7 @@ export async function applyCreditPurchaseStatus(db: PrismaClient, purchase: AiCr
     });
     if (moved.count !== 1) return null;
     const lock = () => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"ai-credit:" + purchase.storeId}))`;
-    const ref = purchase.providerPaymentId ? `mp:${purchase.providerPaymentId}` : null;
+    const ref = purchase.providerPaymentId ? `abacatepay:${purchase.providerPaymentId}` : null;
     if (mapped === "APROVADO") {
       await lock();
       await tx.aiCreditLedger.create({

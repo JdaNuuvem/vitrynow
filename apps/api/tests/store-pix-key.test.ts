@@ -64,7 +64,7 @@ describe("Pix pela chave da loja", () => {
 
   it("sem Mercado Pago e sem chave: o cardápio não oferece Pix e o pedido Pix é recusado", async () => {
     const l = await loja({ key: false });
-    expect(await menu(l)).toEqual({ pixAvailable: false, pixMode: null });
+    expect(await menu(l)).toEqual({ pixAvailable: false, pixMode: null, cardAvailable: false });
     const res = await pedidoPix(l);
     expect(res.statusCode).toBe(409);
     expect(json(res).code).toBe("PIX_UNAVAILABLE");
@@ -72,7 +72,7 @@ describe("Pix pela chave da loja", () => {
 
   it("com a chave: o cardápio oferece Pix; o pedido sai com o copia e cola (valor + código), sem cobrança no provedor, e espera o comprovante", async () => {
     const l = await loja();
-    expect(await menu(l)).toEqual({ pixAvailable: true, pixMode: "KEY" });
+    expect(await menu(l)).toEqual({ pixAvailable: true, pixMode: "KEY", cardAvailable: false });
     const res = await pedidoPix(l);
     expect(res.statusCode, res.body).toBe(201);
     const body = json(res);
@@ -123,7 +123,7 @@ describe("Pix pela chave da loja", () => {
 
   it("Mercado Pago conectado vence a chave: cobrança automática como antes", async () => {
     const l = await loja({ gateway: true });
-    expect(await menu(l)).toEqual({ pixAvailable: true, pixMode: "GATEWAY" });
+    expect(await menu(l)).toEqual({ pixAvailable: true, pixMode: "GATEWAY", cardAvailable: false });
     const res = await pedidoPix(l);
     expect(res.statusCode, res.body).toBe(201);
     expect(json(res).payment.kind).toBeUndefined();

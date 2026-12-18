@@ -14,6 +14,14 @@ vi.mock("../src/lib/mercadopago", async (importOriginal) => {
   return { ...original, createPixPayment: vi.fn(), getPayment: vi.fn(), cancelPayment: vi.fn(), refundPayment: vi.fn() };
 });
 import * as mp from "../src/lib/mercadopago";
+// Mensalidade (cobrança da PLATAFORMA): AbacatePay, também simulada.
+vi.mock("../src/lib/abacatePay", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/lib/abacatePay")>();
+  return { ...original, createPlatformPix: vi.fn(), checkPlatformPix: vi.fn() };
+});
+import * as abacate from "../src/lib/abacatePay";
+const createPlatformPix = vi.mocked(abacate.createPlatformPix);
+const checkPlatformPix = vi.mocked(abacate.checkPlatformPix);
 // A27: o aviso de estorno tardio ao cliente (WhatsApp) — espiado aqui; o envio em si é da fila do WhatsApp.
 const lateRefundNotices = vi.hoisted(() => [] as string[]);
 vi.mock("../src/modules/whatsapp/notifications", async (importOriginal) => ({
@@ -580,21 +588,33 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
   async function subscriptionCheckout(ctx: Ctx) {
     seq += 1;
     const providerPaymentId = `mp-sub-${Date.now()}-${seq}`;
-    createPix.mockResolvedValueOnce({ providerPaymentId, status: "pending", pixQrCode: "x", pixQrCodeBase64: "y", expiresAt: new Date(Date.now() + 60_000) });
+    createPlatformPix.mockResolvedValueOnce({ providerPaymentId, status: "PENDING", pixQrCode: "x", pixQrCodeBase64: "y", expiresAt: new Date(Date.now() + 60_000) });
     const res = await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: ctx.cookie }, payload: { planCode: "BASICO" } }); // PRO está inativo até lançar (ADR-0003 §2.6)
     expect(res.statusCode).toBe(201);
     const sp = await prisma.subscriptionPayment.findUniqueOrThrow({ where: { providerPaymentId } });
     return { providerPaymentId, sp };
   }
-  const subRemote = (providerPaymentId: string, sp: { id: string; amountCents: number }, status: string, over: Record<string, unknown> = {}) =>
-    getPayment.mockResolvedValue({ providerPaymentId, status, externalReference: sp.id, amountCents: sp.amountCents, currency: "BRL", ...over } as never);
+  // O que a consulta da AbacatePay responde (os nomes de status do teste antigo, traduzidos para os da AbacatePay).
+  const ABACATE: Record<string, string> = { approved: "PAID", refunded: "REFUNDED", charged_back: "UNDER_DISPUTE", pending: "PENDING", expired: "EXPIRED" };
+  const subRemote = (providerPaymentId: string, _sp: { id: string; amountCents: number }, status: string, over: { id?: string } = {}) =>
+    checkPlatformPix.mockResolvedValue({ id: over.id ?? providerPaymentId, status: ABACATE[status] ?? status });
+  // Aviso da AbacatePay: corpo cru assinado (HMAC) + segredo na URL, como no cadastro do webhook.
+  const platformWebhook = (id: string, event = "transparent.completed") => {
+    const raw = JSON.stringify({ id: `log_${id}`, event, apiVersion: 2, devMode: true, data: { transparent: { id, externalId: null, status: "PAID" } } });
+    return app.inject({
+      method: "POST",
+      url: "/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret",
+      headers: { "content-type": "application/json", "x-webhook-signature": abacate.signAbacateBody(raw) },
+      payload: raw,
+    });
+  };
 
   it("assinatura: webhooks aprovados simultâneos e repetidos ativam o plano UMA vez (30 dias, não 60/90)", async () => {
     const ctx = await setup("BASICO");
     const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
     subRemote(providerPaymentId, sp, "approved");
-    await Promise.all(Array.from({ length: 6 }, () => webhook(providerPaymentId)));
-    await webhook(providerPaymentId);
+    await Promise.all(Array.from({ length: 6 }, () => platformWebhook(providerPaymentId)));
+    await platformWebhook(providerPaymentId);
     const sub = await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } });
     const days = (sub!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(29.5);
@@ -606,11 +626,8 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     const ctx = await setup("BASICO");
     const a = await subscriptionCheckout(ctx);
     const b = await subscriptionCheckout(ctx);
-    getPayment.mockImplementation((async (id: string) => {
-      const sp = id === a.providerPaymentId ? a.sp : b.sp;
-      return { providerPaymentId: id, status: "approved", externalReference: sp.id, amountCents: sp.amountCents, currency: "BRL" };
-    }) as never);
-    await Promise.all([webhook(a.providerPaymentId), webhook(b.providerPaymentId)]);
+    checkPlatformPix.mockImplementation(async (id: string) => ({ id, status: "PAID" }));
+    await Promise.all([platformWebhook(a.providerPaymentId), platformWebhook(b.providerPaymentId)]);
     const sub = await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } });
     const days = (sub!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(59.5);
@@ -624,20 +641,20 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     const pay = (x: typeof a, status: string) => subRemote(x.providerPaymentId, x.sp, status);
     const end = async () => ((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
     pay(a, "approved");
-    await webhook(a.providerPaymentId);
+    await platformWebhook(a.providerPaymentId);
     pay(b, "approved");
-    await webhook(b.providerPaymentId);
+    await platformWebhook(b.providerPaymentId);
     expect(await end()).toBeGreaterThan(59.5);
 
     pay(a, "refunded");
-    await Promise.all([webhook(a.providerPaymentId), webhook(a.providerPaymentId)]);
+    await Promise.all([platformWebhook(a.providerPaymentId), platformWebhook(a.providerPaymentId)]);
     const afterRefund = await end();
     expect(afterRefund).toBeGreaterThan(29.5);
     expect(afterRefund).toBeLessThanOrEqual(30.01);
     expect(await prisma.auditLog.count({ where: { storeId: ctx.storeId, action: "subscription.period_reverted" } })).toBe(1);
 
     pay(b, "charged_back");
-    await Promise.all([webhook(b.providerPaymentId), webhook(b.providerPaymentId)]);
+    await Promise.all([platformWebhook(b.providerPaymentId), platformWebhook(b.providerPaymentId)]);
     expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: b.sp.id } })).status).toBe("CONTESTADO");
     const afterChargeback = await end();
     expect(afterChargeback).toBeGreaterThan(-0.5);
@@ -645,24 +662,21 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(await prisma.auditLog.count({ where: { storeId: ctx.storeId, action: "subscription.period_reverted" } })).toBe(2);
   });
 
-  it("assinatura: valor/referência divergentes não ativam; 'refunded' depois de aprovado não regride o estado", async () => {
+  it("assinatura: consulta que devolve OUTRA cobrança não ativa; 'refunded' depois de aprovado não regride o estado", async () => {
     const ctx = await setup("BASICO");
     const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
-    subRemote(providerPaymentId, sp, "approved", { amountCents: 100 });
-    await webhook(providerPaymentId);
-    expect((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))?.status).not.toBe("ACTIVE");
-    subRemote(providerPaymentId, sp, "approved", { externalReference: "outro" });
-    await webhook(providerPaymentId);
+    subRemote(providerPaymentId, sp, "approved", { id: "pix_char_outra" });
+    await platformWebhook(providerPaymentId);
     expect((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))?.status).not.toBe("ACTIVE");
 
     subRemote(providerPaymentId, sp, "approved");
-    await webhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
     expect((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))?.status).toBe("ACTIVE");
     subRemote(providerPaymentId, sp, "pending");
-    await webhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
     expect((await prisma.subscriptionPayment.findUnique({ where: { providerPaymentId } }))?.status).toBe("APROVADO");
     subRemote(providerPaymentId, sp, "refunded");
-    await webhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
     expect((await prisma.subscriptionPayment.findUnique({ where: { providerPaymentId } }))?.status).toBe("REEMBOLSADO");
     const days = ((await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } }))!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeLessThanOrEqual(0.01); // A22: o reembolso devolve o período que a mensalidade comprou (nunca renova nem estende)
@@ -681,7 +695,7 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     const partner = await withPartner(ctx);
     const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
     subRemote(providerPaymentId, sp, "approved");
-    await Promise.all(Array.from({ length: 5 }, () => webhook(providerPaymentId)));
+    await Promise.all(Array.from({ length: 5 }, () => platformWebhook(providerPaymentId)));
     const [commission, ...extra] = await prisma.partnerCommission.findMany({ where: { partnerId: partner.id } });
     expect(extra).toHaveLength(0);
     expect(commission).toMatchObject({
@@ -690,8 +704,8 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     });
 
     subRemote(providerPaymentId, sp, "refunded");
-    await webhook(providerPaymentId);
-    await webhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
     const after = await prisma.partnerCommission.findMany({ where: { partnerId: partner.id } });
     expect(after).toHaveLength(1);
     expect(after[0].canceledAt).not.toBeNull();
@@ -703,13 +717,13 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     const partner = await withPartner(ctx);
     const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
     subRemote(providerPaymentId, sp, "approved");
-    await webhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
     const commission = await prisma.partnerCommission.findUniqueOrThrow({ where: { subscriptionPaymentId: sp.id } });
     const payout = await prisma.partnerPayout.create({ data: { partnerId: partner.id, amountCents: commission.amountCents, method: "PIX", paidAt: new Date(), idempotencyKey: "pagamento-1" } });
     await prisma.partnerCommission.update({ where: { id: commission.id }, data: { payoutId: payout.id } });
 
     subRemote(providerPaymentId, sp, "charged_back");
-    await Promise.all([webhook(providerPaymentId), webhook(providerPaymentId)]);
+    await Promise.all([platformWebhook(providerPaymentId), platformWebhook(providerPaymentId)]);
     const rows = await prisma.partnerCommission.findMany({ where: { partnerId: partner.id }, orderBy: { createdAt: "asc" } });
     expect(rows.map((r) => [r.kind, r.amountCents, r.payoutId === null, r.canceledAt === null])).toEqual([
       ["MONTHLY", commission.amountCents, false, true],
@@ -718,11 +732,57 @@ describe("API-03 — webhook e PIX", { timeout: 60_000 }, () => {
     expect(rows[1].reversalOfId).toBe(commission.id);
   });
 
+  it("aviso da AbacatePay: segredo errado, assinatura errada ou corpo alterado = 401 sem consultar; evento alheio = 200 sem efeito", async () => {
+    const ctx = await setup("BASICO");
+    const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
+    subRemote(providerPaymentId, sp, "approved");
+    const raw = JSON.stringify({ event: "transparent.completed", data: { transparent: { id: providerPaymentId } } });
+    const post = (url: string, signature: string, body = raw) =>
+      app.inject({ method: "POST", url, headers: { "content-type": "application/json", "x-webhook-signature": signature }, payload: body });
+    const good = abacate.signAbacateBody(raw);
+    expect((await post("/api/payments/abacatepay/webhook?webhookSecret=errado", good)).statusCode).toBe(401);
+    expect((await post("/api/payments/abacatepay/webhook", good)).statusCode).toBe(401);
+    expect((await post("/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret", "assinatura-falsa")).statusCode).toBe(401);
+    expect((await post("/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret", good, raw.replace("completed", "refunded"))).statusCode).toBe(401);
+    expect(checkPlatformPix).not.toHaveBeenCalled();
+
+    const other = JSON.stringify({ event: "checkout.completed", data: { checkout: { id: "bill_1" } } });
+    expect((await post("/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret", abacate.signAbacateBody(other), other)).statusCode).toBe(200);
+    expect(checkPlatformPix).not.toHaveBeenCalled();
+    expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: sp.id } })).status).toBe("PENDENTE");
+
+    // Nem um aviso do Mercado Pago "aprovado" apontando para a mensalidade a ativa: ela não passa mais por lá.
+    getPayment.mockResolvedValue({ providerPaymentId, status: "approved", externalReference: sp.id, amountCents: sp.amountCents, currency: "BRL" } as never);
+    expect((await webhook(providerPaymentId)).statusCode).toBe(200);
+    expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: sp.id } })).status).toBe("PENDENTE");
+  });
+
+  it("aviso da AbacatePay chega antes de gravarmos o id do Pix: o externalId (e o valor) ligam a cobrança à mensalidade certa", async () => {
+    const ctx = await setup("BASICO");
+    const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
+    await prisma.subscriptionPayment.update({ where: { id: sp.id }, data: { providerPaymentId: null } });
+    subRemote(providerPaymentId, sp, "approved");
+    const send = (amount: number) => {
+      const raw = JSON.stringify({ event: "transparent.completed", data: { transparent: { id: providerPaymentId, externalId: sp.id, amount } } });
+      return app.inject({
+        method: "POST",
+        url: "/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret",
+        headers: { "content-type": "application/json", "x-webhook-signature": abacate.signAbacateBody(raw) },
+        payload: raw,
+      });
+    };
+    await send(sp.amountCents + 1); // valor diferente: não liga
+    expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: sp.id } })).providerPaymentId).toBeNull();
+    await send(sp.amountCents);
+    const row = await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: sp.id } });
+    expect(row).toMatchObject({ providerPaymentId, status: "APROVADO" });
+  });
+
   it("loja sem parceiro: mensalidade aprovada não gera comissão", async () => {
     const ctx = await setup("BASICO");
     const { providerPaymentId, sp } = await subscriptionCheckout(ctx);
     subRemote(providerPaymentId, sp, "approved");
-    await webhook(providerPaymentId);
+    await platformWebhook(providerPaymentId);
     expect((await prisma.subscriptionPayment.findUniqueOrThrow({ where: { id: sp.id } })).status).toBe("APROVADO");
     expect(await prisma.partnerCommission.count()).toBe(0);
   });

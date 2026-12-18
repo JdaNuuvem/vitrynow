@@ -108,6 +108,8 @@ export function useMockedProvider(mp: PixGateway) {
     findByExternalReference: (ref) => mp.findByExternalReference(ref),
     cancelPayment: (id) => mp.cancelPayment(id),
     refundPayment: (id, key) => mp.refundPayment(id, key),
+    // Cartão não passa pelo módulo mockado (só existe por loja): os testes de cartão usam o gateway fake (tests/card-payment.test.ts).
+    createCardPayment: (input) => (mp.createCardPayment ? mp.createCardPayment(input) : Promise.reject(new Error("cartão fora do mock"))),
   }));
 }
 

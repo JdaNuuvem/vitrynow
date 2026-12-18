@@ -1,6 +1,7 @@
 import fp from "fastify-plugin";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { storePixState } from "../lib/storePix";
+import { storeCardState } from "../modules/payments/cardPayment";
 
 // PIX por loja no cardápio público (ADR-0001 §3.5, decisão D1; condição de G3): sem conta do Mercado Pago CONECTADA e sem
 // chave Pix cadastrada (assistente "Começar", lib/storePix) a opção PIX não existe. O servidor decide — não depende de a interface esconder o botão:
@@ -32,8 +33,11 @@ const menuSerializer = async (request: FastifyRequest, _reply: FastifyReply, pay
   if (!payload || typeof payload !== "object") return payload;
   const body = payload as { store?: Record<string, unknown> };
   if (!body.store) return payload;
-  const state = await pixStateOf((request.params as { slug?: string }).slug);
-  return { ...body, store: { ...body.store, payment: { pixAvailable: state?.pixAvailable ?? false, pixMode: state?.pixMode ?? null } } };
+  const slug = (request.params as { slug?: string }).slug;
+  const state = await pixStateOf(slug);
+  // Cartão de crédito pago pelo site (Mercado Pago da loja com chave pública). A chave em si só vai na resposta do pedido.
+  const card = state && slug ? await storeCardState({ slug }) : null;
+  return { ...body, store: { ...body.store, payment: { pixAvailable: state?.pixAvailable ?? false, pixMode: state?.pixMode ?? null, cardAvailable: card !== null } } };
 };
 
 const asArray = <T>(value: T | T[] | undefined): T[] => (value === undefined ? [] : Array.isArray(value) ? value : [value]);

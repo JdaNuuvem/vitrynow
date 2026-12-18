@@ -13,6 +13,8 @@ export type CheckoutForm = {
   address: string;
   couponCode: string;
   paymentMethod: PaymentMethod;
+  /** Com CREDITO: true = pagar agora pelo site (Mercado Pago); ausente/false = cartão na entrega. */
+  payOnline?: boolean;
   // Texto mascarado do campo "Troco para" (ex.: "50,00"); só vale com DINHEIRO.
   changeFor: string;
   tipCents: number;
@@ -30,7 +32,9 @@ export const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
 ];
 
 // Spec 09 §10.2: pagamento em dois blocos, com rótulos curtos (o bloco já diz "na entrega ou retirada").
-export const PAYMENT_GROUPS: { legend: string; online: boolean; options: { value: PaymentMethod; label: string }[] }[] = [
+// Cartão de crédito aparece nos DOIS blocos: na entrega (maquininha) e agora (pelo site, `payOnline`). A opção do bloco é que decide.
+export type PaymentOption = { value: PaymentMethod; label: string; payOnline?: true };
+export const PAYMENT_GROUPS: { legend: string; online: boolean; options: PaymentOption[] }[] = [
   {
     legend: "Pagar na entrega ou retirada",
     online: false,
@@ -42,7 +46,14 @@ export const PAYMENT_GROUPS: { legend: string; online: boolean; options: { value
       { value: "VA", label: "Vale-alimentação (VA)" },
     ],
   },
-  { legend: "Pagar agora", online: true, options: [{ value: "PIX", label: "PIX" }] },
+  {
+    legend: "Pagar agora",
+    online: true,
+    options: [
+      { value: "PIX", label: "PIX" },
+      { value: "CREDITO", label: "Cartão de crédito pelo site", payOnline: true },
+    ],
+  },
 ];
 
 export const TIP_OPTIONS_CENTS = [0, 200, 500, 1000];
@@ -97,6 +108,7 @@ export function toPlaceOrderInput(form: CheckoutForm, cart: PlaceOrderInput["car
     address: form.address,
     couponCode: form.couponCode,
     paymentMethod: form.paymentMethod,
+    ...(form.payOnline && form.paymentMethod === "CREDITO" ? { payOnline: true as const } : {}),
     changeForCents: changeForCents(form),
     tipCents: form.tipCents > 0 ? form.tipCents : undefined,
     ...(form.scheduledFor ? { scheduledFor: form.scheduledFor } : {}),
@@ -148,9 +160,12 @@ export type OrderSummary = {
   address: string | null;
 };
 
-export function paymentLabel(method: PaymentMethod): string {
+export const isOptionSelected = (form: Pick<CheckoutForm, "paymentMethod" | "payOnline">, option: PaymentOption) =>
+  form.paymentMethod === option.value && Boolean(form.payOnline && form.paymentMethod === "CREDITO") === Boolean(option.payOnline);
+
+export function paymentLabel(method: PaymentMethod, payOnline = false): string {
   for (const group of PAYMENT_GROUPS) {
-    const found = group.options.find((option) => option.value === method);
+    const found = group.options.find((option) => isOptionSelected({ paymentMethod: method, payOnline }, option));
     if (found) return found.label;
   }
   return method;
@@ -167,7 +182,7 @@ export function buildOrderSummary(form: CheckoutForm, cart: CartLine[], products
   return {
     lines,
     totalCents,
-    paymentLabel: paymentLabel(form.paymentMethod),
+    paymentLabel: paymentLabel(form.paymentMethod, form.payOnline),
     deliveryLabel: delivery ? "Entrega" : "Retirada no local",
     address: delivery && form.address.trim() ? form.address.trim() : null,
   };

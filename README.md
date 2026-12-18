@@ -173,7 +173,10 @@ de dev.
 - `JWT_SECRET`: obrigatório quando `NODE_ENV=production` — o servidor recusa subir sem ele (sem
   fallback silencioso).
 - `MP_WEBHOOK_SECRET`: sem isso, `/api/payments/webhook` rejeita toda notificação do Mercado Pago
-  (a assinatura `x-signature` é sempre verificada, nunca só o `data.id`).
+  (a assinatura `x-signature` é sempre verificada sobre o `data.id` da URL, que precisa ser o mesmo do corpo).
+- `ABACATEPAY_API_KEY` e `ABACATEPAY_WEBHOOK_SECRET` (cobranças da PLATAFORMA: mensalidade e créditos 3D, pela AbacatePay):
+  sem a chave a mensalidade pelo Pix responde 503 e a compra de créditos fica escondida; sem o segredo todo aviso é recusado.
+  Passo a passo: `docs/RUNBOOK-infra.md` §6a. Pix e cartão das LOJAS (Mercado Pago, conta de cada loja): §6.
 - Rate limiting global (300 req/min/IP) + limites mais estritos em login (8/min), cadastro (5/min),
   pedido público (20/min) e webhook (60/min) — ver `config.rateLimit` nas rotas.
 - Ações de conta (configurações da loja, chaves de impressora, equipe) exigem `role: OWNER`; `STAFF`
@@ -260,7 +263,7 @@ docker compose up -d --build
 ```
 
 Variáveis obrigatórias (o compose recusa subir sem elas): `POSTGRES_PASSWORD`, `JWT_SECRET`. As demais
-(`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `ACME_EMAIL`) têm default vazio/
+(`ABACATEPAY_API_KEY`, `ABACATEPAY_WEBHOOK_SECRET`, `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `ACME_EMAIL`) têm default vazio/
 genérico — preencha antes de ativar PIX/e-mail de verdade.
 
 ### Bugs de produção corrigidos (só apareciam rodando de verdade, não no `pnpm dev`)

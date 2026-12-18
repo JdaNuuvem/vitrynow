@@ -3,6 +3,7 @@ import { utc } from "../lib/sqlTime";
 import { prismaAuditLogger } from "../shared/audit";
 import { gatewayOfPayment } from "../modules/storePayments/gateway";
 import { paymentService } from "../modules/payments/payments.module";
+import { abacatePayConfigured } from "../lib/abacatePay";
 import { claimWithLock } from "./lock";
 import { JOB_LOCK_KEYS } from "./lockKeys";
 import type { Job, JobContext } from "./types";
@@ -28,6 +29,7 @@ export const paymentVerifyJob: Job = {
   async runOnce(ctx) {
     let processed = 0;
     for (const phase of ["effects", "pending", "cancel_failed"] as const) processed += await runPhase(ctx, phase);
+    processed += await verifyPlatformCharges(ctx);
     return { processed };
   },
   async lagMs({ now, db }) {
@@ -85,6 +87,39 @@ async function runPhase({ now, db, limit, log }: JobContext, phase: Phase): Prom
       // Provedor fora do ar / conta desconectada: marca a conferência para não martelar e tenta de novo depois de VERIFY_EVERY_MS.
       await db.payment.updateMany({ where: { id: row.id }, data: { lastCheckedAt: now } }).catch(() => undefined);
       log.error({ paymentId: row.id, phase, ...errorTag(error) }, "payment.verify: falha ao conferir a cobrança");
+    }
+  }
+  return processed;
+}
+
+// D) Pix da PLATAFORMA na AbacatePay (mensalidade e compra de créditos): sem isto, dependiam só do aviso; aviso perdido = cliente pagou e não recebeu.
+// Pergunta ao provedor pelo MESMO caminho do webhook. Janela curta (o Pix vale 30 min; aprovação tardia ainda chega pelo aviso) e cada cobrança é
+// consultada no máximo a cada VERIFY_EVERY_MS (marca em memória: o job roda num só processo, sob a trava dele). Sem ABACATEPAY_API_KEY, não há o que conferir.
+export const PLATFORM_VERIFY_WINDOW_MS = 2 * 3_600_000;
+const platformChecked = new Map<string, number>();
+export function resetPlatformVerifyMemory() {
+  platformChecked.clear();
+}
+
+async function verifyPlatformCharges({ now, db, limit, log }: JobContext): Promise<number> {
+  if (!abacatePayConfigured()) return 0;
+  const since = new Date(now.getTime() - PLATFORM_VERIFY_WINDOW_MS);
+  const until = new Date(now.getTime() - VERIFY_GRACE_MS);
+  const where = { status: "PENDENTE" as const, providerPaymentId: { not: null }, createdAt: { gte: since, lte: until } };
+  const [subscriptions, credits] = await Promise.all([
+    db.subscriptionPayment.findMany({ where, select: { id: true, providerPaymentId: true }, orderBy: { createdAt: "asc" }, take: limit }),
+    db.aiCreditPurchase.findMany({ where, select: { id: true, providerPaymentId: true }, orderBy: { createdAt: "asc" }, take: limit }),
+  ]);
+  for (const [key, last] of platformChecked) if (last < since.getTime()) platformChecked.delete(key);
+  let processed = 0;
+  for (const row of [...subscriptions, ...credits]) {
+    if (!row.providerPaymentId || (platformChecked.get(row.id) ?? 0) > now.getTime() - VERIFY_EVERY_MS) continue;
+    platformChecked.set(row.id, now.getTime());
+    try {
+      await paymentService.handlePlatformCharge(row.providerPaymentId);
+      processed += 1;
+    } catch (error) {
+      log.error({ chargeId: row.id, ...errorTag(error) }, "payment.verify: falha ao conferir o Pix da plataforma");
     }
   }
   return processed;

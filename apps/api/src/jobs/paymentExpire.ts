@@ -3,6 +3,8 @@ import { utc } from "../lib/sqlTime";
 import { PIX_EXPIRATION_MINUTES } from "../lib/mercadopago";
 import { orderService } from "../modules/orders/orders.module";
 import { paymentService } from "../modules/payments/payments.module";
+import { recoverApprovedCardCharge } from "../modules/payments/cardPayment";
+import { gatewayForStore } from "../modules/storePayments/gateway";
 import { claimWithLock } from "./lock";
 import { JOB_LOCK_KEYS } from "./lockKeys";
 import type { Job } from "./types";
@@ -26,11 +28,12 @@ export const paymentExpireJob: Job = {
     let processed = 0;
     for (let batch = 0; batch < 5; batch += 1) {
     const claimed = await claimWithLock(db, JOB_LOCK_KEYS["payment.expire"], (tx) =>
-      tx.$queryRaw<{ id: string; storeId: string; providerPaymentId: string | null }[]>`
-        SELECT o."id", o."storeId", p."providerPaymentId" FROM "Order" o LEFT JOIN "Payment" p ON p."orderId" = o."id"
+      tx.$queryRaw<{ id: string; storeId: string; providerPaymentId: string | null; paymentId: string | null; kind: string | null; cardAttempts: number | null; amountCents: number | null }[]>`
+        SELECT o."id", o."storeId", p."providerPaymentId", p."id" AS "paymentId", p."kind", p."cardAttempts", p."amountCents" FROM "Order" o LEFT JOIN "Payment" p ON p."orderId" = o."id"
          WHERE o."awaitingPayment" = true AND o."status" <> 'CANCELADO' AND NOT (o."id" = ANY(${failed}::text[]))
            AND (
              (p."id" IS NOT NULL AND p."status" = 'PENDENTE'
+               AND (p."cardInFlightUntil" IS NULL OR p."cardInFlightUntil" < ${utc(now)}) -- cartão sendo cobrado agora: espera a tentativa terminar
                AND LEAST(COALESCE(p."expiresAt", p."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int)), p."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int)) <= ${utc(now)})
              OR (p."id" IS NULL AND o."paymentProofRequired" = true AND o."paymentProofAt" IS NULL
                AND o."createdAt" + make_interval(mins => ${PIX_EXPIRATION_MINUTES}::int) <= ${utc(now)})
@@ -38,8 +41,15 @@ export const paymentExpireJob: Job = {
          ORDER BY COALESCE(p."createdAt", o."createdAt") ASC LIMIT ${limit}`,
     );
     if (!claimed.acquired) break;
-    for (const { id, storeId, providerPaymentId } of claimed.value) {
+    for (const { id, storeId, providerPaymentId, paymentId, kind, cardAttempts, amountCents } of claimed.value) {
       try {
+        // Cartão com tentativa enviada e sem cobrança ligada: a resposta pode ter se perdido com o cartão APROVADO. Procura antes de cancelar
+        // (só leitura no provedor). Achou ⇒ o pedido vai para a loja e o cancelamento abaixo não faz nada (skipIfPaid).
+        if (kind === "CARD" && !providerPaymentId && paymentId && (cardAttempts ?? 0) > 0 && amountCents !== null) {
+          await gatewayForStore(storeId)
+            .then((gateway) => recoverApprovedCardCharge(gateway, { id: paymentId, orderId: id, amountCents, storeId }))
+            .catch((error: unknown) => log.warn({ orderId: id, ...errorTag(error) }, "payment.expire: não deu para conferir o cartão no provedor antes de cancelar"));
+        }
         // S-02: antes de cancelar, pergunta ao provedor (o aviso de "pago" pode não ter chegado). Pago ⇒ o pedido vai para a loja e o
         // `cancelExpiredPix` abaixo não faz nada (skipIfPaid). Provedor fora do ar ⇒ segue o cancelamento; o `payment.verify` confere depois.
         if (providerPaymentId) await paymentService.handleNotification(providerPaymentId).catch((error: unknown) => log.warn({ orderId: id, ...errorTag(error) }, "payment.expire: não deu para conferir no provedor antes de cancelar"));
