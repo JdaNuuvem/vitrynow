@@ -304,6 +304,15 @@ describe("prato 3D — integração", () => {
     expect(await balance(storeId)).toBe(1000);
   });
 
+  it("aceita até 5 fotos (limite do Rodin Gen-2); 6 é recusado sem cobrar", async () => {
+    const { cookie, storeId, productId } = await setup();
+    const six = await start(cookie, productId, await Promise.all(Array.from({ length: 6 }, photo)));
+    expect(six.statusCode).toBe(413);
+    expect(await balance(storeId)).toBe(1000);
+    expect((await start(cookie, productId, await Promise.all(Array.from({ length: 5 }, photo)))).statusCode).toBe(202);
+    expect(provider.submitted.at(-1)).toHaveLength(5);
+  });
+
   it("registra na tarefa o endpoint, os parâmetros e o custo do provedor", async () => {
     const { cookie, productId } = await setup();
     expect((await start(cookie, productId, [await photo()])).statusCode).toBe(202);

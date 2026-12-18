@@ -1648,7 +1648,8 @@ Auditoria completa: `docs/AUDITORIA-FAL-3D.md` (no computador do dono). O que mu
 - **Código de falha novo `SUBMIT_UNCERTAIN`** ("O serviço de 3D não confirmou o envio…"), já em `DISH3D_FAILURE_LABELS` (shared-types). A `Pratos3dPage` já traduz por essa tabela: nada a fazer.
 - **Falhas aparecem mais cedo:** "O serviço de 3D está sem saldo", "recusou o acesso" e "não conseguiu montar o prato" saem na hora, em vez de "Demorou demais" depois de 1 h. O polling da tela não muda.
 
-**Propostas de tela (não aplicadas; dependem do dono):**
-1. `GenerateWizard.tsx`, passo Fotos: o Rodin aceita até 5 fotos. Se o backend subir `DISH3D_MAX_PHOTOS` para 5, sugerir a 5ª como "de cima". Hoje continua 4.
-2. `GenerateWizard.tsx`, "Evite": somar "Bebida em copo transparente (o 3D costuma sair ruim)" e "Fundo com toalha, mesa ou outros pratos".
-3. `Pratos3dPage.tsx`, prato com falha `PROVIDER_NO_BALANCE` ou `PROVIDER_AUTH`: o problema é da plataforma, não da loja. Mostrar "Avise o suporte da Vitry" em vez de "Tente de novo".
+**Propostas de tela — APLICADAS em 18/12/2026, a pedido do dono:**
+1. **Até 5 fotos.** `DISH3D_MAX_PHOTOS` passou de 4 para 5 (shared-types; a API e a trava do banco `Dish3dJob_photos_check` acompanham). `GenerateWizard.tsx`: 5º ângulo sugerido "De lado, do outro lado" (desenho `sideBack`); os textos "de 1 a N", "Recomendado: N fotos" e "N fotos: ótimo!" leem a constante. `Pratos3dPage.tsx` ("Como funciona") também. `pratos3d.css`: a grade dos ângulos tem 5 colunas (2 no celular, como antes). "De cima" já era o 1º ângulo.
+2. **"Evite" do passo Fotos:** "Mãos ou talheres na foto", "Toalha estampada ou outros pratos no fundo", "Bebida em copo transparente (o 3D costuma sair ruim)", "Foto escura ou tremida", "Pratos diferentes nas fotos".
+3. **Falha da plataforma:** `stages.ts` ganhou `DISH3D_PLATFORM_ERRORS` e `failureNext(lastError)`. Com `PROVIDER_NO_BALANCE` ou `PROVIDER_AUTH`, o prato mostra "Os créditos voltaram. O problema é da Vitry, não das suas fotos: avise o suporte da Vitry antes de tentar de novo." O botão "Tentar de novo" continua.
+- Testes: `stages.test.ts` (texto da falha) e `tests/dish3d.test.ts` da API (5 fotos aceitas; 6 recusadas com 413, sem cobrar).

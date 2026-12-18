@@ -1,6 +1,6 @@
 import { z } from "zod";
 // PRATO 3D: limites compartilhados entre API e painel.
-export const DISH3D_MAX_PHOTOS = 4;
+export const DISH3D_MAX_PHOTOS = 5; // o Rodin Gen-2 (fal.ai) aceita até 5 fotos do mesmo prato
 export const DISH3D_MAX_PHOTO_BYTES = 8 * 1024 * 1024; // igual ao upload de imagem
 // Códigos curtos de falha gravados na geração (a tela traduz).
 export const DISH3D_FAILURE_LABELS: Record<string, string> = {

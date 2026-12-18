@@ -23,7 +23,7 @@ export async function creditBalance(storeId: string, db: Prisma.TransactionClien
 
 /** Normaliza cada foto em JPEG (sem EXIF/GPS, no máximo 2048 px). O tipo sai dos bytes, nunca do nome. */
 export async function preparePhotos(files: Buffer[]): Promise<Dish3dPhoto[]> {
-  if (files.length < 1 || files.length > DISH3D_MAX_PHOTOS) throw new CodedError(400, "DISH3D_PHOTOS_COUNT", "Envie de 1 a 4 fotos do prato.");
+  if (files.length < 1 || files.length > DISH3D_MAX_PHOTOS) throw new CodedError(400, "DISH3D_PHOTOS_COUNT", `Envie de 1 a ${DISH3D_MAX_PHOTOS} fotos do prato.`);
   const out: Dish3dPhoto[] = [];
   for (const file of files) {
     if (!sniffImageType(file)) throw new CodedError(415, "DISH3D_PHOTO_INVALID", "Use fotos JPG, PNG ou WebP.");

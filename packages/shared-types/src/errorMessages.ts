@@ -87,7 +87,7 @@ export const errorMessages = {
   IFOOD_MERCHANT_NOT_AUTHORIZED: e("O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos.", "painel"),
   IFOOD_UPSTREAM_ERROR: e("Não foi possível falar com o iFood agora. Tente de novo em instantes.", "painel"),
   IFOOD_NOT_LINKED: e("A loja não está ligada ao iFood.", "painel"),
-  DISH3D_PHOTOS_COUNT: ok("Envie de 1 a 4 fotos do prato.", "painel"),
+  DISH3D_PHOTOS_COUNT: ok("Envie de 1 a 5 fotos do prato.", "painel"),
   DISH3D_PHOTO_INVALID: ok("Use fotos JPG, PNG ou WebP.", "painel"),
   DISH3D_ALREADY_RUNNING: ok("Este prato já está sendo gerado. Aguarde terminar.", "painel"),
   DISH3D_PROVIDER_ERROR: ok("O serviço de 3D não respondeu. Seus créditos foram devolvidos; tente de novo.", "painel"),

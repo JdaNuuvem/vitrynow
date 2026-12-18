@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DISH3D_FAILURE_LABELS, DISH3D_SIZE_MAX_CM, DISH3D_SIZE_MIN_CM } from "@meucardapio/shared-types";
+import { DISH3D_FAILURE_LABELS, DISH3D_MAX_PHOTOS, DISH3D_SIZE_MAX_CM, DISH3D_SIZE_MIN_CM } from "@meucardapio/shared-types";
 import type { Dish3dList, Dish3dProductRow } from "@/core/domain/dish3d";
 import { dish3dApi } from "@/core/gateways/http/dish3d";
 import type { HttpResult } from "@/core/http/HttpClient";
@@ -15,16 +15,16 @@ import "./pratos3d.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 import { GenerateWizard } from "./GenerateWizard";
-import { FILTERS, STAGE_INFO, countByFilter, dishesAffordable, filterProducts, finishedSince, sameNameHints, stageOf, type Dish3dFilter } from "./stages";
+import { FILTERS, STAGE_INFO, countByFilter, dishesAffordable, failureNext, filterProducts, finishedSince, sameNameHints, stageOf, type Dish3dFilter } from "./stages";
 
-// PRATO 3D (tela nova): o dono envia 1 a 4 fotos do prato, a geração roda em segundo plano (~2 a 5 min),
+// PRATO 3D (tela nova): o dono envia 1 a 5 fotos do prato, a geração roda em segundo plano (~2 a 5 min),
 // o modelo chega como RASCUNHO e só vai ao cardápio quando o dono confere, informa o tamanho e publica.
 // A tela guia por ETAPAS (stages.ts): cada prato mostra onde está e UM botão principal com o próximo passo.
 const POLL_MS = 10_000;
 
 const HOW_IT_WORKS = [
   { title: "Escolha o prato", text: "Na lista abaixo, toque em \"Criar 3D\"." },
-  { title: "Envie as fotos", text: "De 1 a 4 fotos, de ângulos diferentes." },
+  { title: "Envie as fotos", text: `De 1 a ${DISH3D_MAX_PHOTOS} fotos, de ângulos diferentes.` },
   { title: "Aguarde", text: "De 2 a 5 minutos. Pode sair da tela." },
   { title: "Confira e publique", text: "Informe o tamanho e publique no cardápio." },
 ];
@@ -302,7 +302,7 @@ function DishRow({ product: p, twins, busy, canGenerate, cost, onGenerate, onVie
         <StatusBadge tone={info.tone}>{stage === "generating" ? <span className="pratos3d__spinner" aria-hidden="true" /> : null}{info.label}</StatusBadge>
         {stage === "none" ? null : <span className="pratos3d__next">
           {stage === "failed" && p.lastError ? `${DISH3D_FAILURE_LABELS[p.lastError] ?? "A montagem falhou."} ` : ""}
-          {info.next}
+          {stage === "failed" ? failureNext(p.lastError) : info.next}
         </span>}
         {stage === "generating" ? <span className="pratos3d__progress" aria-hidden="true" /> : null}
       </div>
