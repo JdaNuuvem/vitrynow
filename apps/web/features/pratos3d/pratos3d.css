@@ -32,6 +32,29 @@
 .pratos3d-credits__label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--ds-text-sm); color: var(--ink-soft); font-weight: 650; }
 .pratos3d-credits__value { font-family: var(--ds-font-display); font-size: var(--ds-text-title); line-height: 1.1; }
 .pratos3d-credits__hint { font-size: var(--ds-text-sm); color: var(--ink-soft); }
+.pratos3d-credits > .ds-button { margin-top: var(--ds-space-2); }
+
+/* compra de créditos: pacotes (escolha um) -> Pix na janela do plano */
+.pratos3d-buy { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-5); }
+.pratos3d-buy .pratos3d__dialog-head h2 { margin: 0; font-size: var(--ds-text-lg); }
+.pratos3d-buy__list { display: grid; gap: var(--ds-space-2); }
+.pratos3d-buy__option {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "credits price" "dishes price"; align-items: center; gap: 2px var(--ds-space-3);
+  width: 100%; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--line); border-radius: var(--ds-radius-md);
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.pratos3d-buy__option:hover:not(:disabled) { border-color: var(--line-strong); }
+.pratos3d-buy__option:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.pratos3d-buy__option[aria-checked="true"] { border-color: var(--color-primary); background: var(--color-primary-ten); }
+.pratos3d-buy__option:disabled { cursor: not-allowed; opacity: 0.55; }
+.pratos3d-buy__credits { grid-area: credits; font-size: var(--ds-text-sm); }
+.pratos3d-buy__credits strong { font-family: var(--ds-font-display); font-size: var(--ds-text-lg); }
+.pratos3d-buy__dishes { grid-area: dishes; font-size: var(--ds-text-sm); color: var(--ink-soft); }
+.pratos3d-buy__price { grid-area: price; font-weight: 750; font-size: var(--ds-text-lg); }
+.pratos3d-buy__option[aria-checked="true"] .pratos3d-buy__price { color: var(--color-primary); }
+.pratos3d-buy__notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--ds-text-sm); color: var(--ink-soft); }
+.pratos3d-buy__notes li { display: flex; gap: 8px; align-items: flex-start; }
+.pratos3d-buy__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ds-space-2); }
 
 /* aviso de resultado (publicou, ficou pronto, falhou) */
 .pratos3d-notice { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 14px; border-radius: var(--ds-radius-md); font-size: var(--ds-text-sm); font-weight: 600; }

@@ -1,7 +1,9 @@
 import multipart from "@fastify/multipart";
 import type { FastifyPluginAsync } from "fastify";
-import { DISH3D_MAX_PHOTO_BYTES, DISH3D_MAX_PHOTOS, dish3dSizeSchema } from "@meucardapio/shared-types";
+import { creditPurchaseSchema, DISH3D_MAX_PHOTO_BYTES, DISH3D_MAX_PHOTOS, dish3dSizeSchema } from "@meucardapio/shared-types";
+import { creditShop, getCreditPurchase, startCreditPurchase } from "../lib/creditPurchase";
 import { getDish3d, listDish3d, removeDish3d, setDish3dPublished, setDish3dSize, startDish3d } from "../lib/dish3d";
+import { requireVerifiedEmail } from "../lib/emailVerification";
 import { requireFeature } from "../lib/subscription";
 import { CodedError, useDomainErrors } from "../shared/errors";
 
@@ -12,7 +14,29 @@ const dish3dRoutes: FastifyPluginAsync = async (app) => {
   const owner = { preHandler: [app.requirePanelAuth, app.requireOwner, requireFeature("dish_3d")] };
   const actorOf = (user: { storeId: string; userId: string }) => ({ storeId: user.storeId, id: user.userId });
 
-  app.get("/api/dish3d", owner, async (request) => listDish3d(request.user.storeId));
+  // A lista leva junto o que a loja precisa para COMPRAR créditos: teto, quanto ainda cabe e os pacotes à venda (vazio = sem venda).
+  app.get("/api/dish3d", owner, async (request) => {
+    const [list, shop] = await Promise.all([listDish3d(request.user.storeId), creditShop(request.user.storeId)]);
+    return { ...list, credits: { ...list.credits, ...shop } };
+  });
+
+  // COMPRA DE CRÉDITOS: o dono escolhe um pacote e recebe o Pix (conta da plataforma); o webhook confirma e lança os créditos.
+  app.post(
+    "/api/store/credits/purchase",
+    { preHandler: [...owner.preHandler, requireVerifiedEmail], config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    async (request, reply) => {
+      const parsed = creditPurchaseSchema.safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: "Escolha um pacote de créditos.", code: "VALIDATION_ERROR" });
+      const purchase = await startCreditPurchase(request.user, parsed.data.credits, (err) => app.log.error({ err }, "falha ao gerar o Pix da compra de créditos"));
+      return reply.code(201).send({ purchase });
+    },
+  );
+
+  // Consultado pela tela enquanto espera o Pix.
+  app.get("/api/store/credits/purchases/:id", owner, async (request) => {
+    const { id } = request.params as { id: string };
+    return getCreditPurchase(request.user.storeId, id);
+  });
 
   app.get("/api/products/:id/3d", owner, async (request) => {
     const { id } = request.params as { id: string };

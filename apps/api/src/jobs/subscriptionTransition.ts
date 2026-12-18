@@ -1,3 +1,4 @@
+import { expireCreditPurchases } from "../lib/creditPurchase";
 import { phaseOf, READ_ONLY_DAYS } from "../lib/entitlements";
 import { utc } from "../lib/sqlTime";
 import { PIX_EXPIRATION_MINUTES } from "./paymentExpire";
@@ -63,6 +64,8 @@ export const subscriptionTransitionJob: Job = {
       },
       data: { status: "EXPIRADO" },
     });
-    return { processed: processed + expired.count };
+    // Mesma regra para o Pix da compra de créditos (lib/creditPurchase).
+    const expiredCredits = await expireCreditPurchases(db, now);
+    return { processed: processed + expired.count + expiredCredits };
   },
 };

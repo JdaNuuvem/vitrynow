@@ -111,6 +111,11 @@ export const errorMessages = {
   COUPON_VALUE_INVALID: api("Valor do cupom inválido.", "painel"),
   CREDIT_LIMIT_EXCEEDED: api("Limite de crédito excedido.", "painel"),
   CREDIT_NEGATIVE_BALANCE: ok("Não há créditos suficientes para isso.", "painel"),
+  CREDIT_BALANCE_LIMIT: api("O saldo de créditos passaria do máximo de 20.000.", "painel"), // a API manda quanto ainda cabe
+  CREDIT_PACKAGE_UNKNOWN: e("Esse pacote de créditos não está mais à venda. Atualize a tela e escolha outro.", "painel"),
+  CREDIT_PURCHASE_UNAVAILABLE: e("A compra de créditos ainda não está disponível. Fale com o suporte.", "painel"),
+  CREDIT_PURCHASE_NOT_FOUND: e("Compra de créditos não encontrada.", "painel"),
+  CREDIT_PIX_FAILED: e("Não foi possível gerar o Pix agora. Tente de novo em alguns segundos.", "painel"),
   CUSTOM_DOMAIN_PLATFORM_ZONE: ok("Esse domínio fica dentro da zona da plataforma. Use um domínio seu, ex. cardapio.sualoja.com.br.", "painel"),
   CUSTOM_DOMAIN_INVALID: e("Use só o nome do domínio, como cardapio.minhaloja.com.br, sem http://, porta ou caminho.", "painel"),
   CUSTOM_DOMAIN_TAKEN: ok("Este domínio já está ligado a outra loja.", "painel"),

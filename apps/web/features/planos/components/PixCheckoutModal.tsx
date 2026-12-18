@@ -14,6 +14,8 @@ type PixCheckoutModalProps = {
   status: CheckoutStatus;
   onClose: () => void;
   onRetry: () => void;
+  /** Texto da confirmação (a compra de créditos em Pratos 3D reusa esta janela). Padrão: o do plano. */
+  doneMessage?: string;
 };
 
 const FAILURE_MESSAGES: Partial<Record<CheckoutStatus, string>> = {
@@ -21,7 +23,7 @@ const FAILURE_MESSAGES: Partial<Record<CheckoutStatus, string>> = {
   EXPIRADO: "O código Pix expirou.",
 };
 
-export function PixCheckoutModal({ payment, status, onClose, onRetry }: PixCheckoutModalProps) {
+export function PixCheckoutModal({ payment, status, onClose, onRetry, doneMessage = "Seu plano já está ativo. Obrigado!" }: PixCheckoutModalProps) {
   const timeZone = useStoreTimezone();
   const [clipboard, setClipboard] = useState<{ paymentId: string; copied: boolean } | null>(null);
   const codeInput = useRef<HTMLInputElement>(null);
@@ -50,7 +52,7 @@ export function PixCheckoutModal({ payment, status, onClose, onRetry }: PixCheck
               <div className="pix-checkout__done">
                 <Icon name="check" size={40} />
               </div>
-              <p>Seu plano já está ativo. Obrigado!</p>
+              <p>{doneMessage}</p>
               <Button variant="primary" onClick={onClose}>Fechar</Button>
             </>
           )}

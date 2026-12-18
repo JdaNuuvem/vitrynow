@@ -436,13 +436,27 @@ describe("back-office da plataforma", () => {
       expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(100);
       delete process.env.CREDIT_GRANT_MAX;
       expect((await bad({ credits: 300 })).statusCode).toBe(403); // BUG-057: um prato 3D cabe no limite padrão (só falta o comprovante)
-      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(1000);
-      process.env.CREDIT_GRANT_MAX = "5000"; // o ambiente não passa do teto da validação
-      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(1000);
+      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(20_000); // 18/12/2026: teto subiu de 1000
+      process.env.CREDIT_GRANT_MAX = "50000"; // o ambiente não passa do teto da validação
+      expect(json(await get(`/api/platform/stores/${s.storeId}/credits`, cookie)).maxPerOperation).toBe(20_000);
+      expect((await bad({ credits: 20_001 })).statusCode).toBe(400);
       const large = await grant(s.storeId, cookie, await platformCreditProof(app, cookie), { credits: 60 });
       expect(large.statusCode).toBe(201);
       expect(json(large).large).toBe(true);
       expect((await prisma.platformAuditLog.findFirstOrThrow({ where: { action: "credits.change" } })).metadata).toMatchObject({ large: true });
+    });
+
+    it("teto do saldo: entrada que passaria de 20.000 créditos é recusada com quanto ainda cabe; o ajuste negativo passa", async () => {
+      const s = await newStore();
+      const { cookie } = await staff("ADMIN");
+      await prisma.aiCreditLedger.create({ data: { storeId: s.storeId, delta: 19_900, reason: "GRANT", note: "saldo de teste", idempotencyKey: "base-saldo" } });
+      const over = await grant(s.storeId, cookie, await platformCreditProof(app, cookie), { credits: 300 });
+      expect(over.statusCode).toBe(409);
+      expect(json(over)).toMatchObject({ code: "CREDIT_BALANCE_LIMIT", room: 100 });
+      expect((await grant(s.storeId, cookie, await platformCreditProof(app, cookie), { credits: 100, idempotencyKey: "cabe-exato-100" })).statusCode).toBe(201);
+      const down = await grant(s.storeId, cookie, await platformCreditProof(app, cookie), { reason: "ADJUST", credits: -500, externalRef: undefined, note: "correção de saldo" });
+      expect(down.statusCode).toBe(201);
+      expect(json(down).balance).toBe(19_500);
     });
 
     it("idempotência: a mesma chave não lança duas vezes e não gasta outro comprovante", async () => {

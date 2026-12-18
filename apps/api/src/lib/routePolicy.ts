@@ -188,6 +188,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "POST /api/tables/:id/join": "finish", // SALÃO 3D: juntar mesas (operação do salão; a conta une, nada é cobrado)
   "POST /api/tables/:id/separate": "finish", // SALÃO 3D: separar mesas juntas
   "POST /api/products/:id/3d": "blocked", // PRATO 3D: gerar (gasta créditos)
+  "POST /api/store/credits/purchase": "blocked", // PRATO 3D: comprar créditos por Pix (na Consulta não gera prato, então não vende)
   "POST /api/products/:id/3d/publish": "blocked",
   "POST /api/products/:id/3d/unpublish": "blocked",
   "POST /api/products/:id/3d/remove": "blocked",

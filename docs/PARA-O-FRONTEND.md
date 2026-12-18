@@ -14,6 +14,13 @@
 
 ---
 
+## Compra de créditos em Pratos 3D (Pix) e limite de 20.000 — APLICADO em 18/12/2026 (a pedido do dono)
+- **O que mudou na tela (`features/pratos3d/`):** no quadro "Seus créditos" entra o botão **Comprar créditos** (e o aviso "Créditos insuficientes" ganha o mesmo botão e o texto "Compre créditos aqui mesmo, por Pix."). O botão abre `BuyCreditsDialog.tsx` (NOVO): os pacotes à venda, quantos pratos cada um dá e o preço; o pacote que passaria do saldo máximo fica desligado. "Pagar R$ X com Pix" gera o Pix, que abre na MESMA janela do Pix do plano (`PixCheckoutModal`); a confirmação é automática (consulta a cada 4 s, `useCreditPurchase.ts`, NOVO) e a lista recarrega com o saldo novo.
+- **Sem pacotes configurados** (`CREDIT_PACKAGES` vazio no servidor), nada aparece: continua o "Fale com o suporte".
+- **Toque no existente:** `planos/components/PixCheckoutModal.tsx` ganhou a prop opcional `doneMessage` (texto da confirmação); sem ela, o texto do plano é o mesmo de antes. `Pratos3dPage.tsx` importa `planos.css` (estilos da janela do Pix). CSS novo em `pratos3d.css` (`.pratos3d-buy*`), só com tokens.
+- **API:** `GET /api/dish3d` agora manda em `credits` também `max` (20.000), `room` (quanto ainda cabe, contando os Pix em aberto) e `packages` (`{ credits, priceCents }[]`). `POST /api/store/credits/purchase { credits }` gera o Pix (201 `{ purchase }`); `GET /api/store/credits/purchases/:id` dá `{ status, credits, balance }`. Erros: `CREDIT_BALANCE_LIMIT` (409, a mensagem diz quanto ainda cabe), `CREDIT_PACKAGE_UNKNOWN` (422), `CREDIT_PURCHASE_UNAVAILABLE` (503), `CREDIT_PIX_FAILED` (502), `EMAIL_NOT_VERIFIED` (403).
+- **Limites:** um lançamento no back-office vai até **20.000** créditos (antes 1.000) e o saldo de uma loja nunca passa de **20.000** (a concessão que passaria disso volta 409 `CREDIT_BALANCE_LIMIT`).
+
 ## Auditoria das telas em produção: 47 achados (17/12/2026) — API pronta, PROPOSTAS para o web
 
 Os números BUG-0xx são os da auditoria. **Já aplicado neste PR** (só no que é do lado backend/infra): Salão 3D (adicionais no Adicionar pedido, "Mesa 1" sem repetir, campos da reserva com moldura), página `/loja/[slug]/reservar` (legível no tema escuro; abre no próximo dia possível) e a página nova `app/not-found.tsx` (404 em português, vale para o site todo).
