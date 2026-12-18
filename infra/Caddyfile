@@ -215,6 +215,11 @@
 # 1) O domínio da plataforma ({DOMAIN}): emissão NORMAL no startup, como era antes (ACME HTTP-01; a borda resolve o
 #    nome em DNS antes de qualquer cliente).
 {$DOMAIN} {
+	# Raiz do app (18/12/2026, decisão do dono): https://{DOMAIN}/ EXATO leva ao login do lojista. O matcher `path /` é exato:
+	# /login, /<slug> (cardápio), /dashboard e qualquer outro caminho seguem como antes. Só aqui, no site da plataforma: no :443
+	# (domínio próprio) a raiz é o cardápio da loja. 302 (temporário): o navegador não grava o redirecionamento para sempre.
+	@raiz path /
+	redir @raiz /login 302
 	import standard_site plataforma
 }
 

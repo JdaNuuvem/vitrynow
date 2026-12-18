@@ -90,7 +90,8 @@ got="$("${DC[@]}" exec -T postgres psql -U meucardapio -d meucardapio -At -c "se
 
 echo "== 2 /health via Caddy e frontend"
 h="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/health")"; [ "$h" = 200 ] && check ok "GET /health = 200 pelo Caddy" || check fail "GET /health = $h"
-w="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/")"; [ "$w" -lt 500 ] && check ok "GET / (web) = $w pelo Caddy" || check fail "GET / = $w"
+w="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "http://127.0.0.1:$PORT/")"; [[ "$w" == "302 "*"/login" ]] && check ok "GET / (raiz exata) = 302 para o login pelo Caddy" || check fail "GET / = $w (esperado 302 para /login)"
+w="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/login")"; [ "$w" = 200 ] && check ok "GET /login (web) = 200 pelo Caddy" || check fail "GET /login = $w"
 s="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/stores/nao-existe")"; [ "$s" = 404 ] && check ok "GET /stores/<inexistente> = 404 vindo da API" || check fail "GET /stores/<x> = $s"
 
 echo "== 3 nenhuma porta publicada fora do Caddy"
@@ -197,7 +198,7 @@ iu="$("${DC[@]}" exec -T web printenv API_INTERNAL_URL | tr -d '\r\n')"
 # o segredo NÃO pode estar na imagem (ENV/ARG) nem no que o navegador baixa
 img="$("${DC[@]}" images web --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | head -1)"
 if docker image inspect "$img" 2>/dev/null | grep -qF "$SECRET"; then check fail "o segredo aparece na CONFIG da imagem $img (ENV/ARG de build)"; else check ok "segredo ausente da config da imagem web (só existe em tempo de execução)"; fi
-html="$(curl -s "http://127.0.0.1:$PORT/")"; leak=0; n=0
+html="$(curl -s "http://127.0.0.1:$PORT/login")"; leak=0; n=0  # a raiz redireciona para o login (Caddyfile): confere a página que abre de fato
 chunks="$(printf '%s' "$html" | grep -oE '/_next/static/[^"'"'"' )]+\.(js|css)' | sort -u | head -40)"
 for u in $chunks; do n=$((n+1)); if curl -s "http://127.0.0.1:$PORT$u" | grep -qF "$SECRET"; then leak=1; echo "   VAZOU em $u"; fi; done
 if [[ "$html" == *"$SECRET"* ]]; then leak=1; echo "   VAZOU no HTML da home"; fi
@@ -358,7 +359,7 @@ rv() { "${DC[@]}" exec -T web node -e "fetch('http://'+require('os').hostname()+
 [ "$(rv "$RVS" "$slug")" = 200 ] && check ok "9j com o segredo certo e slug válido: 200" || check fail "9j rota do web com segredo certo não deu 200"
 pub="$(curl -s -o "$body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "x-revalidate-secret: $RVS" -d "{\"slug\":\"$slug\"}" "http://127.0.0.1:$PORT/api/revalidate")"
 { [ "$pub" != 200 ] && ! grep -q revalidated "$body"; } && check ok "9j de FORA (pelo Caddy) a rota NÃO alcança o web, mesmo com o segredo certo ($pub: /api/* vai para a API)" || check fail "9j /api/revalidate alcançável pela internet ($pub)"
-vz="$(vitrine; curl -s "http://127.0.0.1:$PORT/")"; [[ "$vz" != *"$RVS"* ]] && check ok "9j o REVALIDATE_SECRET não aparece no HTML da vitrine nem da home" || check fail "9j REVALIDATE_SECRET VAZOU no HTML"
+vz="$(vitrine; curl -s "http://127.0.0.1:$PORT/login")"; [[ "$vz" != *"$RVS"* ]] && check ok "9j o REVALIDATE_SECRET não aparece no HTML da vitrine nem da home" || check fail "9j REVALIDATE_SECRET VAZOU no HTML"
 curl -s -b "$jar" -X POST -o /dev/null "http://127.0.0.1:$PORT/api/catalog/products/$PID/delete"
 rm -f "$jar" "$body"
 
