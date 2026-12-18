@@ -1,31 +1,27 @@
-// COMPRA DE CRÉDITOS pelo painel: pacote (CREDIT_PACKAGES) -> Pix na conta da plataforma -> webhook aprova -> PURCHASE no livro-razão.
+// COMPRA DE CRÉDITOS pelo painel: pacote (CREDIT_PACKAGES) -> Pix da plataforma (AbacatePay) -> webhook aprova -> PURCHASE no livro-razão.
 // Teto do saldo (20.000) contando as compras em aberto; estorno tira os créditos de volta; Pix vencido expira.
-import { createHmac } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
-import { expireCreditPurchases, parseCreditPackages } from "../src/lib/creditPurchase";
-import { createPixPayment } from "../src/lib/mercadopago";
+import { creditPackages, expireCreditPurchases, parseCreditPackages } from "../src/lib/creditPurchase";
+import { paymentVerifyJob, resetPlatformVerifyMemory, VERIFY_GRACE_MS } from "../src/jobs/paymentVerify";
+import { createPlatformPix, signAbacateBody } from "../src/lib/abacatePay";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
 
-// Estado que o "Mercado Pago" devolve na consulta, por id do provedor.
+// Estado que a "AbacatePay" devolve na consulta (GET /transparents/check), por id da cobrança.
 const remoteStatus = new Map<string, string>();
 let pixSeq = 0;
 
-vi.mock("../src/lib/mercadopago", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/lib/mercadopago")>()),
-  createPixPayment: vi.fn(async () => ({
-    providerPaymentId: `mp-credit-${++pixSeq}`,
-    status: "pending",
+vi.mock("../src/lib/abacatePay", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/abacatePay")>()),
+  createPlatformPix: vi.fn(async () => ({
+    providerPaymentId: `pix_char_credit${++pixSeq}`,
+    status: "PENDING",
     pixQrCode: "000201pix-creditos",
     pixQrCodeBase64: "base64",
     expiresAt: new Date(Date.now() + 30 * 60_000),
   })),
-  getPayment: vi.fn(async (id: string) => {
-    const { prisma: db } = await import("@meucardapio/db");
-    const purchase = await db.aiCreditPurchase.findUnique({ where: { providerPaymentId: id } });
-    return { providerPaymentId: id, status: remoteStatus.get(id) ?? "approved", externalReference: purchase?.id ?? null, amountCents: purchase?.amountCents ?? null, currency: "BRL" };
-  }),
+  checkPlatformPix: vi.fn(async (id: string) => ({ id, status: remoteStatus.get(id) ?? "PAID" })),
 }));
 
 describe("compra de créditos — pacotes (CREDIT_PACKAGES)", () => {
@@ -41,6 +37,15 @@ describe("compra de créditos — pacotes (CREDIT_PACKAGES)", () => {
     expect(parseCreditPackages(undefined).packages).toEqual([]);
     expect(parseCreditPackages("  ").packages).toEqual([]);
   });
+
+  it("sem a chave da AbacatePay (ABACATEPAY_API_KEY) não há pacote à venda: nunca um botão que falha no Pix", () => {
+    const packs = "300:9,90";
+    expect(creditPackages({ CREDIT_PACKAGES: packs, ABACATEPAY_API_KEY: "CHAVE" })).toEqual([{ credits: 300, priceCents: 990 }]);
+    expect(creditPackages({ CREDIT_PACKAGES: packs })).toEqual([]);
+    expect(creditPackages({ CREDIT_PACKAGES: packs, ABACATEPAY_API_KEY: "  " })).toEqual([]);
+    // O token do Mercado Pago não vende créditos: ele não é mais a conta da plataforma.
+    expect(creditPackages({ CREDIT_PACKAGES: packs, MP_ACCESS_TOKEN: "TOKEN" })).toEqual([]);
+  });
 });
 
 describe("compra de créditos (integração)", () => {
@@ -55,7 +60,7 @@ describe("compra de créditos (integração)", () => {
   });
   afterEach(async () => {
     delete process.env.CREDIT_PACKAGES;
-    vi.mocked(createPixPayment).mockClear();
+    vi.mocked(createPlatformPix).mockClear();
     await app.close();
     await resetDb();
   });
@@ -74,15 +79,13 @@ describe("compra de créditos (integração)", () => {
   const balance = async (storeId: string) => (await prisma.aiCreditLedger.aggregate({ where: { storeId }, _sum: { delta: true } }))._sum.delta ?? 0;
   const json = (res: { body: string }) => JSON.parse(res.body);
 
-  function webhook(dataId: string) {
-    const ts = String(Date.now());
-    const requestId = `req-${dataId}-${Math.random().toString(36).slice(2)}`;
-    const v1 = createHmac("sha256", "test-webhook-secret").update(`id:${dataId};request-id:${requestId};ts:${ts};`).digest("hex");
+  function webhook(dataId: string, event = "transparent.completed") {
+    const raw = JSON.stringify({ id: `log_${dataId}_${Math.random().toString(36).slice(2)}`, event, apiVersion: 2, devMode: true, data: { transparent: { id: dataId } } });
     return app.inject({
       method: "POST",
-      url: "/api/payments/webhook",
-      headers: { "x-signature": `ts=${ts},v1=${v1}`, "x-request-id": requestId },
-      payload: { type: "payment", data: { id: dataId } },
+      url: "/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret",
+      headers: { "content-type": "application/json", "x-webhook-signature": signAbacateBody(raw) },
+      payload: raw,
     });
   }
 
@@ -98,13 +101,31 @@ describe("compra de créditos (integração)", () => {
     expect(json(closed).code).toBe("CREDIT_PURCHASE_UNAVAILABLE");
   });
 
+  it("aviso perdido: o payment.verify pergunta ao provedor e lança os créditos (uma vez só)", async () => {
+    resetPlatformVerifyMemory();
+    const { cookie, storeId } = await setup();
+    const { purchase } = json(await buy(cookie, 300));
+    const silent = { info: () => {}, warn: () => {}, error: () => {} };
+    // Dentro da folga o job ainda espera o webhook.
+    await paymentVerifyJob.runOnce({ now: new Date(), db: prisma, log: silent, limit: 100 });
+    expect(await balance(storeId)).toBe(0);
+
+    const later = new Date(Date.now() + VERIFY_GRACE_MS + 1000);
+    await paymentVerifyJob.runOnce({ now: later, db: prisma, log: silent, limit: 100 });
+    expect(await balance(storeId)).toBe(300);
+    expect(json(await status(cookie, purchase.id)).status).toBe("APROVADO");
+    resetPlatformVerifyMemory();
+    await paymentVerifyJob.runOnce({ now: new Date(later.getTime() + 10 * 60_000), db: prisma, log: silent, limit: 100 });
+    expect(await balance(storeId)).toBe(300);
+  });
+
   it("compra pelo Pix: o webhook aprova e lança os créditos uma vez só, mesmo com entrega repetida", async () => {
     const { cookie, storeId } = await setup();
     const started = await buy(cookie, 1500);
     expect(started.statusCode).toBe(201);
     const { purchase } = json(started);
     expect(purchase).toMatchObject({ credits: 1500, amountCents: 17990, status: "PENDENTE", pixQrCode: "000201pix-creditos" });
-    expect(vi.mocked(createPixPayment)).toHaveBeenCalledWith(expect.objectContaining({ orderId: purchase.id, amountCents: 17990 }));
+    expect(vi.mocked(createPlatformPix)).toHaveBeenCalledWith(expect.objectContaining({ externalId: purchase.id, amountCents: 17990, metadata: expect.objectContaining({ kind: "credits" }) }));
     expect(json(await status(cookie, purchase.id))).toMatchObject({ status: "PENDENTE", balance: 0 });
 
     const row = await prisma.aiCreditPurchase.findUniqueOrThrow({ where: { id: purchase.id } });
@@ -112,7 +133,7 @@ describe("compra de créditos (integração)", () => {
     expect(results.every((r) => r.statusCode === 200)).toBe(true);
     expect(await balance(storeId)).toBe(1500);
     const entry = await prisma.aiCreditLedger.findFirstOrThrow({ where: { storeId, reason: "PURCHASE" } });
-    expect(entry).toMatchObject({ delta: 1500, priceCents: 17990, externalRef: `mp:${row.providerPaymentId}`, actorAdminId: null });
+    expect(entry).toMatchObject({ delta: 1500, priceCents: 17990, externalRef: `abacatepay:${row.providerPaymentId}`, actorAdminId: null });
     expect(json(await status(cookie, purchase.id))).toMatchObject({ status: "APROVADO", balance: 1500 });
     expect((await prisma.aiCreditPurchase.findUniqueOrThrow({ where: { id: purchase.id } })).paidAt).not.toBeNull();
     expect(await prisma.auditLog.count({ where: { storeId, action: "credits.purchase_paid" } })).toBe(1);
@@ -126,9 +147,9 @@ describe("compra de créditos (integração)", () => {
     expect(await balance(storeId)).toBe(300);
     await prisma.aiCreditLedger.create({ data: { storeId, delta: -300, reason: "CONSUME", note: "prato gerado", idempotencyKey: "usou-tudo" } });
 
-    remoteStatus.set(providerPaymentId!, "refunded");
-    await webhook(providerPaymentId!);
-    await webhook(providerPaymentId!);
+    remoteStatus.set(providerPaymentId!, "REFUNDED");
+    await webhook(providerPaymentId!, "transparent.refunded");
+    await webhook(providerPaymentId!, "transparent.refunded");
     expect(await balance(storeId)).toBe(-300);
     expect(await prisma.aiCreditLedger.count({ where: { storeId, reason: "ADJUST" } })).toBe(1);
     expect((await prisma.aiCreditPurchase.findUniqueOrThrow({ where: { id: purchase.id } })).status).toBe("REEMBOLSADO");
@@ -156,7 +177,7 @@ describe("compra de créditos (integração)", () => {
 
   it("Pix que falha no provedor não deixa compra em aberto (nem ocupa o teto)", async () => {
     const { cookie } = await setup();
-    vi.mocked(createPixPayment).mockRejectedValueOnce(new Error("mp fora do ar"));
+    vi.mocked(createPlatformPix).mockRejectedValueOnce(new Error("abacatepay fora do ar"));
     const failed = await buy(cookie, 300);
     expect(failed.statusCode).toBe(502);
     expect(json(failed).code).toBe("CREDIT_PIX_FAILED");

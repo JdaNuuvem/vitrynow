@@ -1,10 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
-import { checkoutPlanSchema } from "@meucardapio/shared-types";
+import { checkoutPlanSchema, errorMessages } from "@meucardapio/shared-types";
 import { requireVerifiedEmail } from "../lib/emailVerification";
 import { logAudit } from "../lib/audit";
 import { requireMfa } from "../lib/mfaGate";
-import { createPixPayment } from "../lib/mercadopago";
+import { abacatePayConfigured, createPlatformPix } from "../lib/abacatePay";
+import { PIX_EXPIRATION_MINUTES } from "../lib/mercadopago";
 import { isFeature, isProFeature } from "../lib/features";
 import { getEntitlements, getStoreSubscription, getSubscriptionView } from "../lib/subscription";
 
@@ -64,11 +65,14 @@ const subscriptionRoutes: FastifyPluginAsync = async (app) => {
 
       const plan = await prisma.plan.findFirst({ where: { code: parsed.data.planCode, active: true } });
       if (!plan) return reply.code(404).send({ error: "Plano não encontrado." });
+      // Sem a chave da AbacatePay (conta da plataforma) o Pix não sai: avisa ANTES de criar qualquer registro (antes: 502 genérico na hora de pagar).
+      if (!abacatePayConfigured()) {
+        return reply.code(503).send({ error: errorMessages.PLATFORM_PIX_UNAVAILABLE.message, code: "PLATFORM_PIX_UNAVAILABLE" });
+      }
 
-      const [subscription, store, user] = await Promise.all([
+      const [subscription, store] = await Promise.all([
         getStoreSubscription(storeId),
         prisma.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } }),
-        prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } }),
       ]);
 
       const payment = await prisma.subscriptionPayment.create({
@@ -76,11 +80,12 @@ const subscriptionRoutes: FastifyPluginAsync = async (app) => {
       });
 
       try {
-        const pix = await createPixPayment({
-          orderId: payment.id,
+        const pix = await createPlatformPix({
+          externalId: payment.id, // repetir depois de uma queda devolve o MESMO Pix pendente (sem segunda cobrança)
           amountCents: plan.priceCents,
-          description: `Assinatura ${plan.name} — ${store.name}`,
-          payerEmail: user.email,
+          description: `Assinatura Vitry ${plan.name} - ${store.name}`,
+          expiresInSeconds: PIX_EXPIRATION_MINUTES * 60,
+          metadata: { kind: "subscription", storeId },
         });
         const updated = await prisma.subscriptionPayment.update({
           where: { id: payment.id },

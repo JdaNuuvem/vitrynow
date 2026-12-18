@@ -9,6 +9,8 @@ export type OAuthTokens = {
   expiresAt: Date;
   /** Id do vendedor no provedor. */
   sellerUserId: string;
+  /** Chave PÚBLICA do vendedor (cartão: o formulário do Mercado Pago tokeniza com ela no navegador). Não é segredo; ausente = cartão indisponível. */
+  publicKey: string | null;
 };
 
 export class OAuthError extends Error {
@@ -58,6 +60,7 @@ export class FakeMercadoPagoOAuth implements MercadoPagoOAuth {
       refreshToken: `fake-refresh-${sellerUserId}-${this.counter}`,
       expiresAt: new Date(this.now().getTime() + 180 * DAY), // 180 dias (ADR-0001 §2)
       sellerUserId,
+      publicKey: `TEST-fake-public-${sellerUserId}`,
     };
   }
 
@@ -88,7 +91,7 @@ export class RealMercadoPagoOAuth implements MercadoPagoOAuth {
   ) {}
 
   authorizationUrl({ state, redirectUri }: { state: string; redirectUri: string }) {
-    const url = new URL("https://auth.mercadopago.com.br/authorization");
+    const url = new URL("https://auth.mercadopago.com/authorization"); // endereço da documentação atual do OAuth (developers/pt, "Obter token")
     url.searchParams.set("client_id", this.config.clientId);
     url.searchParams.set("response_type", "code");
     url.searchParams.set("platform_id", "mp");
@@ -114,13 +117,14 @@ export class RealMercadoPagoOAuth implements MercadoPagoOAuth {
       throw new OAuthError("código ou vínculo recusado pelo provedor", body.grant_type === "refresh_token" ? "revoked" : "invalid_code");
     }
     if (!response.ok) throw new OAuthError("provedor indisponível", "unavailable");
-    const json = (await response.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; user_id?: number | string };
+    const json = (await response.json()) as { access_token?: string; refresh_token?: string; expires_in?: number; user_id?: number | string; public_key?: string };
     if (!json.access_token || !json.refresh_token || json.user_id === undefined) throw new OAuthError("resposta inesperada do provedor", "unavailable");
     return {
       accessToken: json.access_token,
       refreshToken: json.refresh_token,
       expiresAt: new Date(Date.now() + (json.expires_in ?? 180 * 24 * 3600) * 1000),
       sellerUserId: String(json.user_id),
+      publicKey: typeof json.public_key === "string" && json.public_key.length > 0 ? json.public_key : null,
     };
   }
 

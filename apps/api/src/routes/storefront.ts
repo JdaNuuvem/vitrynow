@@ -3,9 +3,10 @@ import { minOrderMessage, couponMinOrderMessage, deliveryZoneStatus, zoneMinOrde
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
-import { createOrderSchema, pixBrCode } from "@meucardapio/shared-types";
+import { cardPaymentSchema, createOrderSchema, errorMessages, pixBrCode } from "@meucardapio/shared-types";
 import { storePixState } from "../lib/storePix";
-import { proofPixExpiresAt } from "../lib/mercadopago";
+import { PIX_EXPIRATION_MINUTES, proofPixExpiresAt } from "../lib/mercadopago";
+import { payOrderWithCard, storeCardState } from "../modules/payments/cardPayment";
 import { quoteOrder } from "../lib/quoteOrder";
 import { gatewayForStore } from "../modules/storePayments/gateway";
 import { PixUnavailableError } from "../modules/storePayments/storePayments.service";
@@ -47,7 +48,7 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
     where: { storeId_manualKey: { storeId, manualKey: key } },
     select: {
       id: true, code: true, status: true, source: true, manualBodyHash: true, totalCents: true, discountCents: true, scheduledFor: true, paymentMethod: true, createdAt: true, paymentProofRequired: true,
-      payment: { select: { providerPaymentId: true, pixQrCode: true, pixQrCodeBase64: true, expiresAt: true } },
+      payment: { select: { kind: true, providerPaymentId: true, pixQrCode: true, pixQrCodeBase64: true, expiresAt: true, amountCents: true } },
     },
   });
   if (!existing) return null;
@@ -57,14 +58,21 @@ async function replayStorefrontOrder(storeId: string, key: string, rawBody: unkn
     return { status: 409, body: { error: "Este pedido já foi enviado. Atualize a página para fazer um novo.", code: "IDEMPOTENCY_KEY_REUSED" } };
   }
   if (existing.status === "CANCELADO") return { status: 409, body: { error: "Este pedido foi cancelado. Faça o pedido de novo.", code: "ORDER_CANCELED" } };
+  const base0 = {
+    orderId: existing.id, code: existing.code, token: storefrontOrderToken(storeId, key).token, totalCents: existing.totalCents, discountCents: existing.discountCents,
+    ...(existing.scheduledFor ? { scheduledFor: existing.scheduledFor } : {}), replay: true,
+  };
+  // Cartão online: o pedido já existe aguardando o cartão; devolve de novo o que a tela precisa para mostrar o formulário.
+  if (existing.payment?.kind === "CARD") {
+    const card = await storeCardState({ id: storeId });
+    if (!card) return { status: 409, body: { error: errorMessages.CARD_UNAVAILABLE.message, code: "CARD_UNAVAILABLE" } };
+    return { status: 200, body: { ...base0, payment: { kind: "CARD", publicKey: card.publicKey, amountCents: existing.payment.amountCents, expiresAt: existing.payment.expiresAt } } };
+  }
   // PIX ainda sendo gerado pela primeira tentativa (as duas chegaram juntas): o cliente tenta de novo em instantes.
   if (existing.payment && !existing.payment.providerPaymentId) {
     return { status: 409, body: { error: "Seu pedido ainda está sendo registrado. Aguarde alguns segundos.", code: "ORDER_IN_PROGRESS" } };
   }
-  const base = {
-    orderId: existing.id, code: existing.code, token: storefrontOrderToken(storeId, key).token, totalCents: existing.totalCents, discountCents: existing.discountCents,
-    ...(existing.scheduledFor ? { scheduledFor: existing.scheduledFor } : {}), replay: true,
-  };
+  const base = base0;
   if (existing.payment) {
     return { status: 200, body: { ...base, payment: { pixQrCode: existing.payment.pixQrCode, pixQrCodeBase64: existing.payment.pixQrCodeBase64, expiresAt: existing.payment.expiresAt } } };
   }
@@ -298,6 +306,15 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     const pixKey = pixState?.mode === "KEY" ? pixState.key : null;
     const usePix = paymentMethod === "PIX" && !pixKey;
     const proofRequired = !!pixKey;
+    // Cartão de crédito PAGO AGORA (Mercado Pago da loja): o pedido espera o pagamento como o Pix; sem o pedido de pagar online, crédito = na entrega.
+    if (input.payOnline && !zeroTotal && paymentMethod !== "CREDITO") {
+      return reply.code(400).send({ error: "O pagamento online é só para cartão de crédito.", code: "VALIDATION_ERROR" });
+    }
+    const useCard = !!input.payOnline && paymentMethod === "CREDITO";
+    const cardState = useCard ? await storeCardState({ id: store.id }) : null;
+    if (useCard && !cardState) {
+      return reply.code(409).send({ error: errorMessages.CARD_UNAVAILABLE.message, code: "CARD_UNAVAILABLE" });
+    }
     // NG-16: o cliente recebe este token UMA vez; só o hash vai ao banco. Com chave de idempotência, o token é derivado dela (a repetição devolve o mesmo).
     const accessToken = idempotencyKey ? storefrontOrderToken(store.id, idempotencyKey) : newOrderToken();
 
@@ -308,7 +325,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
         storeId: store.id,
         items: itemsData,
         coupon: coupon ? { id: coupon.id, ignoreLimit: false, exhaustedError: () => new CouponExhaustedError() } : null,
-        release: !usePix && !proofRequired && !held, // PIX: tíquete e eventos só depois do pagamento aprovado; agendado: só quando o job soltar
+        release: !usePix && !useCard && !proofRequired && !held, // PIX/cartão online: tíquete e eventos só depois do pagamento aprovado; agendado: só quando o job soltar
         fields: () => ({
           type: input.type,
           customerName: input.customerName?.normalize("NFC"), // NFC na gravação: nome vindo de Apple (NFD) é achado pela busca (QA-28 H3)
@@ -326,7 +343,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
           paymentMethod,
           changeForCents: zeroTotal ? undefined : input.changeForCents,
           couponId: coupon?.id,
-          awaitingPayment: usePix || proofRequired,
+          awaitingPayment: usePix || useCard || proofRequired,
           paymentProofRequired: proofRequired,
           scheduledFor,
           held,
@@ -336,6 +353,8 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
           // PIX: o registro do pagamento nasce na MESMA transação do pedido, com a chave de idempotência, ANTES de
           // falar com o provedor — se algo cair no meio, a cobrança é encontrada (e a conciliação resolve), nunca órfã.
           ...(usePix ? { payment: { create: { amountCents: totalCents, idempotencyKey: randomUUID() } } } : {}),
+          // Cartão: o registro nasce aqui com o prazo do Pix; cada tentativa tem a própria chave de idempotência (modules/payments/cardPayment).
+          ...(useCard ? { payment: { create: { kind: "CARD", amountCents: totalCents, expiresAt: new Date(Date.now() + PIX_EXPIRATION_MINUTES * 60_000) } } } : {}),
           statusHistory: { create: { status: "PENDENTE" } },
         }),
       });
@@ -350,12 +369,19 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     }
     // API-41: "recebemos seu pedido" no WhatsApp. PIX do provedor espera a aprovação (payments.service avisa nessa hora).
     // A4: agendado retido só avisa quando o job schedule.release soltar (a loja ainda não viu o pedido).
-    if (!usePix && !proofRequired && !held) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
+    if (!usePix && !useCard && !proofRequired && !held) void notifyOrderStatus({ storeId: store.id, orderId: order.id, status: "PENDENTE" }).catch(() => {});
     if (pixKey) {
       const pixQrCode = pixBrCode({ key: pixKey.key, receiverName: pixKey.receiverName, city: pixKey.city, amountCents: totalCents, txid: order.code });
       return reply.code(201).send({
         orderId: order.id, code: order.code, token: accessToken.token, totalCents, discountCents, ...(scheduledFor ? { scheduledFor } : {}),
         payment: { kind: "PIX_KEY", pixQrCode, pixQrCodeBase64: null, expiresAt: proofPixExpiresAt(order.createdAt), receiverName: pixKey.receiverName, proofRequired: true },
+      });
+    }
+    if (useCard && cardState) {
+      const cardPayment = await prisma.payment.findUniqueOrThrow({ where: { orderId: order.id }, select: { amountCents: true, expiresAt: true } });
+      return reply.code(201).send({
+        orderId: order.id, code: order.code, token: accessToken.token, totalCents, discountCents, ...(scheduledFor ? { scheduledFor } : {}),
+        payment: { kind: "CARD", publicKey: cardState.publicKey, amountCents: cardPayment.amountCents, expiresAt: cardPayment.expiresAt },
       });
     }
     if (!usePix) {
@@ -404,6 +430,21 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
+  // CARTÃO ONLINE: o cliente envia o token do formulário do Mercado Pago (Card Payment Brick). Só quem tem o token do pedido paga (igual ao status).
+  // Recusa = 402 com a frase para o cliente; o pedido continua aguardando e aceita outra tentativa (modules/payments/cardPayment).
+  app.post("/stores/:slug/orders/:orderId/card-payment", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (request, reply) => {
+    const { slug, orderId } = request.params as { slug: string; orderId: string };
+    const parsed = cardPaymentSchema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Dados do cartão incompletos.", code: "VALIDATION_ERROR" });
+    const store = await prisma.store.findUnique({ where: { slug }, select: { id: true } });
+    const order = store ? await prisma.order.findFirst({ where: { id: orderId, storeId: store.id }, select: { publicTokenHash: true } }) : null;
+    if (!store || !order || !orderTokenMatches(request.headers[ORDER_TOKEN_HEADER], order.publicTokenHash)) {
+      return reply.code(404).send({ error: "Pedido não encontrado.", code: "ORDER_NOT_FOUND" });
+    }
+    const result = await payOrderWithCard({ storeId: store.id, orderId, card: parsed.data });
+    return reply.code(result.status).send(result.body);
+  });
+
   // Consultado pela tela de checkout enquanto aguarda a confirmação do PIX.
   app.get("/stores/:slug/orders/:orderId/payment-status", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (request, reply) => {
     const { slug, orderId } = request.params as { slug: string; orderId: string };
@@ -433,6 +474,7 @@ const storefrontRoutes: FastifyPluginAsync = async (app) => {
       // Pix pela chave fixa: o pedido só vai para a loja depois do comprovante (o cliente vê o pedido de envio até mandar).
       paymentProof: order.paymentProofRequired ? { sent: order.paymentProofAt !== null } : null,
       paymentStatus,
+      paymentKind: order.payment?.kind ?? null, // "PIX" | "CARD": a tela de cartão usa o mesmo polling
       orderStatus: order.status,
       terminal,
       // Mesma fonte do painel: frase fixa por (motivo, ator) + linha de dinheiro calculada agora (sem prazo).

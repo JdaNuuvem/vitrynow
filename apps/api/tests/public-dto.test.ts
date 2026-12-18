@@ -78,7 +78,7 @@ describe("SEC-18 - respostas das rotas publicas so com campos permitidos", { tim
     expect(keys(json(tracking).store)).toEqual(["name"]);
 
     const status = await app.inject({ method: "GET", url: `/stores/${l.store.slug}/orders/${orderId}/payment-status`, headers });
-    expect(keys(json(status))).toEqual(["awaitingPayment", "cancelReason", "orderStatus", "paymentProof", "paymentStatus", "terminal"]);
+    expect(keys(json(status))).toEqual(["awaitingPayment", "cancelReason", "orderStatus", "paymentKind", "paymentProof", "paymentStatus", "terminal"]);
 
     for (const r of [tracking, status]) {
       for (const secret of ["Maria Segredo", "11987654321", "Rua Reservada", "obs secreta", '"storeId"', '"publicTokenHash"', '"providerPaymentId"', '"idempotencyKey"']) {

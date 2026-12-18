@@ -366,7 +366,7 @@ echo "== 6f menor privilégio: o web NÃO recebe segredo nenhum além do necess�
 # o container do web só pode ter: NODE_ENV, API_INTERNAL_URL, API_INTERNAL_SECRET e o que a imagem traz. Nenhum destes nomes:
 wenv="$("${DC[@]}" exec -T web printenv 2>/dev/null | cut -d= -f1 | tr -d '\r')"
 wleak=""
-for n in JWT_SECRET MFA_HMAC_KEY POSTGRES_PASSWORD DATABASE_URL PAYMENT_ENC_KEY PAYMENT_ENC_KEY_PREV MP_CLIENT_SECRET MP_ACCESS_TOKEN MP_WEBHOOK_SECRET RESEND_API_KEY ADMIN_TOKEN; do
+for n in JWT_SECRET MFA_HMAC_KEY POSTGRES_PASSWORD DATABASE_URL PAYMENT_ENC_KEY PAYMENT_ENC_KEY_PREV MP_CLIENT_SECRET MP_ACCESS_TOKEN MP_WEBHOOK_SECRET ABACATEPAY_API_KEY ABACATEPAY_WEBHOOK_SECRET RESEND_API_KEY ADMIN_TOKEN; do
   printf '%s\n' "$wenv" | grep -qx "$n" && wleak="$wleak $n"
 done
 [ -z "$wleak" ] && check ok "o container do web não tem JWT/MFA/banco/PIX/e-mail/admin no ambiente (só o segredo de serviço e a URL interna)" || check fail "segredos demais no ambiente do web:$wleak"

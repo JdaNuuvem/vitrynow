@@ -1,5 +1,5 @@
 import type { HttpResult } from "../http/HttpClient";
-import type { DeliveryZones, Menu, OrderTracking, PaymentStatusResponse, PlaceOrderInput, PlacedOrderResponse } from "../domain/storefront";
+import type { CardPaymentRequest, CardPaymentResult, DeliveryZones, Menu, OrderTracking, PaymentStatusResponse, PlaceOrderInput, PlacedOrderResponse } from "../domain/storefront";
 
 export type ReadOrderTracking = () => Promise<HttpResult<OrderTracking>>;
 
@@ -15,4 +15,6 @@ export interface StorefrontGateway {
   getPaymentStatus(slug: string, orderId: string, token: string): Promise<HttpResult<PaymentStatusResponse>>;
   /** Comprovante do Pix pela chave da loja (foto ou PDF). O 1º envio leva o pedido para a loja. */
   uploadPaymentProof?(slug: string, orderId: string, token: string, file: File): Promise<HttpResult<{ ok: true; released: boolean }>>;
+  /** Cartão pelo site: 200 = aprovado/em análise; 402 CARD_REJECTED = recusado (o pedido continua aguardando, pode tentar outro cartão). */
+  payOrderWithCard?(slug: string, orderId: string, token: string, input: CardPaymentRequest): Promise<HttpResult<CardPaymentResult>>;
 }

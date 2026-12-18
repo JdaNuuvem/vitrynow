@@ -65,8 +65,11 @@ export function OrderResultScreen({
   onCancel,
   onBack,
   timeZone,
+  paidWithCard = false,
 }: {
   timeZone?: string; // SSOT D1: fuso da loja (cardápio público)
+  /** Pago com cartão pelo site: a confirmação não fala em PIX. */
+  paidWithCard?: boolean;
   code: string;
   cancelled: boolean;
   pixData: PixPayment | null;
@@ -320,7 +323,7 @@ export function OrderResultScreen({
 
       <div role="status">
         {paymentConfirmed ? (
-          <p className="loja__result-text loja__result-text--ok">O pagamento via PIX foi aprovado.</p>
+          <p className="loja__result-text loja__result-text--ok">{paidWithCard ? "O pagamento com cartão foi aprovado." : "O pagamento via PIX foi aprovado."}</p>
         ) : !readTracking ? (
           <p className="loja__result-text">A loja ainda precisa aceitar o pedido.</p>
         ) : null}

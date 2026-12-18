@@ -227,6 +227,7 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /auth/reset-password/inspect": "exempt", // SEC-29: confere o link antes de pedir a senha nova
   // Webhook do Mercado Pago: segue processando em qualquer fase (é o que reativa e concilia o PIX).
   "POST /api/payments/webhook": "exempt",
+  "POST /api/payments/abacatepay/webhook": "exempt", // aviso da AbacatePay: autenticado pelo webhookSecret + assinatura HMAC do corpo
   // API-41: webhook do WhatsApp (Evolution): é o próprio cliente escrevendo para a loja; nunca bloqueado pela assinatura.
   "POST /api/whatsapp/webhook": "exempt",
   // Ask de on-demand TLS do Caddy (fase 2): emissão de certificado é da infraestrutura, não da assinatura da loja.
@@ -239,6 +240,7 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "GET /stores/:slug/orders/:orderId/payment-status": "public-allowed",
   "POST /stores/:slug/orders/:orderId/cancel": "public-allowed",
   "POST /stores/:slug/orders/:orderId/payment-proof": "public-allowed", // comprovante do Pix pela chave fixa (pedido já feito)
+  "POST /stores/:slug/orders/:orderId/card-payment": "public-allowed", // cartão online do pedido JÁ feito (o pedido já passou pela regra de pedido novo)
   // API-19: o cliente acompanha o pedido que já fez, também com a loja em Consulta/Suspensão (decisão do Atlas).
   "GET /stores/:slug/orders/:orderId/tracking": "public-allowed",
   // API-22 (mesa/QR): o QR segue a mesma regra do cardapio publico (RN-A-02): loja suspensa nao recebe pedido.

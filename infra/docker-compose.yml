@@ -108,6 +108,9 @@ services:
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
+      # Cobranças da PLATAFORMA (mensalidade, créditos 3D): AbacatePay. Sem a chave, a mensalidade responde 503 e a compra de créditos some.
+      ABACATEPAY_API_KEY: ${ABACATEPAY_API_KEY:-}
+      ABACATEPAY_WEBHOOK_SECRET: ${ABACATEPAY_WEBHOOK_SECRET:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-Vitry <onboarding@resend.dev>}
       # PALIATIVO SÓ PARA SERVIDOR DE TESTE sem provedor de e-mail: `true` escreve no LOG da API os códigos de entrada e os links

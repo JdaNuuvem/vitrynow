@@ -148,7 +148,7 @@ export class StorePaymentsService {
         // Conta anterior: sai de cena SEM tokens (zerados), mas o registro fica (pagamentos antigos apontam para ela).
         await tx.paymentAccount.updateMany({
           where: { storeId: actor.storeId, provider: PROVIDER, status: { not: "DISCONNECTED" } },
-          data: { status: "DISCONNECTED", accessTokenEnc: null, refreshTokenEnc: null, disconnectedAt: now },
+          data: { status: "DISCONNECTED", accessTokenEnc: null, refreshTokenEnc: null, publicKey: null, disconnectedAt: now },
         });
         const created = await tx.paymentAccount.create({
           data: {
@@ -158,6 +158,7 @@ export class StorePaymentsService {
             status: "CONNECTED",
             accessTokenEnc,
             refreshTokenEnc,
+            publicKey: tokens.publicKey,
             expiresAt: tokens.expiresAt,
             connectedAt: now,
           },
@@ -215,7 +216,7 @@ export class StorePaymentsService {
     await this.db.$transaction([
       this.db.paymentAccount.update({
         where: { id: account.id },
-        data: { status: "DISCONNECTED", accessTokenEnc: null, refreshTokenEnc: null, disconnectedAt: this.clock.now() },
+        data: { status: "DISCONNECTED", accessTokenEnc: null, refreshTokenEnc: null, publicKey: null, disconnectedAt: this.clock.now() },
       }),
       // atômico: os tokens só somem junto com o rastro (sem `sid`, só o vendedor mascarado)
       this.db.auditLog.create({
@@ -297,6 +298,8 @@ export class StorePaymentsService {
           data: {
             accessTokenEnc: encryptSecret(tokens.accessToken, this.ctx(account.storeId, "accessToken")),
             refreshTokenEnc: encryptSecret(tokens.refreshToken, this.ctx(account.storeId, "refreshToken")),
+            // A renovação também devolve a chave pública: conta conectada antes do cartão passa a tê-la aqui (sem reconectar).
+            ...(tokens.publicKey ? { publicKey: tokens.publicKey } : {}),
             expiresAt: tokens.expiresAt,
             lastRefreshAt: now,
             lastRefreshAttemptAt: now,

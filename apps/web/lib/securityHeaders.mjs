@@ -25,25 +25,40 @@ function wsOrigin(httpOrigin) {
 // Só entra na política quando a loja tem a chave do site configurada no build (sem chave, nada muda).
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
+// Cartão de crédito pelo site (Mercado Pago, Card Payment Brick): o SDK vem de sdk.mercadopago.com, os campos do cartão são
+// iframes do Mercado Pago e o formulário fala com a API deles (tokenização, parcelas, antifraude). Só domínios do próprio
+// Mercado Pago / Mercado Livre (dono do SDK e dos estáticos em mlstatic). O número do cartão nunca passa pela nossa página.
+export const MERCADO_PAGO_ORIGINS = {
+  // Hosts EXPLÍCITOS (sem curinga, como o resto da política). Conferir no teste com credenciais TEST-...: host faltando aparece como
+  // "Refused to ..." no console do navegador e o formulário não abre (docs/PARA-O-FRONTEND.md, "Cartão pelo site").
+  script: ["https://sdk.mercadopago.com", "https://http2.mlstatic.com", "https://www.mercadolibre.com"],
+  connect: ["https://api.mercadopago.com", "https://api.mercadolibre.com", "https://events.mercadopago.com", "https://http2.mlstatic.com", "https://www.mercadolibre.com"],
+  frame: ["https://secure-fields.mercadopago.com", "https://api-static.mercadopago.com", "https://www.mercadopago.com", "https://www.mercadolibre.com"],
+  style: ["https://http2.mlstatic.com"],
+  font: ["https://http2.mlstatic.com"],
+};
+
 // `httpsOnly` (padrão: fora do dev): manda o navegador usar só https (upgrade-insecure-requests + HSTS). O modo rápido
 // LOCAL (build de produção servido em http://127.0.0.1, VITRY_LOCAL_HTTP=1) desliga só isso; o resto da política fica igual.
-export function buildCsp({ apiUrl, dev = false, turnstile = false, httpsOnly = !dev } = {}) {
+// `mercadoPago`: libera o formulário de cartão do Mercado Pago (o next.config liga; sem a opção, a política fica só com o próprio site).
+export function buildCsp({ apiUrl, dev = false, turnstile = false, mercadoPago = false, httpsOnly = !dev } = {}) {
   const api = origin(apiUrl);
   const captcha = turnstile ? [TURNSTILE_ORIGIN] : [];
   // `blob:`: o visualizador 3D (model-viewer/three) lê as texturas embutidas no .glb por fetch() de um blob: criado na
   // própria página; sem isso o prato aparece branco. blob: só aponta para dados da mesma página (não abre saída externa).
-  const connect = ["'self'", "blob:", api, wsOrigin(api), ...captcha].filter(Boolean);
+  const mp = mercadoPago ? MERCADO_PAGO_ORIGINS : { script: [], connect: [], frame: [], style: [], font: [] };
+  const connect = ["'self'", "blob:", api, wsOrigin(api), ...captcha, ...mp.connect].filter(Boolean);
   const directives = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : []), ...captcha],
-    "style-src": ["'self'", "'unsafe-inline'"],
+    "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : []), ...captcha, ...mp.script],
+    "style-src": ["'self'", "'unsafe-inline'", ...mp.style],
     "img-src": ["'self'", "data:", "blob:", "https:"],
-    "font-src": ["'self'", "data:"],
+    "font-src": ["'self'", "data:", ...mp.font],
     "connect-src": dev ? [...connect, "ws://localhost:*", "http://localhost:*"] : connect,
     // A1: no domínio PRÓPRIO da loja os vídeos (Reels) continuam vindo de <app>/media, que não é 'self' lá: a origem da API
     // (a mesma do app em produção) entra aqui. No site da plataforma nada muda (já era 'self').
     "media-src": ["'self'", api].filter(Boolean),
-    ...(turnstile ? { "frame-src": [TURNSTILE_ORIGIN] } : {}),
+    ...(turnstile || mercadoPago ? { "frame-src": [...(turnstile ? [TURNSTILE_ORIGIN] : []), ...mp.frame] } : {}),
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
@@ -55,9 +70,9 @@ export function buildCsp({ apiUrl, dev = false, turnstile = false, httpsOnly = !
     .join("; ");
 }
 
-export function securityHeaders({ apiUrl, dev = false, turnstile = false, httpsOnly = !dev } = {}) {
+export function securityHeaders({ apiUrl, dev = false, turnstile = false, mercadoPago = false, httpsOnly = !dev } = {}) {
   const headers = [
-    { key: "Content-Security-Policy", value: buildCsp({ apiUrl, dev, turnstile, httpsOnly }) },
+    { key: "Content-Security-Policy", value: buildCsp({ apiUrl, dev, turnstile, mercadoPago, httpsOnly }) },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

@@ -76,7 +76,8 @@ export type StoreInfo = {
   prepMinutes?: { delivery: number | null; pickup: number | null };
   deliveryFeeCents: number;
   /** `pixMode`: GATEWAY = Mercado Pago (confirma sozinho); KEY = chave Pix da loja (a loja confere e confirma). */
-  payment?: { pixAvailable: boolean; pixMode?: "GATEWAY" | "KEY" | null };
+  /** `cardAvailable`: cartão de crédito pago pelo site (Mercado Pago da loja, com a chave pública). */
+  payment?: { pixAvailable: boolean; pixMode?: "GATEWAY" | "KEY" | null; cardAvailable?: boolean };
   campaign?: MenuBannerConfig | null;
   // API-40: a loja aceita pedido agendado (a vitrine mostra "Agendar"). Fuso da loja: datas e horários do agendamento.
   scheduling?: boolean;
@@ -148,6 +149,8 @@ export type PaymentStatusResponse = {
   paymentProof?: { sent: boolean } | null;
   orderStatus?: string;
   paymentStatus?: string | null;
+  /** "PIX" | "CARD" (cartão pelo site); ausente em API antiga. */
+  paymentKind?: string | null;
   terminal?: boolean;
   cancelReason?: { customerMessage?: string | null } | null;
 };
@@ -161,6 +164,8 @@ export type PlaceOrderInput = {
   address: string;
   couponCode: string;
   paymentMethod: PaymentMethod;
+  /** Só com CREDITO: pagar agora, pelo site (formulário do Mercado Pago), em vez de na entrega. */
+  payOnline?: true;
   // Só com DINHEIRO: valor da nota que o cliente vai entregar (precisa cobrir o total).
   changeForCents?: number;
   tipCents?: number;
@@ -178,5 +183,20 @@ export type PlacedOrderResponse = {
   token?: string;
   totalCents?: number;
   discountCents?: number;
-  payment?: PixPayment;
+  payment?: PixPayment | CardPayment;
 };
+
+/** Cartão pelo site: o pedido nasce aguardando pagamento; a tela abre o formulário do Mercado Pago com a chave PÚBLICA da loja. */
+export type CardPayment = { kind: "CARD"; publicKey: string; amountCents: number; expiresAt: string | null };
+export const isCardPayment = (payment: PixPayment | CardPayment | null | undefined): payment is CardPayment => payment?.kind === "CARD";
+
+/** POST /stores/:slug/orders/:orderId/card-payment. O número e o CVV nunca passam por aqui: só o token de uso único do Mercado Pago. */
+export type CardPaymentRequest = {
+  attemptId: string;
+  token: string;
+  paymentMethodId: string;
+  issuerId?: string | number | null;
+  installments: number;
+  payer: { email: string; identification?: { type: "CPF" | "CNPJ"; number: string } };
+};
+export type CardPaymentResult = { result: "APPROVED" | "PENDING" };

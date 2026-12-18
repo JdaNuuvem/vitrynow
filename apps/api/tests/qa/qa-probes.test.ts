@@ -20,6 +20,13 @@ vi.mock("../../src/lib/mercadopago", async (importOriginal) => {
   };
 });
 import * as mp from "../../src/lib/mercadopago";
+// Mensalidade = cobrança da PLATAFORMA, pela AbacatePay (também mockada).
+vi.mock("../../src/lib/abacatePay", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/lib/abacatePay")>()),
+  createPlatformPix: vi.fn(),
+  checkPlatformPix: vi.fn(),
+}));
+import * as abacate from "../../src/lib/abacatePay";
 
 const createPix = vi.mocked(mp.createPixPayment);
 const getPayment = vi.mocked(mp.getPayment);
@@ -294,12 +301,20 @@ describe("QA probes — API", () => {
 
   it("D22 webhook de assinatura em paralelo ativa o plano UMA vez (30 dias, não 60)", async () => {
     const ctx = await setupStore({ plan: "BASICO" });
-    const pix = fakePix();
-    createPix.mockResolvedValueOnce(pix);
+    const pix = { ...fakePix(), providerPaymentId: `pix_char_${Date.now()}`, status: "PENDING" };
+    vi.mocked(abacate.createPlatformPix).mockResolvedValueOnce(pix);
     const checkout = await app.inject({ method: "POST", url: "/api/store/subscription/checkout", headers: { cookie: ctx.cookie }, payload: { planCode: "BASICO" } });
     expect(checkout.statusCode).toBe(201);
-    getPayment.mockResolvedValue(await remoteFor(pix.providerPaymentId, "approved"));
-    await Promise.all([webhook(pix.providerPaymentId), webhook(pix.providerPaymentId), webhook(pix.providerPaymentId)]);
+    vi.mocked(abacate.checkPlatformPix).mockResolvedValue({ id: pix.providerPaymentId, status: "PAID" });
+    const raw = JSON.stringify({ event: "transparent.completed", data: { transparent: { id: pix.providerPaymentId } } });
+    const abacateWebhook = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/payments/abacatepay/webhook?webhookSecret=test-abacate-webhook-secret",
+        headers: { "content-type": "application/json", "x-webhook-signature": abacate.signAbacateBody(raw) },
+        payload: raw,
+      });
+    await Promise.all([abacateWebhook(), abacateWebhook(), abacateWebhook()]);
     const sub = await prisma.subscription.findUnique({ where: { storeId: ctx.storeId } });
     const days = (sub!.currentPeriodEnd!.getTime() - Date.now()) / 86_400_000;
     expect(days).toBeLessThanOrEqual(30.5);

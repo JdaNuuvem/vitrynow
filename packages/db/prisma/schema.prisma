@@ -768,6 +768,7 @@ model PaymentAccount {
   accessTokenEnc  String? // `v1.<keyId>.<iv>.<tag>.<ct>`; null depois de desconectar (apagado, não só marcado)
   refreshTokenEnc String?
   expiresAt       DateTime? // fim do access_token
+  publicKey       String? // chave PÚBLICA do vendedor (vem no OAuth): o formulário de cartão do Mercado Pago tokeniza com ela no navegador. Não é segredo.
   connectedAt     DateTime             @default(now())
   disconnectedAt  DateTime?
   lastRefreshAt   DateTime?
@@ -1153,6 +1154,14 @@ model Payment {
   refundManualCode  String? // API-65: código fechado do motivo; sem texto livre
   refundAbandonedAt DateTime? // API-61: dono encerrou o estorno SEM devolver por aqui (o dinheiro continua como recebido); nulo = em curso
   refundAbandonCode String? // API-61: código fechado do motivo (MP_RECUSA|PAGAMENTO_ANTIGO|CONTA_DESCONECTADA|ACERTADO_COM_CLIENTE|OUTRO); sem texto livre
+  // CARTÃO ONLINE (Mercado Pago, na conta da loja): "PIX" (padrão, cobrança com QR) ou "CARD". No cartão, recusa NÃO vira status: o cliente
+  // tenta outro cartão no mesmo pedido; só a tentativa aprovada (ou em análise) grava `providerPaymentId`.
+  kind              String        @default("PIX")
+  cardBrand         String? // ex.: "visa", "master" (payment_method_id do provedor)
+  cardLastFour      String? // 4 últimos dígitos, para o painel e o comprovante
+  installments      Int?
+  cardAttempts      Int           @default(0) // tentativas enviadas ao provedor (teto por pedido)
+  cardInFlightUntil DateTime? // tentativa em andamento: segura outra ao mesmo tempo e o vencimento do pedido
   paymentAccountId  String? // conta do vendedor que criou a cobrança (API-07); pagamento antigo/da plataforma = null
   paymentAccount    PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: SetNull)
   createdAt         DateTime      @default(now())

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PAYMENT_PROOF_MAX_BYTES, type PixKeyPayment, type PixPayment, type PlaceOrderInput } from "@/core/domain/storefront";
+import { isCardPayment, PAYMENT_PROOF_MAX_BYTES, type CardPayment, type CardPaymentRequest, type PixKeyPayment, type PixPayment, type PlaceOrderInput } from "@/core/domain/storefront";
 import type { ReadOrderTracking } from "@/core/gateways/StorefrontGateway";
 import { useStorefrontServices } from "@/core/services/StorefrontServices";
 import { STORE_CLOSED_MESSAGE, toPlaceOrderInput, type CheckoutForm, type OrderSummary } from "../checkoutForm";
@@ -17,6 +17,10 @@ export type PlacedOrderState = {
   pixKey?: PixKeyPayment | null;
   /** Pix pela chave fixa: o comprovante já foi enviado (o pedido foi para a loja). */
   proofSent?: boolean;
+  /** Cartão pelo site: chave pública e valor para o formulário do Mercado Pago (o pedido aguarda o pagamento). */
+  card?: CardPayment | null;
+  /** Cartão enviado e o provedor ainda decidindo (em análise): a tela espera o status, sem novo formulário. */
+  cardProcessing?: boolean;
   paymentConfirmed: boolean;
   // Mensagem quando o PIX expirou/foi rejeitado ou a loja cancelou; null enquanto tudo certo.
   paymentFailedMessage: string | null;
@@ -44,6 +48,16 @@ export const PIX_EXPIRED_MESSAGE = "Este PIX venceu. Faça o pedido de novo. Se 
 export const CANCEL_UNAVAILABLE_MESSAGE = "Não é possível cancelar por aqui. Fale com a loja.";
 
 export const PAYMENT_POLL_MS = 3000;
+export const CARD_UNAVAILABLE_MESSAGE = "Não é possível pagar este pedido por aqui. Fale com a loja.";
+
+/** Resultado de uma tentativa com o cartão, para a tela: `error` = mostrar e deixar tentar de novo (outro cartão, se recusado). */
+export type CardAttemptOutcome = { error: string | null; attemptsLeft?: number };
+
+function newAttemptId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 // Ciclo de vida do pedido: enviar, acompanhar o PIX (polling) e cancelar. Não sabe de carrinho
 // nem de telas — recebe o carrinho no submit e avisa o histórico via onPlaced.
@@ -136,7 +150,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
   // sozinho ao desmontar, ao cancelar ou quando o pedido deixa de existir.
   const orderId = placed?.orderId;
   const watching =
-    Boolean(placed?.pixData) && !placed?.trackingUnavailable && !placed?.paymentConfirmed && !placed?.paymentFailedMessage && !placed?.cancelled;
+    (Boolean(placed?.pixData) || Boolean(placed?.cardProcessing)) && !placed?.trackingUnavailable && !placed?.paymentConfirmed && !placed?.paymentFailedMessage && !placed?.cancelled;
   useEffect(() => {
     if (!orderId || !watching) return;
     let stopped = false;
@@ -180,7 +194,7 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
   // Pix pela chave fixa sem comprovante: recarregar perde o acesso ao pedido (o token só vive em memória) e o pedido não chega à loja.
   const proofPending = Boolean(placed?.pixKey?.proofRequired) && !placed?.proofSent && !placed?.cancelled;
   const pixOnScreen =
-    proofPending || (Boolean(placed?.pixData) && placed?.resume === "none" && !placed?.paymentConfirmed && !placed?.paymentFailedMessage && !placed?.cancelled);
+    proofPending || ((Boolean(placed?.pixData) || Boolean(placed?.card)) && placed?.resume === "none" && !placed?.paymentConfirmed && !placed?.paymentFailedMessage && !placed?.cancelled);
   useEffect(() => {
     if (!pixOnScreen) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -244,11 +258,13 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     tokenRef.current = token ?? null;
     // Pix pela chave da loja: não é a cobrança do Mercado Pago (sem acompanhar, sem prazo); vai à parte, em `pixKey`.
     const payment = result.data.payment;
+    const card = isCardPayment(payment) ? payment : null;
+    const pix = card ? null : (payment as PixPayment | undefined);
     const pixKey: PixKeyPayment | null =
-      payment?.kind === "PIX_KEY" && payment.pixQrCode ? { pixQrCode: payment.pixQrCode, receiverName: payment.receiverName ?? "", proofRequired: payment.proofRequired === true } : null;
-    const gatewayPix = pixKey ? null : payment ?? null;
+      pix?.kind === "PIX_KEY" && pix.pixQrCode ? { pixQrCode: pix.pixQrCode, receiverName: pix.receiverName ?? "", proofRequired: pix.proofRequired === true } : null;
+    const gatewayPix = pixKey ? null : pix ?? null;
     // WEB-33b: guarda o que permite VOLTAR ao QR depois de recarregar (nunca token nem orderId).
-    const parsedExpiry = result.data.payment?.expiresAt ? Date.parse(result.data.payment.expiresAt) : NaN;
+    const parsedExpiry = gatewayPix?.expiresAt ? Date.parse(gatewayPix.expiresAt) : NaN;
     const placedAt = Date.now();
     const saved = saveResume(slug, {
       code: result.data.code,
@@ -263,6 +279,8 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
       code: result.data.code,
       pixData: gatewayPix,
       pixKey,
+      card,
+      cardProcessing: false,
       proofSent: false,
       paymentConfirmed: false,
       paymentFailedMessage: null,
@@ -296,6 +314,43 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     setPlaced((prev) => (prev ? { ...prev, cancelError: failure, cancelled: failure === null } : prev));
   }
 
+  /**
+   * Envia o token do cartão (do formulário do Mercado Pago). Aprovado ⇒ pedido confirmado; em análise ⇒ acompanha o status.
+   * Recusa e falhas passageiras devolvem a frase para a tela, que deixa tentar de novo; o pedido continua aguardando.
+   */
+  async function payCard(input: Omit<CardPaymentRequest, "attemptId">): Promise<CardAttemptOutcome> {
+    const token = tokenRef.current;
+    if (!placed?.card || !token || !storefront.payOrderWithCard) return { error: CARD_UNAVAILABLE_MESSAGE };
+    if (isDeviceOffline()) return { error: OFFLINE_SEND_MESSAGE };
+    const orderId = placed.orderId;
+    const update = (patch: Partial<PlacedOrderState>) => setPlaced((current) => (current && current.orderId === orderId ? { ...current, ...patch } : current));
+    let result;
+    try {
+      result = await storefront.payOrderWithCard(slug, orderId, token, { ...input, attemptId: newAttemptId() });
+    } catch {
+      return { error: "Não foi possível confirmar o pagamento. Aguarde alguns segundos e tente de novo." };
+    }
+    if (result.ok) {
+      update(result.data.result === "APPROVED" ? { paymentConfirmed: true } : { cardProcessing: true });
+      return { error: null };
+    }
+    if (result.status === 404) {
+      update({ trackingUnavailable: true });
+      return { error: CARD_UNAVAILABLE_MESSAGE };
+    }
+    if (result.code === "CARD_PAYMENT_IN_PROGRESS") {
+      update({ cardProcessing: true });
+      return { error: null };
+    }
+    if (result.code === "ORDER_NOT_PAYABLE" || result.code === "CARD_TOO_MANY_ATTEMPTS" || result.code === "CARD_UNAVAILABLE") {
+      update({ paymentFailedMessage: result.error });
+      return { error: result.error };
+    }
+    const details = result.details as { attemptsLeft?: unknown } | undefined;
+    const attemptsLeft = typeof details?.attemptsLeft === "number" ? details.attemptsLeft : undefined;
+    return { error: result.error, ...(attemptsLeft !== undefined ? { attemptsLeft } : {}) };
+  }
+
   function back() {
     tokenRef.current = null;
     // Quem sai da tela RECUPERADA dispensou a retomada; quem sai da tela do pedido recém-feito ainda pode recarregar e voltar ao QR.
@@ -314,5 +369,5 @@ export function useOrderFlow(slug: string, onPlaced: (order: PlacedOrder) => voi
     return null;
   }
 
-  return { placed, submitting, error, errorCode, errorDetails, submit, cancel, back, pendingPix, trackingFor, sendProof };
+  return { placed, submitting, error, errorCode, errorDetails, submit, cancel, back, pendingPix, trackingFor, sendProof, payCard };
 }

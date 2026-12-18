@@ -80,6 +80,12 @@ describe("toPlaceOrderInput", () => {
     const input = toPlaceOrderInput({ ...base, paymentMethod: "CREDITO", changeFor: "100,00" }, cart);
     expect(input.tipCents).toBeUndefined();
     expect(input.changeForCents).toBeUndefined();
+    expect(input.payOnline).toBeUndefined();
+  });
+
+  it("cartão pelo site: payOnline só sai com CREDITO", () => {
+    expect(toPlaceOrderInput({ ...base, paymentMethod: "CREDITO", payOnline: true }, cart).payOnline).toBe(true);
+    expect(toPlaceOrderInput({ ...base, paymentMethod: "PIX", payOnline: true }, cart).payOnline).toBeUndefined();
   });
 });
 
@@ -128,9 +134,9 @@ describe("validateCheckout (espelha o servidor)", () => {
 });
 
 describe("PAYMENT_GROUPS", () => {
-  it("PIX é o único método do bloco 'Pagar agora'; os demais ficam em 'na entrega ou retirada'", () => {
+  it("'Pagar agora' tem PIX e cartão de crédito pelo site; os demais ficam em 'na entrega ou retirada'", () => {
     const online = PAYMENT_GROUPS.find((g) => g.online);
-    expect(online?.options.map((o) => o.value)).toEqual(["PIX"]);
+    expect(online?.options.map((o) => [o.value, o.payOnline ?? false])).toEqual([["PIX", false], ["CREDITO", true]]);
     const offline = PAYMENT_GROUPS.find((g) => !g.online);
     expect(offline?.options.map((o) => o.value)).toEqual(["DINHEIRO", "CREDITO", "DEBITO", "VR", "VA"]);
   });
@@ -178,5 +184,7 @@ describe("buildOrderSummary", () => {
   it("rótulo de pagamento por método", () => {
     expect(paymentLabel("PIX")).toBe("PIX");
     expect(paymentLabel("VR")).toBe("Vale-refeição (VR)");
+    expect(paymentLabel("CREDITO")).toBe("Cartão de crédito");
+    expect(paymentLabel("CREDITO", true)).toBe("Cartão de crédito pelo site");
   });
 });

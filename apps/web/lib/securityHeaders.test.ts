@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error módulo .mjs sem tipos (compartilhado com o next.config.mjs)
-import { buildCsp, securityHeaders } from "./securityHeaders.mjs";
+import { buildCsp, MERCADO_PAGO_ORIGINS, securityHeaders } from "./securityHeaders.mjs";
 
 const API = "https://pedidos.exemplo.com.br";
 const directive = (csp: string, name: string) => csp.split("; ").find((d) => d === name || d.startsWith(name + " ")) ?? "";
@@ -65,6 +65,20 @@ describe("CSP do web (NG-07)", () => {
     expect(directive(withCaptcha, "frame-src")).toBe("frame-src https://challenges.cloudflare.com");
     expect(directive(withCaptcha, "connect-src")).toBe("connect-src 'self' blob: https://pedidos.exemplo.com.br wss://pedidos.exemplo.com.br https://challenges.cloudflare.com");
     expect(directive(withCaptcha, "frame-ancestors")).toBe("frame-ancestors 'none'"); // o painel continua não embutível
+  });
+
+  it("cartão pelo site: com a opção, SÓ hosts explícitos do Mercado Pago entram (sem curinga); o resto da política não muda", () => {
+    const withMp: string = buildCsp({ apiUrl: API, mercadoPago: true });
+    expect(directive(withMp, "script-src")).toBe(`script-src 'self' 'unsafe-inline' ${MERCADO_PAGO_ORIGINS.script.join(" ")}`);
+    expect(directive(withMp, "script-src")).toContain("https://sdk.mercadopago.com");
+    expect(directive(withMp, "frame-src")).toContain("https://secure-fields.mercadopago.com");
+    expect(directive(withMp, "connect-src")).toContain("https://api.mercadopago.com");
+    for (const name of ["script-src", "connect-src", "frame-src", "style-src", "font-src"]) expect(directive(withMp, name)).not.toContain("*");
+    for (const name of ["object-src", "base-uri", "form-action", "frame-ancestors", "default-src", "img-src", "media-src"]) {
+      expect(directive(withMp, name)).toBe(directive(csp, name));
+    }
+    const both: string = buildCsp({ apiUrl: API, mercadoPago: true, turnstile: true });
+    expect(directive(both, "frame-src")).toBe(`frame-src https://challenges.cloudflare.com ${MERCADO_PAGO_ORIGINS.frame.join(" ")}`);
   });
 });
 

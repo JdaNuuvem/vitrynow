@@ -21,6 +21,10 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       JWT_SECRET: "test-secret-nao-use-em-producao",
       MP_WEBHOOK_SECRET: "test-webhook-secret",
+      // AbacatePay (cobranças da plataforma) "configurada": sem a chave a mensalidade e a compra de créditos ficam 503/escondidas.
+      // O Pix e a consulta são sempre mockados nos testes (nada sai para a rede).
+      ABACATEPAY_API_KEY: "abacate_test_chave_de_teste",
+      ABACATEPAY_WEBHOOK_SECRET: "test-abacate-webhook-secret",
       // SEC-34: a faixa de hash de senha mede "metade do threadpool"; fixo aqui (e no compose) para o tamanho não variar de máquina para máquina.
       UV_THREADPOOL_SIZE: "4",
     },

@@ -127,6 +127,24 @@ describe("CheckoutDrawer: forma de pagamento (UI-V-08)", () => {
     expect(screen.getByRole("radio", { name: "Dinheiro" })).toBeInTheDocument();
   });
 
+  it("cartão pelo site: só com a loja preparada; separado do crédito na entrega e enviado com payOnline", async () => {
+    setup();
+    expect(screen.queryByRole("radio", { name: "Cartão de crédito pelo site" })).not.toBeInTheDocument();
+  });
+
+  it("cartão pelo site marcado não marca o crédito na entrega, e o envio leva payOnline", async () => {
+    const { onSubmit } = setup({ cardAvailable: true, pixAvailable: false });
+    expect(screen.getByRole("group", { name: "Pagar agora" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Cartão de crédito pelo site" }));
+    expect(screen.getByRole("radio", { name: "Cartão de crédito pelo site" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Cartão de crédito" })).not.toBeChecked();
+    await fillValid();
+    await userEvent.click(screen.getByRole("button", { name: /Finalizar pedido/ }));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ paymentMethod: "CREDITO", payOnline: true });
+    await userEvent.click(screen.getByRole("radio", { name: "Cartão de crédito" }));
+    expect(screen.getByRole("radio", { name: "Cartão de crédito pelo site" })).not.toBeChecked();
+  });
+
   it("troco só aparece com Dinheiro", async () => {
     setup();
     expect(screen.getByLabelText("Troco para (opcional)")).toBeInTheDocument();

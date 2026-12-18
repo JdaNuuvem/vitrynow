@@ -13,6 +13,7 @@ import {
   TIP_OPTIONS_CENTS,
   checkoutTotals,
   firstInvalidField,
+  isOptionSelected,
   validateCheckout,
   type CheckoutErrors,
   type CheckoutField,
@@ -49,6 +50,7 @@ export function CheckoutDrawer({
   errorDetails,
   gateway,
   pixAvailable = true,
+  cardAvailable = false,
   draft,
   onDraftChange,
   onClose,
@@ -65,6 +67,8 @@ export function CheckoutDrawer({
   // PIX só deve aparecer com o Mercado Pago da loja conectado (B1/API-07). Até o backend
   // informar isso, a página mantém true (comportamento de hoje).
   pixAvailable?: boolean;
+  /** Cartão de crédito pelo site (Mercado Pago da loja). A API recusa com CARD_UNAVAILABLE se a loja desligou no meio do caminho. */
+  cardAvailable?: boolean;
   draft?: CheckoutDraft | null;
   onDraftChange?: (draft: CheckoutDraft) => void;
   onClose: () => void;
@@ -95,6 +99,7 @@ export function CheckoutDrawer({
   const [neighborhood, setNeighborhood] = useState(draft?.neighborhood ?? "");
   const [requiresNeighborhood, setRequiresNeighborhood] = useState(false);
   const [rejectedPix, setRejectedPix] = useState(false);
+  const [rejectedCard, setRejectedCard] = useState(false);
   const [quote, setQuote] = useState<{ key: string; fee: number; total: number } | null>(null);
   const submittedKey = useRef("");
   const submittedCoupon = useRef("");
@@ -109,7 +114,11 @@ export function CheckoutDrawer({
   const missingZone = delivery && hasZoneChoice && !zone && !outside;
   const pendingZone = delivery && (zonesLoading || zonesFailed || missingZone);
   const pixEnabled = pixAvailable && !rejectedPix;
-  const missingPayment = form.paymentMethod === "PIX" && !pixEnabled;
+  const cardEnabled = cardAvailable && !rejectedCard;
+  const payingCardOnline = form.paymentMethod === "CREDITO" && form.payOnline === true;
+  const missingPayment = (form.paymentMethod === "PIX" && !pixEnabled) || (payingCardOnline && !cardEnabled);
+  const offered = (option: { value: PaymentMethod; payOnline?: true }) =>
+    option.payOnline ? cardEnabled : option.value === "PIX" ? pixEnabled : true;
   const pricingKey = JSON.stringify([form.deliveryType, neighborhood, subtotalCents, form.tipCents, coupon]);
   const activeQuote = quote?.key === pricingKey ? quote : null;
   // SSOT D5: frete grátis pela MESMA regra do servidor (limiar do bairro vence o da loja). Sem cupom aqui: com cupom o
@@ -122,6 +131,7 @@ export function CheckoutDrawer({
   const freeMissing = delivery && zone && baseFee > 0 && freeFrom != null && subtotalCents < freeFrom ? freeFrom - subtotalCents : 0;
   useEffect(() => {
     if (errorCode === "PIX_UNAVAILABLE") setRejectedPix(true);
+    if (errorCode === "CARD_UNAVAILABLE") setRejectedCard(true);
     if (errorCode === "NEIGHBORHOOD_REQUIRED" || errorCode === "NEIGHBORHOOD_UNAVAILABLE" || errorCode === "NEIGHBORHOOD_NOT_FOUND") {
       setNeighborhood("");
       setRequiresNeighborhood(true);
@@ -371,21 +381,21 @@ export function CheckoutDrawer({
           </section>
           <section className="menu-checkout__group" aria-labelledby="checkout-pagamento">
             <h3 id="checkout-pagamento"><Icon name="wallet" size={19} />Pagamento</h3>
-            {PAYMENT_GROUPS.filter((group) => !group.online || pixEnabled).map((group) => (
+            {PAYMENT_GROUPS.map((group) => ({ ...group, options: group.options.filter(offered) })).filter((group) => group.options.length > 0).map((group) => (
               <fieldset key={group.legend} className="loja__fieldset">
                 <legend className="loja__legend">{group.legend}</legend>
                 <div className="menu-checkout__methods">
                   {group.options.map((option) => (
                     <label
-                      key={option.value}
-                      className={`loja__radio-card${form.paymentMethod === option.value ? " loja__radio-card--checked" : ""}`}
+                      key={`${option.value}${option.payOnline ? "-online" : ""}`}
+                      className={`loja__radio-card${isOptionSelected(form, option) ? " loja__radio-card--checked" : ""}`}
                     >
                       <input
                         type="radio"
                         name="paymentMethod"
-                        value={option.value}
-                        checked={form.paymentMethod === option.value}
-                        onChange={() => update("paymentMethod", option.value as PaymentMethod)}
+                        value={option.payOnline ? `${option.value}_ONLINE` : option.value}
+                        checked={isOptionSelected(form, option)}
+                        onChange={() => setForm((prev) => ({ ...prev, paymentMethod: option.value, payOnline: option.payOnline === true }))}
                       />
                       {option.label}
                     </label>

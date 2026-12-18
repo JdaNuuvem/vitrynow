@@ -2,6 +2,7 @@ import type { AiCreditPurchase, prisma as prismaClient, Payment, PaymentStatus, 
 import type { WsServerMessage } from "@meucardapio/shared-types";
 import type { AuditLogger } from "../../shared/audit";
 import { PaymentNotFoundError, getPayment as platformGetPayment, mapMpStatus, type ProviderPayment } from "../../lib/mercadopago";
+import { checkPlatformPix, mapAbacateStatus } from "../../lib/abacatePay";
 import { PixUnavailableError } from "../storePayments/storePayments.service";
 import { gatewayForStore, gatewayOfPayment } from "../storePayments/gateway";
 import { canMovePayment, originsFor } from "../../lib/paymentStateMachine";
@@ -37,7 +38,8 @@ export class PaymentService {
   /**
    * `storeHint` é a loja que a NOSSA `notification_url` carrega (`?store=`): uma DICA, nunca autorização (a assinatura já foi conferida antes).
    * Qual token consulta o provedor: 1) o `Payment` local achado por `providerPaymentId` usa a conta DELE; 2) sem ele (notificação antes de
-   * gravarmos o id), a conta da loja da dica; 3) sem nenhum dos dois, a plataforma (assinatura SaaS). Depois da consulta, o pagamento de
+   * gravarmos o id), a conta da loja da dica; 3) sem nenhum dos dois, a conta antiga da plataforma no MP, só para PEDIDO legado (sem conta da
+   * loja). Mensalidade e créditos NÃO passam mais por aqui: saem pela AbacatePay (`handlePlatformCharge`). Depois da consulta, o pagamento de
    * PEDIDO só vale se a referência apontar para um pedido DA MESMA loja usada na consulta; senão é ignorado sem efeito.
    */
   async handleNotification(providerPaymentId: string, storeHint?: string): Promise<WebhookOutcome> {
@@ -63,7 +65,7 @@ export class PaymentService {
         throw error;
       }
     } else {
-      // Sem dica e sem pagamento conhecido: conta da plataforma (assinatura SaaS). 404 do provedor = não é nosso: 200, nunca 5xx.
+      // Sem dica e sem pagamento conhecido: conta antiga da plataforma (pedido legado). 404 do provedor = não é nosso: 200, nunca 5xx.
       try {
         remote = await platformGetPayment(providerPaymentId);
       } catch (error) {
@@ -81,14 +83,38 @@ export class PaymentService {
       }
       return this.applyOrderPayment(orderPayment, remote);
     }
-
-    const subscriptionPayment = await this.findSubscriptionPayment(providerPaymentId, remote);
-    if (subscriptionPayment) return this.applySubscriptionPayment(subscriptionPayment, remote);
-
-    const creditPurchase = await this.findCreditPurchase(providerPaymentId, remote);
-    if (creditPurchase) return this.applyCreditPurchase(creditPurchase, remote);
-
     return "UNKNOWN_PAYMENT";
+  }
+
+  /**
+   * Cobrança da PLATAFORMA (AbacatePay): mensalidade ou compra de créditos. O aviso (webhook) ou a conferência periódica só ACORDAM: o estado
+   * vem sempre da consulta à AbacatePay. `hint` vem do corpo do aviso (já autenticado): sem o id gravado (queda logo depois de criar o Pix), o
+   * `externalId` (= nosso id) e o valor ligam a cobrança à linha certa, uma vez só.
+   */
+  async handlePlatformCharge(providerPaymentId: string, hint?: { externalId?: string | null; amountCents?: number | null }): Promise<WebhookOutcome> {
+    let subscription = await this.db.subscriptionPayment.findUnique({ where: { providerPaymentId } });
+    let credit = subscription ? null : await this.db.aiCreditPurchase.findUnique({ where: { providerPaymentId } });
+    if (!subscription && !credit && hint?.externalId) {
+      const ref = hint.externalId;
+      const amountOk = (amountCents: number) => hint.amountCents == null || hint.amountCents === amountCents;
+      const pendingSub = await this.db.subscriptionPayment.findFirst({ where: { id: ref, providerPaymentId: null } });
+      if (pendingSub && amountOk(pendingSub.amountCents)) {
+        await this.db.subscriptionPayment.updateMany({ where: { id: pendingSub.id, providerPaymentId: null }, data: { providerPaymentId } });
+        subscription = await this.db.subscriptionPayment.findUnique({ where: { providerPaymentId } });
+      } else {
+        const pendingCredit = await this.db.aiCreditPurchase.findFirst({ where: { id: ref, providerPaymentId: null } });
+        if (pendingCredit && amountOk(pendingCredit.amountCents)) {
+          await this.db.aiCreditPurchase.updateMany({ where: { id: pendingCredit.id, providerPaymentId: null }, data: { providerPaymentId } });
+          credit = await this.db.aiCreditPurchase.findUnique({ where: { providerPaymentId } });
+        }
+      }
+    }
+    if (!subscription && !credit) return "UNKNOWN_PAYMENT";
+    const remote = await checkPlatformPix(providerPaymentId); // falha de rede propaga ⇒ 5xx ⇒ a AbacatePay reenvia
+    if (remote.id !== providerPaymentId) return "MISMATCH";
+    const mapped = mapAbacateStatus(remote.status);
+    if (!mapped) return "UNKNOWN_STATUS";
+    return subscription ? this.applySubscriptionPayment(subscription, mapped) : this.applyCreditPurchase(credit!, mapped);
   }
 
   // ───────────── Localizar o pagamento local ─────────────
@@ -103,36 +129,12 @@ export class PaymentService {
     if (!reference) return null;
     const pending = await this.db.payment.findFirst({ where: { orderId: reference, providerPaymentId: null, ...(via ? { storeId: via.storeId } : {}) } });
     if (!pending || !this.matchesLocal(remote, pending.amountCents, pending.orderId)) return null;
+    // CARTÃO: tentativa RECUSADA (ou cancelada/expirada) nunca é ligada ao pedido. O cliente pode estar tentando outro cartão no mesmo pedido;
+    // ligar a recusa cancelaria o pedido. Só a tentativa que movimentou dinheiro (aprovada, em análise, estornada, contestada) entra.
+    if (pending.kind === "CARD" && ["REJEITADO", "CANCELADO", "EXPIRADO"].includes(mapMpStatus(remote.status) ?? "")) return null;
     const account = via && !pending.paymentAccountId ? { paymentAccountId: via.accountId } : {};
     const attached = await this.db.payment.updateMany({ where: { id: pending.id, providerPaymentId: null }, data: { providerPaymentId, ...account } });
     return attached.count === 1 ? this.db.payment.findUnique({ where: { id: pending.id } }) : this.db.payment.findUnique({ where: { providerPaymentId } });
-  }
-
-  private async findSubscriptionPayment(providerPaymentId: string, remote: ProviderPayment): Promise<SubscriptionPayment | null> {
-    const known = await this.db.subscriptionPayment.findUnique({ where: { providerPaymentId } });
-    if (known) return known;
-    const reference = remote.externalReference;
-    if (!reference) return null;
-    const pending = await this.db.subscriptionPayment.findFirst({ where: { id: reference, providerPaymentId: null } });
-    if (!pending || !this.matchesLocal(remote, pending.amountCents, pending.id)) return null;
-    const attached = await this.db.subscriptionPayment.updateMany({ where: { id: pending.id, providerPaymentId: null }, data: { providerPaymentId } });
-    return attached.count === 1
-      ? this.db.subscriptionPayment.findUnique({ where: { id: pending.id } })
-      : this.db.subscriptionPayment.findUnique({ where: { providerPaymentId } });
-  }
-
-  // Compra de créditos (conta da plataforma, como a assinatura): mesma busca pelo id do provedor ou pela referência (= id da compra).
-  private async findCreditPurchase(providerPaymentId: string, remote: ProviderPayment): Promise<AiCreditPurchase | null> {
-    const known = await this.db.aiCreditPurchase.findUnique({ where: { providerPaymentId } });
-    if (known) return known;
-    const reference = remote.externalReference;
-    if (!reference) return null;
-    const pending = await this.db.aiCreditPurchase.findFirst({ where: { id: reference, providerPaymentId: null } });
-    if (!pending || !this.matchesLocal(remote, pending.amountCents, pending.id)) return null;
-    const attached = await this.db.aiCreditPurchase.updateMany({ where: { id: pending.id, providerPaymentId: null }, data: { providerPaymentId } });
-    return attached.count === 1
-      ? this.db.aiCreditPurchase.findUnique({ where: { id: pending.id } })
-      : this.db.aiCreditPurchase.findUnique({ where: { providerPaymentId } });
   }
 
   // Valor, moeda e referência têm que bater com o que gravamos; ausência = não verificável = não aprova.
@@ -284,12 +286,7 @@ export class PaymentService {
   // ───────────── Assinatura da plataforma ─────────────
   // Aprovação + ativação do plano na MESMA transação e condicionadas à troca de estado: duas entregas
   // simultâneas ativam uma vez só (SEC-12 d) e uma queda no meio não deixa "pago sem plano".
-  private async applySubscriptionPayment(payment: SubscriptionPayment, remote: ProviderPayment): Promise<WebhookOutcome> {
-    if (!this.matchesLocal(remote, payment.amountCents, payment.id)) {
-      return "MISMATCH";
-    }
-    const mapped = mapMpStatus(remote.status);
-    if (!mapped) return "UNKNOWN_STATUS";
+  private async applySubscriptionPayment(payment: SubscriptionPayment, mapped: PaymentStatus): Promise<WebhookOutcome> {
     if (mapped === payment.status) return "NOOP";
     if (!canMovePayment(payment.status, mapped)) return "REGRESSION_IGNORED";
 
@@ -329,10 +326,7 @@ export class PaymentService {
 
   // ───────────── Compra de créditos (prato 3D) ─────────────
   // Aprovação + lançamento no livro-razão na MESMA transação, condicionados à troca de estado (lib/creditPurchase).
-  private async applyCreditPurchase(purchase: AiCreditPurchase, remote: ProviderPayment): Promise<WebhookOutcome> {
-    if (!this.matchesLocal(remote, purchase.amountCents, purchase.id)) return "MISMATCH";
-    const mapped = mapMpStatus(remote.status);
-    if (!mapped) return "UNKNOWN_STATUS";
+  private async applyCreditPurchase(purchase: AiCreditPurchase, mapped: PaymentStatus): Promise<WebhookOutcome> {
     if (mapped === purchase.status) return "NOOP";
     if (!canMovePayment(purchase.status, mapped)) return "REGRESSION_IGNORED";
     const applied = await applyCreditPurchaseStatus(this.db, purchase, mapped);

@@ -2,8 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { MercadoPagoConfig, Payment as MpPayment, PaymentRefund } from "mercadopago";
 
 // Integração PIX via Mercado Pago. `mercadoPagoGateway(token)` é a ÚNICA porta para o SDK: o token da PLATAFORMA
-// (MP_ACCESS_TOKEN) só serve à cobrança da assinatura SaaS (`createPixPayment` e demais abaixo); o PIX dos pedidos usa o
-// token DA LOJA, obtido por `modules/storePayments/gateway.ts` (ADR-0001: nada do dinheiro das lojas passa pela plataforma).
+// (MP_ACCESS_TOKEN) não cobra mais nada: a mensalidade e os créditos saem pela AbacatePay (`lib/abacatePay.ts`); as funções da
+// plataforma abaixo (`getPayment`, `cancelPayment`, `refundPayment`) ficam só para pedidos ANTIGOS criados nessa conta. O PIX e o
+// cartão dos pedidos usam o token DA LOJA, obtido por `modules/storePayments/gateway.ts` (ADR-0001: nada do dinheiro das lojas passa pela plataforma).
 
 // Prazo do PIX (decisão do Atlas): CONSTANTE ÚNICA no servidor. Tela, provedor e o job que cancela pedido aguardando pagamento
 // usam ESTE número (nunca um valor solto). Pagamento aprovado depois do prazo continua valendo (o dinheiro entrou).
@@ -41,6 +42,44 @@ export function paymentNotificationUrl(storeId?: string, base: string | undefine
   if (storeId) url.searchParams.set("store", storeId);
   return url.toString();
 }
+
+// CARTÃO DE CRÉDITO ONLINE (Checkout Transparente + Card Payment Brick): o navegador do cliente transforma o cartão num `token` de uso único
+// com a chave PÚBLICA da loja; aqui só chega o token (nunca número/CVV). A cobrança sai na conta DA LOJA (token OAuth dela), como o Pix.
+export type CardChargeInput = {
+  orderId: string;
+  amountCents: number;
+  description: string;
+  token: string;
+  paymentMethodId: string; // "visa", "master"...
+  issuerId?: string | null;
+  installments: number;
+  payer: { email: string; identification?: { type: string; number: string } };
+  /** Uma chave por TENTATIVA: o mesmo envio repetido (clique duplo, queda) não cobra duas vezes. */
+  idempotencyKey: string;
+  notificationUrl?: string;
+};
+
+export type CardCharge = {
+  providerPaymentId: string;
+  status: string | null | undefined; // binary_mode: "approved" ou "rejected" (raro: "in_process")
+  statusDetail: string | null;
+  lastFour: string | null;
+  brand: string | null;
+  installments: number | null;
+};
+
+/** O provedor RECUSOU os dados enviados (token vencido/usado, parcela inválida...): 4xx. Não é cartão recusado pelo banco, e não cobrou nada. */
+export class CardRequestError extends Error {
+  constructor(readonly providerStatus: number) {
+    super("card request refused by provider");
+    this.name = "CardRequestError";
+  }
+}
+
+const providerStatusOf = (error: unknown): number | null => {
+  const e = error as { status?: number; statusCode?: number; cause?: { status?: number } } | null;
+  return e?.status ?? e?.statusCode ?? e?.cause?.status ?? null;
+};
 
 export type PixCharge = {
   providerPaymentId: string;
@@ -82,6 +121,8 @@ export interface PixGateway {
    * e sem depender da janela de validade da chave de idempotência.
    */
   findByExternalReference(externalReference: string): Promise<ProviderPayment[]>;
+  /** Cobra o cartão (token de uso único do Brick). `binary_mode`: aprova ou recusa na hora, sem "em análise" (pedido de comida não espera). */
+  createCardPayment(input: CardChargeInput): Promise<CardCharge>;
   /** Cancela um pagamento PIX ainda pendente (cliente cancelou o pedido antes de pagar). */
   cancelPayment(providerPaymentId: string): Promise<void>;
   /**
@@ -119,6 +160,38 @@ export function mercadoPagoGateway(accessToken: string): PixGateway {
         pixQrCode: txData?.qr_code ?? null,
         pixQrCodeBase64: txData?.qr_code_base64 ?? null,
         expiresAt: effectiveExpiry(requested, result.date_of_expiration ? new Date(result.date_of_expiration) : null),
+      };
+    },
+    async createCardPayment(input) {
+      const notificationUrl = input.notificationUrl ?? paymentNotificationUrl();
+      const issuer = input.issuerId ? Number(input.issuerId) : NaN;
+      const result = await new MpPayment(client())
+        .create({
+          body: {
+            transaction_amount: input.amountCents / 100,
+            token: input.token,
+            description: input.description,
+            installments: input.installments,
+            payment_method_id: input.paymentMethodId,
+            ...(Number.isFinite(issuer) ? { issuer_id: issuer } : {}),
+            payer: { email: input.payer.email, ...(input.payer.identification ? { identification: input.payer.identification } : {}) },
+            external_reference: input.orderId,
+            binary_mode: true,
+            ...(notificationUrl ? { notification_url: notificationUrl } : {}),
+          },
+          requestOptions: { idempotencyKey: input.idempotencyKey },
+        })
+        .catch((error: unknown) => {
+          const status = providerStatusOf(error);
+          throw status !== null && status >= 400 && status < 500 ? new CardRequestError(status) : error;
+        });
+      return {
+        providerPaymentId: String(result.id),
+        status: result.status,
+        statusDetail: result.status_detail ?? null,
+        lastFour: result.card?.last_four_digits ?? null,
+        brand: result.payment_method_id ?? input.paymentMethodId,
+        installments: result.installments ?? input.installments,
       };
     },
     async getPayment(providerPaymentId) {
