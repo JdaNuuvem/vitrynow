@@ -1640,3 +1640,15 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - Resposta da criação: `payment.proofRequired: true`. `payment-status`: `paymentProof: { sent }`. Pedido no painel: `paymentProof: { sentAt, mime } | null`.
 - Loja: `PixKeyPayBox` abre o pop-up "Envie o comprovante do Pix" (`Sheet`), com `PaymentProofPicker`; fechado o pop-up, o envio continua no bloco do Pix. Enquanto falta o comprovante, o navegador pede confirmação antes de recarregar ou sair da página (o token só vive em memória, NG-16).
 - Painel: selo "Comprovante" no cartão (`pedidos-card__proof`) e `PaymentProofView` no detalhe ("Ver comprovante": imagem na tela, PDF em nova aba).
+
+## Prato 3D: integração com o fal.ai (18/12/2026, PR #321) — só backend; nada a mudar no web
+Auditoria completa: `docs/AUDITORIA-FAL-3D.md` (no computador do dono). O que muda para o painel:
+- **Sem rota nova e sem campo novo na resposta.** `GET /api/dish3d` e `GET /api/products/:id/3d` seguem iguais.
+- **`credits.cost` pode valer 3x:** com `DISH3D_HIGHPACK=true` no servidor, o custo por prato passa a ser 3x `DISH3D_CREDITS` (900 no padrão). O cartão de créditos e o passo "Confirmar" já leem `credits.cost` da API: nada a fazer.
+- **Código de falha novo `SUBMIT_UNCERTAIN`** ("O serviço de 3D não confirmou o envio…"), já em `DISH3D_FAILURE_LABELS` (shared-types). A `Pratos3dPage` já traduz por essa tabela: nada a fazer.
+- **Falhas aparecem mais cedo:** "O serviço de 3D está sem saldo", "recusou o acesso" e "não conseguiu montar o prato" saem na hora, em vez de "Demorou demais" depois de 1 h. O polling da tela não muda.
+
+**Propostas de tela (não aplicadas; dependem do dono):**
+1. `GenerateWizard.tsx`, passo Fotos: o Rodin aceita até 5 fotos. Se o backend subir `DISH3D_MAX_PHOTOS` para 5, sugerir a 5ª como "de cima". Hoje continua 4.
+2. `GenerateWizard.tsx`, "Evite": somar "Bebida em copo transparente (o 3D costuma sair ruim)" e "Fundo com toalha, mesa ou outros pratos".
+3. `Pratos3dPage.tsx`, prato com falha `PROVIDER_NO_BALANCE` ou `PROVIDER_AUTH`: o problema é da plataforma, não da loja. Mostrar "Avise o suporte da Vitry" em vez de "Tente de novo".
