@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma, prisma } from "@meucardapio/db";
 import {
+  AI_CREDIT_BALANCE_MAX,
   CREDIT_GRANT_HARD_MAX,
   errorMessages,
   platformCreateNoticeSchema,
@@ -57,6 +58,11 @@ const PURPOSE_LABEL: Record<string, string> = {
 };
 
 class CreditNegative extends Error {}
+class CreditOverCap extends Error {
+  constructor(readonly room: number) {
+    super("over cap");
+  }
+}
 
 const fail = (reply: FastifyReply, status: number, code: keyof typeof errorMessages) => reply.code(status).send({ error: errorMessages[code].message, code });
 
@@ -514,6 +520,8 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"ai-credit:" + storeId}))`;
         const sum = await tx.aiCreditLedger.aggregate({ where: { storeId }, _sum: { delta: true } });
         if ((sum._sum.delta ?? 0) + input.credits < 0) throw new CreditNegative();
+        // Teto do saldo da loja (decisão do dono, 18/12/2026): entrada que passaria do máximo é recusada; ajuste negativo sempre passa.
+        if (input.credits > 0 && (sum._sum.delta ?? 0) + input.credits > AI_CREDIT_BALANCE_MAX) throw new CreditOverCap(Math.max(0, AI_CREDIT_BALANCE_MAX - (sum._sum.delta ?? 0)));
         const created = await tx.aiCreditLedger.create({
           data: {
             storeId,
@@ -535,6 +543,9 @@ const platformRoutes: FastifyPluginAsync = async (app) => {
       });
     } catch (error) {
       if (error instanceof CreditNegative) return reply.code(409).send({ error: "O ajuste deixaria o saldo de créditos negativo.", code: "CREDIT_NEGATIVE_BALANCE" });
+      if (error instanceof CreditOverCap) {
+        return reply.code(409).send({ error: `O saldo da loja passaria do máximo de ${AI_CREDIT_BALANCE_MAX.toLocaleString("pt-BR")} créditos. Ainda cabem ${error.room.toLocaleString("pt-BR")}.`, code: "CREDIT_BALANCE_LIMIT", room: error.room });
+      }
       if ((error as { code?: string })?.code === "P2002") {
         const existing = await prisma.aiCreditLedger.findUnique({ where: { storeId_idempotencyKey: { storeId, idempotencyKey: input.idempotencyKey } } });
         if (existing) return reply.code(200).send({ entry: ledgerView(existing), balance: await balanceOf(storeId), idempotent: true });

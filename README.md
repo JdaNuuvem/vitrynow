@@ -208,9 +208,13 @@ de dev.
   `PlatformAuditLog` (imutável).
 - **Créditos de IA (livro-razão, ADR-0015 §3D):** `POST /api/platform/stores/:id/credits` (só `ADMIN`; senha de novo +
   comprovante `x-mfa-challenge` de `/api/platform/mfa/*`; `PURCHASE` exige `externalRef`; só `ADJUST` pode ser
-  negativo; `idempotencyKey`; limite `CREDIT_GRANT_MAX`). `GET …/credits` lista o livro-razão e o saldo (soma dos
+  negativo; `idempotencyKey`; limite `CREDIT_GRANT_MAX`, até 20.000). `GET …/credits` lista o livro-razão e o saldo (soma dos
   lançamentos). `AiCreditLedger` e `PlatformAuditLog` recusam UPDATE/DELETE no próprio banco. Sem preço padrão e sem
-  cortesia no PRO; o consumo (reserva/débito) é a tarefa AI-04.
+  cortesia no PRO. O saldo de uma loja nunca passa de 20.000 (`AI_CREDIT_BALANCE_MAX`).
+- **Compra de créditos pelo painel (Pratos 3D):** o dono escolhe um pacote de `CREDIT_PACKAGES` (`créditos:preço em reais`
+  separados por `;`, ex. `300:9,90; 1500:47,90`) e paga por Pix na conta Mercado Pago da plataforma
+  (`POST /api/store/credits/purchase`). O webhook aprova e lança `PURCHASE` (uma vez só); estorno ou contestação tira os
+  créditos de volta. Sem `CREDIT_PACKAGES`, a compra fica escondida.
 - **MFA por e-mail:** `POST /api/mfa/challenge` e `POST /api/mfa/verify` geram um comprovante de uso único
   (10 min). Com `MFA_ENFORCED=true`, estorno, troca de senha e remoção de usuário exigem o header
   `x-mfa-challenge`; sem o comprovante a API responde 403 `MFA_REQUIRED`.

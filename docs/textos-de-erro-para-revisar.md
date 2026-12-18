@@ -1,6 +1,6 @@
 # Textos de erro para revisar (SSOT D6)
 
-Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **416 códigos: 268 aprovados, 67 com o texto da API (decidido), 81 em rascunho.**
+Gerado por `node scripts/textos-de-erro.mjs` a partir de `packages/shared-types/src/errorMessages.ts`. **421 códigos: 268 aprovados, 68 com o texto da API (decidido), 85 em rascunho.**
 
 **Como revisar:** para cada linha, aprove o texto ou escreva o novo na coluna *Texto final*. Depois o dev troca no catálogo `e("...")` por
 `ok("texto final")`. A partir daí, painel e cardápio passam a mostrar o texto aprovado (em vez do texto técnico que a API manda hoje).
@@ -21,6 +21,10 @@ quando dá para dizer o que está errado), no máximo uma frase curta. **loja** 
 | `IFOOD_MERCHANT_NOT_AUTHORIZED` | painel | O iFood ainda não liberou o acesso a esta loja. Autorize o app da Vitry no Portal do Parceiro e tente de novo em alguns minutos. | |
 | `IFOOD_UPSTREAM_ERROR` | painel | Não foi possível falar com o iFood agora. Tente de novo em instantes. | |
 | `IFOOD_NOT_LINKED` | painel | A loja não está ligada ao iFood. | |
+| `CREDIT_PACKAGE_UNKNOWN` | painel | Esse pacote de créditos não está mais à venda. Atualize a tela e escolha outro. | |
+| `CREDIT_PURCHASE_UNAVAILABLE` | painel | A compra de créditos ainda não está disponível. Fale com o suporte. | |
+| `CREDIT_PURCHASE_NOT_FOUND` | painel | Compra de créditos não encontrada. | |
+| `CREDIT_PIX_FAILED` | painel | Não foi possível gerar o Pix agora. Tente de novo em alguns segundos. | |
 | `CUSTOM_DOMAIN_INVALID` | painel | Use só o nome do domínio, como cardapio.minhaloja.com.br, sem http://, porta ou caminho. | |
 | `STORE_PAUSE_FORBIDDEN` | painel | O garçom não pode pausar nem reabrir a loja. Peça ao dono ou ao gerente. | |
 | `TABLE_HAS_WAITER` | painel | Esta mesa já está com outro garçom e tem conta aberta. Peça ao dono para trocar. | |
@@ -110,6 +114,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `COUPON_MIN_ORDER` | loja | Este cupom vale a partir de um valor mínimo. Adicione mais itens. |
 | `COUPON_VALUE_INVALID` | painel | Valor do cupom inválido. |
 | `CREDIT_LIMIT_EXCEEDED` | painel | Limite de crédito excedido. |
+| `CREDIT_BALANCE_LIMIT` | painel | O saldo de créditos passaria do máximo de 20.000. |
 | `FEATURE_LOCKED` | painel | Recurso não incluído no seu plano. |
 | `FILTER_INVALID` | painel | Filtro inválido. |
 | `FORBIDDEN_ROLE` | painel | Você não tem permissão para esta ação. |
@@ -221,7 +226,7 @@ A API manda uma frase mais específica que um texto fixo (com número, nome do i
 | `RESERVATION_NOT_FOUND` | painel, loja | Reserva não encontrada. |
 | `RESERVATION_INVALID_TRANSITION` | painel | Esta reserva já foi marcada e não pode mudar para essa situação. Atualize a lista para ver como ela está agora. |
 | `DISH3D_UNAVAILABLE` | painel | O prato 3D ainda não está disponível. |
-| `DISH3D_PHOTOS_COUNT` | painel | Envie de 1 a 4 fotos do prato. |
+| `DISH3D_PHOTOS_COUNT` | painel | Envie de 1 a 5 fotos do prato. |
 | `DISH3D_PHOTO_INVALID` | painel | Use fotos JPG, PNG ou WebP. |
 | `DISH3D_ALREADY_RUNNING` | painel | Este prato já está sendo gerado. Aguarde terminar. |
 | `DISH3D_PROVIDER_ERROR` | painel | O serviço de 3D não respondeu. Seus créditos foram devolvidos; tente de novo. |

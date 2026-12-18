@@ -1,4 +1,4 @@
-import type { prisma as prismaClient, Payment, PaymentStatus, SubscriptionPayment } from "@meucardapio/db";
+import type { AiCreditPurchase, prisma as prismaClient, Payment, PaymentStatus, SubscriptionPayment } from "@meucardapio/db";
 import type { WsServerMessage } from "@meucardapio/shared-types";
 import type { AuditLogger } from "../../shared/audit";
 import { PaymentNotFoundError, getPayment as platformGetPayment, mapMpStatus, type ProviderPayment } from "../../lib/mercadopago";
@@ -7,6 +7,7 @@ import { gatewayForStore, gatewayOfPayment } from "../storePayments/gateway";
 import { canMovePayment, originsFor } from "../../lib/paymentStateMachine";
 import { activateSubscription, PERIOD_DAYS } from "../../lib/subscription";
 import { accrueMonthlyCommission, reverseMonthlyCommission } from "../../lib/partnerCommission";
+import { applyCreditPurchaseStatus } from "../../lib/creditPurchase";
 import type { OrderService } from "../orders/orders.service";
 import { enqueueOrderTicket } from "../printJobs/printJobs.queue";
 import { notifyLateRefund, notifyOrderStatus } from "../whatsapp/notifications";
@@ -84,6 +85,9 @@ export class PaymentService {
     const subscriptionPayment = await this.findSubscriptionPayment(providerPaymentId, remote);
     if (subscriptionPayment) return this.applySubscriptionPayment(subscriptionPayment, remote);
 
+    const creditPurchase = await this.findCreditPurchase(providerPaymentId, remote);
+    if (creditPurchase) return this.applyCreditPurchase(creditPurchase, remote);
+
     return "UNKNOWN_PAYMENT";
   }
 
@@ -115,6 +119,20 @@ export class PaymentService {
     return attached.count === 1
       ? this.db.subscriptionPayment.findUnique({ where: { id: pending.id } })
       : this.db.subscriptionPayment.findUnique({ where: { providerPaymentId } });
+  }
+
+  // Compra de créditos (conta da plataforma, como a assinatura): mesma busca pelo id do provedor ou pela referência (= id da compra).
+  private async findCreditPurchase(providerPaymentId: string, remote: ProviderPayment): Promise<AiCreditPurchase | null> {
+    const known = await this.db.aiCreditPurchase.findUnique({ where: { providerPaymentId } });
+    if (known) return known;
+    const reference = remote.externalReference;
+    if (!reference) return null;
+    const pending = await this.db.aiCreditPurchase.findFirst({ where: { id: reference, providerPaymentId: null } });
+    if (!pending || !this.matchesLocal(remote, pending.amountCents, pending.id)) return null;
+    const attached = await this.db.aiCreditPurchase.updateMany({ where: { id: pending.id, providerPaymentId: null }, data: { providerPaymentId } });
+    return attached.count === 1
+      ? this.db.aiCreditPurchase.findUnique({ where: { id: pending.id } })
+      : this.db.aiCreditPurchase.findUnique({ where: { providerPaymentId } });
   }
 
   // Valor, moeda e referência têm que bater com o que gravamos; ausência = não verificável = não aprova.
@@ -307,5 +325,17 @@ export class PaymentService {
       return mapped;
     });
     return activated ? { applied: activated } : "NOOP";
+  }
+
+  // ───────────── Compra de créditos (prato 3D) ─────────────
+  // Aprovação + lançamento no livro-razão na MESMA transação, condicionados à troca de estado (lib/creditPurchase).
+  private async applyCreditPurchase(purchase: AiCreditPurchase, remote: ProviderPayment): Promise<WebhookOutcome> {
+    if (!this.matchesLocal(remote, purchase.amountCents, purchase.id)) return "MISMATCH";
+    const mapped = mapMpStatus(remote.status);
+    if (!mapped) return "UNKNOWN_STATUS";
+    if (mapped === purchase.status) return "NOOP";
+    if (!canMovePayment(purchase.status, mapped)) return "REGRESSION_IGNORED";
+    const applied = await applyCreditPurchaseStatus(this.db, purchase, mapped);
+    return applied ? { applied } : "NOOP";
   }
 }

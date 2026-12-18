@@ -1,5 +1,5 @@
 import { FetchHttpClient } from "@/core/http/FetchHttpClient";
-import type { Dish3dDetail, Dish3dList } from "@/core/domain/dish3d";
+import type { CreditPurchase, CreditPurchaseStatus, Dish3dDetail, Dish3dList } from "@/core/domain/dish3d";
 
 // PRATO 3D: chamadas do painel (só o dono).
 const http = new FetchHttpClient();
@@ -19,4 +19,7 @@ export const dish3dApi = {
   /** TAMANHO REAL: largura do prato em cm (3 a 80, aceita meio cm) */
   setSize: (productId: string, widthCm: number) => http.post<Dish3dDetail>(`/api/products/${enc(productId)}/3d/size`, { widthCm }),
   remove: (productId: string) => http.post<Dish3dDetail>(`/api/products/${enc(productId)}/3d/remove`, {}),
+  /** COMPRA DE CRÉDITOS: gera o Pix do pacote escolhido (a confirmação chega pelo webhook). */
+  buyCredits: (credits: number) => http.post<{ purchase: CreditPurchase }>("/api/store/credits/purchase", { credits }),
+  purchaseStatus: (id: string) => http.get<CreditPurchaseStatus>(`/api/store/credits/purchases/${enc(id)}`),
 };

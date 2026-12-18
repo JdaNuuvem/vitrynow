@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Dish3dList, Dish3dProductRow } from "@/core/domain/dish3d";
 
-const api = vi.hoisted(() => ({ list: vi.fn(), generate: vi.fn(), publish: vi.fn(), unpublish: vi.fn(), setSize: vi.fn(), remove: vi.fn() }));
+const api = vi.hoisted(() => ({ list: vi.fn(), generate: vi.fn(), publish: vi.fn(), unpublish: vi.fn(), setSize: vi.fn(), remove: vi.fn(), buyCredits: vi.fn(), purchaseStatus: vi.fn() }));
 vi.mock("@/core/gateways/http/dish3d", () => ({ dish3dApi: api }));
 vi.mock("@/core/session/useCurrentRole", () => ({ useCurrentRole: () => "OWNER" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -11,6 +11,7 @@ vi.mock("@/features/onboarding/HowTo", () => ({ HowTo: () => null }));
 vi.mock("@/shared/dish3d/Dish3dViewer", () => ({ Dish3dViewer: () => <div>viewer</div>, formatRealSize: (mm: number) => `${mm / 10} cm` }));
 
 import { Pratos3dPage } from "./Pratos3dPage";
+import { toCheckoutStatus } from "./useCreditPurchase";
 
 const row = (o: Partial<Dish3dProductRow> & { id: string; name: string }): Dish3dProductRow => ({
   category: "Ramen", imageUrl: null, model3dUrl: null, published: false, widthMm: null, heightMm: null, generating: false, lastError: null, ...o,
@@ -92,5 +93,38 @@ describe("Pratos 3D", () => {
     expect(within(confirm).getByText(/Os créditos usados não voltam/)).toBeTruthy();
     fireEvent.click(within(confirm).getByRole("button", { name: "Apagar o 3D" }));
     await waitFor(() => expect(api.remove).toHaveBeenCalledWith("3"));
+  });
+  it("compra de créditos: escolhe o pacote, o que passa do máximo fica desligado, e o Pix abre na janela de pagamento", async () => {
+    const packages = [{ credits: 300, priceCents: 3990 }, { credits: 1500, priceCents: 17990 }];
+    api.list.mockResolvedValue(ok({ ...list([row({ id: "1", name: "Miso ramen" })], 100), credits: { cost: 300, balance: 100, max: 20_000, room: 1000, packages } }));
+    api.buyCredits.mockResolvedValue(ok({ purchase: { id: "c1", credits: 300, amountCents: 3990, status: "PENDENTE", pixQrCode: "000201pix", pixQrCodeBase64: null, expiresAt: null } }));
+    api.purchaseStatus.mockResolvedValue(ok({ status: "PENDENTE", credits: 300, balance: 100 }));
+    render(<Pratos3dPage />);
+    await screen.findByText("Miso ramen");
+    expect(screen.getByText(/Compre créditos aqui mesmo, por Pix\./)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("button", { name: "Comprar créditos" })[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByRole("radio", { name: /1\.500 créditos/ }) as HTMLButtonElement).disabled).toBe(true); // passa do máximo
+    expect(within(dialog).getByRole("radio", { name: /300 créditos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(within(dialog).getByRole("button", { name: /Pagar R\$\s?39,90 com Pix/ }));
+    await waitFor(() => expect(api.buyCredits).toHaveBeenCalledWith(300));
+    expect(await screen.findByText("Pague com Pix")).toBeTruthy();
+    expect((screen.getByLabelText("Pix copia e cola") as HTMLInputElement).value).toBe("000201pix");
+  });
+
+  it("sem pacotes à venda: nada de botão de compra, continua \"fale com o suporte\"", async () => {
+    api.list.mockResolvedValue(ok(list([row({ id: "1", name: "Miso ramen" })], 100)));
+    render(<Pratos3dPage />);
+    await screen.findByText("Miso ramen");
+    expect(screen.queryByRole("button", { name: "Comprar créditos" })).toBeNull();
+    expect(screen.getByText(/Fale com o suporte para comprar créditos\./)).toBeTruthy();
+  });
+
+  it("estado do Pix: os do servidor viram os que a janela sabe mostrar", () => {
+    expect(toCheckoutStatus("EM_ANALISE")).toBe("PENDENTE");
+    expect(toCheckoutStatus("APROVADO")).toBe("APROVADO");
+    expect(toCheckoutStatus("CANCELADO")).toBe("REJEITADO");
+    expect(toCheckoutStatus("CONTESTADO")).toBe("REEMBOLSADO");
+    expect(toCheckoutStatus("EXPIRADO")).toBe("EXPIRADO");
   });
 });

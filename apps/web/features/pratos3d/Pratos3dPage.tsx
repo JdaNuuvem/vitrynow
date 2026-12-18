@@ -15,6 +15,10 @@ import "./pratos3d.css";
 import { SetupHints } from "@/features/onboarding/SetupHints";
 import { HowTo } from "@/features/onboarding/HowTo";
 import { GenerateWizard } from "./GenerateWizard";
+import { BuyCreditsDialog } from "./BuyCreditsDialog";
+import { useCreditPurchase } from "./useCreditPurchase";
+import { PixCheckoutModal } from "@/features/planos/components/PixCheckoutModal";
+import "@/features/planos/planos.css"; // estilos da janela do Pix (a mesma do plano)
 import { FILTERS, STAGE_INFO, countByFilter, dishesAffordable, failureNext, filterProducts, finishedSince, sameNameHints, stageOf, type Dish3dFilter } from "./stages";
 
 // PRATO 3D (tela nova): o dono envia 1 a 5 fotos do prato, a geração roda em segundo plano (~2 a 5 min),
@@ -45,6 +49,9 @@ export function Pratos3dPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const version = useRef(0);
   const last = useRef<Dish3dProductRow[]>([]);
+  // COMPRA DE CRÉDITOS: escolha do pacote -> Pix (janela do plano) -> o webhook confirma e a lista recarrega com o saldo novo
+  const [buying, setBuying] = useState(false);
+  const [lastPackage, setLastPackage] = useState<number | null>(null);
 
   const reload = useCallback(async () => {
     const current = ++version.current;
@@ -72,6 +79,12 @@ export function Pratos3dPage() {
   useEffect(() => {
     if (owner) void reload();
   }, [owner, reload]);
+
+  const purchase = useCreditPurchase(useCallback(() => { void reload(); }, [reload]));
+  async function buy(credits: number) {
+    setLastPackage(credits);
+    if (await purchase.start(credits)) setBuying(false);
+  }
 
   // enquanto algum prato estiver montando, consulta de novo a cada 10 s
   const anyRunning = data?.products.some((p) => p.generating) ?? false;
@@ -116,6 +129,9 @@ export function Pratos3dPage() {
   const enough = credits ? credits.balance >= credits.cost : false;
   const canGenerate = Boolean(data?.available && enough);
   const affordable = credits ? dishesAffordable(credits.balance, credits.cost) : 0;
+  const packages = credits?.packages ?? [];
+  const canBuy = packages.length > 0;
+  const openBuy = () => { purchase.reset(); setBuying(true); };
   const publish = (p: Dish3dProductRow) => act(p, () => dish3dApi.publish(p.id), `Pronto! "${p.name}" já aparece em 3D no cardápio.`);
 
   return (
@@ -143,6 +159,7 @@ export function Pratos3dPage() {
               Cada prato usa <strong>{credits.cost}</strong>.{" "}
               {enough ? `Dá para criar ${affordable} ${affordable === 1 ? "prato" : "pratos"}.` : `Faltam ${credits.cost - credits.balance} para criar um prato.`}
             </span>
+            {canBuy ? <Button variant={enough ? "secondary" : "primary"} icon="plus" onClick={openBuy}>Comprar créditos</Button> : null}
           </div>
         ) : null}
       </section>
@@ -154,8 +171,8 @@ export function Pratos3dPage() {
         <StateMessage tone="warning" title="O prato 3D ainda não está ligado">A plataforma ainda não configurou o serviço de 3D neste ambiente. Você ainda pode ver e publicar os 3D que já tem.</StateMessage>
       ) : null}
       {data && data.available && !enough ? (
-        <StateMessage tone="warning" title="Créditos insuficientes">
-          Criar um prato usa {credits!.cost} créditos e você tem {credits!.balance}. Fale com o suporte para comprar créditos. Os 3D que você já tem continuam funcionando.
+        <StateMessage tone="warning" title="Créditos insuficientes" action={canBuy ? <Button variant="primary" onClick={openBuy}>Comprar créditos</Button> : undefined}>
+          Criar um prato usa {credits!.cost} créditos e você tem {credits!.balance}. {canBuy ? "Compre créditos aqui mesmo, por Pix." : "Fale com o suporte para comprar créditos."} Os 3D que você já tem continuam funcionando.
         </StateMessage>
       ) : null}
       {notice ? (
@@ -224,6 +241,29 @@ export function Pratos3dPage() {
           onSent={async () => { await reload(); }}
         />
       ) : null}
+
+      {credits && canBuy ? (
+        <BuyCreditsDialog
+          open={buying}
+          cost={credits.cost}
+          balance={credits.balance}
+          max={credits.max ?? 0}
+          room={credits.room ?? 0}
+          packages={packages}
+          starting={purchase.starting}
+          error={purchase.error}
+          errorCode={purchase.errorCode}
+          onClose={() => setBuying(false)}
+          onBuy={(n) => void buy(n)}
+        />
+      ) : null}
+      <PixCheckoutModal
+        payment={purchase.payment}
+        status={purchase.status}
+        doneMessage="Os créditos já estão na sua conta. Agora é só criar o prato 3D."
+        onClose={purchase.reset}
+        onRetry={() => lastPackage && void purchase.start(lastPackage)}
+      />
 
       {viewing && viewing.model3dUrl ? (
         <ModelDialog

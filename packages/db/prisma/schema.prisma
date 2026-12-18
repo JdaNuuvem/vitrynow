@@ -256,6 +256,7 @@ model Store {
   platformSuspendedAt     DateTime?
   platformSuspendedReason String?
   aiCreditLedger AiCreditLedger[]
+  aiCreditPurchases AiCreditPurchase[]
   dish3dJobs     Dish3dJob[]
   ifoodMerchant  IfoodMerchant?
   floorElements  FloorElement[]
@@ -1767,6 +1768,29 @@ model AiCreditLedger {
 
   @@unique([storeId, idempotencyKey])
   @@index([storeId, createdAt])
+}
+
+// COMPRA DE CRÉDITOS pelo painel (18/12/2026): o dono escolhe um pacote (CREDIT_PACKAGES) e paga por Pix na conta Mercado Pago
+// da PLATAFORMA, como a assinatura. O webhook aprova e lança PURCHASE no livro-razão (chave `purchase:<id>`, uma vez só);
+// estorno ou contestação lança o ADJUST negativo de volta (chave `purchase-reversal:<id>`).
+model AiCreditPurchase {
+  id                String        @id @default(cuid())
+  storeId           String
+  store             Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  credits           Int
+  amountCents       Int
+  status            PaymentStatus @default(PENDENTE)
+  providerPaymentId String?       @unique
+  pixQrCode         String?
+  pixQrCodeBase64   String?
+  expiresAt         DateTime?
+  paidAt            DateTime?
+  createdByUserId   String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([storeId, createdAt])
+  @@index([status, expiresAt])
 }
 
 // PRATO 3D: uma geração de modelo 3D a partir de 1–4 fotos do prato (provedor externo, ex.: Rodin via fal.ai).

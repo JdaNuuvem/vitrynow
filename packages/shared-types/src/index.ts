@@ -941,7 +941,14 @@ export const platformExtendTrialSchema = z.object({ days: z.number().int().min(1
 export const platformCreateNoticeSchema = createNoticeSchema;
 
 /** Teto de um lançamento de créditos. O servidor pode baixar com CREDIT_GRANT_MAX, nunca passar daqui. */
-export const CREDIT_GRANT_HARD_MAX = 1000;
+export const CREDIT_GRANT_HARD_MAX = 20_000;
+/** Saldo máximo de créditos de uma loja (decisão do dono, 18/12/2026). Concessão e compra que passariam daqui são recusadas. */
+export const AI_CREDIT_BALANCE_MAX = 20_000;
+
+/** COMPRA DE CRÉDITOS pelo painel (Pix): pacote à venda. Os pacotes vêm de CREDIT_PACKAGES no servidor; sem ele, não há venda. */
+export type CreditPackage = { credits: number; priceCents: number };
+export const creditPurchaseSchema = z.object({ credits: z.number().int().min(1).max(AI_CREDIT_BALANCE_MAX) });
+export type CreditPurchaseInput = z.infer<typeof creditPurchaseSchema>;
 export const platformCreditGrantSchema = z
   .object({
     reason: z.enum(["PURCHASE", "GRANT", "ADJUST"]),

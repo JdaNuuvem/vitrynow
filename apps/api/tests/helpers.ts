@@ -82,6 +82,7 @@ export async function resetDb() {
     prisma.notice.deleteMany(),
     prisma.storeDomain.deleteMany(),
     prisma.subscriptionPayment.deleteMany(),
+    prisma.aiCreditPurchase.deleteMany(),
     prisma.subscription.deleteMany(),
     prisma.user.deleteMany(),
     prisma.store.deleteMany(),

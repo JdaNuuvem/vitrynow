@@ -255,7 +255,7 @@ describe("prato 3D — integração", () => {
 
     const list = JSON.parse((await app.inject({ method: "GET", url: "/api/dish3d", headers: { cookie } })).body);
     expect(list.available).toBe(true);
-    expect(list.credits).toEqual({ cost: 300, balance: 700 });
+    expect(list.credits).toEqual({ cost: 300, balance: 700, max: 20_000, room: 19_300, packages: [] }); // compra de créditos: sem CREDIT_PACKAGES, sem venda
   });
 
   it("tamanho real: medida inválida é 400; trocar a medida reescreve o modelo e apaga a cópia anterior (não o original); gerar de novo mantém a medida", async () => {
