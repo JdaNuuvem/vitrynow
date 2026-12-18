@@ -1640,3 +1640,16 @@ Tela do sócio (`features/catalogo/groups`), mexida a pedido do dono. Regras de 
 - Resposta da criação: `payment.proofRequired: true`. `payment-status`: `paymentProof: { sent }`. Pedido no painel: `paymentProof: { sentAt, mime } | null`.
 - Loja: `PixKeyPayBox` abre o pop-up "Envie o comprovante do Pix" (`Sheet`), com `PaymentProofPicker`; fechado o pop-up, o envio continua no bloco do Pix. Enquanto falta o comprovante, o navegador pede confirmação antes de recarregar ou sair da página (o token só vive em memória, NG-16).
 - Painel: selo "Comprovante" no cartão (`pedidos-card__proof`) e `PaymentProofView` no detalhe ("Ver comprovante": imagem na tela, PDF em nova aba).
+
+## Prato 3D: integração com o fal.ai (18/12/2026, PR #321) — só backend; nada a mudar no web
+Auditoria completa: `docs/AUDITORIA-FAL-3D.md` (no computador do dono). O que muda para o painel:
+- **Sem rota nova e sem campo novo na resposta.** `GET /api/dish3d` e `GET /api/products/:id/3d` seguem iguais.
+- **`credits.cost` pode valer 3x:** com `DISH3D_HIGHPACK=true` no servidor, o custo por prato passa a ser 3x `DISH3D_CREDITS` (900 no padrão). O cartão de créditos e o passo "Confirmar" já leem `credits.cost` da API: nada a fazer.
+- **Código de falha novo `SUBMIT_UNCERTAIN`** ("O serviço de 3D não confirmou o envio…"), já em `DISH3D_FAILURE_LABELS` (shared-types). A `Pratos3dPage` já traduz por essa tabela: nada a fazer.
+- **Falhas aparecem mais cedo:** "O serviço de 3D está sem saldo", "recusou o acesso" e "não conseguiu montar o prato" saem na hora, em vez de "Demorou demais" depois de 1 h. O polling da tela não muda.
+
+**Propostas de tela — APLICADAS em 18/12/2026, a pedido do dono:**
+1. **Até 5 fotos.** `DISH3D_MAX_PHOTOS` passou de 4 para 5 (shared-types; a API e a trava do banco `Dish3dJob_photos_check` acompanham). `GenerateWizard.tsx`: 5º ângulo sugerido "De lado, do outro lado" (desenho `sideBack`); os textos "de 1 a N", "Recomendado: N fotos" e "N fotos: ótimo!" leem a constante. `Pratos3dPage.tsx` ("Como funciona") também. `pratos3d.css`: a grade dos ângulos tem 5 colunas (2 no celular, como antes). "De cima" já era o 1º ângulo.
+2. **"Evite" do passo Fotos:** "Mãos ou talheres na foto", "Toalha estampada ou outros pratos no fundo", "Bebida em copo transparente (o 3D costuma sair ruim)", "Foto escura ou tremida", "Pratos diferentes nas fotos".
+3. **Falha da plataforma:** `stages.ts` ganhou `DISH3D_PLATFORM_ERRORS` e `failureNext(lastError)`. Com `PROVIDER_NO_BALANCE` ou `PROVIDER_AUTH`, o prato mostra "Os créditos voltaram. O problema é da Vitry, não das suas fotos: avise o suporte da Vitry antes de tentar de novo." O botão "Tentar de novo" continua.
+- Testes: `stages.test.ts` (texto da falha) e `tests/dish3d.test.ts` da API (5 fotos aceitas; 6 recusadas com 413, sem cobrar).

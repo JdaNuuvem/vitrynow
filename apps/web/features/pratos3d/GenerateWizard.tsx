@@ -14,20 +14,23 @@ const ACCEPT = ["image/jpeg", "image/png", "image/webp"];
 const STEPS = ["Fotos", "Tamanho", "Confirmar"] as const;
 
 /** Ângulos sugeridos, na ordem em que valem mais. Desenho simples: o prato visto do jeito que a câmera deve ficar. */
-export const ANGLES: { title: string; hint: string; view: "top" | "diag" | "side" | "back" }[] = [
+type AngleView = "top" | "diag" | "side" | "back" | "sideBack";
+export const ANGLES: { title: string; hint: string; view: AngleView }[] = [
   { title: "De cima", hint: "Celular deitado, bem em cima do prato.", view: "top" },
   { title: "Na diagonal", hint: "Como quem vai comer, meio de lado.", view: "diag" },
   { title: "De lado", hint: "Na altura da mesa, de frente.", view: "side" },
   { title: "Do outro lado", hint: "Gire o prato e repita a diagonal.", view: "back" },
+  { title: "De lado, do outro lado", hint: "Gire o prato e repita a foto na altura da mesa.", view: "sideBack" },
 ];
 
-function AngleArt({ view }: { view: "top" | "diag" | "side" | "back" }) {
+function AngleArt({ view }: { view: AngleView }) {
   // traço com currentColor: segue o tema (claro/escuro), sem cor fixa
   const plate = {
     top: <><circle cx="32" cy="30" r="18" /><circle cx="32" cy="30" r="10" /></>,
     diag: <><ellipse cx="32" cy="34" rx="20" ry="9" /><path d="M20 33c3-8 21-8 24 0" /></>,
     side: <><path d="M12 38h40" /><path d="M18 38c2-9 26-9 28 0" /></>,
     back: <><ellipse cx="32" cy="34" rx="20" ry="9" /><path d="M20 33c3-8 21-8 24 0" /><path d="M48 14a14 14 0 0 1 6 10" /><path d="M54 24l-1-5 -4 2" /></>,
+    sideBack: <><path d="M12 38h40" /><path d="M18 38c2-9 26-9 28 0" /><path d="M48 14a14 14 0 0 1 6 10" /><path d="M54 24l-1-5 -4 2" /></>,
   }[view];
   return (
     <svg viewBox="0 0 64 48" className="pratos3d-angle__art" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -125,7 +128,7 @@ export function GenerateWizard({ product, cost, balance, onClose, onSent }: {
 
             {step === 0 ? (
               <section className="pratos3d-wizard__body" aria-label="Passo 1: fotos">
-                <p className="pratos3d-wizard__lead">Tire <strong>de 1 a 4 fotos do mesmo prato</strong>, servido. Quanto mais ângulos, melhor o 3D. <strong>Recomendado: 4 fotos.</strong></p>
+                <p className="pratos3d-wizard__lead">Tire <strong>de 1 a {DISH3D_MAX_PHOTOS} fotos do mesmo prato</strong>, servido. Quanto mais ângulos, melhor o 3D. <strong>Recomendado: {DISH3D_MAX_PHOTOS} fotos.</strong></p>
                 <ul className="pratos3d-angles">
                   {ANGLES.map((a, i) => (
                     <li key={a.view} className="pratos3d-angle" data-filled={i < files.length || undefined}>
@@ -154,7 +157,7 @@ export function GenerateWizard({ product, cost, balance, onClose, onSent }: {
                     <input ref={input} type="file" accept={ACCEPT.join(",")} multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} aria-label="Fotos do prato" />
                   </div>
                 ) : (
-                  <p className="pratos3d__ok"><Icon name="check" size={16} /> 4 fotos: ótimo!</p>
+                  <p className="pratos3d__ok"><Icon name="check" size={16} /> {DISH3D_MAX_PHOTOS} fotos: ótimo!</p>
                 )}
                 <div className="pratos3d-dodont">
                   <div>
@@ -163,7 +166,7 @@ export function GenerateWizard({ product, cost, balance, onClose, onSent }: {
                   </div>
                   <div>
                     <strong className="pratos3d-dodont__no"><Icon name="close" size={15} /> Evite</strong>
-                    <ul><li>Mãos, talheres ou outros pratos</li><li>Foto escura ou tremida</li><li>Pratos diferentes nas fotos</li></ul>
+                    <ul><li>Mãos ou talheres na foto</li><li>Toalha estampada ou outros pratos no fundo</li><li>Bebida em copo transparente (o 3D costuma sair ruim)</li><li>Foto escura ou tremida</li><li>Pratos diferentes nas fotos</li></ul>
                   </div>
                 </div>
               </section>

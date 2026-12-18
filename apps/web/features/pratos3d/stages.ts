@@ -23,6 +23,16 @@ export const STAGE_INFO: Record<Dish3dStage, { label: string; tone: StageTone; n
   published: { label: "No cardápio", tone: "success", next: "Os clientes já veem este prato em 3D." },
 };
 
+/** Falhas que são da plataforma (conta do serviço de 3D sem saldo ou chave recusada): não adianta a loja trocar as fotos. */
+export const DISH3D_PLATFORM_ERRORS = new Set(["PROVIDER_NO_BALANCE", "PROVIDER_AUTH"]);
+
+/** Próximo passo de um prato que falhou: falha da plataforma pede para avisar o suporte; as outras, tentar com outras fotos. */
+export function failureNext(lastError: string | null | undefined): string {
+  return lastError && DISH3D_PLATFORM_ERRORS.has(lastError)
+    ? "Os créditos voltaram. O problema é da Vitry, não das suas fotos: avise o suporte da Vitry antes de tentar de novo."
+    : STAGE_INFO.failed.next;
+}
+
 export type Dish3dFilter = "all" | "todo" | "running" | "review" | "published" | "failed";
 
 export const FILTERS: { id: Dish3dFilter; label: string; stages: Dish3dStage[] | null }[] = [

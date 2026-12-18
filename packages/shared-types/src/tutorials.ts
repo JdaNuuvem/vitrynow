@@ -112,7 +112,7 @@ export const TUTORIALS = {
     title: "Como criar um prato em 3D",
     intro: "O cliente gira o prato na tela e vê ele em tamanho real pela câmera do celular.",
     steps: [
-      { text: "Escolha o produto e mande de 1 a 4 fotos do prato, de lados diferentes, com boa luz." },
+      { text: "Escolha o produto e mande de 1 a 5 fotos do prato, de lados diferentes, com boa luz." },
       { text: "Toque em \"Gerar 3D\". Isso usa créditos e leva alguns minutos." },
       { text: "Quando ficar pronto, toque em \"Informar tamanho\" e diga a largura do prato em centímetros (meça com uma régua)." },
       { text: "Toque em \"Publicar no cardápio\". Pronto: o cliente já vê o prato em 3D." },

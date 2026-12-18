@@ -1,6 +1,6 @@
 import { z } from "zod";
 // PRATO 3D: limites compartilhados entre API e painel.
-export const DISH3D_MAX_PHOTOS = 4;
+export const DISH3D_MAX_PHOTOS = 5; // o Rodin Gen-2 (fal.ai) aceita até 5 fotos do mesmo prato
 export const DISH3D_MAX_PHOTO_BYTES = 8 * 1024 * 1024; // igual ao upload de imagem
 // Códigos curtos de falha gravados na geração (a tela traduz).
 export const DISH3D_FAILURE_LABELS: Record<string, string> = {
@@ -13,6 +13,7 @@ export const DISH3D_FAILURE_LABELS: Record<string, string> = {
   PROVIDER_BUSY: "O serviço de 3D está ocupado.",
   PROVIDER_HTTP: "O serviço de 3D não respondeu.",
   PROVIDER_BAD_RESPONSE: "O serviço de 3D respondeu algo inesperado.",
+  SUBMIT_UNCERTAIN: "O serviço de 3D não confirmou o envio. Seus créditos foram devolvidos; tente de novo.",
 };
 
 // TAMANHO REAL (AR): a largura do prato é a maior medida vista de cima, em cm. De 3 cm (um docinho) a 80 cm (uma travessa).

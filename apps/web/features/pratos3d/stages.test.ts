@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Dish3dProductRow } from "@/core/domain/dish3d";
-import { countByFilter, dishesAffordable, filterProducts, finishedSince, sameNameHints, stageOf } from "./stages";
+import { STAGE_INFO, countByFilter, dishesAffordable, failureNext, filterProducts, finishedSince, sameNameHints, stageOf } from "./stages";
 
 const row = (o: Partial<Dish3dProductRow> & { id: string }): Dish3dProductRow => ({
   name: o.id, category: null, imageUrl: null, model3dUrl: null, published: false, widthMm: null, heightMm: null, generating: false, lastError: null, ...o,
 });
 
 describe("etapas do prato 3D", () => {
+  it("falha da plataforma (sem saldo, chave recusada) pede para avisar o suporte; as outras, tentar com outras fotos", () => {
+    expect(failureNext("PROVIDER_NO_BALANCE")).toContain("avise o suporte da Vitry");
+    expect(failureNext("PROVIDER_AUTH")).toContain("avise o suporte da Vitry");
+    expect(failureNext("PROVIDER_FAILED")).toBe(STAGE_INFO.failed.next);
+    expect(failureNext(null)).toBe(STAGE_INFO.failed.next);
+  });
+
   it("cada combinação vira uma etapa com próximo passo", () => {
     expect(stageOf(row({ id: "a" }))).toBe("none");
     expect(stageOf(row({ id: "a", generating: true, model3dUrl: "x" }))).toBe("generating");

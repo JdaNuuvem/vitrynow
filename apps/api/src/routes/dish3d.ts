@@ -19,7 +19,7 @@ const dish3dRoutes: FastifyPluginAsync = async (app) => {
     return getDish3d(request.user.storeId, id);
   });
 
-  // multipart com 1 a 4 fotos (campo "photos") e a largura real do prato (campo "widthCm", em cm; o painel sempre manda).
+  // multipart com 1 a DISH3D_MAX_PHOTOS (5) fotos (campo "photos") e a largura real do prato (campo "widthCm", em cm; o painel sempre manda).
   // 202: a geração continua em segundo plano e o modelo pronto já sai no tamanho real.
   app.post("/api/products/:id/3d", { ...owner, config: { rateLimit: { max: 6, timeWindow: "1 minute" } } }, async (request, reply) => {
     const { id } = request.params as { id: string };

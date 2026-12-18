@@ -1786,6 +1786,9 @@ model Dish3dJob {
   status            Dish3dStatus @default(RUNNING)
   provider          String
   providerRequestId String
+  providerEndpoint  String?      // endpoint exato do provedor (ex.: fal-ai/hyper3d/rodin/v2): versão do modelo usado
+  providerParams    Json?        // parâmetros enviados, sem as fotos (malha, material, HighPack, texto...)
+  costUsdCents      Int?         // custo da geração no provedor, em centavos de dólar
   credits           Int
   photoCount        Int
   widthMm           Int?         // TAMANHO REAL informado junto das fotos: o modelo pronto já sai nessa largura
