@@ -1,10 +1,10 @@
-import { Prisma, type prisma as prismaClient } from "@meucardapio/db";
+import { Prisma, type PaymentStatus, type prisma as prismaClient } from "@meucardapio/db";
 import { panelRoleSchema, type PanelRole } from "@meucardapio/shared-types";
 import type { AnonymizeCustomerInput } from "@meucardapio/shared-types";
 import { CodedError } from "../../shared/errors";
 import { ORDER_TX_OPTIONS } from "../../lib/order-code";
 import { utc } from "../../lib/sqlTime";
-import { FINAL_STATUSES } from "../../lib/orderStateMachine";
+import { FINAL_STATUSES, isRefundInProgress } from "../../lib/orderStateMachine";
 import { maskPhone } from "../orders/orders.view";
 import { addDoNotContact, assertPrivacySaltConfigured } from "./doNotContact";
 
@@ -16,7 +16,7 @@ type Db = typeof prismaClient;
 export type PrivacyActor = { storeId: string; userId: string; role: PanelRole };
 export type AnonymizeTarget = { phone?: string; orderCode?: string };
 
-type Match = { id: string; code: string; phoneDigits: string; status: string; awaitingPayment: boolean; refundLockedAt: Date | null; paymentStatus: string | null; createdAt: Date; hasData: boolean };
+type Match = { id: string; code: string; phoneDigits: string; status: string; awaitingPayment: boolean; refundLockedAt: Date | null; paymentStatus: PaymentStatus | null; refundAbandonedAt: Date | null; createdAt: Date; hasData: boolean };
 
 const FINAL = new Set<string>(FINAL_STATUSES);
 export const AUDIT_IDS_PER_ROW = 500;
@@ -44,8 +44,8 @@ export class PrivacyService {
       throw err(400, "TARGET_REQUIRED", "Informe o telefone ou o código do pedido.");
     }
     // Pedido já anonimizado não entra (a segunda chamada é inofensiva). O lock impede que o pedido mude de estado no meio.
-    const rows = await tx.$queryRaw<Array<{ id: string; code: string; phoneDigits: string; status: string; awaitingPayment: boolean; refundLockedAt: Date | null; paymentStatus: string | null; createdAt: Date; hasData: boolean }>>(Prisma.sql`
-      SELECT o."id", o."code", regexp_replace(coalesce(o."customerPhone", ''), '\\D', '', 'g') AS "phoneDigits", o."status"::text AS "status", o."awaitingPayment", o."refundLockedAt", p."status"::text AS "paymentStatus", o."createdAt",
+    const rows = await tx.$queryRaw<Array<{ id: string; code: string; phoneDigits: string; status: string; awaitingPayment: boolean; refundLockedAt: Date | null; paymentStatus: PaymentStatus | null; refundAbandonedAt: Date | null; createdAt: Date; hasData: boolean }>>(Prisma.sql`
+      SELECT o."id", o."code", regexp_replace(coalesce(o."customerPhone", ''), '\\D', '', 'g') AS "phoneDigits", o."status"::text AS "status", o."awaitingPayment", o."refundLockedAt", p."status"::text AS "paymentStatus", p."refundAbandonedAt", o."createdAt",
         (o."customerName" IS NOT NULL OR o."customerPhone" IS NOT NULL OR o."address" IS NOT NULL OR o."notes" IS NOT NULL OR o."internalNote" IS NOT NULL
           OR EXISTS (SELECT 1 FROM "OrderItem" i WHERE i."orderId" = o."id" AND i."notes" IS NOT NULL)
           OR EXISTS (SELECT 1 FROM "OrderStatusHistory" h WHERE h."orderId" = o."id" AND h."reasonText" IS NOT NULL)) AS "hasData"
@@ -61,11 +61,17 @@ export class PrivacyService {
    * `awaitingPayment` NÃO entra: ele só vira falso quando o pagamento é aprovado, então o PIX que expirou ou foi cancelado continua
    * `awaitingPayment = true` com o pedido CANCELADO, e bloquearia para sempre o direito do titular por um PIX que ninguém pagou. O pedido
    * de PIX ainda aguardando pagamento tem status aberto (PENDENTE) e já é barrado por `!FINAL`.
+   * A trava `refundLockedAt` só conta enquanto o dinheiro NÃO voltou. Com o pagamento REEMBOLSADO (estado final) ela pode ter sobrado:
+   * nos pedidos estornados antes de a saga passar a limpá-la, e na conciliação manual, em que fica de propósito (ver `attemptRefund`).
+   * "Encerrar sem estorno" (`refundAbandonedAt`) também NÃO bloqueia (decisão do dono, 17/12/2026): o pagamento continua ESTORNO_PENDENTE
+   * para sempre, mas não há mais estorno em curso; o registro financeiro fica, só o dado pessoal sai.
    */
   private blockers(matches: Match[]) {
+    const refunding = (m: Match) =>
+      isRefundInProgress(m.paymentStatus ? { status: m.paymentStatus, refundAbandonedAt: m.refundAbandonedAt } : null) || (m.refundLockedAt !== null && m.paymentStatus !== "REEMBOLSADO");
     return matches
-      .filter((m) => !FINAL.has(m.status) || m.refundLockedAt !== null || m.paymentStatus === "ESTORNO_PENDENTE")
-      .map((m) => ({ code: m.code, status: m.status, reason: m.paymentStatus === "ESTORNO_PENDENTE" || m.refundLockedAt ? "REFUND_PENDING" : "OPEN" }));
+      .filter((m) => !FINAL.has(m.status) || refunding(m))
+      .map((m) => ({ code: m.code, status: m.status, reason: refunding(m) ? "REFUND_PENDING" : "OPEN" }));
   }
 
   /** Prévia (RN-PV-02): quantos pedidos, o período e o que bloqueia. Não devolve nome, telefone nem endereço. */
