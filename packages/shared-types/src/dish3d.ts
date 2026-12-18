@@ -13,6 +13,7 @@ export const DISH3D_FAILURE_LABELS: Record<string, string> = {
   PROVIDER_BUSY: "O serviço de 3D está ocupado.",
   PROVIDER_HTTP: "O serviço de 3D não respondeu.",
   PROVIDER_BAD_RESPONSE: "O serviço de 3D respondeu algo inesperado.",
+  SUBMIT_UNCERTAIN: "O serviço de 3D não confirmou o envio. Seus créditos foram devolvidos; tente de novo.",
 };
 
 // TAMANHO REAL (AR): a largura do prato é a maior medida vista de cima, em cm. De 3 cm (um docinho) a 80 cm (uma travessa).

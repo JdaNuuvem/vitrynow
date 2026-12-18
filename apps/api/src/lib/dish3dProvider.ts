@@ -11,19 +11,29 @@ export type Dish3dStatusResult =
   | { state: "done"; modelUrl: string }
   | { state: "failed"; error: string };
 
+/** O que foi pedido ao provedor: endpoint exato, parâmetros (sem as fotos) e custo, para rastrear versão e gasto de cada geração. */
+export type Dish3dSubmitResult = { requestId: string; endpoint: string; params: Record<string, unknown>; costUsdCents: number };
+
 export interface Dish3dProvider {
   readonly name: string;
-  submit(photos: Dish3dPhoto[]): Promise<{ requestId: string }>;
+  /** Quantas vezes o preço base em créditos esta configuração custa (ex.: HighPack do Rodin = 3x). */
+  readonly creditMultiplier: number;
+  submit(photos: Dish3dPhoto[]): Promise<Dish3dSubmitResult>;
   status(requestId: string): Promise<Dish3dStatusResult>;
   /** Baixa o GLB do resultado (limite de tamanho aplicado pelo chamador). */
   download(url: string, maxBytes: number): Promise<Buffer>;
+  /** Pede ao provedor para parar uma geração abandonada (melhor esforço: erro é ignorado pelo chamador). */
+  cancel(requestId: string): Promise<void>;
 }
 
 export class Dish3dProviderError extends Error {
-  constructor(readonly code: string, message?: string) {
+  constructor(readonly code: string, message?: string, readonly httpStatus?: number) {
     super(message ?? code);
   }
 }
+
+/** Erros do provedor que não passam com o tempo: a geração termina na hora, com o motivo real (não espera o prazo de 1 h). */
+export const DISH3D_DEFINITIVE_ERRORS = new Set(["PROVIDER_AUTH", "PROVIDER_NO_BALANCE", "MODEL_TOO_LARGE"]);
 
 // GLB mínimo válido (cabeçalho glTF binário + chunk JSON) para o Fake: o visualizador abre um modelo vazio.
 export function minimalGlb(): Buffer {
@@ -87,8 +97,12 @@ export function isGlb(buf: Buffer): boolean {
 /** Fake: conclui na primeira consulta (ou falha, se a requisição foi marcada). Sem rede, sem custo. */
 export class FakeDish3dProvider implements Dish3dProvider {
   readonly name = "fake";
+  creditMultiplier = 1;
   readonly submitted: Dish3dPhoto[][] = [];
+  readonly cancelled: string[] = [];
   failNext = false;
+  /** Próxima consulta de status lança este erro (simula pane do provedor na consulta). */
+  statusError: Dish3dProviderError | Error | null = null;
   private failed = new Set<string>();
 
   async submit(photos: Dish3dPhoto[]) {
@@ -98,10 +112,19 @@ export class FakeDish3dProvider implements Dish3dProvider {
       this.failed.add(requestId);
       this.failNext = false;
     }
-    return { requestId };
+    return { requestId, endpoint: "fake/box", params: { photos: photos.length }, costUsdCents: 0 };
+  }
+
+  async cancel(requestId: string) {
+    this.cancelled.push(requestId);
   }
 
   async status(requestId: string): Promise<Dish3dStatusResult> {
+    if (this.statusError) {
+      const error = this.statusError;
+      this.statusError = null;
+      throw error;
+    }
     if (this.failed.has(requestId)) return { state: "failed", error: "PROVIDER_FAILED" };
     return { state: "done", modelUrl: `fake://${requestId}.glb` };
   }
@@ -135,6 +158,10 @@ export function rodinOptions(env: NodeJS.ProcessEnv = process.env): RodinOptions
 }
 
 const FAL_QUEUE = "https://queue.fal.run";
+// Upload de arquivos para o CDN do fal (o mesmo do cliente oficial @fal-ai/client: initiate + PUT). Configurável por FAL_REST_URL.
+const FAL_REST = "https://rest.alpha.fal.ai";
+const RODIN_BASE_USD_CENTS = 40; // US$ 0,40 por geração (Gen-1 e Gen-2); HighPack = 3x
+const SUBMIT_TIMEOUT_MS = 60_000;
 const FAL_ENDPOINT: Record<RodinModel, string> = { gen2: "fal-ai/hyper3d/rodin/v2", gen1: "fal-ai/hyper3d/rodin" };
 const FAL_APP = "fal-ai/hyper3d"; // as URLs de status/resultado usam só dono/app (vale para as duas gerações)
 const TIMEOUT_MS = 30_000;
@@ -145,17 +172,21 @@ const GEN2_PROMPT = "A real plate of food as served in a restaurant, photorealis
 /** Rodin (Hyper3D) pela fila HTTP do fal.ai. Várias fotos do MESMO prato viram um modelo só. */
 export class FalRodinProvider implements Dish3dProvider {
   readonly name = "fal-rodin";
+  readonly creditMultiplier: number;
   constructor(
     private readonly key: string,
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly options: RodinOptions = rodinOptions(),
-  ) {}
+    private readonly restUrl: string = process.env.FAL_REST_URL || FAL_REST,
+  ) {
+    this.creditMultiplier = options.highPack ? 3 : 1;
+  }
 
-  private async call(url: string, init: RequestInit = {}) {
+  private async call(url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS) {
     const res = await this.fetchImpl(url, {
       ...init,
       headers: { Authorization: `Key ${this.key}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (res.status === 401 || res.status === 403) {
       // a fal.ai devolve 403 "User is locked. Reason: Exhausted balance" quando a conta fica sem saldo: não é chave errada
@@ -164,14 +195,36 @@ export class FalRodinProvider implements Dish3dProvider {
     }
     if (res.status === 402) throw new Dish3dProviderError("PROVIDER_NO_BALANCE");
     if (res.status === 429) throw new Dish3dProviderError("PROVIDER_BUSY");
-    if (!res.ok) throw new Dish3dProviderError("PROVIDER_HTTP", `fal ${res.status}`);
+    if (!res.ok) throw new Dish3dProviderError("PROVIDER_HTTP", `fal ${res.status}`, res.status);
     return res.json() as Promise<Record<string, unknown>>;
   }
 
-  /** Corpo do pedido de cada geração do Rodin (os parâmetros são diferentes entre elas). */
-  requestBody(photos: Dish3dPhoto[]): Record<string, unknown> {
+  /**
+   * Sobe a foto para o CDN do fal e devolve a URL (o pedido de geração fica com poucos KB, em vez de ~8 MB de base64).
+   * Os arquivos expiram em 7 dias. Se o upload falhar, devolve null e o chamador manda a foto como data URI (como antes).
+   */
+  async uploadPhoto(photo: Dish3dPhoto): Promise<string | null> {
+    try {
+      const ext = photo.mime.split("/")[1];
+      const init = await this.call(`${this.restUrl.replace(/\/+$/, "")}/storage/upload/initiate?storage_type=fal-cdn-v3`, {
+        method: "POST",
+        body: JSON.stringify({ content_type: photo.mime, file_name: `prato-${randomUUID()}.${ext}` }),
+        headers: { "X-Fal-Object-Lifecycle": JSON.stringify({ expiration_duration_seconds: 7 * 24 * 3600 }) },
+      });
+      const uploadUrl = init.upload_url;
+      const fileUrl = init.file_url;
+      if (typeof uploadUrl !== "string" || typeof fileUrl !== "string" || !uploadUrl.startsWith("https://") || !fileUrl.startsWith("https://")) return null;
+      const put = await this.fetchImpl(uploadUrl, { method: "PUT", body: new Uint8Array(photo.bytes), headers: { "Content-Type": photo.mime }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      return put.ok ? fileUrl : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Corpo do pedido de cada geração do Rodin (os parâmetros são diferentes entre elas). As fotos chegam como URL ou data URI. */
+  requestBody(imageUrls: string[]): Record<string, unknown> {
     const common = {
-      input_image_urls: photos.map((p) => `data:${p.mime};base64,${p.bytes.toString("base64")}`),
+      input_image_urls: imageUrls,
       geometry_file_format: "glb",
       material: "PBR", // o visualizador e o AR usam PBR; "All" do Gen-2 mandaria arquivos a mais
       ...(this.options.highPack ? { addons: "HighPack" } : {}), // texturas 4K: 3x o preço
@@ -180,16 +233,28 @@ export class FalRodinProvider implements Dish3dProvider {
     return { ...common, prompt: GEN2_PROMPT, quality_mesh_option: this.options.mesh };
   }
 
-  async submit(photos: Dish3dPhoto[]) {
-    const data = await this.call(`${FAL_QUEUE}/${FAL_ENDPOINT[this.options.model]}`, {
+  async submit(photos: Dish3dPhoto[]): Promise<Dish3dSubmitResult> {
+    const uploaded = await Promise.all(photos.map((p) => this.uploadPhoto(p)));
+    const imageUrls = photos.map((p, i) => uploaded[i] ?? `data:${p.mime};base64,${p.bytes.toString("base64")}`);
+    const fallbacks = uploaded.filter((u) => u === null).length;
+    if (fallbacks > 0) console.warn(`[dish3d] upload para o CDN do fal falhou em ${fallbacks} de ${photos.length} fotos; enviando como data URI`);
+    const body = this.requestBody(imageUrls);
+    const endpoint = FAL_ENDPOINT[this.options.model];
+    const data = await this.call(`${FAL_QUEUE}/${endpoint}`, {
       method: "POST",
-      body: JSON.stringify(this.requestBody(photos)),
+      body: JSON.stringify(body),
       // o arquivo gerado fica 7 dias no CDN do fal; nós copiamos para o nosso armazenamento antes disso
       headers: { "X-Fal-Object-Lifecycle-Preference": JSON.stringify({ expiration_duration_seconds: 7 * 24 * 3600 }) },
-    });
+    }, SUBMIT_TIMEOUT_MS);
     const requestId = data.request_id;
     if (typeof requestId !== "string" || !/^[\w-]{1,100}$/.test(requestId)) throw new Dish3dProviderError("PROVIDER_BAD_RESPONSE");
-    return { requestId };
+    // registro: tudo menos as fotos (URLs temporárias ou base64)
+    const { input_image_urls: _urls, ...params } = body;
+    return { requestId, endpoint, params: { ...params, photos: photos.length, photosAsDataUri: fallbacks }, costUsdCents: RODIN_BASE_USD_CENTS * this.creditMultiplier };
+  }
+
+  async cancel(requestId: string) {
+    await this.call(`${FAL_QUEUE}/${FAL_APP}/requests/${encodeURIComponent(requestId)}/cancel`, { method: "PUT" });
   }
 
   async status(requestId: string): Promise<Dish3dStatusResult> {
@@ -197,7 +262,17 @@ export class FalRodinProvider implements Dish3dProvider {
     if (s.status === "IN_QUEUE" || s.status === "IN_PROGRESS") return { state: "running" };
     if (s.status !== "COMPLETED") return { state: "failed", error: "PROVIDER_BAD_RESPONSE" };
     if (s.error) return { state: "failed", error: "PROVIDER_FAILED" };
-    const result = await this.call(`${FAL_QUEUE}/${FAL_APP}/requests/${encodeURIComponent(requestId)}`);
+    let result: Record<string, unknown>;
+    try {
+      result = await this.call(`${FAL_QUEUE}/${FAL_APP}/requests/${encodeURIComponent(requestId)}`);
+    } catch (error) {
+      // terminou com erro no fal: o resultado responde 4xx (ex.: 422 fotos recusadas). Não é passageiro; 408/429/5xx são.
+      const status = error instanceof Dish3dProviderError ? error.httpStatus : undefined;
+      if (error instanceof Dish3dProviderError && error.code === "PROVIDER_HTTP" && status && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+        return { state: "failed", error: "PROVIDER_FAILED" };
+      }
+      throw error;
+    }
     const url = (result.model_mesh as { url?: unknown } | undefined)?.url;
     if (typeof url !== "string" || !url.startsWith("https://")) return { state: "failed", error: "PROVIDER_BAD_RESPONSE" };
     return { state: "done", modelUrl: url };
@@ -235,10 +310,14 @@ export function setDish3dProvider(provider: Dish3dProvider | null | undefined): 
   override = provider;
 }
 
-/** Créditos por geração (1 crédito = R$ 0,01 vendido pela plataforma; Rodin custa US$ 0,40). */
-export function dish3dCredits(env: NodeJS.ProcessEnv = process.env): number {
+/**
+ * Créditos por geração (1 crédito = R$ 0,01 vendido pela plataforma; Rodin custa US$ 0,40). DISH3D_CREDITS é o preço da
+ * configuração BÁSICA; o provedor multiplica pelo custo da dele (HighPack = 3x), para nunca vender abaixo do custo.
+ */
+export function dish3dCredits(env: NodeJS.ProcessEnv = process.env, provider: Pick<Dish3dProvider, "creditMultiplier"> | null = getDish3dProvider(env)): number {
   const n = Number(env.DISH3D_CREDITS ?? 300);
-  return Number.isInteger(n) && n >= 0 && n <= 100_000 ? n : 300;
+  const base = Number.isInteger(n) && n >= 0 && n <= 100_000 ? n : 300;
+  return base * (provider?.creditMultiplier ?? 1);
 }
 
 export const DISH3D_MAX_MODEL_BYTES = 40 * 1024 * 1024;

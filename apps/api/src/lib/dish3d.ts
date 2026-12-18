@@ -5,7 +5,7 @@ import { DISH3D_MAX_PHOTOS } from "@meucardapio/shared-types";
 import { logAudit } from "./audit";
 import { MAX_INPUT_PIXELS, sniffImageType } from "./imagePipeline";
 import { getObjectStorage, storeKeyPrefix } from "./objectStorage";
-import { DISH3D_MAX_MODEL_BYTES, DISH3D_TIMEOUT_MS, dish3dCredits, Dish3dProviderError, getDish3dProvider, isGlb, type Dish3dPhoto } from "./dish3dProvider";
+import { DISH3D_DEFINITIVE_ERRORS, DISH3D_MAX_MODEL_BYTES, DISH3D_TIMEOUT_MS, dish3dCredits, Dish3dProviderError, getDish3dProvider, isGlb, type Dish3dPhoto } from "./dish3dProvider";
 import { CodedError } from "../shared/errors";
 import { GlbRealSizeError, rescaleGlbToRealWidth } from "./glbRealSize";
 
@@ -59,7 +59,7 @@ export async function startDish3d(actor: Actor, productId: string, files: Buffer
   const product = await prisma.product.findFirst({ where: { id: productId, storeId: actor.storeId }, select: { id: true, name: true } });
   if (!product) throw new CodedError(404, "PRODUCT_NOT_FOUND", "Produto não encontrado.");
   const photos = await preparePhotos(files);
-  const credits = dish3dCredits();
+  const credits = dish3dCredits(process.env, provider);
   const jobId = randomUUID();
 
   try {
@@ -84,10 +84,16 @@ export async function startDish3d(actor: Actor, productId: string, files: Buffer
 
   // chamada externa FORA da transação
   try {
-    const { requestId } = await provider.submit(photos);
-    await prisma.dish3dJob.update({ where: { id: jobId }, data: { providerRequestId: requestId, nextCheckAt: new Date(Date.now() + 15_000) } });
+    const sent = await provider.submit(photos);
+    await prisma.dish3dJob.update({
+      where: { id: jobId },
+      data: { providerRequestId: sent.requestId, providerEndpoint: sent.endpoint, providerParams: sent.params as Prisma.InputJsonValue, costUsdCents: sent.costUsdCents, nextCheckAt: new Date(Date.now() + 15_000) },
+    });
   } catch (error) {
-    const code = error instanceof Dish3dProviderError ? error.code : "PROVIDER_HTTP";
+    // Sem resposta (tempo esgotado, rede caiu): o provedor PODE ter aceitado e cobrar. Não há como consultar sem o request_id,
+    // então os créditos da loja voltam, mas fica marcado como SUBMIT_UNCERTAIN e no log, para conferir no painel do fal.
+    const code = error instanceof Dish3dProviderError ? error.code : "SUBMIT_UNCERTAIN";
+    console.warn(`[dish3d] envio falhou: tarefa ${jobId}, loja ${actor.storeId}, ${code}`, error instanceof Dish3dProviderError ? "" : error);
     await failJob({ id: jobId, storeId: actor.storeId, credits }, code, new Date());
     throw new CodedError(502, "DISH3D_PROVIDER_ERROR", "O serviço de 3D não respondeu. Seus créditos foram devolvidos; tente de novo.");
   }
@@ -116,7 +122,7 @@ export async function getDish3d(storeId: string, productId: string) {
     available: getDish3dProvider() !== null,
     model: product.model3dUrl ? { url: product.model3dUrl, published: product.model3dPublished, widthMm: product.model3dWidthMm, heightMm: product.model3dHeightMm } : null,
     job: jobView(job),
-    credits: { cost: dish3dCredits(), balance: await creditBalance(storeId) },
+    credits: { cost: dish3dCredits(process.env), balance: await creditBalance(storeId) },
   };
 }
 
@@ -132,7 +138,7 @@ export async function listDish3d(storeId: string) {
   const lastJob = new Map(latest.map((j) => [j.productId, j]));
   return {
     available: getDish3dProvider() !== null,
-    credits: { cost: dish3dCredits(), balance: await creditBalance(storeId) },
+    credits: { cost: dish3dCredits(process.env), balance: await creditBalance(storeId) },
     products: products.map((p) => ({
       id: p.id,
       name: p.name,
@@ -224,6 +230,9 @@ export async function pollDish3dJobs(now: Date, limit: number, db: PrismaClient 
     try {
       if (now.getTime() - job.createdAt.getTime() > DISH3D_TIMEOUT_MS) {
         await failJob(job, "TIMEOUT", now);
+        // para a geração no provedor (senão ela pode terminar e ser cobrada depois); melhor esforço
+        await provider.cancel(job.providerRequestId).catch((error) => console.warn(`[dish3d] cancelar ${job.id} falhou:`, error instanceof Error ? error.message : error));
+        console.warn(`[dish3d] tarefa ${job.id} (${job.providerRequestId}) passou de 1 h: encerrada e cancelada`);
         processed += 1;
         continue;
       }
@@ -233,6 +242,7 @@ export async function pollDish3dJobs(now: Date, limit: number, db: PrismaClient 
         continue;
       }
       if (result.state === "failed") {
+        console.warn(`[dish3d] tarefa ${job.id} (${job.providerRequestId}) falhou no provedor: ${result.error}`);
         await failJob(job, result.error, now);
         processed += 1;
         continue;
@@ -273,12 +283,16 @@ export async function pollDish3dJobs(now: Date, limit: number, db: PrismaClient 
       });
       processed += 1;
     } catch (error) {
-      // erro transitório (rede, 429): tenta de novo no recuo; o prazo de 1 h encerra de vez
-      await db.dish3dJob.updateMany({ where: { id: job.id, status: "RUNNING" }, data: { nextCheckAt: new Date(now.getTime() + backoffMs(job.attempts)) } });
-      if (error instanceof Dish3dProviderError && error.code === "MODEL_TOO_LARGE") {
-        await failJob(job, "MODEL_TOO_LARGE", now);
+      const code = error instanceof Dish3dProviderError ? error.code : "ERROR";
+      console.warn(`[dish3d] consulta da tarefa ${job.id} (${job.providerRequestId}), tentativa ${job.attempts}: ${code}`, error instanceof Dish3dProviderError ? (error.message === code ? "" : error.message) : error);
+      // chave recusada, conta sem saldo, arquivo grande demais: não passam esperando; encerra já com o motivo real
+      if (error instanceof Dish3dProviderError && DISH3D_DEFINITIVE_ERRORS.has(error.code)) {
+        await failJob(job, error.code, now);
         processed += 1;
+        continue;
       }
+      // erro passageiro (rede, 429, 5xx): tenta de novo no recuo; o prazo de 1 h encerra de vez
+      await db.dish3dJob.updateMany({ where: { id: job.id, status: "RUNNING" }, data: { nextCheckAt: new Date(now.getTime() + backoffMs(job.attempts)) } });
     }
   }
   return processed;

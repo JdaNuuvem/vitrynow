@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { prisma } from "@meucardapio/db";
 import { pollDish3dJobs } from "../src/lib/dish3d";
 import { isMenuAffectingRoute } from "../src/plugins/menuRevalidation";
-import { FakeDish3dProvider, FalRodinProvider, fakeBoxGlb, isGlb, minimalGlb, rodinOptions, setDish3dProvider } from "../src/lib/dish3dProvider";
+import { Dish3dProviderError, dish3dCredits, FakeDish3dProvider, FalRodinProvider, fakeBoxGlb, isGlb, minimalGlb, rodinOptions, setDish3dProvider } from "../src/lib/dish3dProvider";
 import { GlbRealSizeError, measureGlb, rescaleGlbToRealWidth } from "../src/lib/glbRealSize";
 import { InMemoryObjectStorage, setObjectStorage } from "../src/lib/objectStorage";
 import { resetLimits } from "../src/lib/slidingLimit";
@@ -48,23 +48,24 @@ describe("prato 3D — regras puras", () => {
       .toEqual({ model: "gen1", quality: "medium", mesh: "50K Quad", highPack: true });
     expect(rodinOptions({ DISH3D_MODEL: "gen9", DISH3D_QUALITY: "ultra", DISH3D_MESH: "1M" })).toEqual({ model: "gen2", quality: "high", mesh: "150K Triangle", highPack: false });
   });
-  it("Rodin: cada geração vai para o endpoint certo com os parâmetros dela; fotos como data URI", async () => {
+  it("Rodin: cada geração vai para o endpoint certo com os parâmetros dela; fotos como data URI quando o upload não responde", async () => {
     const sent: { url: string; body: Record<string, unknown> }[] = [];
     const fakeFetch = (async (url: string, init?: RequestInit) => {
       sent.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
       return new Response(JSON.stringify({ request_id: "req-123" }), { status: 200 });
     }) as unknown as typeof fetch;
+    const queue = () => sent.filter((x) => x.url.startsWith("https://queue.fal.run/"));
     const photo = { bytes: Buffer.from([1, 2, 3]), mime: "image/jpeg" as const };
     await new FalRodinProvider("k", fakeFetch, rodinOptions({})).submit([photo, photo]);
-    expect(sent[0].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin/v2");
-    expect(sent[0].body).toMatchObject({ quality_mesh_option: "150K Triangle", geometry_file_format: "glb", material: "PBR", prompt: expect.stringContaining("food") });
-    expect(sent[0].body).not.toHaveProperty("addons");
-    expect(sent[0].body).not.toHaveProperty("quality"); // parâmetro só do Gen-1
-    expect((sent[0].body.input_image_urls as string[])[0]).toMatch(/^data:image\/jpeg;base64,/);
+    expect(queue()[0].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin/v2");
+    expect(queue()[0].body).toMatchObject({ quality_mesh_option: "150K Triangle", geometry_file_format: "glb", material: "PBR", prompt: expect.stringContaining("food") });
+    expect(queue()[0].body).not.toHaveProperty("addons");
+    expect(queue()[0].body).not.toHaveProperty("quality"); // parâmetro só do Gen-1
+    expect((queue()[0].body.input_image_urls as string[])[0]).toMatch(/^data:image\/jpeg;base64,/);
     await new FalRodinProvider("k", fakeFetch, rodinOptions({ DISH3D_MODEL: "gen1", DISH3D_QUALITY: "medium", DISH3D_HIGHPACK: "true" })).submit([photo]);
-    expect(sent[1].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin");
-    expect(sent[1].body).toMatchObject({ quality: "medium", condition_mode: "concat", tier: "Regular", addons: "HighPack" });
-    expect(sent[1].body).not.toHaveProperty("quality_mesh_option");
+    expect(queue()[1].url).toBe("https://queue.fal.run/fal-ai/hyper3d/rodin");
+    expect(queue()[1].body).toMatchObject({ quality: "medium", condition_mode: "concat", tier: "Regular", addons: "HighPack" });
+    expect(queue()[1].body).not.toHaveProperty("quality_mesh_option");
   });
   it("TAMANHO REAL: o modelo vira a largura informada em metros, mantém a proporção, apoia na mesa e não empilha escala", () => {
     const box = fakeBoxGlb(); // escala arbitrária: 2 x 0,8 x 1,6 unidades
@@ -87,6 +88,67 @@ describe("prato 3D — regras puras", () => {
     expect(isGlb(glb)).toBe(true);
     expect(glb.readUInt32LE(8)).toBe(glb.length);
     expect(isGlb(Buffer.from("not a model"))).toBe(false);
+  });
+});
+
+describe("prato 3D — fal.ai (fotos por URL, erros, custo, cancelar)", () => {
+  const photo = { bytes: Buffer.from([1, 2, 3]), mime: "image/jpeg" as const };
+  type Sent = { url: string; method: string; body: unknown };
+  function falFetch(handler: (url: string, method: string) => Response | null) {
+    const sent: Sent[] = [];
+    const impl = (async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      sent.push({ url, method, body: typeof init?.body === "string" ? JSON.parse(init.body) : init?.body });
+      return handler(url, method) ?? new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+    return { sent, impl };
+  }
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  it("sobe as fotos para o CDN do fal e manda só as URLs; registra endpoint, parâmetros (sem fotos) e custo", async () => {
+    let n = 0;
+    const { sent, impl } = falFetch((url, method) => {
+      if (url.includes("/storage/upload/initiate")) { n += 1; return json({ upload_url: `https://up.fal.media/u${n}`, file_url: `https://v3.fal.media/files/f${n}.jpeg` }); }
+      if (method === "PUT") return new Response("", { status: 200 });
+      if (url.startsWith("https://queue.fal.run/")) return json({ request_id: "req-1" });
+      return null;
+    });
+    const out = await new FalRodinProvider("k", impl, rodinOptions({}), "https://rest.test").submit([photo, photo]);
+    const queued = sent.find((s) => s.url === "https://queue.fal.run/fal-ai/hyper3d/rodin/v2")!;
+    expect((queued.body as { input_image_urls: string[] }).input_image_urls).toEqual(["https://v3.fal.media/files/f1.jpeg", "https://v3.fal.media/files/f2.jpeg"]);
+    expect(sent.filter((s) => s.method === "PUT")).toHaveLength(2);
+    expect(out).toMatchObject({ requestId: "req-1", endpoint: "fal-ai/hyper3d/rodin/v2", costUsdCents: 40, params: { quality_mesh_option: "150K Triangle", photos: 2, photosAsDataUri: 0 } });
+    expect(JSON.stringify(out.params)).not.toContain("fal.media");
+  });
+
+  it("se o upload falhar, a foto vai como data URI (como antes) e a geração segue", async () => {
+    const { sent, impl } = falFetch((url) => (url.includes("/storage/") ? new Response("down", { status: 500 }) : json({ request_id: "req-2" })));
+    const out = await new FalRodinProvider("k", impl, rodinOptions({}), "https://rest.test").submit([photo]);
+    const queued = sent.find((s) => s.url.startsWith("https://queue.fal.run/"))!;
+    expect((queued.body as { input_image_urls: string[] }).input_image_urls[0]).toMatch(/^data:image\/jpeg;base64,/);
+    expect(out.params).toMatchObject({ photosAsDataUri: 1 });
+  });
+
+  it("HighPack custa 3x no fal e por isso cobra 3x os créditos da loja", async () => {
+    const high = new FalRodinProvider("k", falFetch(() => json({ request_id: "r" })).impl, rodinOptions({ DISH3D_HIGHPACK: "true" }), "https://rest.test");
+    expect(high.creditMultiplier).toBe(3);
+    expect((await high.submit([photo])).costUsdCents).toBe(120);
+    expect(dish3dCredits({ DISH3D_CREDITS: "300" }, high)).toBe(900);
+    expect(dish3dCredits({ DISH3D_CREDITS: "300" }, new FalRodinProvider("k"))).toBe(300);
+    expect(dish3dCredits({}, null)).toBe(300);
+  });
+
+  it("geração que terminou com erro no fal (resultado 4xx) falha na hora; 5xx/429 seguem como passageiros", async () => {
+    const make = (resultStatus: number) => falFetch((url) => (url.endsWith("/status") ? json({ status: "COMPLETED" }) : json({ detail: "x" }, resultStatus))).impl;
+    expect(await new FalRodinProvider("k", make(422)).status("r1")).toEqual({ state: "failed", error: "PROVIDER_FAILED" });
+    await expect(new FalRodinProvider("k", make(503)).status("r1")).rejects.toMatchObject({ code: "PROVIDER_HTTP", httpStatus: 503 });
+    await expect(new FalRodinProvider("k", make(429)).status("r1")).rejects.toMatchObject({ code: "PROVIDER_BUSY" });
+  });
+
+  it("cancelar usa PUT na fila do app (dono/app, não o caminho completo do modelo)", async () => {
+    const { sent, impl } = falFetch(() => json({ status: "CANCELLATION_REQUESTED" }, 202));
+    await new FalRodinProvider("k", impl).cancel("req-9");
+    expect(sent[0]).toMatchObject({ url: "https://queue.fal.run/fal-ai/hyper3d/requests/req-9/cancel", method: "PUT" });
   });
 });
 
@@ -239,6 +301,47 @@ describe("prato 3D — integração", () => {
     expect(job.error).toBe("PROVIDER_FAILED");
     expect(await balance(storeId)).toBe(1000);
     await pollDish3dJobs(later(), 10); // repetir não devolve duas vezes
+    expect(await balance(storeId)).toBe(1000);
+  });
+
+  it("registra na tarefa o endpoint, os parâmetros e o custo do provedor", async () => {
+    const { cookie, productId } = await setup();
+    expect((await start(cookie, productId, [await photo()])).statusCode).toBe(202);
+    const job = await prisma.dish3dJob.findFirstOrThrow({ where: { productId } });
+    expect(job).toMatchObject({ providerEndpoint: "fake/box", providerParams: { photos: 1 }, costUsdCents: 0 });
+  });
+
+  it("chave recusada ou fal sem saldo na consulta: falha na hora com o motivo real e devolve os créditos; erro de rede tenta de novo", async () => {
+    const { cookie, storeId, productId } = await setup();
+    expect((await start(cookie, productId, [await photo()])).statusCode).toBe(202);
+    provider.statusError = new Error("rede caiu");
+    expect(await pollDish3dJobs(later(), 10)).toBe(0);
+    expect((await prisma.dish3dJob.findFirstOrThrow({ where: { productId } })).status).toBe("RUNNING");
+
+    provider.statusError = new Dish3dProviderError("PROVIDER_NO_BALANCE");
+    expect(await pollDish3dJobs(new Date(Date.now() + 15 * 60_000), 10)).toBe(1);
+    const job = await prisma.dish3dJob.findFirstOrThrow({ where: { productId } });
+    expect([job.status, job.error]).toEqual(["FAILED", "PROVIDER_NO_BALANCE"]);
+    expect(await balance(storeId)).toBe(1000);
+  });
+
+  it("passou de 1 h: encerra, devolve os créditos e pede ao provedor para cancelar", async () => {
+    const { cookie, storeId, productId } = await setup();
+    expect((await start(cookie, productId, [await photo()])).statusCode).toBe(202);
+    const job = await prisma.dish3dJob.findFirstOrThrow({ where: { productId } });
+    expect(await pollDish3dJobs(new Date(job.createdAt.getTime() + 2 * 3600_000), 10)).toBe(1);
+    expect((await prisma.dish3dJob.findFirstOrThrow({ where: { productId } })).error).toBe("TIMEOUT");
+    expect(provider.cancelled).toEqual([job.providerRequestId]);
+    expect(await balance(storeId)).toBe(1000);
+  });
+
+  it("envio sem resposta (tempo esgotado): devolve os créditos e marca SUBMIT_UNCERTAIN", async () => {
+    const { cookie, storeId, productId } = await setup();
+    provider.submit = async () => { throw new DOMException("The operation was aborted due to timeout", "TimeoutError"); };
+    const res = await start(cookie, productId, [await photo()]);
+    expect(res.statusCode).toBe(502);
+    const job = await prisma.dish3dJob.findFirstOrThrow({ where: { productId } });
+    expect([job.status, job.error]).toEqual(["FAILED", "SUBMIT_UNCERTAIN"]);
     expect(await balance(storeId)).toBe(1000);
   });
 
