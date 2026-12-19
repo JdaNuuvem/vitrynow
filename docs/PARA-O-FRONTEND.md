@@ -32,6 +32,16 @@ Arquivos do `apps/web` tocados (só uma condição pela chave; nenhum layout, CS
 - **Desconectar (`POST …/bot/disconnect`):** também cancela uma conexão em andamento (`connecting`); `{ reset: true }` apaga a instância para "começar do zero". Auditoria nova: `whatsapp.disconnected`, `whatsapp.connect_canceled`, `whatsapp.connection_reset` (rótulos em `core/domain/auditLabels.ts`).
 - **Tela (`features/conta/whatsapp/`):** `WhatsAppBotPage.tsx` reorganizada (conexão primeiro → modo teste → mensagens → teste de envio); NOVOS `BotConnectionPanel.tsx` (escolha QR × código, QR renovado a cada 30 s com contagem, espera de até 3 min com "Gerar de novo", Cancelar, confirmação na própria tela em vez de `window.confirm`, "Problemas para conectar?" com "Começar do zero") e `botModel.ts` (+ teste: badge, número "(21) 99999-9999", código "WZYE-H1YY"). Aviso quando o modo teste está ligado com o WhatsApp conectado. O teste de envio aceita "(21) 99999-9999" (põe o 55 sozinho). CSS só com tokens (`whatsapp-bot.css`).
 
+## Programa de impressão: login pelo navegador (19/12/2026, a pedido do dono)
+**Pedido do dono:** o lojista não digita mais o endereço do servidor; clica em "Entrar com a Vitry" no programa e autoriza no navegador, ou cola a chave do painel.
+- **Tela NOVA** `/conectar-impressora` (`app/conectar-impressora/`, `features/impressoras/conectar/`): o programa abre com `?porta&estado&desafio&computador`; o dono vê a loja e o computador e clica em Autorizar; a tela volta para `http://127.0.0.1:<porta>/retorno`. Funcionário vê que só o dono autoriza; no limite do plano, escolhe qual impressora substituir. CSS só com tokens.
+- **Toques no existente:**
+  - `features/auth/hooks/useLogin.ts`: depois de entrar, vai para `takeReturnAfterLogin()` (NOVO, `features/auth/returnAfterLogin.ts`) em vez de sempre `/dashboard`. Só aceita `/conectar-impressora`, por 10 minutos, na mesma aba; sem isso, continua `/dashboard`.
+  - `features/impressoras/components/PrintClientDownloadPanel.tsx`: saiu o "Endereço do servidor" com o botão Copiar; os passos falam em "Entrar com a Vitry". `ImpressorasPage.test.tsx` acompanha.
+  - `core/gateways/DeviceTokensGateway.ts` e `http/HttpDeviceTokensGateway.ts`: método `authorizeLink`.
+- **API nova:** `POST /api/device-tokens/link` (dono; `{ challenge, label?, replaceTokenId? }` ⇒ `{ code }`, vale 5 minutos, uma vez) e `POST /api/printer-link/exchange` (pública, usada pelo programa; `{ code, verifier }` ⇒ `{ token, storeName }`; erro 400 `PRINTER_LINK_INVALID`).
+- **Endereço reservado:** `conectar-impressora` não pode ser endereço de loja (`RESERVED_SLUGS`).
+
 ## Robô de WhatsApp: conectar só por QR Code (19/12/2026, decisão do dono)
 - **`BotConnectionPanel.tsx`:** saiu a opção "Usar código no celular"; ficou um botão só, "Escanear QR Code". A API continua aceitando `{ method: "code" }` em `POST …/bot/connect`, sem uso na tela.
 

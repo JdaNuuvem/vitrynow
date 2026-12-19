@@ -15,7 +15,7 @@ O Windows Sandbox **não está instalado** neste computador (ativar exige admini
 | 4 | Marque "Iniciar automaticamente com o Windows" e conclua | Pasta `%LOCALAPPDATA%\Programs\MeuCardapio\PrintClient` com o EXE; atalho no Menu Iniciar e na Inicialização | ☐ |
 | 5 | "Abrir agora" | A janela abre; mostra "Impressora:" e a faixa pede a chave; **nada** de nome ou marca do terceiro | ☐ |
 | 6 | Abra o app **uma 2ª vez** (atalho) | Não abre 2ª janela: aparece o aviso "já está aberto neste computador (procure o ícone perto do relógio...)"; pelo início automático (`/autostart`) sai calado | ☐ |
-| 7 | Menu do ícone → "Configurar chave..." com a chave de **teste**; impressora: a do Windows da VM ou a virtual (`VirtualPrinterFolder` no `settings.json`) | Chave aceita; some "chave inválida"; a chave **não** aparece em texto no `settings.json` (protegida) | ☐ |
+| 7 | Menu do ícone → "Conectar loja...": "Entrar com a Vitry" com a conta de **teste** e, depois, de novo colando a chave de **teste**; impressora: a do Windows da VM ou a virtual (`VirtualPrinterFolder` no `settings.json`) | Chave aceita; some "chave inválida"; a chave **não** aparece em texto no `settings.json` (protegida) | ☐ |
 | 8 | Com a API de DEV acessível (modo legado, padrão), crie 1 pedido | Sai 1 vez; reabrir o app não reimprime | ☐ |
 | 9 | Reinicie a VM | O app sobe sozinho (`/autostart`), minimizado e sem janela de aviso; nenhum pedido antigo reimprime | ☐ |
 | 10 | Rode **o mesmo instalador de novo** com o app **aberto** | O instalador pede para **fechar o app**; não sobrescreve EXE em uso; não reabre sozinho | ☐ |

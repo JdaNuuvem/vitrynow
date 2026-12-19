@@ -74,6 +74,7 @@ export async function resetDb() {
     prisma.delivererEvent.deleteMany(),
     prisma.delivererPayout.deleteMany(),
     prisma.deliverer.deleteMany(),
+    prisma.printerLinkCode.deleteMany(),
     prisma.deviceToken.deleteMany(),
     prisma.revokedSession.deleteMany(),
     prisma.passwordResetToken.deleteMany(),

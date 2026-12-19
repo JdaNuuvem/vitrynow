@@ -46,7 +46,7 @@ namespace MeuCardapio.PrintClient.Services
     // PC-05 (R2 Nightingale, V1): 401/403 SEGUIDOS por pelo menos AuthFailureWindow pausam a impressão
     // ("chave revogada"), em vez de martelar a API. A pausa NÃO é definitiva: uma sonda lenta
     // (RevokedProbeMs) retoma sozinha quando a API voltar a aceitar a chave (proxy/WAF/portal cativo
-    // que devolveu 401/403 por engano, ou chave nova gravada em "Configurar chave..."). Fechamento do WS
+    // que devolveu 401/403 por engano, ou loja conectada de novo em "Conectar loja..."). Fechamento do WS
     // com 4401 (servidor revogou a chave, NG-06) pausa na hora.
     // PC-06 (Deming a/b/d): MarkPrinted síncrono, watchdog de impressão travada e lista de pedidos
     // "sem imprimir" publicada só quando muda (sem repetir alerta).
@@ -216,6 +216,7 @@ namespace MeuCardapio.PrintClient.Services
         DateTime _authFirstFailureUtc;
         volatile bool _revoked;
         CancellationTokenSource _cts;
+        volatile CancellationTokenSource _wsCts; // conexão em tempo real atual; RetryNow a derruba
         Task _pollTask;
         Task _wsTask;
 
@@ -252,7 +253,6 @@ namespace MeuCardapio.PrintClient.Services
                 return; // nem conecta: a chave não vai por canal inseguro
             }
             _cts = new CancellationTokenSource();
-            _http.BaseAddress = new Uri(_settings.ApiBaseUrl);
             _ledger.Prune();
 
             _pollTask = Task.Run(() => PollLoopAsync(_cts.Token));
@@ -280,14 +280,17 @@ namespace MeuCardapio.PrintClient.Services
             while (!token.IsCancellationRequested)
             {
                 if (_revoked) { try { await Task.Delay(WsRetryMs, token); } catch (OperationCanceledException) { } continue; }
+                var wsCts = CancellationTokenSource.CreateLinkedTokenSource(token); // antes de ler a chave: uma troca no meio também derruba esta
+                _wsCts = wsCts;
                 try
                 {
+                    using (wsCts)
                     using (var ws = new ClientWebSocket())
                     {
                         ws.Options.SetRequestHeader("Authorization", "Bearer " + _settings.DeviceToken);
                         ws.Options.KeepAliveInterval = WsKeepAlive;
                         var wsUri = new Uri(ToWsUrl(_settings.ApiBaseUrl) + "/ws/device");
-                        using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                        using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(wsCts.Token))
                         {
                             connectCts.CancelAfter(WsConnectTimeout);
                             await ws.ConnectAsync(wsUri, connectCts.Token);
@@ -298,7 +301,7 @@ namespace MeuCardapio.PrintClient.Services
                         var buffer = new byte[4096];
                         while (ws.State == WebSocketState.Open && !token.IsCancellationRequested)
                         {
-                            var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), token);
+                            var result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), wsCts.Token);
                             if (result.MessageType == WebSocketMessageType.Close)
                             {
                                 // O servidor revogou a chave (NG-06): pausa na hora, sem esperar a janela.
@@ -312,6 +315,7 @@ namespace MeuCardapio.PrintClient.Services
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
                 {
+                    if (wsCts.IsCancellationRequested) continue; // loja conectada de novo: reconecta já, com a chave nova
                     int auth = AuthStatusOf(ex);
                     if (auth != 0) NoteAuthFailure(auth, false);
                     else StatusChanged?.Invoke("Tempo real indisponível, usando polling (" + ex.Message + ")");
@@ -752,10 +756,10 @@ namespace MeuCardapio.PrintClient.Services
             catch { return false; }
         }
 
-        // O token é lido a cada requisição: uma chave nova gravada em "Configurar chave..." vale na hora.
+        // Endereço e chave são lidos a cada requisição: uma conexão nova feita em "Conectar loja..." vale na hora.
         HttpRequestMessage NewRequest(HttpMethod method, string path, HttpContent content)
         {
-            var req = new HttpRequestMessage(method, path) { Content = content };
+            var req = new HttpRequestMessage(method, new Uri(new Uri(_settings.ApiBaseUrl), path)) { Content = content };
             req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _settings.DeviceToken);
             return req;
         }
@@ -777,7 +781,7 @@ namespace MeuCardapio.PrintClient.Services
                 }
                 _revoked = true;
             }
-            StatusChanged?.Invoke("Chave de impressora revogada ou inválida (" + status + "). A impressão automática foi PAUSADA. Gere uma nova chave no painel e use \"Configurar chave...\" (vale na hora; se mudar a URL da API, reabra o app). O app testa de novo a cada " + Math.Max(1, RevokedProbeMs / 60000) + " min.");
+            StatusChanged?.Invoke("Chave de impressora revogada ou inválida (" + status + "). A impressão automática foi PAUSADA. Use \"Conectar loja...\" para entrar de novo (vale na hora). O app testa de novo a cada " + Math.Max(1, RevokedProbeMs / 60000) + " min.");
             KeyRevoked?.Invoke();
         }
 
@@ -804,11 +808,14 @@ namespace MeuCardapio.PrintClient.Services
             KeyRestored?.Invoke();
         }
 
-        // Depois de "Configurar chave...": testa já, sem esperar a sonda lenta.
+        // Depois de "Conectar loja...": usa a conexão nova já. Derruba o tempo real aberto com a chave ANTERIOR (senão ele seguiria
+        // ouvindo a loja antiga até cair sozinho) e verifica na hora, sem esperar o próximo polling nem a sonda lenta.
         public void RetryNow()
         {
             var t = _cts?.Token ?? CancellationToken.None;
-            if (_revoked) Task.Run(() => ProbeAsync(t));
+            Interlocked.Exchange(ref _authFailures, 0); // recusas da chave anterior não contam contra a nova
+            try { _wsCts?.Cancel(); } catch (ObjectDisposedException) { }
+            Task.Run(() => _revoked ? ProbeAsync(t) : RunCycleAsync(t, "conexão nova"));
         }
 
         // 401/403 vindo do handshake do WebSocket (a exceção traz o WebException por dentro).

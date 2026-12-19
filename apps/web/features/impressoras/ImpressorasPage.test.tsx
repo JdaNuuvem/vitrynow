@@ -6,7 +6,6 @@ import type { DeviceTokensGateway } from "@/core/gateways/DeviceTokensGateway";
 import type { PrintQueueGateway } from "@/core/gateways/PrintQueueGateway";
 import type { HttpResult } from "@/core/http/HttpClient";
 import { PanelServicesProvider, type PanelServices } from "@/core/services/PanelServices";
-import { API_URL } from "@/lib/api";
 import { ImpressorasPage } from "./ImpressorasPage";
 import { PRINT_CLIENT_DOWNLOAD_URL } from "./printClientDownload";
 
@@ -169,27 +168,13 @@ describe("Impressoras: comprovante do cliente junto com o pedido", () => {
 });
 
 describe("Impressoras: baixar o programa da impressora", () => {
-  it("o botão baixa o instalador servido pelo próprio app e o endereço do servidor aparece para colar no programa", async () => {
+  it("o botão baixa o instalador servido pelo próprio app; o passo a passo entra pelo navegador e não pede endereço de servidor", async () => {
     setup({});
     const link = await screen.findByRole("link", { name: "Baixar para Windows" });
     expect(link).toHaveAttribute("href", PRINT_CLIENT_DOWNLOAD_URL);
     expect(link).toHaveAttribute("download");
-    expect(screen.getByText(API_URL)).toBeInTheDocument();
-  });
-
-  it("Copiar endereço põe o endereço do servidor na área de transferência e avisa", async () => {
-    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    try {
-      setup({});
-      fireEvent.click(await screen.findByRole("button", { name: "Copiar endereço" }));
-      expect(await screen.findByText("Endereço copiado.")).toBeInTheDocument();
-      expect(writeText).toHaveBeenCalledWith(API_URL);
-    } finally {
-      if (original) Object.defineProperty(navigator, "clipboard", original);
-      else Reflect.deleteProperty(navigator, "clipboard");
-    }
+    expect(screen.getByText(/clique em "Entrar com a Vitry"\. O navegador abre: confira o nome da loja e toque em "Autorizar"\.$/, { selector: ".print-download__steps li" })).toBeInTheDocument();
+    expect(screen.queryByText(/endereço do servidor/i)).not.toBeInTheDocument();
   });
 
   it("quem não é dono (403 nas chaves) também consegue baixar o programa", async () => {

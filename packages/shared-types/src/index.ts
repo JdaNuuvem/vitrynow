@@ -704,6 +704,19 @@ export const createDeviceTokenSchema = z.object({
 });
 export type CreateDeviceTokenInput = z.infer<typeof createDeviceTokenSchema>;
 
+// Login do programa da impressora pelo navegador (PKCE S256, RFC 7636): o painel autoriza com o `challenge`; o programa troca o
+// código pela chave mostrando o `verifier`, que nunca saiu do computador dele.
+export const authorizePrinterLinkSchema = createDeviceTokenSchema.extend({
+  challenge: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  replaceTokenId: z.string().min(1).max(40).optional(),
+});
+export type AuthorizePrinterLinkInput = z.infer<typeof authorizePrinterLinkSchema>;
+export const exchangePrinterLinkSchema = z.object({
+  code: z.string().min(20).max(100),
+  verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+});
+export type ExchangePrinterLinkInput = z.infer<typeof exchangePrinterLinkSchema>;
+
 // ---- Feedback do painel ----
 
 export const createFeedbackSchema = z.object({
@@ -900,7 +913,7 @@ export const RESERVED_SLUGS = [
   // uma delas (guarda: apps/web/core/routing/storeRoutes.test.ts).
   "media", "dev", "esqueci-senha", "reset-senha", "verificar-email", "stores", "ws", "campanhas", "fonts", "local-ramenku",
   "icon", "apple-icon", "opengraph-image", "twitter-image", "sitemap", "robots", "manifest", "favicon", "parceiro", "parceiros",
-  "downloads",
+  "downloads", "conectar-impressora",
 ] as const;
 export const isReservedSlug = (slug: string): boolean => (RESERVED_SLUGS as readonly string[]).includes(slug.toLowerCase()) || slug.startsWith("_");
 

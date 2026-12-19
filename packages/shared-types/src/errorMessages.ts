@@ -57,6 +57,8 @@ export const errorMessages = {
   LOSS_NOT_UNDOABLE: ok("Só uma perda lançada à mão pode ser desfeita.", "painel"),
   LOSS_ALREADY_UNDONE: ok("Este lançamento já foi desfeito.", "painel"),
   LOSS_UNDO_FORBIDDEN: api("A equipe só desfaz a própria perda, até 30 minutos depois. Peça ao dono.", "painel"),
+  // Programa da impressora: login pelo navegador
+  PRINTER_LINK_INVALID: e("Esta autorização venceu ou já foi usada. Clique em \"Entrar com a Vitry\" de novo no programa da impressora.", "impressao"),
   // Reels (ADR-0021)
   REELS_DISABLED: ok("Os vídeos ainda não estão disponíveis.", "painel"),
   REEL_NOT_FOUND: ok("Vídeo não encontrado.", "painel"),

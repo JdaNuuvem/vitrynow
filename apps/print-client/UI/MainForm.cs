@@ -84,7 +84,7 @@ namespace MeuCardapio.PrintClient.UI
             soundCard.Controls.AddRange(new Control[] { lc2, _sounds, lv, _volume, test });
 
             _problemLabel.Location = new Point(16, 314);
-            _keyButton = Theme.Button("Configurar chave", false); var key = _keyButton; key.Width = 160;
+            _keyButton = Theme.Button("Conectar loja", false); var key = _keyButton; key.Width = 160;
             key.Click += (s, e) => OpenSetup();
             _statusLabel.MaximumSize = new Size(254, 0);
 
@@ -109,7 +109,7 @@ namespace MeuCardapio.PrintClient.UI
             _tray.Visible = true; // sempre na bandeja: é por ele que se abre a janela (duplo clique)
             var menu = new ContextMenuStrip();
             menu.Items.Add("Abrir", null, (s, e) => RestoreFromTray());
-            menu.Items.Add("Configurar chave...", null, (s, e) => OpenSetup());
+            menu.Items.Add("Conectar loja...", null, (s, e) => OpenSetup());
             menu.Items.Add("Verificar atualizações", null, (s, e) => { _manualUpdateCheck = true; Task.Run(() => Updater.CheckForUpdate()); });
             _installItem = new ToolStripMenuItem("Instalar atualização...", null, (s, e) => PromptInstallUpdate()) { Visible = false };
             menu.Items.Add(_installItem);
@@ -197,7 +197,7 @@ namespace MeuCardapio.PrintClient.UI
                     Logger.Info("Chave de impressora migrada de texto puro para proteção do Windows");
                     MessageBox.Show(this,
                         "A chave de impressora agora fica protegida neste computador." + Environment.NewLine + Environment.NewLine
-                        + "Como a chave anterior estava salva em texto puro, gere uma nova chave no painel (Impressoras) e troque-a pelo menu da bandeja (\"Configurar chave...\").",
+                        + "Como a chave anterior estava salva em texto puro, conecte a loja de novo pelo menu da bandeja (\"Conectar loja...\") e revogue a chave antiga no painel (Impressoras).",
                         Brand.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     break;
             }
@@ -210,7 +210,7 @@ namespace MeuCardapio.PrintClient.UI
                 if (setup.ShowDialog(this) == DialogResult.OK)
                 {
                     App.Device.RetryNow(); // chave nova vale na hora (se estava pausada, testa já)
-                    MessageBox.Show(this, "Configuração salva. A nova chave já está em uso. Se você mudou a URL da API, feche e abra o aplicativo.",
+                    MessageBox.Show(this, (setup.StoreName.Length > 0 ? "Conectado à loja " + setup.StoreName + "." : "Loja conectada.") + " Os pedidos novos já saem por este computador.",
                         Brand.AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
@@ -250,7 +250,7 @@ namespace MeuCardapio.PrintClient.UI
         {
             _pill.Set("Chave recusada", Theme.Danger, Theme.DangerBg);
             _pill.Left = ClientSize.Width - _pill.Width - 18;
-            _revokedText = "CHAVE DE IMPRESSORA RECUSADA. A impressão está PAUSADA. Gere uma chave nova no painel e use \"Configurar chave...\" na bandeja. O app volta sozinho quando a chave valer.";
+            _revokedText = "CHAVE DE IMPRESSORA RECUSADA. A impressão está PAUSADA. Clique em \"Conectar loja\" e entre de novo.";
             RefreshProblemLabel();
             if (_tray.Visible) _tray.ShowBalloonTip(10000, Brand.AppTitle, "Chave de impressora revogada: impressão pausada.", ToolTipIcon.Error);
         }

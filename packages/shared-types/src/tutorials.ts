@@ -48,9 +48,8 @@ export const TUTORIALS = {
     intro: "O pedido sai impresso sozinho na cozinha. Você precisa de um computador com Windows ligado na loja, com a impressora conectada nele.",
     steps: [
       { text: "No computador da loja, toque em \"Baixar para Windows\" (logo abaixo, em \"Programa da impressora\") e instale o programa \"Vitry Impressão\"." },
-      { text: "Aqui no painel, toque em \"Gerar chave\", dê um nome (ex.: \"Cozinha\") e toque em \"Copiar chave\"." },
-      { text: "Abra o programa no computador. Ele pede o endereço do servidor: digite {apiUrl}" },
-      { text: "Cole a chave que você copiou e escolha a impressora da lista." },
+      { text: "Abra o programa e clique em \"Entrar com a Vitry\". O navegador abre: confira o nome da loja e toque em \"Autorizar\"." },
+      { text: "Volte ao programa e escolha a impressora da lista." },
       { text: "Toque em \"Imprimir teste\" para conferir se saiu o papel." },
     ],
     example: "Se a chave vazar ou o computador for trocado, toque em \"Revogar\" na chave antiga e gere uma nova.",

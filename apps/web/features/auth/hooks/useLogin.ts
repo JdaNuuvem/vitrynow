@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { LoginResult } from "@meucardapio/shared-types";
 import { useAuthGateway } from "@/core/services/AuthServices";
+import { takeReturnAfterLogin } from "../returnAfterLogin";
 import { loginErrorMessage, SERVER_UNAVAILABLE_MESSAGE, ticketIsDead } from "../loginErrors";
 
 export type PendingTwoFactor = Extract<LoginResult, { twoFactorRequired: true }>;
@@ -34,7 +35,7 @@ export function useLogin() {
         setInfo(result.data.emailSent ? `Mandamos um código de 6 números para ${result.data.maskedEmail}.` : null);
         return;
       }
-      return router.push("/dashboard");
+      return router.push(takeReturnAfterLogin());
     }
     setError(loginErrorMessage(result));
   }
@@ -51,7 +52,7 @@ export function useLogin() {
       return setError(SERVER_UNAVAILABLE_MESSAGE);
     }
     setLoading(false);
-    if (result.ok) return router.push("/dashboard");
+    if (result.ok) return router.push(takeReturnAfterLogin());
     // tempo esgotado ou trancado: volta para a senha (o ticket não vale mais; A19: antes o trancado prendia a pessoa na etapa)
     if (ticketIsDead(result.code)) return cancel(result.error);
     setError(result.status >= 500 ? loginErrorMessage(result) : result.error);

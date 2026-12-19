@@ -58,10 +58,23 @@ escolhida está offline/sem papel/tampa aberta e, se estiver, trata como falha (
 ## Configuração
 
 Na primeira execução (ou se `%LOCALAPPDATA%\MeuCardapioPrintClient\settings.json` não existir/não
-tiver `ApiBaseUrl`+`DeviceToken`), abre uma tela pedindo a URL da API e a "chave de impressora" —
-gerada no painel web (`POST /api/device-tokens`, autenticado como dono da loja). Depois disso, o
-app conecta direto na API: WS `{api}/ws/device` (tempo real) com fallback de polling
-`GET /api/device/orders/pending` a cada 15s.
+tiver `ApiBaseUrl`+`DeviceToken`), abre a tela "Conectar loja", com dois caminhos:
+
+1. **Entrar com a Vitry** (`Services/BrowserLogin.cs`): o app abre `{painel}/conectar-impressora` no navegador padrão, o dono autoriza e o
+   navegador volta para `http://127.0.0.1:<porta>/retorno` com um código de uso único (5 min). O app troca o código pela chave em
+   `POST /api/printer-link/exchange`. É o fluxo de app nativo do OAuth (RFC 8252) com PKCE S256: a chave não passa pelo navegador e o
+   código sozinho não serve para nada, porque só este processo conhece o `verifier`.
+2. **Colar a chave** gerada no painel (Impressoras > Nova chave).
+
+O endereço do servidor não é pedido: quem decide é `Services/VitryServer.cs` (produção). Para desenvolver contra outro servidor, defina as
+variáveis de ambiente `VITRY_API_URL` e `VITRY_WEB_URL` antes de abrir o app (https, ou http só em localhost) e conecte de novo:
+
+```powershell
+$env:VITRY_API_URL="http://localhost:3001"; $env:VITRY_WEB_URL="http://localhost:3000"; & ".\bin\Release\Vitry Impressao.exe"
+```
+
+Uma instalação que já tinha endereço e chave salvos continua com eles até alguém usar "Conectar loja". Depois de conectado, o app fala
+direto com a API: WS `{api}/ws/device` (tempo real) com fallback de polling `GET /api/device/orders/pending` a cada 15s.
 
 ## Ícone
 
@@ -121,9 +134,9 @@ Publicar um release (**só o Claudio**, na máquina dele; a chave privada fica f
 
 ```powershell
 .\tools\new-update-key.ps1 -OutPrivate C:\Cofre\k1.updkey.xml -KeyId k1    # uma vez; idem k2 (reserva). Cole a linha impressa em UpdateKeys.cs
-.\tools\sign-update.ps1 -Installer .\bin\release\MeuCardapioPrintClient-1.1.0.exe -Version 1.1.0 -KeyId k1 `
-    -PrivateKeyFile C:\Temp\k1.updkey.xml -OutDir .\bin\release-1.1.0 [-ValidDays 60] [-MinVersion 1.0.0]   # revoga: -KeyId k2 -RevokeKeys k1
-.\tools\verify-release.ps1 -ReleaseDir .\bin\release-1.1.0                  # roda o MESMO código de decisão do app; exit 0 = o app aceitaria
+.\tools\sign-update.ps1 -Installer .\bin\release\MeuCardapioPrintClient-1.2.0.exe -Version 1.2.0 -KeyId k1 `
+    -PrivateKeyFile C:\Temp\k1.updkey.xml -OutDir .\bin\release-1.2.0 [-ValidDays 60] [-MinVersion 1.0.0]   # revoga: -KeyId k2 -RevokeKeys k1
+.\tools\verify-release.ps1 -ReleaseDir .\bin\release-1.2.0                  # roda o MESMO código de decisão do app; exit 0 = o app aceitaria
 ```
 
 Limites conhecidos: a assinatura do instalador pelo Windows (Authenticode/SmartScreen) é outra camada (ver "Assinatura de código" abaixo); a chave privada não é cifrada pelo script (proteja o arquivo conforme o guia); o app não pergunta antes de instalar
@@ -195,14 +208,14 @@ desenvolvimento) e status `Valid` (só com certificado comprado).
 
 A desinstalação **não apaga** `%LOCALAPPDATA%\MeuCardapioPrintClient` (a chave de impressora protegida, o registro de impressos e os logs ficam). Quem sai de um computador deve,
 **no painel, usar "Substituir impressora"** (Impressoras): ela revoga a chave antiga (a esquecida no disco deixa de valer) e emite a nova para o computador novo, em um passo só e sem passar do
-limite de impressoras do plano. Depois cole a chave nova em "Configurar chave..." no computador novo. Para apagar os dados locais do computador antigo, exclua essa pasta depois de desinstalar.
+limite de impressoras do plano. Depois cole a chave nova em "Conectar loja..." no computador novo. No caminho "Entrar com a Vitry", a página de autorização também oferece substituir uma impressora já cadastrada. Para apagar os dados locais do computador antigo, exclua essa pasta depois de desinstalar.
 
 ### Guia de instalação para um lojista novo
 
 1. No painel, em **Impressoras**, toque em "Baixar para Windows" e rode `Vitry-Impressao-Setup.exe` no PC do balcão/cozinha.
 2. Marque "Iniciar automaticamente com o Windows" (vem marcado por padrão) se o PC ficar sempre ligado.
-3. Na primeira abertura, cole o "Endereço do servidor" (a mesma página do painel mostra o endereço com um botão de copiar) e a
-   "chave de impressora" gerada em **Impressoras > Nova chave** (só o dono da loja gera).
+3. Na primeira abertura, clique em **Entrar com a Vitry** e, no navegador, em **Autorizar** (só o dono da loja autoriza). Se o dono não
+   estiver no computador, ele gera a chave em **Impressoras > Nova chave** e alguém cola no programa.
 4. Escolha a impressora térmica instalada no Windows e o som de alerta.
 5. Pedidos novos tocam o som, mostram um toast e imprimem automaticamente.
 
@@ -283,7 +296,7 @@ Os avisos do cliente (`nothingToCharge` incoerente, tíquete sem itens e total z
 - Teste em worktree: `.\run-selftest.ps1` (sem parâmetros; `-ReconRoot` foi aposentado, o build não usa mais `reconstruction/`).
 - **URL da API:** `http://` só para `localhost`, `127.0.0.1` e `::1`; qualquer outro servidor exige `https://` (`Services/ApiUrlPolicy.cs`). Settings antigos com URL insegura caem em "não configurado". Sem redirecionamento automático (o Bearer não segue para outro host).
 - **Gravação de `settings.json` atômica** (`.tmp` + `File.Replace`). Se a migração do token em texto puro não puder regravar, o app avisa e tenta de novo a cada abertura; se migrar, avisa para gerar uma chave nova no painel (a antiga já ficou em texto puro).
-- **Tela de configuração:** a chave é mascarada e nunca preenchida com o valor salvo; campo em branco mantém a chave atual. Menu da bandeja: "Configurar chave...".
+- **Tela de configuração:** a chave é mascarada e nunca preenchida com o valor salvo; fechar a janela mantém a conexão atual. Não pede endereço. Menu da bandeja: "Conectar loja...".
 - **Limite da proteção DPAPI:** protege contra **cópia do arquivo** para outro usuário/PC. Não protege contra malware rodando na própria conta do Windows.
 
 ## Conteúdo do tíquete (PC-07, B4)

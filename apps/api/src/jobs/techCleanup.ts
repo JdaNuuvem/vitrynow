@@ -94,6 +94,21 @@ const TARGETS = {
       return (await tx.paymentOAuthState.aggregate({ _min: { expiresAt: true } }))._min.expiresAt;
     },
   },
+  // Login do programa da impressora: código de uso único (só o hash), vale 5 min.
+  PrinterLinkCode: {
+    async claim(tx, cutoff, limit) {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "PrinterLinkCode" WHERE "expiresAt" < ${utc(cutoff)}
+        ORDER BY "expiresAt" LIMIT ${limit} FOR UPDATE SKIP LOCKED`;
+      return rows.map((row) => row.id);
+    },
+    async remove(tx, ids) {
+      return (await tx.printerLinkCode.deleteMany({ where: { id: { in: ids } } })).count;
+    },
+    async oldestExpiry(tx) {
+      return (await tx.printerLinkCode.aggregate({ _min: { expiresAt: true } }))._min.expiresAt;
+    },
+  },
 } satisfies Record<string, Target>;
 
 export type TechTable = keyof typeof TARGETS;

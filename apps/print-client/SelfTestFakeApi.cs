@@ -150,6 +150,13 @@ namespace MeuCardapio.PrintClient
             c.Response.Close();
         }
 
+        // Login pelo navegador (POST /api/printer-link/exchange): corpos recebidos, status e resposta configuraveis.
+        readonly List<string> _exchangeBodies = new List<string>();
+        public int ExchangeStatus = 200;
+        public string ExchangeReply = "{\"token\":\"mcd_nova\",\"storeName\":\"Loja <Teste>\"}";
+        public int ExchangeCalls { get { lock (Lock) return _exchangeBodies.Count; } }
+        public string ExchangeBody(int i) { lock (Lock) return _exchangeBodies[i]; }
+
         void Handle(HttpListenerContext c)
         {
             var path = c.Request.Url.AbsolutePath;
@@ -175,6 +182,13 @@ namespace MeuCardapio.PrintClient
                     }
                     catch { }
                 });
+                return;
+            }
+            if (path == "/api/printer-link/exchange")
+            {
+                string sent; using (var rd = new StreamReader(c.Request.InputStream, Encoding.UTF8)) sent = rd.ReadToEnd();
+                lock (Lock) _exchangeBodies.Add(sent);
+                Reply(c, ExchangeStatus, ExchangeReply);
                 return;
             }
             if (path == "/api/device/print-jobs/claim")

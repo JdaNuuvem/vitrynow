@@ -239,7 +239,7 @@ function holdDbLimitLock(key: string): Promise<() => void> {
   });
 }
 
-async function acquireLimitWindow(storeId: string, limit: LimitKey): Promise<() => void> {
+export async function acquireLimitWindow(storeId: string, limit: LimitKey): Promise<() => void> {
   const key = `limit:${storeId}:${limit}`;
   const leaveQueue = await enterLimitQueue(key);
   try {

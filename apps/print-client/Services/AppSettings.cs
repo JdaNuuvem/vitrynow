@@ -16,7 +16,7 @@ namespace MeuCardapio.PrintClient.Services
     // do NOSSO backend (apps/api) e DeviceToken é a "chave de impressora" emitida no NOSSO painel.
     public class AppSettings
     {
-        public string ApiBaseUrl { get; set; } = "http://localhost:3001";
+        public string ApiBaseUrl { get; set; } = VitryServer.Api; // quem decide é o VitryServer; o lojista não digita
         // A chave de impressora NUNCA vai em texto puro para o disco: só `DeviceTokenProtected`
         // (DPAPI, usuário atual) é gravado. `DeviceToken` vive só em memória.
         [JsonIgnore] public string DeviceToken { get; set; } = "";
