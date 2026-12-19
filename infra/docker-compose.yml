@@ -145,6 +145,12 @@ services:
       IFOOD_CLIENT_ID: ${IFOOD_CLIENT_ID:-}
       IFOOD_CLIENT_SECRET: ${IFOOD_CLIENT_SECRET:-}
       IFOOD_API_URL: ${IFOOD_API_URL:-https://merchant-api.ifood.com.br}
+      # Robô de WhatsApp (API-41): a Evolution roda NESTA stack (serviço `evolution`, abaixo). Liga com EVOLUTION_API_URL=http://evolution:8080;
+      # vazio = desligado (a tela mostra "aguardando servidor"). A Evolution chama o webhook da API pela rede interna, com o token no header.
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env (32+ caracteres; openssl rand -hex 32)}
+      EVOLUTION_WEBHOOK_TOKEN: ${EVOLUTION_WEBHOOK_TOKEN:-}
+      EVOLUTION_WEBHOOK_URL: http://api:3001/api/whatsapp/webhook
       # Reels (ADR-0021): desligado por padrão; true liga (além do recurso `reels` no plano)
       REELS_ENABLED: ${REELS_ENABLED:-false}
       STORAGE_LOCAL_DIR: /uploads
@@ -254,6 +260,58 @@ services:
       timeout: 5s
       retries: 5
 
+  # Robô de WhatsApp (API-41): Evolution API v2 com banco PRÓPRIO (não mistura com o do Vitry). Sem porta publicada: só a API a chama
+  # (rede de borda, onde ela precisa de internet para falar com o WhatsApp). O banco fica na rede `whatsapp`, interna e sem saída.
+  evolution-postgres:
+    networks: [whatsapp]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: evolution
+      # Sem EVOLUTION_DB_PASSWORD o Postgres recusa subir (e o check-env.sh reprova): 24+ caracteres [A-Za-z0-9_-], openssl rand -hex 24.
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD}
+      POSTGRES_DB: evolution
+    volumes:
+      - evolution_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  evolution:
+    networks: [default, whatsapp]
+    image: evoapicloud/evolution-api:v2.3.8
+    restart: unless-stopped
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      evolution-postgres:
+        condition: service_healthy
+    environment:
+      SERVER_URL: http://evolution:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env (32+ caracteres; openssl rand -hex 32)}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD}@evolution-postgres:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: vitry
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      LOG_LEVEL: ERROR,WARN
+      DEL_INSTANCE: "false"
+      # O webhook de cada instância só dispara os eventos ligados aqui (todos vêm desligados por padrão).
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
+    volumes:
+      - evolution_instances:/evolution/instances
+    expose:
+      - "8080"
+    mem_limit: 768m
+
   # Backup lógico do Postgres, verificado a cada execução (scripts/backup/backup.sh): dump vazio ou
   # sem as tabelas é recusado e o healthcheck acusa. Guarda ./backups (host), NO MESMO servidor; a cópia
   # externa cifrada é o serviço backup-offsite abaixo (perfil "offsite").
@@ -347,6 +405,12 @@ networks:
         # Faixa FIXA também aqui: sem ela o Docker sorteia um /16 do pool (ex.: 172.29.0.0/16) que pode ENGLOBAR a faixa
         # fixa da rede de borda e a criação falha com "Pool overlaps" (visto no smoke de 17/11, com 172.28 já ocupada).
         - subnet: ${DATA_SUBNET:-172.29.251.0/24}
+  # whatsapp: só a Evolution e o banco dela; interna (o banco não sai para a internet). Faixa fixa pelo mesmo motivo da `data`.
+  whatsapp:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${WHATSAPP_SUBNET:-172.29.252.0/24}
   # default = rede de borda (Caddy, web, API); sub-rede e IP do Caddy fixos (a API só confia no X-Forwarded-For dele).
   default:
     ipam:
@@ -358,4 +422,6 @@ volumes:
   caddy_data:
   caddy_config:
   offsite_state:  # marcador OFFSITE_LAST_OK da cópia externa
+  evolution_db:         # banco da Evolution (sessões do WhatsApp das lojas): perder = cada loja reconecta pelo QR
+  evolution_instances:
   uploads_data:   # fotos do cardápio (ADR-0017): persistente; entra no backup; NUNCA use `down -v` em produção

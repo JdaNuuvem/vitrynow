@@ -301,10 +301,14 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     await resetDb();
   });
 
-  it("GET /api/store/whatsapp/bot devolve o retrato de pareamento (PRO + servidor configurado)", async () => {
+  it("GET /api/store/whatsapp/bot devolve o retrato da conexão, com QUEM está conectado, e NUNCA o token do webhook", async () => {
     const { app, cookie } = await proStoreWithWhatsapp();
     process.env.PUBLIC_API_URL = "https://api.vitrynow.com.br";
-    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 }));
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("/instance/fetchInstances")
+        ? new Response(JSON.stringify([{ name: "burgeria-do-ze", ownerJid: "5521999999999@s.whatsapp.net", profileName: "Burgueria do Zé", connectionStatus: "open" }]), { status: 200 })
+        : new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 }),
+    );
     const response = await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } });
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toMatchObject({
@@ -312,10 +316,78 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
       serverConfigured: true,
       provisionable: true,
       instanceName: "burgeria-do-ze",
-      pairing: { url: "https://api.vitrynow.com.br/api/whatsapp/webhook", headerName: "x-evolution-token", token: "token-webhook-teste-01" },
-      connection: { state: "open", number: "5521999999999" },
+      connection: { state: "open", number: "5521999999999", connectedNumber: "5521999999999", profileName: "Burgueria do Zé", sameNumber: true },
     });
+    // O token é UM segredo da plataforma inteira: não vai para nenhum lojista, nem a URL do webhook interno.
+    expect(response.body).not.toContain("token-webhook-teste-01");
+    expect(JSON.parse(response.body)).not.toHaveProperty("pairing");
     delete process.env.PUBLIC_API_URL;
+    await app.close();
+    await resetDb();
+  });
+
+  it("GET /api/store/whatsapp/bot avisa quando o WhatsApp conectado é OUTRO que o de Minha loja (formato 2.0 da Evolution)", async () => {
+    const { app, cookie } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("/instance/fetchInstances")
+        ? new Response(JSON.stringify([{ instance: { instanceName: "burgeria-do-ze", owner: "5521977776666@s.whatsapp.net", profileName: "Zé", status: "open" } }]), { status: 200 })
+        : new Response(JSON.stringify({ instance: { instanceName: "burgeria-do-ze", state: "open" } }), { status: 200 }),
+    );
+    const body = JSON.parse((await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } })).body);
+    expect(body.connection).toMatchObject({ number: "5521999999999", connectedNumber: "5521977776666", sameNumber: false });
+    // Desconectado: nem pergunta quem é (uma chamada só à Evolution).
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ instance: { state: "close" } }), { status: 200 }));
+    const closed = JSON.parse((await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } })).body);
+    expect(closed.connection).toMatchObject({ state: "close", connectedNumber: null, sameNumber: null });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://evolution.exemplo/instance/connectionState/burgeria-do-ze"]);
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/connect com method=code pede o CÓDIGO de pareamento para o número de Minha loja; sem número = 400; método inválido = 400", async () => {
+    const { app, cookie, storeId } = await proStoreWithWhatsapp();
+    process.env.EVOLUTION_QR_RETRY_MS = "0";
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).endsWith("/instance/connectionState/burgeria-do-ze")) return new Response(JSON.stringify({ instance: { state: "close" } }), { status: 200 });
+      if (String(url).includes("/instance/connect/")) return new Response(JSON.stringify({ pairingCode: "WZYEH1YY", code: "2@abc", base64: "data:image/png;base64,QR", count: 1 }), { status: 200 });
+      return new Response("{}", { status: 200 });
+    });
+    const res = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie }, payload: { method: "code" } });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toMatchObject({ pairingCode: "WZYEH1YY" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("https://evolution.exemplo/instance/connect/burgeria-do-ze?number=5521999999999");
+
+    expect((await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie }, payload: { method: "sms" } })).statusCode).toBe(400);
+    await prisma.store.update({ where: { id: storeId }, data: { whatsapp: null } });
+    const noNumber = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/connect", headers: { cookie }, payload: { method: "code" } });
+    expect(noNumber.statusCode).toBe(400);
+    expect(JSON.parse(noNumber.body).error).toContain("Minha loja");
+    delete process.env.EVOLUTION_QR_RETRY_MS;
+    await app.close();
+    await resetDb();
+  });
+
+  it("POST /bot/disconnect cancela a conexão em andamento (QR não escaneado) e reset=true apaga a instância; tudo na Auditoria", async () => {
+    const { app, cookie, storeId } = await proStoreWithWhatsapp();
+    fetchMock.mockImplementation(async (url: string) =>
+      String(url).includes("/connectionState/")
+        ? new Response(JSON.stringify({ instance: { state: "connecting" } }), { status: 200 })
+        : new Response(JSON.stringify({ status: "SUCCESS", error: false }), { status: 200 }),
+    );
+    const canceled = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie } });
+    expect(JSON.parse(canceled.body)).toEqual({ disconnected: true });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("https://evolution.exemplo/instance/logout/burgeria-do-ze");
+
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ status: 404, error: "Not Found" }), { status: 404 }));
+    const reset = await app.inject({ method: "POST", url: "/api/store/whatsapp/bot/disconnect", headers: { cookie }, payload: { reset: true } });
+    expect(reset.statusCode).toBe(200);
+    expect(JSON.parse(reset.body)).toEqual({ disconnected: true, reset: true }); // 404 = já não existia: conta como feito
+    const del = fetchMock.mock.calls.find(([url]) => String(url) === "https://evolution.exemplo/instance/delete/burgeria-do-ze");
+    expect(del?.[1]?.method).toBe("DELETE");
+    const actions = (await prisma.auditLog.findMany({ where: { storeId, action: { startsWith: "whatsapp." } }, orderBy: { createdAt: "asc" } })).map((row) => row.action);
+    expect(actions).toEqual(["whatsapp.connect_canceled", "whatsapp.connection_reset"]);
     await app.close();
     await resetDb();
   });

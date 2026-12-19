@@ -93,6 +93,36 @@ export async function getEvolutionConnectionState(instance: string): Promise<"op
   return stateOf(res.json);
 }
 
+export type EvolutionInstanceInfo = { state: "open" | "close" | "connecting" | null; ownerNumber: string | null; profileName: string | null };
+
+/**
+ * Quem está conectado na instância: o número (dono da sessão) e o nome do perfil, para o painel mostrar QUAL WhatsApp responde.
+ * v2 devolve uma lista; o formato do item mudou entre versões ({ instance: { owner, profileName, status } } na 2.0 e
+ * { name, ownerJid, profileName, connectionStatus } a partir da 2.1): lemos os dois. NUNCA lança; falha = null.
+ */
+export async function getEvolutionInstanceInfo(instance: string): Promise<EvolutionInstanceInfo | null> {
+  const cfg = evolutionConfig();
+  if (!cfg || cfg.version === "v1") return null;
+  const res = await evolutionFetch(cfg, `/instance/fetchInstances?instanceName=${encodeURIComponent(instance)}`);
+  if (!res || res.status !== 200) return null;
+  const list: unknown[] = Array.isArray(res.json) ? (res.json as unknown[]) : [res.json];
+  for (const raw of list) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const outer = raw as Record<string, unknown>;
+    const item = (typeof outer.instance === "object" && outer.instance !== null ? outer.instance : outer) as Record<string, unknown>;
+    const name = typeof item.instanceName === "string" ? item.instanceName : typeof item.name === "string" ? item.name : null;
+    if (name !== null && name !== instance) continue;
+    const owner = typeof item.ownerJid === "string" ? item.ownerJid : typeof item.owner === "string" ? item.owner : "";
+    const status = String(item.connectionStatus ?? item.status ?? "").toLowerCase();
+    return {
+      state: status === "open" || status === "close" || status === "connecting" ? status : null,
+      ownerNumber: owner ? whatsappNumber(owner.split("@")[0].split(":")[0]) : null,
+      profileName: typeof item.profileName === "string" && item.profileName.trim() ? item.profileName.trim().slice(0, 80) : null,
+    };
+  }
+  return null;
+}
+
 /** Webhook da instância: só MESSAGES_UPSERT, com o nosso token no cabeçalho (o webhook recusa quem não traz). */
 function webhookConfig(cfg: EvolutionConfig): Record<string, unknown> | null {
   const url = evolutionWebhookUrl();
@@ -105,7 +135,10 @@ function webhookConfig(cfg: EvolutionConfig): Record<string, unknown> | null {
  * Nunca lança. `status: "unavailable"` = servidor sem Evolution, rede falhou ou instância indisponível (o painel mostra
  * aviso). `status: "connected"` = já está aberta (sem QR). `qrcode` vem em base64 SEM o prefixo data: (o painel monta).
  */
-export async function provisionEvolutionQrCode(instance: string): Promise<{ qrcode: string | null; pairingCode: string | null; status: ConnectStatus }> {
+export async function provisionEvolutionQrCode(
+  instance: string,
+  options: { number?: string | null } = {},
+): Promise<{ qrcode: string | null; pairingCode: string | null; status: ConnectStatus }> {
   const cfg = evolutionConfig();
   if (!cfg) return { qrcode: null, pairingCode: null, status: "unavailable" };
   const name = encodeURIComponent(instance);
@@ -132,10 +165,13 @@ export async function provisionEvolutionQrCode(instance: string): Promise<{ qrco
     await evolutionFetch(cfg, `/webhook/set/${name}`, { method: "POST", body: { webhook } });
   }
 
+  // Com `number`, a Evolution devolve também o CÓDIGO DE PAREAMENTO (8 caracteres) para quem abre o painel no MESMO celular do
+  // WhatsApp (não dá para escanear a própria tela): no app, Aparelhos conectados > Conectar com número de telefone.
+  const connectPath = `/instance/connect/${name}${options.number ? `?number=${encodeURIComponent(options.number)}` : ""}`;
   // A sessão nova leva um instante para gerar o QR: o connect pode voltar { count: 0 } sem código. Tenta de novo.
   for (let attempt = 0; attempt < CONNECT_ATTEMPTS; attempt++) {
     if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, connectRetryMs()));
-    const res = await evolutionFetch(cfg, `/instance/connect/${name}`, { timeoutMs: QR_TIMEOUT_MS });
+    const res = await evolutionFetch(cfg, connectPath, { timeoutMs: QR_TIMEOUT_MS });
     if (!res || res.status !== 200) return { qrcode: null, pairingCode: null, status: "unavailable" };
     if (stateOf(res.json) === "open") return { qrcode: null, pairingCode: null, status: "connected" };
     const qr = qrFrom(res.json);
@@ -175,6 +211,17 @@ async function provisionV1(cfg: EvolutionConfig, name: string): Promise<{ qrcode
   if (raw === "success") return { qrcode: null, pairingCode: null, status: "connected" };
   if (raw === "qrcode" || raw === "pairingcode" || raw === "scanned" || raw === "timedout") return { qrcode, pairingCode, status: raw };
   return { qrcode, pairingCode, status: qrcode || pairingCode ? "qrcode" : "unavailable" };
+}
+
+/**
+ * Apaga a instância na Evolution (o "começar do zero" quando a sessão travou: QR que não vence, número trocado no celular).
+ * O próximo Conectar cria outra do zero. 404 conta como sucesso (já não existia). NUNCA lança.
+ */
+export async function deleteEvolutionInstance(instance: string): Promise<boolean> {
+  const cfg = evolutionConfig();
+  if (!cfg) return false;
+  const res = await evolutionFetch(cfg, `/instance/delete/${encodeURIComponent(instance)}`, { method: "DELETE" });
+  return res !== null && ((res.status >= 200 && res.status < 300) || res.status === 404);
 }
 
 /** Desconecta o número da loja (logout na Evolution). A instância fica, pronta para um QR novo. NUNCA lança. */
