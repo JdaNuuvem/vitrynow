@@ -8,6 +8,8 @@ import type { BotStatus } from "../src/modules/whatsapp/bot";
 import { handleCustomerMessage, handleStoreMessage, notifyOrderCanceled, notifyOrderStatus, robotCovers } from "../src/modules/whatsapp/notifications";
 import { __waitOutboxForTests, OUTBOX_MAX_ATTEMPTS, ORDER_STATUS_STALE_MS, processOutbox } from "../src/modules/whatsapp/outbox";
 import { addDoNotContact } from "../src/modules/privacy/doNotContact";
+import { resetLimits } from "../src/lib/slidingLimit";
+import { STORE_WEBHOOK_MAX } from "../src/modules/whatsapp/whatsapp.module";
 
 // API-41: robô de WhatsApp (Evolution). O fetch para a Evolution é stubado; banco real de teste.
 
@@ -177,6 +179,36 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "5521988887777@s.whatsapp.net", fromMe: true } }) })).statusCode).toBe(204);
     expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({}, "nao-existe") })).statusCode).toBe(204);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(0), ESPERA);
+    await app.close();
+    await resetDb();
+  });
+
+  it("limite do webhook é POR LOJA: a loja que estoura leva 429 e a outra segue; o IP da Evolution não conta", async () => {
+    resetLimits();
+    const { app, slug } = await proStoreWithWhatsapp();
+    const token = { "x-evolution-token": "token-webhook-teste-01" };
+    await registerStore(app, { storeName: "Outra", slug: "outra-loja", pix: false });
+    await prisma.store.update({ where: { slug: "outra-loja" }, data: { whatsapp: "5521977776666" } });
+    // número inválido: conta no limite da loja e para ali (sem resposta do robô rodando por trás do teste)
+    const send = (store: string) =>
+      app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: token, payload: upsert({ key: { remoteJid: "12@s.whatsapp.net" } }, store) });
+    for (let i = 0; i < STORE_WEBHOOK_MAX; i++) expect((await send(slug)).statusCode).toBe(204); // mais que os 60/min por IP de antes
+    const over = await send(slug);
+    expect(over.statusCode).toBe(429);
+    expect(JSON.parse(over.body)).toMatchObject({ code: "RATE_LIMITED" });
+    expect((await send("outra-loja")).statusCode).toBe(204);
+    resetLimits();
+    await app.close();
+    await resetDb();
+  });
+
+  it("token errado continua no limite baixo por IP (60/min) e não gasta o da Evolution", async () => {
+    const { app, slug } = await proStoreWithWhatsapp();
+    const send = (headers: Record<string, string>) => app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers, payload: upsert({}, slug) });
+    const bad = { "x-evolution-token": "errado" };
+    for (let i = 0; i < 60; i++) expect((await send(bad)).statusCode).toBe(401);
+    expect((await send(bad)).statusCode).toBe(429);
+    expect((await app.inject({ method: "POST", url: "/api/whatsapp/webhook", headers: { "x-evolution-token": "token-webhook-teste-01" }, payload: { event: "connection.update", data: {} } })).statusCode).toBe(204);
     await app.close();
     await resetDb();
   });
