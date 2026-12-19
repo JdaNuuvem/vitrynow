@@ -23,6 +23,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   // Robô de WhatsApp
   "whatsapp.message_updated": "mudou uma mensagem do robô de WhatsApp",
   "whatsapp.greeting_interval_updated": "mudou o intervalo da saudação do robô de WhatsApp",
+  "whatsapp.disconnected": "desconectou o WhatsApp do robô",
+  "whatsapp.connect_canceled": "cancelou a conexão do WhatsApp do robô",
+  "whatsapp.connection_reset": "reiniciou do zero a conexão do WhatsApp do robô",
   // Cardápio
   "catalog.import.preview": "enviou planilha de produtos",
   "catalog.import.confirm": "publicou produtos da planilha",

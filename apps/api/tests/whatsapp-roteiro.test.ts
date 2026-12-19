@@ -295,7 +295,9 @@ describe("roteiro do robô de WhatsApp (do conectar ao desconectar, mensagem por
       const r = await send("POST", "/api/store/whatsapp/bot/connect");
       const b = JSON.parse(r.body);
       const wh = fake.instances.get(slug)?.webhook as { url?: string; events?: string[]; headers?: Record<string, string> } | null;
-      check(r.statusCode === 200 && Boolean(b.qrcode) && b.pairingCode === "ABCD-1234", "QR Code e código de pareamento");
+      check(r.statusCode === 200 && Boolean(b.qrcode) && b.pairingCode === null, "QR Code (o código de pareamento só sai pedindo method: code)");
+      const rc = await send("POST", "/api/store/whatsapp/bot/connect", { method: "code" });
+      check(rc.statusCode === 200 && JSON.parse(rc.body).pairingCode === "ABCD-1234", "código de pareamento para o número de Minha loja");
       check(wh?.url === "https://app.vitryfood.com.br/api/whatsapp/webhook" && Boolean(wh?.headers), "webhook apontado para a API, com o token no cabeçalho");
       return `HTTP ${r.statusCode}, status "${b.status}", QR ${b.qrcode ? "recebido" : "AUSENTE"}, código de pareamento ${b.pairingCode ?? "-"}. Webhook: ${wh?.url} (eventos: ${wh?.events?.join(", ")}).`;
     }, []);

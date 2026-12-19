@@ -2,8 +2,9 @@ import { prisma } from "@meucardapio/db";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { clientIpOf } from "../../lib/clientIp";
 import { clientKey } from "../../lib/clientKey";
+import { logAudit } from "../../lib/audit";
 import { requireFeature } from "../../lib/subscription";
-import { evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
+import { deleteEvolutionInstance, evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { handleCustomerMessage, handleStoreMessage } from "./notifications";
 import { recordDirectSend } from "./outbox";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
@@ -84,19 +85,23 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // Parear/conectar o robô: só o dono, com o recurso no plano. Cria a instância Evolution (batizada pelo slug)
-  // e devolve o QR Code; a tela exibe e acompanha a conexão depois (GET /api/store/whatsapp/bot). Rate limit baixo:
-  // é um gatilho manual. Nunca deixa o painel cair por causa da Evolution (falha vira 502 simples).
+  // Parear/conectar o robô: só o dono, com o recurso no plano. Cria a instância Evolution (batizada pelo slug) e devolve o QR Code
+  // ou, com `method: "code"`, o CÓDIGO DE PAREAMENTO para o número de Minha loja (quem abre o painel no mesmo celular do WhatsApp).
+  // A tela chama de novo a cada ~30 s enquanto espera (o QR do WhatsApp vence em segundos): por isso 10/min. Já conectado, não
+  // recria nada. Nunca deixa o painel cair por causa da Evolution (falha vira 502 simples).
   app.post(
     "/api/store/whatsapp/bot/connect",
     {
       preHandler: [app.requirePanelAuth, app.requireOwner, requireFeature("whatsapp_auto")],
-      config: { rateLimit: { max: 3, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
     },
     async (request, reply) => {
       const storeId = request.user.storeId;
+      const raw = (request.body as Record<string, unknown> | undefined)?.method;
+      if (raw !== undefined && raw !== "qrcode" && raw !== "code") return reply.code(400).send({ error: "Escolha conectar por QR Code ou por código." });
       if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
-      const result = await provisionInstance(storeId);
+      const result = await provisionInstance(storeId, raw ?? "qrcode");
+      if (result.status === "no_number") return reply.code(400).send({ error: "Cadastre o WhatsApp da loja em Minha loja para receber o código de conexão." });
       if (result.status === "unavailable") return reply.code(502).send({ error: "Não foi possível preparar a conexão agora. Tente de novo." });
       return result;
     },
@@ -123,19 +128,29 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
-  // Desconectar: só o dono. Faz logout da sessão na Evolution (o celular deixa de aparecer em "Aparelhos conectados"
-  // e o robô para de responder e de avisar). A instância fica, pronta para um QR novo. Sem exigir o plano: quem
-  // rebaixou o plano precisa conseguir tirar o número do robô.
+  // Desconectar: só o dono. Faz logout da sessão na Evolution (o celular deixa de aparecer em "Aparelhos conectados" e o robô
+  // para de responder e de avisar). Também CANCELA uma conexão em andamento (QR gerado e não escaneado). A instância fica, pronta
+  // para um QR novo. `reset: true` = começar do zero: apaga a instância (sessão travada, número trocado no celular); o próximo
+  // Conectar cria outra. Sem exigir o plano: quem rebaixou o plano precisa conseguir tirar o número do robô. Fica na Auditoria.
   app.post(
     "/api/store/whatsapp/bot/disconnect",
     { preHandler: [app.requirePanelAuth, app.requireOwner], config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (request, reply) => {
-      const store = await prisma.store.findUnique({ where: { id: request.user.storeId }, select: { slug: true } });
+      const { storeId, userId } = request.user;
+      const reset = (request.body as Record<string, unknown> | undefined)?.reset === true;
+      const store = await prisma.store.findUnique({ where: { id: storeId }, select: { slug: true } });
       if (!store) return reply.code(404).send({ error: "Loja não encontrada." });
       if (!evolutionConfig()) return reply.code(503).send({ error: "O robô de WhatsApp ainda não foi configurado no servidor." });
       const instance = whatsappInstanceOf(store.slug);
-      if ((await getEvolutionConnectionState(instance)) !== "open") return { disconnected: true }; // já estava desconectado
+      if (reset) {
+        if (!(await deleteEvolutionInstance(instance))) return reply.code(502).send({ error: "Não foi possível reiniciar a conexão agora. Tente de novo." });
+        await logAudit({ storeId, userId, action: "whatsapp.connection_reset", targetType: "Store", targetId: storeId });
+        return { disconnected: true, reset: true };
+      }
+      const state = await getEvolutionConnectionState(instance);
+      if (state !== "open" && state !== "connecting") return { disconnected: true }; // já estava desconectado (ou nem existe)
       if (!(await logoutEvolutionInstance(instance))) return reply.code(502).send({ error: "Não foi possível desconectar agora. Tente de novo." });
+      await logAudit({ storeId, userId, action: state === "open" ? "whatsapp.disconnected" : "whatsapp.connect_canceled", targetType: "Store", targetId: storeId });
       return { disconnected: true };
     },
   );
