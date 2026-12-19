@@ -7,6 +7,7 @@ import { requireMfa } from "../lib/mfaGate";
 import { abacatePayConfigured, createPlatformPix } from "../lib/abacatePay";
 import { PIX_EXPIRATION_MINUTES } from "../lib/mercadopago";
 import { isFeature, isProFeature } from "../lib/features";
+import { isOnStandBy } from "../lib/entitlements";
 import { getEntitlements, getStoreSubscription, getSubscriptionView } from "../lib/subscription";
 
 // Planos e assinatura da loja. Cobrança por PIX (Mercado Pago, conta da plataforma);
@@ -18,7 +19,8 @@ const subscriptionRoutes: FastifyPluginAsync = async (app) => {
       orderBy: { position: "asc" },
       select: { code: true, name: true, priceCents: true, features: true, limits: true },
     });
-    return { plans };
+    // Recurso em stand-by (prato 3D com DISH3D_ENABLED desligada) não é vendido: some da lista, continua gravado no plano.
+    return { plans: plans.map((plan) => ({ ...plan, features: plan.features.filter((key) => !isOnStandBy(key)) })) };
   });
 
   app.get("/api/store/subscription", { preHandler: app.requirePanelAuth }, async (request) => {

@@ -14,7 +14,7 @@ export const FEATURE_REGISTRY = {
   tab_service: { released: true, tier: "BASICO" }, // comanda (conta da mesa) com pagamento dividido — API-42/43 (routes/tables.ts /receive)
   scheduled_orders: { released: true, tier: "BASICO" }, // pedido agendado — API-40 (storefront scheduledFor + job schedule.release)
   whatsapp_auto: { released: true, tier: "BASICO" }, // WhatsApp automático — API-41 (modules/whatsapp); sem EVOLUTION_API_URL a loja roda em modo fake (só log)
-  dish_3d: { released: true, tier: "PRO" }, // PRATO 3D (routes/dish3d.ts); sem DISH3D_PROVIDER configurado a rota responde 503 DISH3D_UNAVAILABLE
+  dish_3d: { released: true, tier: "PRO" }, // PRATO 3D (routes/dish3d.ts); sem DISH3D_PROVIDER configurado a rota responde 503 DISH3D_UNAVAILABLE; em STAND-BY pela chave DISH3D_ENABLED (shared-types, 18/12/2026): fica no plano gravado, mas não vale nem aparece (entitlements.isOnStandBy)
   floor_3d: { released: true, tier: "PRO" }, // SALÃO 3D: mapa e planta (GET/PUT /api/floor em routes/tables.ts)
   reels: { released: true, tier: "BASICO" }, // Reels de até 30 s (ADR-0021); além do plano, a chave geral REELS_ENABLED (desligada por padrão)
   advanced_reports: { released: true, tier: "BASICO" }, // relatórios avançados — API-45 (GET /api/reports/advanced)

@@ -3,6 +3,7 @@ import { AI_CREDIT_BALANCE_MAX, type CreditPackage } from "@meucardapio/shared-t
 import { CodedError } from "../shared/errors";
 import { logAudit } from "./audit";
 import { creditBalance } from "./dish3d";
+import { dish3dEnabled } from "./dish3dSwitch";
 import { abacatePayConfigured, createPlatformPix } from "./abacatePay";
 import { PIX_EXPIRATION_MINUTES } from "./mercadopago";
 import { originsFor } from "./paymentStateMachine";
@@ -39,7 +40,9 @@ export function parseCreditPackages(raw: string | undefined): { packages: Credit
 }
 
 // Sem a chave da AbacatePay (ABACATEPAY_API_KEY) não há como gerar o Pix: a compra fica escondida, como sem pacotes (nunca um botão que falha).
-export const creditPackages = (env: NodeJS.ProcessEnv = process.env) => (abacatePayConfigured(env) ? parseCreditPackages(env.CREDIT_PACKAGES).packages : []);
+// Os créditos só servem ao prato 3D: em stand-by (DISH3D_ENABLED) também não há venda.
+export const creditPackages = (env: NodeJS.ProcessEnv = process.env) =>
+  abacatePayConfigured(env) && dish3dEnabled() ? parseCreditPackages(env.CREDIT_PACKAGES).packages : [];
 
 const openPurchaseWhere = (storeId: string, now: Date): Prisma.AiCreditPurchaseWhereInput => ({
   storeId,

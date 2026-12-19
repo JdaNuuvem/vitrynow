@@ -14,6 +14,18 @@
 
 ---
 
+## Prato 3D em STAND-BY — 2 toques no existente (18/12/2026, a pedido do dono)
+
+**Decisão do dono:** "vamos deixar a feature de prato 3D off por enquanto, em stand by". Nada foi apagado: tudo fica atrás de UMA chave, no mesmo padrão do iFood.
+
+**Chave única:** `DISH3D_ENABLED` em `packages/shared-types/src/constants.ts` (hoje `false`). Web e API leem a MESMA constante. **Para religar:** trocar para `true`; menu, página, guia, checklist, planos e o "Ver em 3D" do cardápio voltam sozinhos, e os testes seguem a chave.
+
+Arquivos do `apps/web` tocados (só uma condição pela chave; nenhum layout, CSS ou componente mudou):
+1. `core/navigation/panelNavigation.ts` — o item "Pratos 3D" (Cardápio) só entra em `PANEL_ROUTES` com a chave ligada: some do menu, das abas, de "Todas as páginas" e da busca. Teste: `panelNavigation.test.ts` (índice de páginas ignora `/dashboard/pratos-3d` com a chave desligada + teste da chave).
+2. `app/dashboard/pratos-3d/page.tsx` — com a chave desligada, o endereço antigo **redireciona para `/dashboard`**. A tela `features/pratos3d/` continua inteira.
+
+**Sem mudança no web, porque vem da API:** o cardápio não mostra "Ver em 3D"/"Ver na mesa" (a API manda `model3dUrl: null` mesmo em prato publicado); a lista de planos e os recursos do plano não trazem `dish_3d` (o Premium mostra só o Salão 3D a mais); o guia de uso não tem o passo "Prato em 3D" (`ONBOARDING_GUIDE` em shared-types); o checklist não cobra a medida do 3D; as rotas do 3D e a compra de créditos respondem 503 `DISH3D_UNAVAILABLE`. **Ficou como está:** a concessão manual de créditos no back-office (só equipe da plataforma) e os rótulos da Auditoria (histórico).
+
 ## Cobranças da PLATAFORMA agora pela AbacatePay (18/12/2026, decisão do dono) — nada quebra no web; 1 PROPOSTA
 - **O que mudou (só backend):** a mensalidade do plano e a compra de créditos de Pratos 3D geram o Pix pela **AbacatePay** (antes: conta da plataforma no Mercado Pago). O **Mercado Pago** fica só para as LOJAS cobrarem os clientes (Pix e cartão no cardápio).
 - **Contrato igual:** `POST /api/store/subscription/checkout` e `POST /api/store/credits/purchase` devolvem o mesmo `payment`/`purchase` (`pixQrCode` = copia e cola, `pixQrCodeBase64` = só o base64 da imagem, sem `data:`; `expiresAt`). O `PixCheckoutModal` e o `BuyCreditsDialog` funcionam sem mudança. Sem a chave da AbacatePay: 503 `PLATFORM_PIX_UNAVAILABLE` e `credits.packages: []`, como antes.

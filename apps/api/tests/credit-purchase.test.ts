@@ -7,6 +7,11 @@ import { paymentVerifyJob, resetPlatformVerifyMemory, VERIFY_GRACE_MS } from "..
 import { createPlatformPix, signAbacateBody } from "../src/lib/abacatePay";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { makeApp, registerStore, resetDb } from "./helpers";
+import { setDish3dEnabledForTests } from "../src/lib/dish3dSwitch";
+
+// O prato 3D está em STAND-BY no produto (DISH3D_ENABLED em shared-types). Estes testes provam o recurso com a chave religada só
+// neste processo; o comportamento desligado é provado em dish3d-stand-by.test.ts.
+setDish3dEnabledForTests(true);
 
 // Estado que a "AbacatePay" devolve na consulta (GET /transparents/check), por id da cobrança.
 const remoteStatus = new Map<string, string>();

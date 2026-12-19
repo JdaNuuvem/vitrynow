@@ -10,6 +10,11 @@ import { GlbRealSizeError, measureGlb, rescaleGlbToRealWidth } from "../src/lib/
 import { InMemoryObjectStorage, setObjectStorage } from "../src/lib/objectStorage";
 import { resetLimits } from "../src/lib/slidingLimit";
 import { login, makeApp, registerStore, resetDb } from "./helpers";
+import { setDish3dEnabledForTests } from "../src/lib/dish3dSwitch";
+
+// O prato 3D está em STAND-BY no produto (DISH3D_ENABLED em shared-types). Estes testes provam o recurso com a chave religada só
+// neste processo; o comportamento desligado é provado em dish3d-stand-by.test.ts.
+setDish3dEnabledForTests(true);
 
 const BOUNDARY = "----vitry3d";
 function multipart(files: Buffer[], fields: Record<string, string> = {}) {

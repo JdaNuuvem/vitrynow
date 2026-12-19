@@ -4,6 +4,7 @@
 import type { GroupRow } from "../modules/optionGroups/optionGroups.domain";
 import type { Category, Product, ProductAdditional, Store } from "@meucardapio/db";
 import { serviceModesOf } from "@meucardapio/shared-types";
+import { dish3dEnabled } from "./dish3dSwitch";
 import { safeTimeZone } from "./storeTime";
 
 export const PUBLIC_STORE_KEYS = ["name", "slug", "logoUrl", "coverImageUrl", "primaryColor", "address", "whatsapp", "instagramUrl", "facebookUrl", "tiktokUrl", "websiteUrl", "openingHours", "minOrderCents", "deliveryEnabled", "pickupEnabled", "serviceModes", "acceptingOrders", "deliveryFeeCents", "hideSoldOutProducts", "timezone", "menuLayout"] as const;
@@ -84,8 +85,8 @@ export const publicProduct = (p: PublicProductInput) => ({
   serves: p.saleUnit === "UN" ? p.serves : null,
   isSingleDish: p.isSingleDish,
   sellAlone: p.sellAlone,
-  model3dUrl: p.model3dPublished ? p.model3dUrl : null, // PRATO 3D: rascunho nunca é público
-  model3dWidthMm: p.model3dPublished ? p.model3dWidthMm : null, // PRATO 3D: largura real (cm x 10) que o AR usa; sem medida, sem AR
+  model3dUrl: p.model3dPublished && dish3dEnabled() ? p.model3dUrl : null, // PRATO 3D: rascunho nunca é público; em stand-by, nenhum
+  model3dWidthMm: p.model3dPublished && dish3dEnabled() ? p.model3dWidthMm : null, // PRATO 3D: largura real (cm x 10) que o AR usa; sem medida, sem AR
   unavailable: p.unavailable, // RN-B8-05: grupo obrigatorio sem opcao ativa => nao da para pedir (calculado pela rota)
 });
 

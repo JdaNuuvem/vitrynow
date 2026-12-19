@@ -48,6 +48,15 @@ export const isStoreTimezone = (value: unknown): value is StoreTimezone => typeo
  */
 export const IFOOD_ENABLED: boolean = false;
 
+/**
+ * CHAVE ÚNICA do PRATO 3D no produto (decisão do dono, 18/12/2026: "deixar a feature de prato 3D off, em stand by").
+ * `false` = some do painel (menu, busca e a página /dashboard/pratos-3d, que volta ao início), do guia de uso, do checklist de
+ * configuração e da lista de recursos dos planos; o cardápio para de mostrar "Ver em 3D" (a API não manda o modelo) e as rotas do
+ * 3D (gerar, publicar, comprar créditos) respondem 503 DISH3D_UNAVAILABLE. Modelos e créditos já gravados ficam no banco, intactos.
+ * Para RELIGAR: mude para `true` aqui (web e API leem esta mesma constante); o provedor continua em DISH3D_PROVIDER/FAL_KEY.
+ */
+export const DISH3D_ENABLED: boolean = false;
+
 export const PANEL_ROLES = ["OWNER", "STAFF"] as const;
 export type PanelRole = (typeof PANEL_ROLES)[number];
 

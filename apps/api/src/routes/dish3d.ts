@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { creditPurchaseSchema, DISH3D_MAX_PHOTO_BYTES, DISH3D_MAX_PHOTOS, dish3dSizeSchema } from "@meucardapio/shared-types";
 import { creditShop, getCreditPurchase, startCreditPurchase } from "../lib/creditPurchase";
 import { getDish3d, listDish3d, removeDish3d, setDish3dPublished, setDish3dSize, startDish3d } from "../lib/dish3d";
+import { requireDish3dEnabled } from "../lib/dish3dSwitch";
 import { requireVerifiedEmail } from "../lib/emailVerification";
 import { requireFeature } from "../lib/subscription";
 import { CodedError, useDomainErrors } from "../shared/errors";
@@ -11,7 +12,8 @@ import { CodedError, useDomainErrors } from "../shared/errors";
 const dish3dRoutes: FastifyPluginAsync = async (app) => {
   useDomainErrors(app);
   await app.register(multipart, { limits: { fileSize: DISH3D_MAX_PHOTO_BYTES, files: DISH3D_MAX_PHOTOS, fields: 1, parts: DISH3D_MAX_PHOTOS + 1 } });
-  const owner = { preHandler: [app.requirePanelAuth, app.requireOwner, requireFeature("dish_3d")] };
+  // Stand-by (DISH3D_ENABLED): com a chave desligada TODAS as rotas daqui (inclusive a compra de créditos) respondem 503.
+  const owner = { preHandler: [app.requirePanelAuth, app.requireOwner, requireDish3dEnabled, requireFeature("dish_3d")] };
   const actorOf = (user: { storeId: string; userId: string }) => ({ storeId: user.storeId, id: user.userId });
 
   // A lista leva junto o que a loja precisa para COMPRAR créditos: teto, quanto ainda cabe e os pacotes à venda (vazio = sem venda).
