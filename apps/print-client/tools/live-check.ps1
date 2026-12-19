@@ -38,7 +38,7 @@ $srcs = @(
   "Printing\TicketDocument.cs", "Printing\TicketText.cs", "Printing\TicketBuilder.cs", "Printing\TextTicketWriter.cs", "Printing\IPrintTarget.cs",
   "Printing\GdiTicketPainter.cs", "Printing\VirtualPrintTarget.cs", "Printing\PrinterProbe.cs",
   "Services\PrintFailure.cs", "Services\PrintCoordinator.cs", "Services\DeviceClient.cs", "Services\PrintLedger.cs", "Services\SecretStore.cs",
-  "Services\AppSettings.cs", "Services\ApiUrlPolicy.cs", "Services\Logger.cs"
+  "Services\AppSettings.cs", "Services\ApiUrlPolicy.cs", "Services\VitryServer.cs", "Services\Logger.cs"
 ) | ForEach-Object { Join-Path $ClientDir $_ }
 $srcs += (Join-Path $PSScriptRoot "LiveCheck.cs")
 $o = & $csc /nologo /target:library "/out:$dll" /r:mscorlib.dll /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.Management.dll "/r:$json" @srcs 2>&1 | Out-String

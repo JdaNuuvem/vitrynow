@@ -498,6 +498,24 @@ model DeviceToken {
   @@index([storeId])
 }
 
+// Login do programa da impressora pelo navegador: autorização dada pelo dono no painel, trocada UMA vez pela chave de impressora
+// (POST /api/printer-link/exchange). Só o hash do código fica no banco; vence em minutos e só abre com o segredo (PKCE) que
+// nunca saiu do computador que pediu. A chave (DeviceToken) nasce na troca, não na autorização.
+model PrinterLinkCode {
+  id             String    @id @default(cuid())
+  storeId        String
+  userId         String
+  codeHash       String    @unique
+  challenge      String // PKCE S256: base64url(sha256(verifier))
+  label          String?
+  replaceTokenId String? // chave a revogar na troca (mesmo computador conectando de novo, ou limite do plano)
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
 model Category {
   id        String    @id @default(cuid())
   storeId   String

@@ -1,4 +1,5 @@
 import { prisma } from "@meucardapio/db";
+import { acquireLimitWindow, getEntitlements } from "../../lib/subscription";
 import { newSecretToken } from "../../lib/tokenHash";
 import { disconnectDevice } from "../../realtime/hub";
 import { prismaAuditLogger } from "../../shared/audit";
@@ -15,5 +16,9 @@ export default buildDeviceTokenRoutes(
       generateToken: () => newSecretToken("mcd_"), // 256 bits; prefixo facilita varredura de segredos
     },
     disconnectDevice,
+    async (storeId) => {
+      const max = (await getEntitlements(storeId)).limits.maxPrinters;
+      return { max, release: max === null ? () => {} : await acquireLimitWindow(storeId, "maxPrinters") };
+    },
   ),
 );

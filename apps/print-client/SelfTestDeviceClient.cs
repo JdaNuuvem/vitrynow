@@ -152,7 +152,7 @@ namespace MeuCardapio.PrintClient
                         Thread.Sleep(900);
                         Check("chave recusada (" + code + ") por mais que a janela: pausa e dispara KeyRevoked 1 vez", got && Volatile.Read(ref revoked) == 1);
                         Check("chave recusada (" + code + "): pausado nao chama a API (sem sonda no periodo)", api.Total == atRevoke);
-                        lock (status) Check("chave recusada (" + code + "): mensagem explica, pede chave nova e diz que volta sozinho", status.Any(s => s.Contains("PAUSADA") && s.Contains("Configurar chave") && s.Contains("testa de novo")));
+                        lock (status) Check("chave recusada (" + code + "): mensagem explica, manda conectar de novo e diz que volta sozinho", status.Any(s => s.Contains("PAUSADA") && s.Contains("Conectar loja") && s.Contains("testa de novo")));
                     }
                 }
             }

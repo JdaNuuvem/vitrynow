@@ -190,7 +190,7 @@
 	# apps/web/core/routing/storeRoutes.test.ts).
 	@cardapio {
 		path_regexp ^/(loja/.*|[a-z0-9-]+/?)$
-		not path /dashboard /login /cadastro /plataforma /parceiro /esqueci-senha /reset-senha /verificar-email /dev
+		not path /dashboard /login /cadastro /plataforma /parceiro /esqueci-senha /reset-senha /verificar-email /conectar-impressora /dev
 	}
 	handle @cardapio {
 		rate_limit {

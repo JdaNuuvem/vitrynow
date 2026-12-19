@@ -21,6 +21,7 @@ namespace MeuCardapio.PrintClient
             SelfTestUpdater.Run();      // PC-04: updater com manifesto assinado
             SelfTestDeviceClient.Run(); // PC-05/06: DeviceClient real contra API falsa
             SelfTestInstall.Run();      // PC-09: instancia unica
+            SelfTestLogin.Run();        // login pelo navegador (PKCE) e troca de conexao com o app aberto
             SelfTestAudio.Run();        // PC-14: sons de alerta gerados (sem WMP nem arquivos de terceiros)
             SelfTestJobs.Run();         // PC-03: cliente no modo PrintJob (claim/ack, ADR-0004)
             SelfTestHarness.Run();      // PC-12/QA-06: pipeline completo com impressora virtual e falhas simuladas

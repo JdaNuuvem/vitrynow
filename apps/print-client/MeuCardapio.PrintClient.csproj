@@ -57,11 +57,14 @@
     <Compile Include="SelfTestAudio.cs" />
     <Compile Include="SelfTestJobs.cs" />
     <Compile Include="SelfTestInstall.cs" />
+    <Compile Include="SelfTestLogin.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Models\PrintableOrder.cs" />
     <Compile Include="Models\PrintJob.cs" />
     <Compile Include="Services\AppContext.cs" />
     <Compile Include="Services\ApiUrlPolicy.cs" />
+    <Compile Include="Services\VitryServer.cs" />
+    <Compile Include="Services\BrowserLogin.cs" />
     <Compile Include="Services\AppSettings.cs" />
     <Compile Include="Services\AlertSounds.cs" />
     <Compile Include="Services\AudioPlayer.cs" />

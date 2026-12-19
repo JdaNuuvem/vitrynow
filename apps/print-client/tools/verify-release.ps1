@@ -41,7 +41,7 @@ public static class Verify
 }
 '@ | Set-Content -Path $glue -Encoding UTF8
 $srcs = @("Services\UpdateVerifier.cs", "Services\UpdateState.cs", "Services\Updater.cs", "Services\UpdateTransport.cs",
-          "Services\AppSettings.cs", "Services\SecretStore.cs", "Services\ApiUrlPolicy.cs", "Services\Logger.cs") | ForEach-Object { Join-Path $base $_ }
+          "Services\AppSettings.cs", "Services\SecretStore.cs", "Services\ApiUrlPolicy.cs", "Services\VitryServer.cs", "Services\Logger.cs") | ForEach-Object { Join-Path $base $_ }
 $dll = Join-Path $tmp "Verify.dll"
 $json = Join-Path $base "libs\Newtonsoft.Json.dll"
 $o = & $csc /nologo /target:library "/out:$dll" /r:mscorlib.dll /r:System.dll /r:System.Core.dll /r:System.Security.dll /r:System.Net.Http.dll "/r:$json" @srcs $glue 2>&1 | Out-String

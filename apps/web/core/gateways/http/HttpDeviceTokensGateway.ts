@@ -13,6 +13,10 @@ export class HttpDeviceTokensGateway implements DeviceTokensGateway {
     return this.http.post<{ token: DeviceToken }>("/api/device-tokens", { label: label || undefined }, options);
   }
 
+  authorizeLink(input: { challenge: string; label?: string; replaceTokenId?: string }, options?: RequestOptions) {
+    return this.http.post<{ code: string; expiresAt: string }>("/api/device-tokens/link", input, options);
+  }
+
   revoke(id: string, options?: RequestOptions) {
     return this.http.post(`/api/device-tokens/${id}/revoke`, undefined, options);
   }

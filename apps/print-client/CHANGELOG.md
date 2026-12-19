@@ -3,7 +3,10 @@
 A versão do app vem de `Properties\AssemblyInfo.cs` (fonte única); `build.ps1` falha se `installer.iss` anunciar outra.
 O hash do EXE de cada release sai em `tools\build-installer.ps1` e entra no manifesto de atualização (`tools\sign-update.ps1`).
 
-## Próxima versão (ainda sem release)
+## 1.2.0 (19/12/2026)
+- Conectar a loja sem digitar nada: "Entrar com a Vitry" abre o navegador, o dono clica em Autorizar e o programa já fica conectado.
+- Quem preferir cola a chave gerada no painel. O endereço do servidor não é mais pedido em lugar nenhum.
+- "Configurar chave" virou "Conectar loja". A loja nova vale na hora, inclusive o aviso em tempo real, sem fechar e abrir o programa.
 - Tíquete de ALTERAÇÃO do pedido (schema 5): item cancelado ou acrescentado depois que a cozinha recebeu o pedido sai com "SAIU (NÃO PREPARAR)", "ENTROU" e o pedido como ficou.
 - Tíquete MESA ALTERADA (schema 6): o pedido mudou de mesa com o prato ainda na cozinha; sai "SAIU DA MESA 01", "AGORA: MESA 05" e o pedido, para o prato não ir para a mesa antiga.
 - Tíquete REFAZER (schema 6): prato de mesa que faltou, foi para a mesa errada ou voltou; sai "REFAZER", o motivo, só os pratos a refazer e o pedido completo para conferir (sem cobrar de novo).

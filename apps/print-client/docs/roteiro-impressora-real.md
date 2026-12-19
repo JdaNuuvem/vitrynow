@@ -19,7 +19,7 @@ Para quando existir uma impressora. Item de aceite pendente do G3; **não bloque
 | 11 | Imprima um pedido, **feche o app à força** (Gerenciador de Tarefas) logo depois e reabra | Não reimprime; o pedido some da lista pendente da API | ☐ |
 | 12 | Deixe 3 pedidos entrarem juntos | Saem 3 tíquetes, na ordem, cada um 1 vez | ☐ |
 | 13 | Derrube a rede por 1 min e volte | O app reconecta sozinho; nenhum pedido perdido nem repetido | ☐ |
-| 14 | Revogue a chave da impressora no painel de DEV | Faixa "chave recusada/revogada" e impressão pausada; com chave nova em "Configurar chave..." volta sozinho | ☐ |
+| 14 | Revogue a chave da impressora no painel de DEV | Faixa "chave recusada/revogada" e impressão pausada; com "Conectar loja..." (login ou chave nova) volta na hora | ☐ |
 
 **Se algo falhar:** anote o número do passo, a foto do papel, o trecho de `%LOCALAPPDATA%\MeuCardapioPrintClient\logs\print-client.log` e abra pendência no BOARD para o Ritchie. **Não** imprima pedidos de lojas reais nem conecte em produção.
 

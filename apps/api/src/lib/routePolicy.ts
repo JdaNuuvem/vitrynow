@@ -117,6 +117,7 @@ export const PANEL_ROUTE_POLICY: Record<string, PanelPolicy> = {
   "PUT /api/store/print-receipt": "blocked", // comprovante do cliente junto com o pedido é configuração
   "POST /api/print-jobs/test": "blocked", // API-12: teste de impressora é configuração
   "POST /api/device-tokens": "blocked",
+  "POST /api/device-tokens/link": "blocked", // login do programa da impressora: vira chave nova (cadastro)
   // Matriz do Leonardo (leonardo/matriz-rotas-por-fase.md): revogar chave é "cadastro" ⇒ bloqueado na
   // Consulta. Risco anotado no quadro: chave vazada só pode ser revogada depois de reativar.
   "POST /api/device-tokens/:id/revoke": "blocked",
@@ -230,6 +231,8 @@ export const PUBLIC_ROUTE_POLICY: Record<string, PublicPolicy> = {
   "POST /api/payments/abacatepay/webhook": "exempt", // aviso da AbacatePay: autenticado pelo webhookSecret + assinatura HMAC do corpo
   // API-41: webhook do WhatsApp (Evolution): é o próprio cliente escrevendo para a loja; nunca bloqueado pela assinatura.
   "POST /api/whatsapp/webhook": "exempt",
+  // Programa da impressora troca a autorização do dono pela chave: a assinatura já foi conferida ao autorizar (minutos antes).
+  "POST /api/printer-link/exchange": "exempt",
   // Ask de on-demand TLS do Caddy (fase 2): emissão de certificado é da infraestrutura, não da assinatura da loja.
   "GET /api/internal/tls-ask": "exempt",
   // A1: o web traduz o domínio próprio VERIFICADO para a loja (só rede interna + segredo de serviço); infraestrutura, não assinatura.
