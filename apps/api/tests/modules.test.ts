@@ -106,13 +106,15 @@ describe("módulos em camadas — contrato HTTP", () => {
     const created = json(await call("POST", "/api/device-tokens", { label: "x" })).token;
     await call("POST", `/api/device-tokens/${created.id}/revoke`);
 
-    // a gravação do log é fire-and-forget: espera aparecer
+    // a gravação do log é fire-and-forget: espera as DUAS ações (contar 2 linhas não basta: o cadastro da loja também grava `store.register`)
+    const expected = ["device_token.create", "device_token.revoke"];
     let actions: string[] = [];
-    for (let i = 0; i < 20 && actions.length < 2; i++) {
+    for (let i = 0; i < 40; i++) {
       actions = json(await call("GET", "/api/audit-log")).logs.map((l: { action: string }) => l.action);
-      if (actions.length < 2) await new Promise((r) => setTimeout(r, 50));
+      if (expected.every((action) => actions.includes(action))) break;
+      await new Promise((r) => setTimeout(r, 50));
     }
-    expect(actions).toEqual(expect.arrayContaining(["device_token.create", "device_token.revoke"]));
+    expect(actions).toEqual(expect.arrayContaining(expected));
   });
 
   it("equipe: convida, e-mail duplicado é 409, remove; não remove a si mesmo nem o último dono", async () => {
