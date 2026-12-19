@@ -1,5 +1,5 @@
 import type { PanelRole } from "@/core/gateways/AuthGateway";
-import { IFOOD_ENABLED, type StaffArea } from "@meucardapio/shared-types/constants";
+import { DISH3D_ENABLED, IFOOD_ENABLED, type StaffArea } from "@meucardapio/shared-types/constants";
 import type { IconName } from "@/shared/icons/Icon";
 
 // As 6 portas do painel (menu de cima, abas da porta e "Todas as páginas" usam os mesmos nomes).
@@ -42,7 +42,8 @@ export const PANEL_ROUTES: readonly PanelRoute[] = [
   { id: "cupons", area: "CARDAPIO", group: "Cardápio", label: "Cupons", tooltip: "Cupons", href: "/dashboard/cupons", icon: "coupons", keywords: ["desconto", "promoção", "código"] },
   { id: "aparencia", area: "CARDAPIO", group: "Cardápio", label: "Aparência do cardápio", tooltip: "Editar cores e banner do cardápio", href: "/dashboard/conta/aparencia", icon: "settings", keywords: ["cardapio", "cor", "cores", "capa", "banner", "personalizar"] },
   { id: "reels", area: "CARDAPIO", group: "Cardápio", label: "Reels", tooltip: "Vídeos curtos dos pratos no cardápio", href: "/dashboard/reels", icon: "image", keywords: ["vídeo", "video", "reels", "stories", "instagram", "tiktok"] },
-  { id: "pratos-3d", group: "Cardápio", ownerOnly: true, label: "Pratos 3D", tooltip: "Modelo 3D do prato a partir de fotos", href: "/dashboard/pratos-3d", icon: "image", keywords: ["3d", "realidade aumentada", "ar", "foto", "modelo", "girar prato"] },
+  // Prato 3D em stand-by (decisão do dono, 18/12/2026): só volta ao menu com a chave DISH3D_ENABLED (shared-types).
+  ...(DISH3D_ENABLED ? [{ id: "pratos-3d", group: "Cardápio", ownerOnly: true, label: "Pratos 3D", tooltip: "Modelo 3D do prato a partir de fotos", href: "/dashboard/pratos-3d", icon: "image", keywords: ["3d", "realidade aumentada", "ar", "foto", "modelo", "girar prato"] } satisfies PanelRoute] : []),
   { id: "estoque", area: "ESTOQUE", group: "Cardápio", label: "Estoque", tooltip: "Opcional: ingredientes, receitas dos pratos, compras e perdas", href: "/dashboard/estoque", icon: "stock", keywords: ["insumo", "ficha técnica", "compra", "perda", "desperdício", "estragado", "contagem", "carne"] },
   // Mesas
   { id: "mesas", area: "MESAS", group: "Mesas", label: "Mesas e QR", tooltip: "Gerenciar mesas e códigos QR", href: "/dashboard/mesas", icon: "mesa", keywords: ["salão", "qr code", "atendimento à mesa"] },

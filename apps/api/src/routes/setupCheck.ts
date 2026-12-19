@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "@meucardapio/db";
 import { panelRoleSchema, type HiddenProductReason, type SetupCheckId } from "@meucardapio/shared-types";
+import { dish3dEnabled } from "../lib/dish3dSwitch";
 import { getEntitlements } from "../lib/subscription";
 
 // ONB-AVISOS: "Por que não aparece?" — confere a configuração da loja e diz o que impede o cliente de ver ou pedir.
@@ -110,7 +111,7 @@ export async function runSetupCheck(storeId: string, userId: string | null = nul
   // D3: loja nova já nasce na fila. Sem impressora cadastrada a loja usa só a tela (não é defeito); o aviso é para a
   // impressora cadastrada que nunca conectou (mesma regra do alerta de fila parada em jobs/queueWatch.ts).
   add("PRINT_QUEUE_NO_PRINTER", store.printMode === "QUEUE" && Boolean(printerRegistered) && !deviceSeen);
-  add("DISH3D_NO_SIZE", dish3dNoSize > 0, dish3dNoSize);
+  add("DISH3D_NO_SIZE", dish3dEnabled() && dish3dNoSize > 0, dish3dNoSize); // stand-by (DISH3D_ENABLED): não cobra medida de um recurso desligado
   add("DOMAIN_PENDING", domainsPending > 0, domainsPending);
   // só avisa do caixa a quem já usa o caixa (abriu ao menos uma vez)
   add("CASH_NOT_OPEN", cashTotal > 0 && cashOpen === 0);

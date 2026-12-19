@@ -1,6 +1,7 @@
 // Guia de uso do painel (ONB-GUIA): trilhas em ORDEM, cada passo com uma frase de "para que serve" e a tela certa.
 // Fonte única dos textos do guia: a API devolve o estado de cada passo e o painel mostra estes textos (não copie no web).
 // Os 8 passos de ONBOARDING_STEPS continuam sendo o checklist "x de 8"; o guia os reaproveita e acrescenta os demais.
+import { DISH3D_ENABLED } from "./constants";
 
 export type GuideFeature = "multi_user" | "table_qr" | "whatsapp_auto" | "dish_3d" | "reels";
 
@@ -71,7 +72,8 @@ export const ONBOARDING_GUIDE: readonly GuideTrackDef[] = [
       { id: "SHARE", title: "Divulgar o cardápio", why: "Toque em \"Copiar link\" no topo do menu do painel e cole na bio do Instagram e no status do WhatsApp.", href: "/dashboard", linkLabel: "Ir para o início", after: ["FIRST_PRODUCT", "TEST_ORDER"] },
       { id: "COUPON", title: "Cupom de desconto", why: "Um cupom de primeira compra ajuda o cliente novo a experimentar.", href: "/dashboard/cupons", linkLabel: "Criar cupom", optional: true },
       { id: "REELS", title: "Vídeos dos pratos", why: "Vídeos curtos no cardápio, no estilo Reels, abrem o apetite.", href: "/dashboard/reels", linkLabel: "Enviar vídeo", optional: true, feature: "reels", after: ["FIRST_PRODUCT"] },
-      { id: "DISH_3D", title: "Prato em 3D", why: "O cliente vê o prato em 3D e em tamanho real pela câmera.", href: "/dashboard/pratos-3d", linkLabel: "Criar prato 3D", optional: true, feature: "dish_3d", after: ["FIRST_PRODUCT"] },
+      // Prato 3D em stand-by (DISH3D_ENABLED): o passo só entra com a chave ligada.
+      ...(DISH3D_ENABLED ? [{ id: "DISH_3D", title: "Prato em 3D", why: "O cliente vê o prato em 3D e em tamanho real pela câmera.", href: "/dashboard/pratos-3d", linkLabel: "Criar prato 3D", optional: true, feature: "dish_3d", after: ["FIRST_PRODUCT"] } satisfies GuideStepDef] : []),
       { id: "WHATSAPP_BOT", title: "Robô de WhatsApp", why: "Responde o cliente sozinho com o link do cardápio e avisa o andamento do pedido.", href: "/dashboard/conta/whatsapp", linkLabel: "Conectar WhatsApp", optional: true, feature: "whatsapp_auto" },
       { id: "DOMAIN", title: "Endereço próprio", why: "Use um endereço com o nome da loja no lugar do link padrão.", href: "/dashboard/conta/dominios", linkLabel: "Configurar domínio", optional: true },
     ],

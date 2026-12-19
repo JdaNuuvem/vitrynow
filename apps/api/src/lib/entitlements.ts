@@ -1,4 +1,5 @@
 import type { Plan, Subscription } from "@meucardapio/db";
+import { dish3dEnabled } from "./dish3dSwitch";
 import { isFeature, isReleased, type Feature } from "./features";
 
 // Núcleo PURO de entitlements (ADR-0003 §2): fase da assinatura, recursos, limites e o que cada
@@ -65,9 +66,12 @@ export type Entitlements = {
 type SubscriptionLike = Pick<Subscription, "status" | "trialEndsAt" | "currentPeriodEnd">;
 type PlanLike = Pick<Plan, "features"> & { limits?: unknown };
 
-/** Recursos do plano que já foram entregues; chave desconhecida ou não entregue é ignorada (RN-B10-08). */
+/** Recurso em stand-by no produto (hoje: o prato 3D com DISH3D_ENABLED desligada): fica gravado no plano, mas não vale nem aparece. */
+export const isOnStandBy = (key: string): boolean => key === "dish_3d" && !dish3dEnabled();
+
+/** Recursos do plano que já foram entregues; chave desconhecida, não entregue ou em stand-by é ignorada (RN-B10-08). */
 export function planFeatures(plan: PlanLike | null): Feature[] {
-  return (plan?.features ?? []).filter((key): key is Feature => isFeature(key) && isReleased(key));
+  return (plan?.features ?? []).filter((key): key is Feature => isFeature(key) && isReleased(key) && !isOnStandBy(key));
 }
 
 function limitValue(raw: unknown, fallback: number | null): number | null {

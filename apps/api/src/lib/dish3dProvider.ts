@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { dish3dEnabled } from "./dish3dSwitch";
 
 // PRATO 3D: contrato do provedor de "fotos -> modelo 3D". O resto do sistema só conhece esta interface;
 // trocar de provedor (Rodin, TRELLIS, Tripo, Meshy) é trocar a implementação, sem mexer em rota nem tela.
@@ -296,6 +297,7 @@ let override: Dish3dProvider | null | undefined;
 
 /** Provedor configurado, ou null quando o recurso está desligado neste ambiente. */
 export function getDish3dProvider(env: NodeJS.ProcessEnv = process.env): Dish3dProvider | null {
+  if (!dish3dEnabled()) return null; // stand-by (DISH3D_ENABLED): nem o job consulta o provedor
   if (override !== undefined) return override;
   const kind = env.DISH3D_PROVIDER;
   if (kind === "fake") return (override = new FakeDish3dProvider());
