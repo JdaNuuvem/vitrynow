@@ -54,11 +54,14 @@ export function WhatsAppBotPage() {
   }, [reload]);
 
   // O texto da lista acompanha o que o servidor devolveu (recarregar a página mostra o que está valendo).
+  // Só quando o conteúdo muda: a consulta de status a cada 3 s (esperando o QR) traz um objeto novo e apagaria o que está sendo digitado.
+  const savedTestMode = payload?.testMode ? JSON.stringify(payload.testMode) : null;
   useEffect(() => {
-    if (!payload?.testMode) return;
-    setTestModeOn(payload.testMode.enabled);
-    setTestNumbers(payload.testMode.numbers.join("\n"));
-  }, [payload?.testMode]);
+    if (!savedTestMode) return;
+    const saved = JSON.parse(savedTestMode) as NonNullable<BotStatus["testMode"]>;
+    setTestModeOn(saved.enabled);
+    setTestNumbers(saved.numbers.join("\n"));
+  }, [savedTestMode]);
 
   async function sendTest() {
     const to = testDestination(testTo);

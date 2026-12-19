@@ -5,7 +5,10 @@ import { timingSafeEqual } from "node:crypto";
 // o robô roda em modo fake (a mensagem só vai para o log), como os outros provedores sem credencial
 // (Resend, DISH3D): o resto do fluxo funciona e é testável sem rede.
 
-const SEND_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 10_000;
+/** O envio tem prazo maior: a Evolution confere o número e busca a prévia do link antes de mandar. Desistir cedo de um envio que
+ * saiu vira nova tentativa, e o cliente recebe a mesma mensagem duas vezes. */
+const SEND_TIMEOUT_MS = 30_000;
 
 export const WHATSAPP_WEBHOOK_HEADER = "x-evolution-token";
 
@@ -33,12 +36,26 @@ export function whatsappInstanceOf(storeSlug: string): string {
   return storeSlug;
 }
 
-/** Só os dígitos, normalizados para o formato que a Evolution espera (DDI + DDD + número). null = número não utilizável. */
+/**
+ * Telefone do Brasil no formato único do robô: 55 + DDD + número. null = número não utilizável.
+ * - 10/11 dígitos é sempre DDD + número, inclusive no DDD 55 (RS).
+ * - Celular ganha o 9 da frente quando falta: fora de SP/RJ/ES (DDD 31+) o WhatsApp identifica muita conta SEM ele
+ *   (553188887777) e o pedido traz COM ele (31 98888-7777). É a mesma pessoa: sem isso, a lista de teste, o "não contatar" e o
+ *   silêncio depois da equipe não a reconhecem. Para enviar tanto faz: a Evolution acha a conta nos dois formatos.
+ */
 export function whatsappNumber(raw: string | null | undefined): string | null {
   const digits = (raw ?? "").replace(/\D/g, "");
-  if ((digits.length === 10 || digits.length === 11) && !digits.startsWith("55")) return `55${digits}`;
-  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) return digits;
-  return null;
+  const hasCountry = (digits.length === 12 || digits.length === 13) && digits.startsWith("55");
+  const national = hasCountry ? digits.slice(2) : digits;
+  if (national.length !== 10 && national.length !== 11) return null;
+  return `55${/^\d{2}[6-9]\d{7}$/.test(national) ? `${national.slice(0, 2)}9${national.slice(2)}` : national}`;
+}
+
+/** Número de um JID do WhatsApp (5521…@s.whatsapp.net). O JID SEMPRE traz o DDI: número de fora do Brasil fica como está (nunca ganha 55). */
+export function numberFromJid(jid: string): string | null {
+  const digits = jid.split("@")[0].split(":")[0].replace(/\D/g, "");
+  if (digits.startsWith("55")) return digits.length === 12 || digits.length === 13 ? whatsappNumber(digits) : null;
+  return digits.length >= 8 && digits.length <= 15 ? digits : null;
 }
 
 /** Comparação em tempo constante do token do webhook (o token viaja na URL do Evolution: não vaza por divergência instantânea). */
@@ -58,7 +75,7 @@ async function evolutionFetch(
   init: { method?: "GET" | "POST" | "DELETE"; body?: unknown; timeoutMs?: number } = {},
 ): Promise<{ status: number; json: Record<string, unknown> } | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? SEND_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
     const response = await fetch(`${cfg.baseUrl}${path}`, {
       method: init.method ?? "GET",
@@ -116,7 +133,7 @@ export async function getEvolutionInstanceInfo(instance: string): Promise<Evolut
     const status = String(item.connectionStatus ?? item.status ?? "").toLowerCase();
     return {
       state: status === "open" || status === "close" || status === "connecting" ? status : null,
-      ownerNumber: owner ? whatsappNumber(owner.split("@")[0].split(":")[0]) : null,
+      ownerNumber: owner ? numberFromJid(owner) : null,
       profileName: typeof item.profileName === "string" && item.profileName.trim() ? item.profileName.trim().slice(0, 80) : null,
     };
   }
@@ -150,7 +167,7 @@ export async function provisionEvolutionQrCode(
   if (!current) return { qrcode: null, pairingCode: null, status: "unavailable" };
   const webhook = webhookConfig(cfg);
   if (current.status === 200 && stateOf(current.json) === "open") {
-    if (webhook) await evolutionFetch(cfg, `/webhook/set/${name}`, { method: "POST", body: { webhook } });
+    if (webhook) await setWebhook(cfg, name, webhook);
     return { qrcode: null, pairingCode: null, status: "connected" };
   }
   if (current.status === 404) {
@@ -161,8 +178,8 @@ export async function provisionEvolutionQrCode(
       body: { instanceName: instance, integration: "WHATSAPP-BAILEYS", groupsIgnore: true, ...(webhook ? { webhook } : {}) },
     });
     if (!created) return { qrcode: null, pairingCode: null, status: "unavailable" };
-  } else if (webhook) {
-    await evolutionFetch(cfg, `/webhook/set/${name}`, { method: "POST", body: { webhook } });
+  } else if (webhook && !(await setWebhook(cfg, name, webhook))) {
+    return { qrcode: null, pairingCode: null, status: "unavailable" }; // conectaria "surdo": envia, mas nunca ouve o cliente
   }
 
   // Com `number`, a Evolution devolve também o CÓDIGO DE PAREAMENTO (8 caracteres) para quem abre o painel no MESMO celular do
@@ -178,6 +195,13 @@ export async function provisionEvolutionQrCode(
     if (qr) return qr;
   }
   return { qrcode: null, pairingCode: null, status: "unavailable" };
+}
+
+async function setWebhook(cfg: EvolutionConfig, name: string, webhook: Record<string, unknown>): Promise<boolean> {
+  const res = await evolutionFetch(cfg, `/webhook/set/${name}`, { method: "POST", body: { webhook } });
+  const ok = res !== null && res.status >= 200 && res.status < 300;
+  if (!ok) console.error(`[whatsapp] webhook da instância ${name} não foi gravado (${res ? res.status : "sem resposta"}): o robô não ouviria os clientes`);
+  return ok;
 }
 
 const CONNECT_ATTEMPTS = 4;
@@ -224,12 +248,13 @@ export async function deleteEvolutionInstance(instance: string): Promise<boolean
   return res !== null && ((res.status >= 200 && res.status < 300) || res.status === 404);
 }
 
-/** Desconecta o número da loja (logout na Evolution). A instância fica, pronta para um QR novo. NUNCA lança. */
+/** Desconecta o número da loja (logout na Evolution). A instância fica, pronta para um QR novo. 400 ("não está conectada") e 404
+ * (não existe) contam como sucesso: o fim desejado já vale. NUNCA lança. */
 export async function logoutEvolutionInstance(instance: string): Promise<boolean> {
   const cfg = evolutionConfig();
   if (!cfg) return false;
   const res = await evolutionFetch(cfg, `/instance/logout/${encodeURIComponent(instance)}`, { method: "DELETE" });
-  return res !== null && res.status >= 200 && res.status < 300;
+  return res !== null && ((res.status >= 200 && res.status < 300) || res.status === 400 || res.status === 404);
 }
 
 /**
@@ -246,8 +271,8 @@ export async function sendEvolutionText(input: { instance: string; to: string; t
   const name = encodeURIComponent(input.instance);
   const res =
     cfg.version === "v1"
-      ? await evolutionFetch(cfg, `/message/sendText/${name}/${input.to}`, { method: "POST", body: { text: input.text } })
-      : await evolutionFetch(cfg, `/message/sendText/${name}`, { method: "POST", body: { number: input.to, text: input.text } });
+      ? await evolutionFetch(cfg, `/message/sendText/${name}/${input.to}`, { method: "POST", body: { text: input.text }, timeoutMs: SEND_TIMEOUT_MS })
+      : await evolutionFetch(cfg, `/message/sendText/${name}`, { method: "POST", body: { number: input.to, text: input.text }, timeoutMs: SEND_TIMEOUT_MS });
   if (!res) {
     console.error(`[whatsapp] falha ao chamar a Evolution (instância ${input.instance}, destino ${input.to})`);
     return { ok: false };

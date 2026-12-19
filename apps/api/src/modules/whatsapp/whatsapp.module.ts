@@ -5,7 +5,7 @@ import { clientKey } from "../../lib/clientKey";
 import { logAudit } from "../../lib/audit";
 import { limited, tooMany } from "../../lib/slidingLimit";
 import { requireFeature } from "../../lib/subscription";
-import { deleteEvolutionInstance, evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
+import { deleteEvolutionInstance, evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, numberFromJid, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { handleCustomerMessage, handleStoreMessage } from "./notifications";
 import { recordDirectSend } from "./outbox";
 import { botTestMessage, getBotStatus, provisionInstance } from "./bot";
@@ -23,6 +23,18 @@ import { TEMPLATE_KINDS } from "./whatsappTemplates";
 const UNTRUSTED_WEBHOOK_MAX = 60; // req/min por IP
 export const STORE_WEBHOOK_MAX = 120; // mensagens/min por loja
 const TRUSTED_WEBHOOK_KEY = "whatsapp-webhook:evolution";
+
+/** Mensagem do cliente mais velha que isto não recebe saudação: ao reconectar (celular sem internet, número desconectado), o WhatsApp
+ * entrega de uma vez tudo o que ficou para trás, e o robô não pode responder em massa a conversas de horas atrás. */
+export const CUSTOMER_MESSAGE_MAX_AGE_MS = 30 * 60_000;
+/** Chegam como "mensagem", mas ninguém escreveu: reação, voto em enquete e avisos internos do WhatsApp. */
+const NOT_SPOKEN = new Set(["reactionMessage", "encReactionMessage", "pollUpdateMessage", "protocolMessage", "senderKeyDistributionMessage", "keepInChatMessage", "pinInChatMessage"]);
+
+/** Hora da mensagem (a Evolution manda segundos). Sem hora legível, ou no futuro, vale agora. */
+function messageTime(raw: unknown, now: Date): Date {
+  const seconds = typeof raw === "number" || typeof raw === "string" ? Number(raw) : Number.NaN;
+  return Number.isFinite(seconds) && seconds > 0 && seconds * 1000 < now.getTime() ? new Date(seconds * 1000) : now;
+}
 
 function webhookRateKey(request: FastifyRequest): string {
   const cfg = evolutionConfig();
@@ -57,17 +69,21 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       // v2 manda o nome da instância na raiz do evento; versões antigas, dentro de data.
       const instance = typeof body.instance === "string" ? body.instance : data.instance;
       // Contas novas chegam como "@lid" (id anônimo): o número real vem em remoteJidAlt/senderPn. Grupo nunca.
+      if (typeof key.remoteJid === "string" && /@(g\.us|broadcast|newsletter)$/.test(key.remoteJid)) return reply.code(204).send();
+      if (typeof data.messageType === "string" && NOT_SPOKEN.has(data.messageType)) return reply.code(204).send();
       const remoteJid = [key.remoteJid, key.remoteJidAlt, key.senderPn].find((jid): jid is string => typeof jid === "string" && jid.endsWith("@s.whatsapp.net"));
       if (typeof instance !== "string" || !remoteJid) return reply.code(204).send();
       // A instância do Evolution é o SLUG da loja (whatsappInstanceOf): não existe loja com esse slug ⇒ não é nosso.
-      const store = await prisma.store.findUnique({ where: { slug: instance }, select: { id: true, whatsapp: true } });
-      if (!store?.whatsapp) return reply.code(204).send();
+      const store = await prisma.store.findUnique({ where: { slug: instance }, select: { id: true } });
+      if (!store) return reply.code(204).send();
       if (limited(`whatsapp-webhook:store:${store.id}`, STORE_WEBHOOK_MAX)) return tooMany(reply);
-      const to = whatsappNumber(remoteJid.split("@")[0]);
+      const to = numberFromJid(remoteJid);
       if (!to) return reply.code(204).send();
       // fromMe = saiu do número da loja: eco do robô (ignora) ou a equipe atendendo (o robô fica quieto com o cliente).
-      if (key.fromMe === true) void handleStoreMessage(store.id, to, typeof key.id === "string" ? key.id : null);
-      else void handleCustomerMessage(store.id, to);
+      const now = new Date();
+      const at = messageTime(data.messageTimestamp, now);
+      if (key.fromMe === true) void handleStoreMessage(store.id, to, typeof key.id === "string" ? key.id : null, at);
+      else if (now.getTime() - at.getTime() <= CUSTOMER_MESSAGE_MAX_AGE_MS) void handleCustomerMessage(store.id, to);
       return reply.code(204).send();
     },
   );
@@ -167,9 +183,11 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
         return { disconnected: true, reset: true };
       }
       const state = await getEvolutionConnectionState(instance);
-      if (state !== "open" && state !== "connecting") return { disconnected: true }; // já estava desconectado (ou nem existe)
+      if (state === "close") return { disconnected: true }; // já estava desconectado
+      // Estado desconhecido (null) = a instância não existe OU a Evolution não respondeu: só o logout diz qual dos dois. Antes a tela
+      // dizia "desconectado" com a Evolution fora do ar e o número seguia conectado.
       if (!(await logoutEvolutionInstance(instance))) return reply.code(502).send({ error: "Não foi possível desconectar agora. Tente de novo." });
-      await logAudit({ storeId, userId, action: state === "open" ? "whatsapp.disconnected" : "whatsapp.connect_canceled", targetType: "Store", targetId: storeId });
+      if (state !== null) await logAudit({ storeId, userId, action: state === "open" ? "whatsapp.disconnected" : "whatsapp.connect_canceled", targetType: "Store", targetId: storeId });
       return { disconnected: true };
     },
   );

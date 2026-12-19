@@ -8,15 +8,19 @@ import { evolutionConfig, sendEvolutionText, whatsappInstanceOf } from "./evolut
 // Garantias:
 // - ORDEM por conversa: só a mensagem PENDENTE mais antiga de cada (loja, número) pode sair; a seguinte espera.
 // - SEM ENVIO DUPLO: a mensagem é "reservada" (availableAt vai para daqui a LEASE_MS) no mesmo UPDATE que a escolhe;
-//   dois processos ao mesmo tempo nunca pegam a mesma linha.
+//   dois processos ao mesmo tempo nunca pegam a mesma linha. A reserva é renovada antes de CADA envio e `attempts` é a senha dela:
+//   se venceu e outro processo pegou (ou o pedido foi cancelado), este não envia.
 // - NOVA TENTATIVA espaçada (BACKOFF_MS) até OUTBOX_MAX_ATTEMPTS; depois fica FAILED (aparece no histórico).
-// - AVISO VELHO NÃO SAI: aviso de pedido com mais de ORDER_STATUS_STALE_MS vira SKIPPED (não manda "em preparo" 3 h depois).
+// - AVISO VELHO NÃO SAI: aviso de pedido com mais de ORDER_STATUS_STALE_MS (e saudação com mais de WELCOME_STALE_MS) vira SKIPPED.
+// - LOJAS INDEPENDENTES: cada loja é enviada em paralelo; a primeira falha de uma loja devolve o resto dela à fila (número desconectado
+//   não segura as outras lojas nem gasta as tentativas das mensagens que nem foram tentadas).
 // - SEM DUPLICAR: dedupeKey única (ex.: "order:<id>:CONFIRMADO").
 
 export const OUTBOX_MAX_ATTEMPTS = 6;
 const BACKOFF_MS = [15_000, 60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
 const LEASE_MS = 2 * 60_000;
 export const ORDER_STATUS_STALE_MS = 2 * 60 * 60_000;
+export const WELCOME_STALE_MS = 30 * 60_000;
 export const OUTBOX_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 export type OutboxInput = { storeId: string; to: string; kind: WhatsAppOutboxKind; orderId?: string | null; dedupeKey: string; text: string };
@@ -70,42 +74,67 @@ export async function processOutbox({ db, now, limit }: { db: PrismaClient; now:
      WHERE o."id" IN (SELECT "id" FROM pick) AND o."status" = 'PENDING' AND o."availableAt" <= ${now}
     RETURNING o."id", o."storeId", o."to", o."kind", o."text", o."attempts", o."createdAt"`;
 
-  for (const row of claimed) await deliver(db, row, now);
+  const startedAt = Date.now();
+  const clock = () => new Date(now.getTime() + (Date.now() - startedAt));
+  const byStore = new Map<string, Claimed[]>();
+  for (const row of claimed) byStore.set(row.storeId, [...(byStore.get(row.storeId) ?? []), row]);
+  await Promise.all([...byStore.values()].map((rows) => deliverStore(db, rows, clock)));
   return { processed: claimed.length };
 }
 
-async function deliver(db: PrismaClient, row: Claimed, now: Date): Promise<void> {
+async function deliverStore(db: PrismaClient, rows: Claimed[], clock: () => Date): Promise<void> {
+  for (const [index, row] of rows.entries()) {
+    const held = await db.whatsAppOutbox.updateMany({ where: { id: row.id, status: "PENDING", attempts: row.attempts }, data: { availableAt: new Date(clock().getTime() + LEASE_MS) } });
+    if (held.count !== 1) continue; // a reserva venceu e outro pegou, ou o pedido foi cancelado enquanto esperava
+    if (await deliver(db, row, clock())) continue;
+    for (const rest of rows.slice(index + 1)) {
+      await db.whatsAppOutbox.updateMany({
+        where: { id: rest.id, status: "PENDING", attempts: rest.attempts },
+        data: { availableAt: new Date(clock().getTime() + BACKOFF_MS[0]), attempts: { decrement: 1 } },
+      });
+    }
+    return;
+  }
+}
+
+/** Envia uma mensagem já reservada. Retorna false quando o WhatsApp da loja falhou (não adianta seguir com as outras agora). */
+async function deliver(db: PrismaClient, row: Claimed, now: Date): Promise<boolean> {
   const finish = (data: { status: "SENT" | "FAILED" | "SKIPPED"; lastError?: string | null; providerMessageId?: string | null }) =>
     db.whatsAppOutbox.update({ where: { id: row.id }, data: { ...data, sentAt: data.status === "SENT" ? now : null } });
 
   if (row.kind === "ORDER_STATUS" && now.getTime() - row.createdAt.getTime() > ORDER_STATUS_STALE_MS) {
     await finish({ status: "SKIPPED", lastError: "Aviso vencido: o pedido já andou e a mensagem não faz mais sentido." });
-    return;
+    return true;
+  }
+  if (row.kind === "WELCOME" && now.getTime() - row.createdAt.getTime() > WELCOME_STALE_MS) {
+    await finish({ status: "SKIPPED", lastError: "Saudação vencida: o cliente escreveu há muito tempo." });
+    return true;
   }
   if (!evolutionConfig()) {
     await finish({ status: "SKIPPED", lastError: "Robô de WhatsApp não configurado no servidor." });
-    return;
+    return true;
   }
   const store = await db.store.findUnique({ where: { id: row.storeId }, select: { slug: true } });
   if (!store) {
     await finish({ status: "SKIPPED", lastError: "Loja não encontrada." });
-    return;
+    return true;
   }
   const result = await sendEvolutionText({ instance: whatsappInstanceOf(store.slug), to: row.to, text: row.text });
   if (result.ok) {
     await finish({ status: "SENT", lastError: null, providerMessageId: result.providerMessageId ?? null });
-    return;
+    return true;
   }
   if (result.notOnWhatsApp) {
     await finish({ status: "FAILED", lastError: "Este número não tem WhatsApp." });
-    return;
+    return true;
   }
   if (row.attempts >= OUTBOX_MAX_ATTEMPTS) {
     await finish({ status: "FAILED", lastError: "O WhatsApp não respondeu depois de várias tentativas." });
-    return;
+    return false;
   }
   const wait = BACKOFF_MS[Math.min(row.attempts - 1, BACKOFF_MS.length - 1)];
   await db.whatsAppOutbox.update({ where: { id: row.id }, data: { availableAt: new Date(now.getTime() + wait), lastError: "Falha ao enviar; nova tentativa agendada." } });
+  return false;
 }
 
 /**

@@ -309,6 +309,14 @@ services:
       DEL_INSTANCE: "false"
       # O webhook de cada instância só dispara os eventos ligados aqui (todos vêm desligados por padrão).
       WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
+      # LGPD: a imagem vem com tudo LIGADO e, ao conectar, copiaria para cá o histórico, os contatos e as conversas do celular da loja.
+      # O robô não usa nada disso. SAVE_DATA_NEW_MESSAGE fica no padrão (ligado): é de lá que a Evolution REENVIA uma mensagem que o
+      # celular do cliente não conseguiu abrir ("Aguardando mensagem").
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      TELEMETRY_ENABLED: "false"
     volumes:
       - evolution_instances:/evolution/instances
     expose:
