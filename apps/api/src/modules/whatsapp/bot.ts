@@ -1,5 +1,6 @@
 import { prisma } from "@meucardapio/db";
 import { getSubscriptionView, hasFeature } from "../../lib/subscription";
+import { isPrivacySaltConfigured } from "../privacy/doNotContact";
 import { evolutionConfig, getEvolutionConnectionState, getEvolutionInstanceInfo, provisionEvolutionQrCode, whatsappInstanceOf, whatsappNumber } from "./evolution";
 
 // API-41: estado e ações do Robô de WhatsApp para o painel do lojista (um serviço, uma fonte de verdade).
@@ -34,6 +35,8 @@ export async function getBotStatus(storeId: string): Promise<BotStatus> {
     getSubscriptionView(storeId),
   ]);
   const cfg = evolutionConfig();
+  // Sem o sal da lista de "não contatar" nenhuma mensagem sai (canNotify falha fechado): não é um servidor pronto, mesmo com a Evolution no ar.
+  const ready = cfg !== null && isPrivacySaltConfigured();
   const number = store?.whatsapp ? whatsappNumber(store.whatsapp) : null;
   const instanceName = store?.slug ?? "";
   // Estado ao vivo só faz sentido com a Evolution configurada e a loja existente; senão null (não cai em rede).
@@ -43,8 +46,8 @@ export async function getBotStatus(storeId: string): Promise<BotStatus> {
   const connectedNumber = info?.ownerNumber ?? null;
   return {
     feature: { available: hasFeature(view, "whatsapp_auto") },
-    serverConfigured: cfg !== null,
-    provisionable: cfg !== null && instanceName.length > 0,
+    serverConfigured: ready,
+    provisionable: ready && instanceName.length > 0,
     instanceName,
     connection: {
       state,

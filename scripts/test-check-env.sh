@@ -6,11 +6,14 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 PASS=0; FAILS=0
 S1="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1"; S2="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2"; S3="cccccccccccccccccccccccccccccccccccccccc3"; S4="dddddddddddddddddddddddddddddddddddddddd4"
 S5="eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee5"; PG="ffffffffffffffffffffffffffffffff"
+S6="gggggggggggggggggggggggggggggggggggggggg6"; S7="hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh7"; EPG="iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"
 base() { cat <<EOF
 POSTGRES_PASSWORD=$PG
 JWT_SECRET=$S1
 MFA_HMAC_KEY=$S2
 API_INTERNAL_SECRET=$S3
+EVOLUTION_API_KEY=$S6
+EVOLUTION_DB_PASSWORD=$EPG
 DOMAIN=pedidos.exemplo.invalid
 ACME_EMAIL=ops@exemplo.invalid
 APP_VERSION=abc1234
@@ -36,7 +39,7 @@ caso() {
   if [ "$rc" = "$want" ] && { [ -z "$frag" ] || [[ "$out" == *"$frag"* ]]; }; then PASS=$((PASS+1)); echo "  [ok]    $desc"
   else FAILS=$((FAILS+1)); echo "  [FALHA] $desc (exit=$rc, esperado $want, trecho '$frag')"; echo "$out" | sed 's/^/          /' | head -12; fi
   # segurança: nenhum valor de segredo pode aparecer na saída
-  for s in "$S1" "$S2" "$S3" "$S4" "$S5" "$PG" "segredo-do-painel-mp" "segredo-offsite-ficticio" "sal-ficticio-0123456789"; do
+  for s in "$S1" "$S2" "$S3" "$S4" "$S5" "$S6" "$S7" "$PG" "$EPG" "segredo-do-painel-mp" "segredo-offsite-ficticio" "sal-ficticio-0123456789"; do
     if [[ "$out" == *"$s"* ]]; then FAILS=$((FAILS+1)); echo "  [FALHA] VAZOU um valor de segredo na saída em: $desc"; fi
   done
 }
@@ -79,6 +82,11 @@ caso "PRIVACY_ACTIONS_ENABLED=true sem PRIVACY_ACTIONS_LEGAL_OK reprova" 1 "PRIV
 caso "PRIVACY_ACTIONS_ENABLED=true com PRIVACY_ACTIONS_LEGAL_OK=true passa" 0 "" "$(base; echo PRIVACY_ACTIONS_ENABLED=true; echo PRIVACY_ACTIONS_LEGAL_OK=true; echo PRIVACY_HASH_SALT=$S5)"
 caso "PRIVACY_ACTIONS_ENABLED desligada passa" 0 "" "$(base; echo PRIVACY_ACTIONS_ENABLED=false)"
 caso "PRIVACY_ACTIONS_ENABLED=true sem PRIVACY_HASH_SALT reprova" 1 "PRIVACY_HASH_SALT" "$(base; echo PRIVACY_ACTIONS_ENABLED=true; echo PRIVACY_ACTIONS_LEGAL_OK=true)"
+
+robo() { echo EVOLUTION_API_URL=http://evolution:8080; echo EVOLUTION_WEBHOOK_TOKEN=$S7; }
+caso "robô de WhatsApp ligado sem PRIVACY_HASH_SALT reprova (sem o sal nenhuma mensagem sai)" 1 "PRIVACY_HASH_SALT está vazio" "$(base; robo)"
+caso "robô de WhatsApp ligado sem EVOLUTION_WEBHOOK_TOKEN reprova" 1 "EVOLUTION_WEBHOOK_TOKEN está vazio" "$(base; robo | sem EVOLUTION_WEBHOOK_TOKEN; echo PRIVACY_HASH_SALT=$S5)"
+caso "robô de WhatsApp ligado com tudo passa" 0 "OK:" "$(base; robo; echo PRIVACY_HASH_SALT=$S5)"
 
 # --- INF-19/C2: --prod transforma os riscos em ERRO (e sem --prod continuam avisos)
 STORAGE() { echo STORAGE_S3_ENDPOINT=https://s3.exemplo.invalid; echo STORAGE_S3_BUCKET=cardapio-media; echo STORAGE_S3_ACCESS_KEY_ID=AKIAFICTICIA; echo STORAGE_S3_SECRET_ACCESS_KEY=chave-secreta-ficticia-do-teste; echo STORAGE_PUBLIC_BASE_URL=https://cdn.exemplo.invalid/cardapio-media; }

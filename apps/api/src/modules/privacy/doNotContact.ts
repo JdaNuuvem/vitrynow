@@ -5,10 +5,14 @@ import { normalizePhone } from "./privacy.service";
 
 type Db = Pick<typeof prismaClient, "doNotContact">;
 
+const configuredSalt = () => (process.env.PRIVACY_HASH_SALT && process.env.PRIVACY_HASH_SALT.length >= 16 ? process.env.PRIVACY_HASH_SALT : null);
+/** Sem o sal o robô de WhatsApp não envia nada: o painel usa isto para não dizer que está pronto. */
+export const isPrivacySaltConfigured = () => configuredSalt() !== null;
+
 /** Sal da plataforma (segredo; nunca em log). Sem ele, nada é hasheado nem anonimizado: falha fechada. */
 function salt(): string {
-  const s = process.env.PRIVACY_HASH_SALT;
-  if (!s || s.length < 16) throw new CodedError(503, "PRIVACY_NOT_CONFIGURED", "Privacidade indisponível: configuração incompleta.");
+  const s = configuredSalt();
+  if (!s) throw new CodedError(503, "PRIVACY_NOT_CONFIGURED", "Privacidade indisponível: configuração incompleta.");
   return s;
 }
 

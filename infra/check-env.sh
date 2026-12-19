@@ -60,7 +60,8 @@ strong JWT_SECRET; strong MFA_HMAC_KEY; strong API_INTERNAL_SECRET
 strong EVOLUTION_API_KEY
 epg="$(get EVOLUTION_DB_PASSWORD)"
 if [[ "$epg" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then ok "EVOLUTION_DB_PASSWORD com 24+ caracteres seguros"; else bad "EVOLUTION_DB_PASSWORD precisa de 24+ caracteres [A-Za-z0-9_-] (openssl rand -hex 24)"; fi
-[ -n "$(get EVOLUTION_API_URL)" ] && strong EVOLUTION_WEBHOOK_TOKEN
+# Com o robô ligado, o sal da lista de "não contatar" também é obrigatório: sem ele a API não envia nenhuma mensagem (falha fechada).
+[ -n "$(get EVOLUTION_API_URL)" ] && { strong EVOLUTION_WEBHOOK_TOKEN; strong PRIVACY_HASH_SALT; }
 for n in DOMAIN ACME_EMAIL APP_VERSION; do [ -n "$(get $n)" ] || bad "$n está vazio ou ausente"; done
 # Subdomínio por loja: desligado desde 14/12/2026 (a loja abre só em {DOMAIN}/<slug>); a variável é opcional e o normal é vazia.
 # Se preenchida, ainda precisa ser nome de host puro, em minúsculas, sem esquema/porta/barra.

@@ -151,6 +151,9 @@ services:
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:?defina EVOLUTION_API_KEY no .env (32+ caracteres; openssl rand -hex 32)}
       EVOLUTION_WEBHOOK_TOKEN: ${EVOLUTION_WEBHOOK_TOKEN:-}
       EVOLUTION_WEBHOOK_URL: http://api:3001/api/whatsapp/webhook
+      # Sal da lista de "não contatar" (LGPD): o robô consulta a lista antes de CADA envio e, sem o sal, não envia NADA (falha fechada).
+      # Obrigatório com o robô ligado. Nunca troque depois de em uso: os telefones já registrados deixariam de ser reconhecidos.
+      PRIVACY_HASH_SALT: ${PRIVACY_HASH_SALT:-}
       # Reels (ADR-0021): desligado por padrão; true liga (além do recurso `reels` no plano)
       REELS_ENABLED: ${REELS_ENABLED:-false}
       STORAGE_LOCAL_DIR: /uploads
