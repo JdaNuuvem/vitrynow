@@ -32,7 +32,7 @@ export async function allowedByTestMode(db: PrismaClient, storeId: string, rawPh
   if (!store) return false;
   if (!store.whatsappBotTestMode) return true;
   const to = whatsappNumber(rawPhone);
-  return to !== null && store.whatsappBotTestNumbers.includes(to);
+  return to !== null && store.whatsappBotTestNumbers.some((n) => whatsappNumber(n) === to);
 }
 
 /**
@@ -83,7 +83,7 @@ export async function notifyOrderStatus(input: { storeId: string; orderId: strin
       db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId } }),
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
-    if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    if (!order || !store || order.anonymizedAt || !order.customerPhone) return;
     if (!robotCovers(order)) return;
     const kind = templateForStatus(input.status, order.type);
     if (!kind) return;
@@ -114,7 +114,7 @@ export async function notifyOrderCanceled(input: { storeId: string; orderId: str
       db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId }, include: { payment: true } }),
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
-    if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone) return;
+    if (!order || !store || order.anonymizedAt || !order.customerPhone) return;
     if (!robotCovers(order)) return;
     if (order.awaitingPayment) return; // PIX nunca pago: o pedido não chegou a ser anunciado (a tela da loja já mostra a expiração)
     const to = whatsappNumber(order.customerPhone);
@@ -143,7 +143,7 @@ export async function notifyLateRefund(input: { storeId: string; orderId: string
       db.order.findFirst({ where: { id: input.orderId, storeId: input.storeId }, include: { payment: true } }),
       db.store.findUnique({ where: { id: input.storeId } }),
     ]);
-    if (!order || !store || !store.whatsapp || order.anonymizedAt || !order.customerPhone || !order.payment) return;
+    if (!order || !store || order.anonymizedAt || !order.customerPhone || !order.payment) return;
     const to = whatsappNumber(order.customerPhone);
     if (!to) return;
     if (!(await canNotify(db, input.storeId, order.customerPhone))) return;
@@ -161,15 +161,16 @@ export async function notifyLateRefund(input: { storeId: string; orderId: string
 
 /**
  * Mensagem do CLIENTE chegou. Saudação (loja aberta) ou Ausência (fechada) só quando o cliente volta a escrever depois de
- * ficar em silêncio pelo intervalo da loja (whatsappGreetingIntervalMinutes) e ninguém da equipe respondeu à mão nas
- * últimas HUMAN_QUIET_MS. Leitura e marcação da conversa travadas na linha (FOR UPDATE): mensagens simultâneas do mesmo
+ * ficar em silêncio pelo intervalo da loja (whatsappGreetingIntervalMinutes), ninguém da equipe respondeu à mão nas
+ * últimas HUMAN_QUIET_MS e o robô não avisou um pedido dele nesse mesmo intervalo: quem responde "obrigado" ao "saiu para
+ * entrega" está no meio de um pedido, não chegando para pedir. Leitura e marcação da conversa travadas na linha (FOR UPDATE): mensagens simultâneas do mesmo
  * cliente geram uma resposta só. Retorna se enfileirou.
  */
 export async function handleCustomerMessage(storeId: string, to: string, now: Date = new Date()): Promise<boolean> {
   try {
     const db = prisma;
     const store = await db.store.findUnique({ where: { id: storeId } });
-    if (!store || !store.whatsapp) return false;
+    if (!store) return false;
     if (!(await canNotify(db, storeId, to))) return false;
     const intervalMs = store.whatsappGreetingIntervalMinutes * 60_000;
     const greet = await db.$transaction(async (tx) => {
@@ -178,7 +179,11 @@ export async function handleCustomerMessage(storeId: string, to: string, now: Da
         SELECT "lastCustomerAt", "lastHumanAt" FROM "WhatsAppContact" WHERE "storeId" = ${storeId} AND "phone" = ${to} LIMIT 1 FOR UPDATE`;
       const silentLongEnough = !contact?.lastCustomerAt || now.getTime() - contact.lastCustomerAt.getTime() >= intervalMs;
       const teamQuiet = !contact?.lastHumanAt || now.getTime() - contact.lastHumanAt.getTime() >= HUMAN_QUIET_MS;
-      const answer = silentLongEnough && teamQuiet;
+      const orderTalk = await tx.whatsAppOutbox.findFirst({
+        where: { storeId, to, kind: "ORDER_STATUS", OR: [{ status: "SENT", sentAt: { gt: new Date(now.getTime() - intervalMs) } }, { status: "PENDING" }] },
+        select: { id: true },
+      });
+      const answer = silentLongEnough && teamQuiet && !orderTalk;
       await tx.whatsAppContact.update({
         where: { storeId_phone: { storeId, phone: to } },
         data: { lastCustomerAt: now, ...(answer ? { lastWelcomeAt: now } : {}) },
@@ -214,11 +219,9 @@ export async function handleStoreMessage(storeId: string, to: string, providerMe
   try {
     const db = prisma;
     if (await isRobotEcho(db, storeId, to, providerMessageId, now)) return false;
-    await db.whatsAppContact.upsert({
-      where: { storeId_phone: { storeId, phone: to } },
-      create: { storeId, phone: to, lastHumanAt: now },
-      update: { lastHumanAt: now },
-    });
+    // Mensagens atrasadas podem chegar fora de ordem: a hora só anda para a frente.
+    await db.whatsAppContact.createMany({ data: [{ storeId, phone: to }], skipDuplicates: true });
+    await db.whatsAppContact.updateMany({ where: { storeId, phone: to, OR: [{ lastHumanAt: null }, { lastHumanAt: { lt: now } }] }, data: { lastHumanAt: now } });
     return true;
   } catch (error) {
     console.warn(`[whatsapp] resposta da equipe da loja ${storeId} não foi registrada:`, error instanceof Error ? error.message : String(error));

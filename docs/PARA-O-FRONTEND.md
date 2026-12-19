@@ -1704,3 +1704,13 @@ Auditoria completa: `docs/AUDITORIA-FAL-3D.md` (no computador do dono). O que mu
 2. **"Evite" do passo Fotos:** "Mãos ou talheres na foto", "Toalha estampada ou outros pratos no fundo", "Bebida em copo transparente (o 3D costuma sair ruim)", "Foto escura ou tremida", "Pratos diferentes nas fotos".
 3. **Falha da plataforma:** `stages.ts` ganhou `DISH3D_PLATFORM_ERRORS` e `failureNext(lastError)`. Com `PROVIDER_NO_BALANCE` ou `PROVIDER_AUTH`, o prato mostra "Os créditos voltaram. O problema é da Vitry, não das suas fotos: avise o suporte da Vitry antes de tentar de novo." O botão "Tentar de novo" continua.
 - Testes: `stages.test.ts` (texto da falha) e `tests/dish3d.test.ts` da API (5 fotos aceitas; 6 recusadas com 413, sem cobrar).
+
+## Robô de WhatsApp: revisão do fluxo inteiro (19/12/2026)
+
+- **Tela alterada (do lado backend):** `features/conta/whatsapp/WhatsAppBotPage.tsx`. A consulta de status a cada 3 s, enquanto espera o QR Code, não apaga mais o que está sendo digitado em "Números de teste". Nenhuma outra tela mudou.
+- **API, sem mudança de formato:**
+  - `GET /api/store/whatsapp/bot`: `serverConfigured` e `provisionable` ficam `false` também quando falta `PRIVACY_HASH_SALT` no servidor.
+  - `POST …/disconnect`: responde 502 quando a Evolution não responde (antes dizia "desconectado" com o número ainda conectado).
+  - `POST …/connect`: responde 502 quando o webhook não é gravado (antes conectava um robô que não ouvia o cliente).
+- **Quando a saudação NÃO sai:** reação ou voto em enquete; mensagem com mais de 30 min (reconexão do celular); cliente que recebeu aviso de pedido dentro do intervalo da saudação; equipe que respondeu à mão nas últimas 2 h.
+- **O robô usa o número CONECTADO:** funciona mesmo sem WhatsApp cadastrado em Minha loja.
