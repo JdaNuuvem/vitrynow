@@ -1,4 +1,4 @@
-// Regras puras da tela do robô de WhatsApp (sem React): estado geral, textos e formatação do número/código.
+// Regras puras da tela do robô de WhatsApp (sem React): estado geral, textos e formatação do número.
 import { phoneDigits, withBrazilCountryCode } from "@/shared/format/phone";
 
 export type ConnectionState = "open" | "close" | "connecting" | null;
@@ -21,8 +21,7 @@ export type BotStatus = {
   testMode?: { enabled: boolean; numbers: string[] };
 };
 
-export type ConnectMethod = "qrcode" | "code";
-export type ConnectResult = { instanceName: string; qrcode: string | null; pairingCode: string | null; status: string };
+export type ConnectResult = { instanceName: string; qrcode: string | null; status: string };
 
 /** O QR do WhatsApp vence em ~40 s: renovamos antes disso enquanto a pessoa estiver na tela. */
 export const QR_REFRESH_MS = 30_000;
@@ -50,12 +49,6 @@ export function formatWhatsappNumber(value: string | null | undefined): string {
   return `+${digits}`;
 }
 
-/** "WZYEH1YY" → "WZYE-H1YY" (é como o WhatsApp mostra o campo). */
-export function formatPairingCode(code: string | null | undefined): string {
-  const clean = (code ?? "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
-  return clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
-}
-
 /** Número digitado no teste de envio: aceita com ou sem 55 e com máscara. Vazio/curto demais → null. */
 export function testDestination(value: string): string | null {
   const digits = phoneDigits(value);
@@ -63,7 +56,7 @@ export function testDestination(value: string): string | null {
   return withBrazilCountryCode(digits);
 }
 
-/** Segundos restantes até a próxima troca do QR (para o "novo código em 12 s"). */
+/** Segundos restantes até a próxima troca do QR (para o "novo em 12 s"). */
 export function secondsUntil(target: number, now: number): number {
   return Math.max(0, Math.ceil((target - now) / 1000));
 }

@@ -32,6 +32,9 @@ Arquivos do `apps/web` tocados (só uma condição pela chave; nenhum layout, CS
 - **Desconectar (`POST …/bot/disconnect`):** também cancela uma conexão em andamento (`connecting`); `{ reset: true }` apaga a instância para "começar do zero". Auditoria nova: `whatsapp.disconnected`, `whatsapp.connect_canceled`, `whatsapp.connection_reset` (rótulos em `core/domain/auditLabels.ts`).
 - **Tela (`features/conta/whatsapp/`):** `WhatsAppBotPage.tsx` reorganizada (conexão primeiro → modo teste → mensagens → teste de envio); NOVOS `BotConnectionPanel.tsx` (escolha QR × código, QR renovado a cada 30 s com contagem, espera de até 3 min com "Gerar de novo", Cancelar, confirmação na própria tela em vez de `window.confirm`, "Problemas para conectar?" com "Começar do zero") e `botModel.ts` (+ teste: badge, número "(21) 99999-9999", código "WZYE-H1YY"). Aviso quando o modo teste está ligado com o WhatsApp conectado. O teste de envio aceita "(21) 99999-9999" (põe o 55 sozinho). CSS só com tokens (`whatsapp-bot.css`).
 
+## Robô de WhatsApp: conectar só por QR Code (19/12/2026, decisão do dono)
+- **`BotConnectionPanel.tsx`:** saiu a opção "Usar código no celular"; ficou um botão só, "Escanear QR Code". A API continua aceitando `{ method: "code" }` em `POST …/bot/connect`, sem uso na tela.
+
 ## Robô de WhatsApp: aviso da Evolution API (19/12/2026, a pedido do dono) — NÃO REMOVER
 - **`WhatsAppBotPage.tsx`:** linha discreta no rodapé, "O robô de WhatsApp utiliza a Evolution API". A licença da Evolution exige esse aviso visível no sistema; pode mudar o estilo, não pode tirar enquanto ela for o motor do robô.
 - **Só backend:** o limite do webhook passou a ser por loja (120 mensagens/min); nada muda nas telas.
