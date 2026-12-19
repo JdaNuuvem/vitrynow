@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@meucardapio/db";
 import { makeApp, registerStore, resetDb } from "./helpers";
@@ -422,6 +423,27 @@ describe("robô de WhatsApp (webhook + notificações)", () => {
     expect(actions).toEqual(["whatsapp.connect_canceled", "whatsapp.connection_reset"]);
     await app.close();
     await resetDb();
+  });
+
+  it("sem PRIVACY_HASH_SALT nada sai (falha fechada) e o painel NÃO diz que o servidor está pronto; com o sal, o mesmo \"Oi\" é respondido", async () => {
+    const { app, cookie, storeId } = await proStoreWithWhatsapp();
+    const painel = async () => JSON.parse((await app.inject({ method: "GET", url: "/api/store/whatsapp/bot", headers: { cookie } })).body) as BotStatus;
+    delete process.env.PRIVACY_HASH_SALT;
+    expect(await handleCustomerMessage(storeId, "5521988887777")).toBe(false);
+    expect(await prisma.whatsAppOutbox.count({ where: { storeId } })).toBe(0);
+    expect(await painel()).toMatchObject({ serverConfigured: false, provisionable: false });
+    process.env.PRIVACY_HASH_SALT = "sal-de-teste-0123456789";
+    expect(await painel()).toMatchObject({ serverConfigured: true, provisionable: true });
+    // A tentativa que falhou não pode contar como conversa: o próximo "Oi" recebe a saudação na hora.
+    expect(await handleCustomerMessage(storeId, "5521988887777")).toBe(true);
+    await app.close();
+  });
+
+  it("o compose de produção repassa à API tudo o que o robô precisa para enviar", () => {
+    const compose = readFileSync(new URL("../../../infra/docker-compose.yml", import.meta.url), "utf8");
+    for (const name of ["EVOLUTION_API_URL", "EVOLUTION_API_KEY", "EVOLUTION_WEBHOOK_TOKEN", "EVOLUTION_WEBHOOK_URL", "PRIVACY_HASH_SALT"]) {
+      expect(compose, name).toMatch(new RegExp(`^      ${name}: `, "m"));
+    }
   });
 
   it("GET /api/store/whatsapp/bot sinaliza recurso fora do plano (BASICO) e sem número de loja", async () => {
