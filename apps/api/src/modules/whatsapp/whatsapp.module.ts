@@ -1,8 +1,9 @@
 import { prisma } from "@meucardapio/db";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { clientIpOf } from "../../lib/clientIp";
+import { clientIpOf, SERVICE_RATE_MAX } from "../../lib/clientIp";
 import { clientKey } from "../../lib/clientKey";
 import { logAudit } from "../../lib/audit";
+import { limited, tooMany } from "../../lib/slidingLimit";
 import { requireFeature } from "../../lib/subscription";
 import { deleteEvolutionInstance, evolutionConfig, getEvolutionConnectionState, logoutEvolutionInstance, sendEvolutionText, WHATSAPP_WEBHOOK_HEADER, whatsappInstanceOf, whatsappNumber, webhookTokenMatches } from "./evolution";
 import { handleCustomerMessage, handleStoreMessage } from "./notifications";
@@ -16,13 +17,30 @@ import { TEMPLATE_KINDS } from "./whatsappTemplates";
 // interessa e o resto é 204 sem custo. Sem `EVOLUTION_WEBHOOK_TOKEN` configurado o recurso está desligado
 // (204 silencioso); token divergente ⇒ 401 (nunca processar corpo de quem não é o nosso Evolution).
 
+// LIMITE DO WEBHOOK: a Evolution é UM contêiner, ou seja, um IP só para as mensagens de TODAS as lojas. Por isso quem traz o token certo
+// não conta por IP: tem um teto alto da plataforma e, dentro da rota, um teto POR LOJA (uma loja movimentada não atrasa as outras).
+// Sem o token (ou com token errado) segue o limite baixo por IP. Estourou ⇒ 429, e a Evolution tenta de novo sozinha, com espera.
+const UNTRUSTED_WEBHOOK_MAX = 60; // req/min por IP
+export const STORE_WEBHOOK_MAX = 120; // mensagens/min por loja
+const TRUSTED_WEBHOOK_KEY = "whatsapp-webhook:evolution";
+
+function webhookRateKey(request: FastifyRequest): string {
+  const cfg = evolutionConfig();
+  if (cfg && webhookTokenMatches(request.headers[WHATSAPP_WEBHOOK_HEADER], cfg.webhookToken)) return TRUSTED_WEBHOOK_KEY;
+  return "whatsapp-webhook:ip:" + clientKey(clientIpOf(request));
+}
+
 const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
   app.post(
     "/api/whatsapp/webhook",
     {
       bodyLimit: 2 * 1024 * 1024, // eventos de mídia trazem base64 no payload; ninguém aqui precisa dele
       config: {
-        rateLimit: { max: 60, timeWindow: "1 minute", keyGenerator: (request: FastifyRequest) => "whatsapp-webhook:" + clientKey(clientIpOf(request)) },
+        rateLimit: {
+          max: (_request: FastifyRequest, key: string) => (key === TRUSTED_WEBHOOK_KEY ? SERVICE_RATE_MAX : UNTRUSTED_WEBHOOK_MAX),
+          timeWindow: "1 minute",
+          keyGenerator: webhookRateKey,
+        },
       },
     },
     async (request, reply) => {
@@ -44,6 +62,7 @@ const WhatsAppWebhookRoutes: FastifyPluginAsync = async (app) => {
       // A instância do Evolution é o SLUG da loja (whatsappInstanceOf): não existe loja com esse slug ⇒ não é nosso.
       const store = await prisma.store.findUnique({ where: { slug: instance }, select: { id: true, whatsapp: true } });
       if (!store?.whatsapp) return reply.code(204).send();
+      if (limited(`whatsapp-webhook:store:${store.id}`, STORE_WEBHOOK_MAX)) return tooMany(reply);
       const to = whatsappNumber(remoteJid.split("@")[0]);
       if (!to) return reply.code(204).send();
       // fromMe = saiu do número da loja: eco do robô (ignora) ou a equipe atendendo (o robô fica quieto com o cliente).

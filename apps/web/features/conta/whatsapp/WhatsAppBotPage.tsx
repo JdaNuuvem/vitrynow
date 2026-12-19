@@ -193,6 +193,11 @@ export function WhatsAppBotPage() {
           </Panel>
         </>
       )}
+
+      {/* Exigência da licença da Evolution API (aviso de uso visível no sistema): não remover enquanto ela for o motor do robô. */}
+      <p className="whatsappbot__engine">
+        O robô de WhatsApp utiliza a <a href="https://github.com/evolution-foundation/evolution-api" target="_blank" rel="noopener noreferrer">Evolution API</a>.
+      </p>
     </main>
   );
 }

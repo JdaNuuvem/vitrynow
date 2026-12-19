@@ -191,3 +191,5 @@
 .whatsappbot__code-box code { padding: 10px 16px; border: 1px dashed var(--line-strong); border-radius: var(--ds-radius-sm); background: var(--surface); font-size: 1.6rem; font-weight: 700; letter-spacing: 0.12em; }
 .whatsappbot__waiting { color: var(--ink-soft); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .whatsappbot__manual ul.whatsappbot__steps { margin-bottom: 12px; }
+.whatsappbot__engine { margin: 24px 0 0; color: var(--ink-soft); font-size: 0.8125rem; }
+.whatsappbot__engine a { color: inherit; text-decoration: underline; }
