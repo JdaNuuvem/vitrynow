@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BotStatus, formatPairingCode, formatWhatsappNumber, overallBadge, secondsUntil, testDestination } from "./botModel";
+import { type BotStatus, formatWhatsappNumber, overallBadge, secondsUntil, testDestination } from "./botModel";
 
 const base: BotStatus = {
   feature: { available: true },
@@ -30,14 +30,6 @@ describe("formatWhatsappNumber", () => {
     expect(formatWhatsappNumber("14155550100")).toBe("(14) 15555-0100");
     expect(formatWhatsappNumber("351912345678")).toBe("+351912345678");
     expect(formatWhatsappNumber(null)).toBe("");
-  });
-});
-
-describe("formatPairingCode", () => {
-  it("separa o código de 8 em dois blocos", () => {
-    expect(formatPairingCode("wzyeh1yy")).toBe("WZYE-H1YY");
-    expect(formatPairingCode("WZYE-H1YY")).toBe("WZYE-H1YY");
-    expect(formatPairingCode(null)).toBe("");
   });
 });
 

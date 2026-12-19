@@ -7,17 +7,17 @@ import { Button, Panel, StatusBadge } from "@/shared/design/components";
 import { Icon } from "@/shared/icons/Icon";
 import { api, type ApiResult } from "./botApi";
 import {
-  type BotStatus, type ConnectMethod, type ConnectResult,
+  type BotStatus, type ConnectResult,
   CONNECT_WAIT_MS, QR_REFRESH_MS, STATUS_POLL_MS,
-  formatPairingCode, formatWhatsappNumber, overallBadge, secondsUntil,
+  formatWhatsappNumber, overallBadge, secondsUntil,
 } from "./botModel";
 
 // Conectar e desconectar o WhatsApp da loja ao robô. Fala com /api/store/whatsapp/bot/{connect,disconnect}.
-// QR Code: para escanear com OUTRO aparelho (renovado a cada 30 s). Código: digitado no MESMO celular do WhatsApp.
+// Só por QR Code (renovado a cada 30 s), por decisão do dono: a tela não oferece o código de pareamento que a API aceita.
 
 const FORBIDDEN_TEXT = "Essa ação é restrita ao dono da loja.";
 
-type Session = { method: ConnectMethod; qrcode: string | null; pairingCode: string | null; startedAt: number; nextRefreshAt: number };
+type Session = { qrcode: string; startedAt: number; nextRefreshAt: number };
 type Confirm = "disconnect" | "reset" | null;
 
 function actionError(result: ApiResult<unknown>, fallback: string): string {
@@ -37,27 +37,26 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
   const [session, setSession] = useState<Session | null>(null);
   const [expired, setExpired] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<"qrcode" | "code" | "cancel" | "disconnect" | "reset" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "cancel" | "disconnect" | "reset" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [copied, setCopied] = useState(false);
   const refreshing = useRef(false);
   const mounted = useRef(true);
 
   useEffect(() => () => { mounted.current = false; }, []);
 
-  const requestConnect = useCallback(async (method: ConnectMethod) => {
-    return api<ConnectResult>("/api/store/whatsapp/bot/connect", { method: "POST", body: JSON.stringify({ method }) });
+  const requestConnect = useCallback(async () => {
+    return api<ConnectResult>("/api/store/whatsapp/bot/connect", { method: "POST", body: JSON.stringify({ method: "qrcode" }) });
   }, []);
 
-  async function start(method: ConnectMethod) {
+  async function start() {
     if (busy) return;
-    setBusy(method);
+    setBusy("connect");
     setError(null);
     setNotice(null);
     setConfirm(null);
-    const result = await requestConnect(method);
+    const result = await requestConnect();
     if (!mounted.current) return;
     setBusy(null);
     if (!result.ok) {
@@ -69,12 +68,11 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
       setSession(null);
       return void reload();
     }
-    const code = method === "code" ? data.pairingCode : data.qrcode;
-    if (!code) return setError(method === "code" ? "Não foi possível gerar o código agora. Tente de novo." : "Não foi possível gerar o QR Code agora. Tente de novo.");
+    if (!data.qrcode) return setError("Não foi possível gerar o QR Code agora. Tente de novo.");
     const at = Date.now();
     setExpired(false);
     setNow(at);
-    setSession({ method, qrcode: data.qrcode, pairingCode: data.pairingCode, startedAt: at, nextRefreshAt: at + QR_REFRESH_MS });
+    setSession({ qrcode: data.qrcode, startedAt: at, nextRefreshAt: at + QR_REFRESH_MS });
   }
 
   // Enquanto espera: consulta o status a cada 3 s e para quando conectar.
@@ -102,9 +100,9 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
       setExpired(true);
       return;
     }
-    if (session.method !== "qrcode" || now < session.nextRefreshAt || refreshing.current) return;
+    if (now < session.nextRefreshAt || refreshing.current) return;
     refreshing.current = true;
-    void requestConnect("qrcode").then((result) => {
+    void requestConnect().then((result) => {
       refreshing.current = false;
       if (!mounted.current) return;
       const fresh = result.ok ? result.data!.qrcode : null;
@@ -114,7 +112,7 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
         return;
       }
       // Falhou a renovação: tenta de novo em 10 s sem tirar o QR atual da tela.
-      setSession((current) => current && current.method === "qrcode"
+      setSession((current) => current
         ? { ...current, qrcode: fresh ?? current.qrcode, nextRefreshAt: Date.now() + (fresh ? QR_REFRESH_MS : 10_000) }
         : current);
     });
@@ -156,16 +154,6 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
   async function resetConnection() {
     if (await post({ reset: true }, "reset", "Não foi possível reiniciar a conexão agora. Tente de novo.")) {
       setNotice("Conexão reiniciada. Agora é só conectar de novo.");
-    }
-  }
-
-  async function copyCode(code: string) {
-    try {
-      await navigator.clipboard.writeText(code.replace("-", ""));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // sem permissão de clipboard: o código segue na tela para digitar
     }
   }
 
@@ -220,38 +208,22 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
       const left = secondsUntil(session.startedAt + CONNECT_WAIT_MS, now);
       return (
         <div className="whatsappbot__wait" aria-live="polite">
-          {session.method === "qrcode" ? (
-            <div className="whatsappbot__qr">
-              {session.qrcode && !expired && (
-                <img className="whatsappbot__qr-img" src={`data:image/png;base64,${session.qrcode}`} alt="QR Code para conectar o WhatsApp da loja" />
-              )}
-              <ol className="whatsappbot__steps">
-                <li>No celular da loja, abra o WhatsApp.</li>
-                <li>Toque em <strong>Aparelhos conectados</strong> e depois em <strong>Conectar aparelho</strong>.</li>
-                <li>Aponte a câmera para este QR Code.</li>
-              </ol>
-              {!expired && <p className="whatsappbot__qr-caption">O QR Code se renova sozinho. Novo em {secondsUntil(session.nextRefreshAt, now)} s.</p>}
-            </div>
-          ) : (
-            <div className="whatsappbot__code">
-              {!expired && session.pairingCode && (
-                <div className="whatsappbot__code-box">
-                  <code>{formatPairingCode(session.pairingCode)}</code>
-                  <Button variant="quiet" onClick={() => void copyCode(formatPairingCode(session.pairingCode))}>{copied ? "Copiado" : "Copiar"}</Button>
-                </div>
-              )}
-              <ol className="whatsappbot__steps">
-                <li>No celular com o WhatsApp {storeNumber}, abra o WhatsApp.</li>
-                <li>Toque em <strong>Aparelhos conectados</strong> e depois em <strong>Conectar aparelho</strong>.</li>
-                <li>Escolha <strong>Conectar com número de telefone</strong> e digite o código acima.</li>
-              </ol>
-            </div>
-          )}
+          <div className="whatsappbot__qr">
+            {!expired && (
+              <img className="whatsappbot__qr-img" src={`data:image/png;base64,${session.qrcode}`} alt="QR Code para conectar o WhatsApp da loja" />
+            )}
+            <ol className="whatsappbot__steps">
+              <li>No celular da loja, abra o WhatsApp.</li>
+              <li>Toque em <strong>Aparelhos conectados</strong> e depois em <strong>Conectar aparelho</strong>.</li>
+              <li>Aponte a câmera para este QR Code.</li>
+            </ol>
+            {!expired && <p className="whatsappbot__qr-caption">O QR Code se renova sozinho. Novo em {secondsUntil(session.nextRefreshAt, now)} s.</p>}
+          </div>
           {expired ? (
             <>
-              <p className="whatsappbot__warning" role="status">O tempo para conectar acabou. Gere um novo {session.method === "qrcode" ? "QR Code" : "código"} para tentar de novo.</p>
+              <p className="whatsappbot__warning" role="status">O tempo para conectar acabou. Gere um novo QR Code para tentar de novo.</p>
               <div className="whatsappbot__actions">
-                <Button variant="primary" icon="whatsapp" busy={busy === session.method} onClick={() => void start(session.method)}>Gerar de novo</Button>
+                <Button variant="primary" icon="whatsapp" busy={busy === "connect"} onClick={() => void start()}>Gerar de novo</Button>
                 <Button variant="quiet" busy={busy === "cancel"} onClick={() => void cancel()}>Cancelar</Button>
               </div>
             </>
@@ -269,21 +241,10 @@ export function BotConnectionPanel({ payload, canEdit, onStatus, reload }: {
       <>
         <p className="whatsappbot__lead">
           {connection.state === "close" ? "O WhatsApp da loja está desconectado do robô. Conecte de novo para voltar a responder os clientes." : "Conecte o WhatsApp da loja para o robô responder os clientes e avisar os pedidos."}
-          {" "}Escolha como prefere conectar:
+          {" "}Abra esta tela no computador e escaneie o QR Code com o celular da loja.
         </p>
-        <div className="whatsappbot__methods">
-          <button type="button" className="whatsappbot__method" disabled={busy !== null} aria-busy={busy === "qrcode" || undefined} onClick={() => void start("qrcode")}>
-            <strong>{busy === "qrcode" ? "Gerando o QR Code…" : "Escanear QR Code"}</strong>
-            <span>Abra esta tela no computador e escaneie com o celular da loja.</span>
-          </button>
-          <button type="button" className="whatsappbot__method" disabled={busy !== null || !connection.number} aria-busy={busy === "code" || undefined} onClick={() => void start("code")}>
-            <strong>{busy === "code" ? "Gerando o código…" : "Usar código no celular"}</strong>
-            <span>
-              {connection.number
-                ? `Está no próprio celular? Receba um código para o WhatsApp ${storeNumber}.`
-                : "Cadastre o WhatsApp da loja em Minha loja para usar esta opção."}
-            </span>
-          </button>
+        <div className="whatsappbot__actions">
+          <Button variant="primary" icon="whatsapp" busy={busy === "connect"} onClick={() => void start()}>{busy === "connect" ? "Gerando o QR Code…" : "Escanear QR Code"}</Button>
         </div>
       </>
     );
